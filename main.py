@@ -12,15 +12,17 @@ from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Uplo
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
+from lanes import LaneTracker
+
 BASE = Path(__file__).parent
 DATA = Path(os.environ.get("DATA_DIR", BASE / "data"))
 JOBS = DATA / "jobs"
 JOBS.mkdir(parents=True, exist_ok=True)
 PASSWORD = os.environ.get("TREAD_PASSWORD", "")
 
-MAX_MB = 150 # largest upload accepted
-MAX_SECONDS = 60 # only the first minute of a clip is analyzed
-TARGET_FPS = 10 # analyzed frames per second of video
+MAX_MB = 150        # largest upload accepted
+MAX_SECONDS = 60    # only the first minute of a clip is analyzed
+TARGET_FPS = 10     # analyzed frames per second of video
 MODEL_NAME = "yolov8n"
 
 # COCO class id -> (kind, label)
@@ -44,7 +46,7 @@ def auth(cred: HTTPBasicCredentials = Depends(security)):
 
 
 app = FastAPI(dependencies=[Depends(auth)])
-LOCK = threading.Lock() # one clip at a time, so memory stays predictable
+LOCK = threading.Lock()  # one clip at a time, so memory stays predictable
 
 
 def job_dir(job_id: str) -> Path:
@@ -71,7 +73,8 @@ def process(d: Path):
             import cv2
             from ultralytics import YOLO
 
-            model = YOLO(f"{MODEL_NAME}.pt") # fresh model per clip so track ids start over
+            model = YOLO(f"{MODEL_NAME}.pt")  # fresh model per clip so track ids start over
+            tracker = LaneTracker()
             cap = cv2.VideoCapture(str(d / "video.mp4"))
             src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
             total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
@@ -106,8 +109,13 @@ def process(d: Path):
                         if b.id is not None:
                             box["id"] = "obj_%03d" % int(b.id[0])
                         boxes.append(box)
-                    # corridor stays empty until the road detector exists
-                    frames.append({"corridor": [], "boxes": boxes})
+                    # lane-following path; vehicles are masked out so their edges aren't mistaken for paint
+                    vehicles = [(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]) for b in boxes if b["kind"] == "vehicle"]
+                    try:
+                        lane = tracker.update(img, vehicles)
+                    except Exception:  # a lane failure must never kill the whole clip
+                        lane = {"corridor": [], "path": {"source": "fallback", "conf": 0.0}}
+                    frames.append({"corridor": lane["corridor"], "path": lane["path"], "boxes": boxes})
                     if len(frames) % 5 == 0:
                         set_status(d, state="running", progress=idx / max(last, 1))
                 idx += 1
@@ -118,7 +126,7 @@ def process(d: Path):
             result = {"version": 1, "source": MODEL_NAME, "fps": round(src_fps / stride, 2), "frames": frames}
             (d / "result.json").write_text(json.dumps(result))
             set_status(d, state="done", progress=1, frames=len(frames))
-        except Exception as e: # report any failure to the viewer
+        except Exception as e:  # report any failure to the viewer
             set_status(d, state="error", message=str(e)[:300])
 
 
