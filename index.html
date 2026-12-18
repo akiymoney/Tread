@@ -67,6 +67,15 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
   </section>
 </div>
 
+<section class="card" id="m-path">
+  <div class="hd"><h2>Path estimate</h2><span class="mod">module: path</span></div>
+  <p class="note" style="margin:0 0 10px"><b>Fallback path.</b> When lane lines are unclear, the viewer falls back to this straight-ahead estimate, which is not lane detection. Line it up with the road ahead. Coral boxes overlap it, which means “may occupy our path,” not collision risk.</p>
+  <label class="rd" for="ph"><span>Horizon height</span><span id="phv"></span></label>
+  <input type="range" id="ph" min="40" max="70" value="52">
+  <label class="rd" for="pw"><span>Corridor width</span><span id="pwv"></span></label>
+  <input type="range" id="pw" min="10" max="40" value="22">
+</section>
+
 <section class="card" id="m-play">
   <div class="hd"><h2>Playback</h2><span class="mod">module: timeline</span></div>
   <input type="range" id="sl" min="0" max="99" value="0" aria-label="Frame">
@@ -84,9 +93,9 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
   <div class="stats">
     <div class="tile t1"><small>Obstacles</small><b id="s1">0</b></div>
     <div class="tile t2"><small>Unknown</small><b id="s2">0</b></div>
-    <div class="tile t3"><small>Free road, est.</small><b id="s3">0%</b></div>
+    <div class="tile t3"><small>In path (estimate)</small><b id="s3">0</b></div>
   </div>
-  <p class="note">Free road is a rough estimate from box areas, not real road geometry. All values are simulated until a detection file is loaded.</p>
+  <p class="note">Counts follow the boxes shown, and are simulated until a detection file is loaded. In path means a box’s lower edge overlaps the path shown. It isn’t a collision call.</p>
 </section>
 <section class="card" id="m-appr">
   <div class="hd"><h2>Object growth &amp; approach</h2><span class="pill" id="apb">Simulated</span></div>
@@ -98,7 +107,7 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
   <section class="card" id="m-layers">
     <div class="hd"><h2>Layers</h2><span class="mod">module: overlays</span></div>
     <div class="row" id="ly">
-      <button data-k="corridor" aria-pressed="true">Road corridor</button>
+      <button data-k="corridor" aria-pressed="true">Path lines</button>
       <button data-k="boxes" aria-pressed="true">Object boxes</button>
       <button data-k="unknown" aria-pressed="true">Unknown obstacles</button>
       <button data-k="labels" aria-pressed="true">Labels</button>
@@ -119,13 +128,14 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
  "fps": 10,
  "frames": [{
   "corridor": [[0.18,1],[0.82,1],[0.54,0.52],[0.46,0.52]],
+  "path": {"source":"lanes","conf":0.82},
   "boxes": [{"kind":"car","label":"Vehicle",
    "conf":0.91,"unknown":false,
    "id":"obj_001","track_conf":0.91,
    "x":0.43,"y":0.55,"w":0.14,"h":0.1}]
  }]
 }</pre>
-  <p class="note">Coordinates run from 0 to 1 across the frame. An object keeps the same id on every frame it appears in. If tracking is unsure, track_conf drops instead of the id changing quietly. Render, Colab or an Android phone can all write this same file, and the viewer won’t care which.</p>
+  <p class="note">Coordinates run from 0 to 1 across the frame. A corridor with more than four points lists the left edge from bottom to top, then the right edge from top to bottom. An empty corridor means no path was found. An object keeps the same id on every frame it appears in. If tracking is unsure, track_conf drops instead of the id changing quietly. Render, Colab or an Android phone can all write this same file, and the viewer won’t care which.</p>
 </section>
 
 <section class="card" id="m-detect">
@@ -186,11 +196,19 @@ function scene(c,f,n){
   });
 }
 
+var PATH={h:.52,w:.22};
+try{var sv=JSON.parse(localStorage.getItem('tread-path'));if(sv&&sv.h&&sv.w)PATH=sv}catch(e){}
+function pathEst(){var t=PATH.h,b=.82,hw=PATH.w,tw=hw*.14;return[[.5-hw,b],[.5+hw,b],[.5+tw,t],[.5-tw,t]]}
+function isEst(f){return !(f.cor&&f.cor.length>=3)}
+function cor(f){return isEst(f)?pathEst():f.cor}
 function over(c,f){
-  if(L.corridor){path(c,f.cor);c.fillStyle='rgba(60,170,190,.3)';c.fill();c.lineWidth=3;c.strokeStyle='#5cc3d1';c.stroke()}
+  if(L.corridor){var cp=cor(f);path(c,cp);c.fillStyle='rgba(255,255,255,.14)';c.fill();c.save();c.lineCap='round';c.lineWidth=4;c.strokeStyle='#fff';c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=5;c.beginPath();var E=function(a){a.forEach(function(p,j){j?c.lineTo(p[0]*W,p[1]*H):c.moveTo(p[0]*W,p[1]*H)})},n2=cp.length/2;
+    if(cp.length===4){E([cp[0],cp[3]]);E([cp[1],cp[2]])}else{E(cp.slice(0,n2));E(cp.slice(n2).reverse())}
+    c.stroke();c.restore();
+    if(src!=='simulated'||isEst(f)){var est=isEst(f),pl=est?(f.ps==='fallback'?'Straight-ahead path estimate — lanes unclear':'Straight-ahead path estimate — not lane detection'):(f.ps==='lanes'?'Lane-following path':f.ps==='held'?'Lane path held through a gap':f.ps==='one-line'?'One lane line found, width assumed':'Path from data');if(!est&&f.pc!=null)pl+=' · score '+Math.round(f.pc*100)+'%';c.font='700 13px system-ui,sans-serif';c.fillStyle=f.ps==='lanes'||src==='simulated'?'rgba(20,35,50,.8)':'rgba(143,87,16,.92)';c.fillRect(10,H-34,c.measureText(pl).width+16,24);c.fillStyle='#fff';c.fillText(pl,18,H-17)}}
   f.b.forEach(function(o){
     if(o.unk?!L.unknown:!L.boxes)return;
-    var col=o.unk?'#f0a33a':'#6fd9e8',x=o.x*W,y=o.y*H,w=o.w*W,h=o.h*H;
+    var ov=overlap(o,cor(f)),col=o.unk?'#f0a33a':(L.corridor&&ov>0?'#ff8a78':'#6fd9e8'),x=o.x*W,y=o.y*H,w=o.w*W,h=o.h*H;
     c.lineWidth=3;c.strokeStyle=col;c.strokeRect(x,y,w,h);
     if(L.labels){
       var tx=o.label+(o.conf?' '+Math.round(o.conf*100)+'%':'');
@@ -206,7 +224,7 @@ function over(c,f){
 var WIN=8,DZ=.15;
 function h(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function inPoly(x,y,p){var r=false;for(var a=0,b=p.length-1;a<p.length;b=a++){var xi=p[a][0],yi=p[a][1],xj=p[b][0],yj=p[b][1];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)r=!r}return r}
-function overlap(o,cor){if(!cor||cor.length<3)return null;var c=0,k=6;for(var a=0;a<k;a++)for(var b=0;b<k;b++)if(inPoly(o.x+o.w*(a+.5)/k,o.y+o.h*(b+.5)/k,cor))c++;return c/(k*k)}
+function overlap(o,cor){if(!cor||cor.length<3)return null;var c=0,k=6;for(var a=0;a<k;a++)for(var b=0;b<k;b++)if(inPoly(o.x+o.w*(a+.5)/k,o.y+o.h*(.75+.25*(b+.5)/k),cor))c++;return c/(k*k)}
 function track(id,n){var s=[];for(var m=n;m>=0&&s.length<WIN;m--){var o=F[m].b.filter(function(q){return q.id===id})[0];if(!o)break;s.unshift({t:m/FPS,w:o.w})}return s}
 function growth(s){if(s.length<5)return null;var n=s.length,mt=0,mw=0;s.forEach(function(p){mt+=p.t;mw+=p.w});mt/=n;mw/=n;var sxy=0,sxx=0;s.forEach(function(p){sxy+=(p.t-mt)*(p.w-mw);sxx+=(p.t-mt)*(p.t-mt)});var sl=sxy/sxx,res=0;s.forEach(function(p){var e=p.w-(mw+sl*(p.t-mt));res+=e*e});return{g:sl/mw,res:Math.sqrt(res/n)/mw,w0:s[0].w,w1:s[n-1].w}}
 function rw(p,l,tg,v){var r=h('div','rw'),s=h('span',0,l);s.appendChild(h('i',0,(src==='simulated'?'simulated ':'')+tg));r.appendChild(s);r.appendChild(h('b',0,v));p.appendChild(r)}
@@ -215,7 +233,7 @@ function approach(n){
   var ids=f.b.filter(function(o){return o.id});
   if(!ids.length){box.appendChild(h('p','note','No tracked objects in this frame.'));return}
   ids.forEach(function(o){
-    var gr=growth(track(o.id,n)),ov=overlap(o,f.cor),c=h('div','ob');
+    var gr=growth(track(o.id,n)),ov=overlap(o,cor(f)),c=h('div','ob');
     c.appendChild(h('b','ot',o.id.replace('obj_','Object ')+' · '+o.label));
     rw(c,'Apparent width','measurement',gr?Math.round(gr.w0*100)+'% → '+Math.round(gr.w1*100)+'%':Math.round(o.w*100)+'%');
     rw(c,'Growth trend','estimate',gr?(gr.g>DZ?'Growing':gr.g<-DZ?'Shrinking':'Stable'):'Collecting frames');
@@ -232,7 +250,7 @@ function draw(){
   scene(rx,f,i);scene(px,f,i);over(px,f);
   var occ=0,u=0;f.b.forEach(function(o){occ+=o.w*o.h;if(o.unk)u++});
   $('#s1').textContent=f.b.length;$('#s2').textContent=u;
-  $('#s3').textContent=Math.max(0,Math.min(100,Math.round(100-occ/AREA*100)))+'%';
+  var ip=0,cp2=cor(f);f.b.forEach(function(o){if(overlap(o,cp2)>0)ip++});$('#s3').textContent=ip;
   approach(i);$('#sl').value=i;$('#fr').textContent='Frame '+i;$('#tm').textContent=(i/FPS).toFixed(1)+' s';
 }
 
@@ -273,7 +291,7 @@ $('#fi').onchange=function(e){
 var SIM=F;
 function loadJSON(d){
   if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
-  F=d.frames.map(function(fr){return{cor:fr.corridor||[],b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,x:o.x,y:o.y,w:o.w,h:o.h}})}});
+  F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,x:o.x,y:o.y,w:o.w,h:o.h}})}});
   N=F.length;FPS=d.fps||10;src=d.source||'unknown';
   $('#sl').max=N-1;$('#bd').textContent='From '+src;setPlay(false);go(0);
 }
@@ -297,7 +315,9 @@ function poll(id){
     say(s.state==='queued'?'Waiting in line…':'Analyzing… '+Math.round((s.progress||0)*100)+'%');setTimeout(function(){poll(id)},1500);
   }).catch(function(e){say('Lost contact with the server: '+e.message);$('#db').disabled=false});
 }
-renderFlags();draw();
+function syncPath(){$('#ph').value=Math.round(PATH.h*100);$('#pw').value=Math.round(PATH.w*100);$('#phv').textContent=Math.round(PATH.h*100)+'% from top';$('#pwv').textContent=Math.round(PATH.w*200)+'% of frame at bottom'}
+['#ph','#pw'].forEach(function(s){$(s).oninput=function(){PATH={h:$('#ph').value/100,w:$('#pw').value/100};syncPath();try{localStorage.setItem('tread-path',JSON.stringify(PATH))}catch(e){}draw()}});
+syncPath();renderFlags();draw();
 })();
 </script>
 </body>
