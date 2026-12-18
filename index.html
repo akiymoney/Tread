@@ -53,7 +53,7 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
 <main>
 <section class="card" id="m-header">
   <div class="hd"><h1>Tread Lab</h1><span class="pill">Simulated data</span></div>
-  <p class="note" style="margin:0">Experiment 001: Road Perception Lab. Every card is its own module. Overlays here come from made-up detections, not a real model.</p>
+  <p class="note" style="margin:0">Experiment 001: Road Perception Lab. Every card is its own module. The banner on the processed video says where its detections come from.</p>
 </section>
 
 <div class="grid2">
@@ -236,16 +236,23 @@ function draw(){
   approach(i);$('#sl').value=i;$('#fr').textContent='Frame '+i;$('#tm').textContent=(i/FPS).toFixed(1)+' s';
 }
 
+var playing=false,raf=0;
+function tick(){
+  if(!playing||!vid)return;
+  var n=Math.min(N-1,Math.floor(vid.currentTime*FPS+.0001));
+  if(n!==i){i=n;draw()}
+  raf=requestAnimationFrame(tick);
+}
 function go(n){
   i=(n+N)%N;
-  if(vid&&vid.duration){vid.currentTime=i/(N-1)*vid.duration;draw()}else draw();
+  if(vid&&vid.duration){var t=Math.min(i/FPS,vid.duration);if(Math.abs(vid.currentTime-t)<.001)draw();else vid.currentTime=t}else draw();
 }
 function setPlay(on){
-  clearInterval(timer);timer=null;$('#pl').textContent=on?'Pause':'Play';
+  clearInterval(timer);timer=null;$('#pl').textContent=on?'Pause':'Play';cancelAnimationFrame(raf);playing=on;if(vid&&vid.duration){if(on){vid.play().then(tick).catch(function(){setPlay(false)})}else vid.pause();return}
   if(on)timer=setInterval(function(){go(i+1)},1000/FPS);
 }
 
-$('#pl').onclick=function(){setPlay(!timer)};
+$('#pl').onclick=function(){setPlay(!playing)};
 $('#pv').onclick=function(){setPlay(false);go(i-1)};
 $('#nx').onclick=function(){setPlay(false);go(i+1)};
 $('#sl').oninput=function(e){setPlay(false);go(+e.target.value)};
@@ -261,7 +268,7 @@ $('#fg').onclick=function(){if(flags.indexOf(i)<0){flags.push(i);flags.sort(func
 $('#fi').onchange=function(e){
   var file=e.target.files[0];if(!file)return;
   var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';
-  v.onloadeddata=function(){vid=v;go(0)};v.onseeked=draw;v.src=URL.createObjectURL(file);
+  v.onloadeddata=function(){vid=v;go(0)};v.loop=true;v.onseeked=draw;v.src=URL.createObjectURL(file);
 };
 var SIM=F;
 function loadJSON(d){
@@ -276,7 +283,7 @@ $('#fj').onchange=function(e){
 };
 $('#rs').onclick=function(){vid=null;$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';$('#sl').max=N-1;$('#bd').textContent='Simulated overlay';$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
 
-function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onloadeddata=function(){vid=v;go(0)};v.onseeked=draw;v.src=u}
+function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onloadeddata=function(){vid=v;go(0)};v.loop=true;v.onseeked=draw;v.src=u}
 function say(t){$('#dm').textContent=t}
 $('#db').onclick=function(){
   var f=$('#du').files[0];if(!f){say('Choose a clip first.');return}
