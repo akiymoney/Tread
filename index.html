@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tread Lab</title>
+<meta name="claude:search" content="Tread Lab, a card-based viewer for road perception experiments. It shows a raw video card above a processed card with toggleable overlays for the road corridor, object boxes and unknown obstacles, plus a frame slider, stat tiles and a flag-frame list. Includes an object growth and approach card with tracking ids. Uses simulated detection data. Soft frosted blue-grey look, like a music-app dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#cfdbe6;--bg2:#a9bccf;--card:rgba(240,246,251,.66);--edge:rgba(255,255,255,.8);--sh:rgba(55,80,110,.3);--ink:#1f3347;--mut:#5a7188;--teal:#2c8a98;--vio:#6e6aa8;--amber:#b9731a;--tile:rgba(255,255,255,.5);--btn:#e8f0f7;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#22364a;--bg2:#162434;--card:rgba(52,76,102,.55);--edge:rgba(255,255,255,.13);--sh:rgba(0,0,0,.5);--ink:#e6eef6;--mut:#9fb4c8;--teal:#5cc3d1;--vio:#a09cdf;--amber:#f0b45a;--tile:rgba(255,255,255,.07);--btn:#37506b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg1:#22364a;--bg2:#162434;--card:rgba(52,76,102,.55);--edge:rgba(255,255,255,.13);--sh:rgba(0,0,0,.5);--ink:#e6eef6;--mut:#9fb4c8;--teal:#5cc3d1;--vio:#a09cdf;--amber:#f0b45a;--tile:rgba(255,255,255,.07);--btn:#37506b;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100vh;background:linear-gradient(160deg,var(--bg1),var(--bg2)) fixed;color:var(--ink);font-family:"Nunito","Avenir Next",system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:500}
+main{max-width:1000px;margin:0 auto;padding:14px 14px 40px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:24px;padding:16px;box-shadow:0 10px 24px var(--sh),inset 0 1px 0 var(--edge),inset 0 -2px 6px rgba(0,0,0,.05);backdrop-filter:blur(6px)}
+.hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+h1,h2{margin:0;font-weight:800}
+h1{font-size:26px}h2{font-size:17px}
+.mod{font-size:12px;color:var(--mut)}
+.pill{display:inline-block;padding:5px 12px;border-radius:999px;background:var(--tile);font-size:12px;font-weight:700;color:var(--vio)}
+canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:16px;display:block;background:#2a3b4d;box-shadow:inset 0 2px 8px rgba(0,0,0,.35)}
+.grid2{display:grid;gap:14px}
+@media(min-width:860px){.grid2{grid-template-columns:1fr 1fr}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{background:var(--tile);border:1px solid var(--edge);border-radius:18px;padding:12px;box-shadow:0 6px 14px var(--sh),inset 0 1px 0 var(--edge)}
+.tile small{display:block;color:var(--mut);font-weight:700;font-size:12px}
+.tile b{display:block;font-size:28px;font-weight:800;margin-top:2px}
+.t1 b{color:var(--teal)}.t2 b{color:var(--amber)}.t3 b{color:var(--vio)}
+button{font:inherit;font-weight:800;color:var(--ink);background:var(--btn);border:1px solid var(--edge);border-radius:999px;padding:11px 18px;min-height:44px;box-shadow:0 5px 12px var(--sh),inset 0 1px 0 var(--edge);cursor:pointer}
+button:active{box-shadow:inset 0 3px 8px var(--sh);transform:translateY(1px)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button[aria-pressed="false"]{opacity:.55;box-shadow:inset 0 3px 8px var(--sh)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--teal);height:36px}
+.rd{display:flex;justify-content:space-between;color:var(--mut);font-weight:700;font-size:14px;margin:2px 2px 10px}
+.flag{background:#c0504d;color:#fff;border-color:transparent}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.note{color:var(--mut);font-size:14px;margin:8px 0 0;line-height:1.45}
+input[type=file]{font:inherit;color:var(--mut);max-width:100%}
+.stack{display:grid;gap:14px}
+pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:auto;font-size:12px;line-height:1.45;color:var(--ink)}
+.ob{background:var(--tile);border:1px solid var(--edge);border-radius:18px;padding:12px;margin-bottom:10px}
+.ot{margin-bottom:6px;font-size:16px}
+.rw{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0;align-items:baseline}
+.rw span{color:var(--mut);font-weight:700}
+.rw i{font-style:normal;font-size:11px;color:var(--vio);margin-left:6px;font-weight:700}
+.rw b{text-align:right}
+</style>
+</head>
+<body>
+<main>
+<section class="card" id="m-header">
+  <div class="hd"><h1>Tread Lab</h1><span class="pill">Simulated data</span></div>
+  <p class="note" style="margin:0">Experiment 001: Road Perception Lab. Every card is its own module. Overlays here come from made-up detections, not a real model.</p>
+</section>
+
+<div class="grid2">
+  <section class="card" id="m-raw">
+    <div class="hd"><h2>Raw video</h2><span class="mod">module: raw-view</span></div>
+    <canvas id="raw" width="640" height="360" aria-label="Raw video frame"></canvas>
+  </section>
+  <section class="card" id="m-pro">
+    <div class="hd"><h2>Processed video</h2><span class="pill" id="bd">Simulated overlay</span></div>
+    <canvas id="pro" width="640" height="360" aria-label="Processed video frame with overlays"></canvas>
+  </section>
+</div>
+
+<section class="card" id="m-play">
+  <div class="hd"><h2>Playback</h2><span class="mod">module: timeline</span></div>
+  <input type="range" id="sl" min="0" max="99" value="0" aria-label="Frame">
+  <div class="rd"><span id="fr">Frame 0</span><span id="tm">0.0 s</span></div>
+  <div class="row">
+    <button id="pl">Play</button>
+    <button id="pv" aria-label="Previous frame">&lsaquo; Frame</button>
+    <button id="nx" aria-label="Next frame">Frame &rsaquo;</button>
+    <button class="flag" id="fg">Flag this frame</button>
+  </div>
+</section>
+
+<section class="card" id="m-stats">
+  <div class="hd"><h2>Live interpretation</h2><span class="mod">module: stats</span></div>
+  <div class="stats">
+    <div class="tile t1"><small>Obstacles</small><b id="s1">0</b></div>
+    <div class="tile t2"><small>Unknown</small><b id="s2">0</b></div>
+    <div class="tile t3"><small>Free road, est.</small><b id="s3">0%</b></div>
+  </div>
+  <p class="note">Free road is a rough estimate from box areas, not real road geometry. All values are simulated until a detection file is loaded.</p>
+</section>
+<section class="card" id="m-appr">
+  <div class="hd"><h2>Object growth &amp; approach</h2><span class="pill" id="apb">Simulated</span></div>
+  <div id="ap"></div>
+  <p class="note">Growth comes from each object’s box width over the last 8 frames. Time to contact is experimental: it assumes steady speed and ignores turns. Growth isn’t a hazard call. Path overlap is shown separately, and no hazard assessment exists yet.</p>
+</section>
+
+<div class="grid2">
+  <section class="card" id="m-layers">
+    <div class="hd"><h2>Layers</h2><span class="mod">module: overlays</span></div>
+    <div class="row" id="ly">
+      <button data-k="corridor" aria-pressed="true">Road corridor</button>
+      <button data-k="boxes" aria-pressed="true">Object boxes</button>
+      <button data-k="unknown" aria-pressed="true">Unknown obstacles</button>
+      <button data-k="labels" aria-pressed="true">Labels</button>
+    </div>
+  </section>
+  <section class="card" id="m-flags">
+    <div class="hd"><h2>Flagged frames</h2><span class="mod">module: misses</span></div>
+    <ul id="fl"></ul>
+    <p class="note" id="fe">No flags yet. Flag any frame where the computer missed something.</p>
+  </section>
+</div>
+
+<section class="card" id="m-format">
+  <div class="hd"><h2>Detection data format</h2><span class="mod">module: contract</span></div>
+<pre>{
+ "version": 1,
+ "source": "render",
+ "fps": 10,
+ "frames": [{
+  "corridor": [[0.18,1],[0.82,1],[0.54,0.52],[0.46,0.52]],
+  "boxes": [{"kind":"car","label":"Vehicle",
+   "conf":0.91,"unknown":false,
+   "id":"obj_001","track_conf":0.91,
+   "x":0.43,"y":0.55,"w":0.14,"h":0.1}]
+ }]
+}</pre>
+  <p class="note">Coordinates run from 0 to 1 across the frame. An object keeps the same id on every frame it appears in. If tracking is unsure, track_conf drops instead of the id changing quietly. Render, Colab or an Android phone can all write this same file, and the viewer won’t care which.</p>
+</section>
+
+<section class="card" id="m-detect">
+  <div class="hd"><h2>Run detection</h2><span class="mod">module: detector</span></div>
+  <div class="row"><input type="file" id="du" accept="video/*" aria-label="Choose a clip to analyze"><button id="db">Detect objects</button></div>
+  <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles and people with a real model, then loads the results here. It needs the server from the repo and won’t work in a preview.</p>
+</section>
+
+<section class="card" id="m-load">
+  <div class="hd"><h2>Your own clip</h2><span class="mod">module: source</span></div>
+  <div class="row">
+    <input type="file" id="fi" accept="video/*" aria-label="Choose a video from your device">
+    <button id="rs">Use simulated scene</button>
+  </div>
+  <div class="row" style="margin-top:10px"><label class="note" style="margin:0" for="fj">Detection file (.json):</label><input type="file" id="fj" accept=".json,application/json"></div>
+  <p class="note" id="jm">Load a file in data format v1 to replace the simulated detections.</p>
+  <p class="note">The clip plays only on your device. Overlays stay simulated and won’t line up with real footage until the processing backend exists.</p>
+</section>
+</main>
+
+<script>
+(function(){
+var N=100,FPS=10,W=640,H=360,AREA=.1728;
+var $=function(s){return document.querySelector(s)};
+var rx=$('#raw').getContext('2d'),px=$('#pro').getContext('2d');
+var i=0,timer=null,vid=null,flags=[],src='simulated';
+var L={corridor:1,boxes:1,unknown:1,labels:1};
+
+var F=[];
+for(var n=0;n<N;n++){
+  var t=n/N,sw=Math.sin(t*6)*.03,b=[];
+  var cs=.14+.04*Math.sin(t*5),cb=.6+cs*.6,cw=cs,ch=cs*.75;
+  b.push({id:'obj_001',tc:.93,k:'car',label:'Vehicle',conf:.91,x:.5+sw*.5-cw/2,y:cb-ch,w:cw,h:ch});
+  if(n>=30&&n<=60){var p=(n-30)/30;b.push({id:'obj_002',tc:.88,k:'person',label:'Person',conf:.87,x:.3+.4*p,y:.62-.0,w:.06,h:.16});}
+  if(n>=45){var q=(n-45)/54,dw=.04+.16*q,dh=.03+.1*q,db=.58+.3*q;b.push({id:'obj_003',tc:.55,k:'debris',label:'Unknown obstacle',conf:0,unk:1,x:.47-dw/2+sw*.5,y:db-dh,w:dw*(1+.06*Math.sin(n*5.3)),h:dh});}
+  F.push({cor:[[.18+sw,1],[.82+sw,1],[.54+sw*.5,.52],[.46+sw*.5,.52]],b:b,sw:sw});
+}
+
+function path(c,pts){c.beginPath();pts.forEach(function(p,j){var x=p[0]*W,y=p[1]*H;j?c.lineTo(x,y):c.moveTo(x,y)});c.closePath()}
+
+function scene(c,f,n){
+  if(vid&&vid.readyState>=2){c.drawImage(vid,0,0,W,H);return}
+  if(src!=='simulated'){c.fillStyle='#2a3b4d';c.fillRect(0,0,W,H);return}
+  var g=c.createLinearGradient(0,0,0,H*.52);g.addColorStop(0,'#8fb6d6');g.addColorStop(1,'#dbe6ee');
+  c.fillStyle=g;c.fillRect(0,0,W,H*.52);
+  c.fillStyle='#6b8870';c.fillRect(0,H*.52,W,H*.48);
+  path(c,f.cor);c.fillStyle='#59616b';c.fill();
+  var topx=(f.cor[2][0]+f.cor[3][0])/2,botx=(f.cor[0][0]+f.cor[1][0])/2;
+  for(var k=0;k<6;k++){
+    var ph=((k+n*.08)%6)/6,s=ph*ph,cx=topx+(botx-topx)*s,y=.52+s*.48;
+    c.fillStyle='#eef1f4';c.fillRect((cx-(.002+.007*s))*W,y*H,(.004+.014*s)*W,(.01+.05*s)*H);
+  }
+  f.b.forEach(function(o){
+    var x=o.x*W,y=o.y*H,w=o.w*W,h=o.h*H;
+    if(o.k==='car'){c.fillStyle='#34455a';c.fillRect(x,y,w,h);c.fillStyle='#5a7592';c.fillRect(x+w*.15,y+h*.12,w*.7,h*.35);c.fillStyle='#d9534f';c.fillRect(x+w*.05,y+h*.65,w*.14,h*.15);c.fillRect(x+w*.81,y+h*.65,w*.14,h*.15)}
+    else if(o.k==='person'){c.fillStyle='#c9803a';c.fillRect(x+w*.2,y+h*.25,w*.6,h*.75);c.beginPath();c.arc(x+w/2,y+h*.14,w*.28,0,7);c.fillStyle='#e6b98a';c.fill()}
+    else{c.fillStyle='#7a5a3a';c.beginPath();c.ellipse(x+w/2,y+h*.6,w/2,h*.45,0,0,7);c.fill();c.fillStyle='#8f6d49';c.beginPath();c.ellipse(x+w*.4,y+h*.4,w*.25,h*.25,0,0,7);c.fill()}
+  });
+}
+
+function over(c,f){
+  if(L.corridor){path(c,f.cor);c.fillStyle='rgba(60,170,190,.3)';c.fill();c.lineWidth=3;c.strokeStyle='#5cc3d1';c.stroke()}
+  f.b.forEach(function(o){
+    if(o.unk?!L.unknown:!L.boxes)return;
+    var col=o.unk?'#f0a33a':'#6fd9e8',x=o.x*W,y=o.y*H,w=o.w*W,h=o.h*H;
+    c.lineWidth=3;c.strokeStyle=col;c.strokeRect(x,y,w,h);
+    if(L.labels){
+      var tx=o.label+(o.conf?' '+Math.round(o.conf*100)+'%':'');
+      c.font='700 14px system-ui,sans-serif';var tw=c.measureText(tx).width+12,ly=y>24?y-22:y+h+2;
+      c.fillStyle=col;c.fillRect(x,ly,tw,20);c.fillStyle='#10202f';c.fillText(tx,x+6,ly+15);
+    }
+  });
+  var lb=src==='simulated'?'SIMULATED overlay, not real detection':'Detections from '+src;
+  c.font='700 13px system-ui,sans-serif';c.fillStyle=src==='simulated'?'rgba(160,55,40,.92)':'rgba(20,35,50,.8)';c.fillRect(10,10,c.measureText(lb).width+16,24);
+  c.fillStyle='#fff';c.fillText(lb,18,27);
+}
+
+var WIN=8,DZ=.15;
+function h(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function inPoly(x,y,p){var r=false;for(var a=0,b=p.length-1;a<p.length;b=a++){var xi=p[a][0],yi=p[a][1],xj=p[b][0],yj=p[b][1];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)r=!r}return r}
+function overlap(o,cor){if(!cor||cor.length<3)return null;var c=0,k=6;for(var a=0;a<k;a++)for(var b=0;b<k;b++)if(inPoly(o.x+o.w*(a+.5)/k,o.y+o.h*(b+.5)/k,cor))c++;return c/(k*k)}
+function track(id,n){var s=[];for(var m=n;m>=0&&s.length<WIN;m--){var o=F[m].b.filter(function(q){return q.id===id})[0];if(!o)break;s.unshift({t:m/FPS,w:o.w})}return s}
+function growth(s){if(s.length<5)return null;var n=s.length,mt=0,mw=0;s.forEach(function(p){mt+=p.t;mw+=p.w});mt/=n;mw/=n;var sxy=0,sxx=0;s.forEach(function(p){sxy+=(p.t-mt)*(p.w-mw);sxx+=(p.t-mt)*(p.t-mt)});var sl=sxy/sxx,res=0;s.forEach(function(p){var e=p.w-(mw+sl*(p.t-mt));res+=e*e});return{g:sl/mw,res:Math.sqrt(res/n)/mw,w0:s[0].w,w1:s[n-1].w}}
+function rw(p,l,tg,v){var r=h('div','rw'),s=h('span',0,l);s.appendChild(h('i',0,(src==='simulated'?'simulated ':'')+tg));r.appendChild(s);r.appendChild(h('b',0,v));p.appendChild(r)}
+function approach(n){
+  var box=$('#ap'),f=F[n];box.innerHTML='';$('#apb').textContent=src==='simulated'?'Simulated':'From '+src;
+  var ids=f.b.filter(function(o){return o.id});
+  if(!ids.length){box.appendChild(h('p','note','No tracked objects in this frame.'));return}
+  ids.forEach(function(o){
+    var gr=growth(track(o.id,n)),ov=overlap(o,f.cor),c=h('div','ob');
+    c.appendChild(h('b','ot',o.id.replace('obj_','Object ')+' · '+o.label));
+    rw(c,'Apparent width','measurement',gr?Math.round(gr.w0*100)+'% → '+Math.round(gr.w1*100)+'%':Math.round(o.w*100)+'%');
+    rw(c,'Growth trend','estimate',gr?(gr.g>DZ?'Growing':gr.g<-DZ?'Shrinking':'Stable'):'Collecting frames');
+    rw(c,'Relative growth','estimate',gr?Math.round(gr.g*100)+'% per s':'—');
+    rw(c,'Time to contact','experimental estimate',gr&&gr.g>DZ?'~'+(1/gr.g).toFixed(1)+' s':'—');
+    rw(c,'Growth confidence','estimate',gr?(o.unk||gr.res>=.05?'Low':'High'):'—');
+    rw(c,'Tracking confidence','estimate',o.tc==null?'Not reported':Math.round(o.tc*100)+'%'+(o.tc<.7?' (low)':''));
+    rw(c,'Path overlap','estimate',ov==null?'No corridor':ov>=.5?'Mostly in path':ov>0?'Partly in path':'Outside path');
+    box.appendChild(c);
+  });
+}
+function draw(){
+  var f=F[i];
+  scene(rx,f,i);scene(px,f,i);over(px,f);
+  var occ=0,u=0;f.b.forEach(function(o){occ+=o.w*o.h;if(o.unk)u++});
+  $('#s1').textContent=f.b.length;$('#s2').textContent=u;
+  $('#s3').textContent=Math.max(0,Math.min(100,Math.round(100-occ/AREA*100)))+'%';
+  approach(i);$('#sl').value=i;$('#fr').textContent='Frame '+i;$('#tm').textContent=(i/FPS).toFixed(1)+' s';
+}
+
+function go(n){
+  i=(n+N)%N;
+  if(vid&&vid.duration){vid.currentTime=i/(N-1)*vid.duration;draw()}else draw();
+}
+function setPlay(on){
+  clearInterval(timer);timer=null;$('#pl').textContent=on?'Pause':'Play';
+  if(on)timer=setInterval(function(){go(i+1)},1000/FPS);
+}
+
+$('#pl').onclick=function(){setPlay(!timer)};
+$('#pv').onclick=function(){setPlay(false);go(i-1)};
+$('#nx').onclick=function(){setPlay(false);go(i+1)};
+$('#sl').oninput=function(e){setPlay(false);go(+e.target.value)};
+$('#ly').onclick=function(e){var k=e.target.dataset&&e.target.dataset.k;if(!k)return;L[k]=!L[k];e.target.setAttribute('aria-pressed',!!L[k]);draw()};
+
+function renderFlags(){
+  var ul=$('#fl');ul.innerHTML='';
+  flags.forEach(function(n){var li=document.createElement('li'),b=document.createElement('button');b.textContent='Frame '+n+' · '+(n/FPS).toFixed(1)+' s';b.onclick=function(){setPlay(false);go(n)};li.appendChild(b);ul.appendChild(li)});
+  $('#fe').style.display=flags.length?'none':'block';
+}
+$('#fg').onclick=function(){if(flags.indexOf(i)<0){flags.push(i);flags.sort(function(a,b){return a-b});renderFlags()}};
+
+$('#fi').onchange=function(e){
+  var file=e.target.files[0];if(!file)return;
+  var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';
+  v.onloadeddata=function(){vid=v;go(0)};v.onseeked=draw;v.src=URL.createObjectURL(file);
+};
+var SIM=F;
+function loadJSON(d){
+  if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
+  F=d.frames.map(function(fr){return{cor:fr.corridor||[],b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,x:o.x,y:o.y,w:o.w,h:o.h}})}});
+  N=F.length;FPS=d.fps||10;src=d.source||'unknown';
+  $('#sl').max=N-1;$('#bd').textContent='From '+src;setPlay(false);go(0);
+}
+$('#fj').onchange=function(e){
+  var file=e.target.files[0];if(!file)return;
+  file.text().then(function(t){loadJSON(JSON.parse(t));$('#jm').textContent='Loaded '+N+' frames from '+src+'.'}).catch(function(er){$('#jm').textContent='Could not read that file: '+er.message})
+};
+$('#rs').onclick=function(){vid=null;$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';$('#sl').max=N-1;$('#bd').textContent='Simulated overlay';$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
+
+function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onloadeddata=function(){vid=v;go(0)};v.onseeked=draw;v.src=u}
+function say(t){$('#dm').textContent=t}
+$('#db').onclick=function(){
+  var f=$('#du').files[0];if(!f){say('Choose a clip first.');return}
+  var fd=new FormData();fd.append('file',f);say('Uploading…');$('#db').disabled=true;
+  fetch('/api/upload',{method:'POST',body:fd}).then(function(r){if(!r.ok)throw new Error('upload failed ('+r.status+')');return r.json()}).then(function(j){poll(j.id)}).catch(function(e){say('Could not reach the Tread server: '+e.message);$('#db').disabled=false});
+};
+function poll(id){
+  fetch('/api/jobs/'+id).then(function(r){return r.json()}).then(function(s){
+    if(s.state==='done'){return fetch('/api/jobs/'+id+'/result').then(function(r){return r.json()}).then(function(d){setVideo('/api/jobs/'+id+'/video');loadJSON(d);say('Done. '+N+' frames analyzed by '+src+'.');$('#db').disabled=false})}
+    if(s.state==='error'){say('Detection failed: '+s.message);$('#db').disabled=false;return}
+    say(s.state==='queued'?'Waiting in line…':'Analyzing… '+Math.round((s.progress||0)*100)+'%');setTimeout(function(){poll(id)},1500);
+  }).catch(function(e){say('Lost contact with the server: '+e.message);$('#db').disabled=false});
+}
+renderFlags();draw();
+})();
+</script>
+</body>
+</html>
