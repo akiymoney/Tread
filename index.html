@@ -52,7 +52,7 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
 <body>
 <main>
 <section class="card" id="m-header">
-  <div class="hd"><h1>Tread Lab</h1><span class="pill">Simulated data</span></div>
+  <div class="hd"><h1>Tread Lab</h1><span class="pill" id="hp">Simulated data</span></div>
   <p class="note" style="margin:0">Experiment 001: Road Perception Lab. Every card is its own module. The banner on the processed video says where its detections come from.</p>
 </section>
 
@@ -153,7 +153,7 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
   </div>
   <div class="row" style="margin-top:10px"><label class="note" style="margin:0" for="fj">Detection file (.json):</label><input type="file" id="fj" accept=".json,application/json"></div>
   <p class="note" id="jm">Load a file in data format v1 to replace the simulated detections.</p>
-  <p class="note">The clip plays only on your device. Overlays stay simulated and won’t line up with real footage until the processing backend exists.</p>
+  <p class="note">A clip chosen here plays only on your device, and its overlays stay simulated unless you also load a detection file. To get real detections, upload the clip to the Tread server.</p>
 </section>
 </main>
 
@@ -206,7 +206,7 @@ function over(c,f){
   if(L.corridor){var cp=cor(f);path(c,cp);c.fillStyle='rgba(255,255,255,.14)';c.fill();c.save();c.lineCap='round';c.lineWidth=4;c.strokeStyle='#fff';c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=5;c.beginPath();var E=function(a){a.forEach(function(p,j){j?c.lineTo(p[0]*W,p[1]*H):c.moveTo(p[0]*W,p[1]*H)})},n2=cp.length/2;
     if(cp.length===4){E([cp[0],cp[3]]);E([cp[1],cp[2]])}else{E(cp.slice(0,n2));E(cp.slice(n2).reverse())}
     c.stroke();c.restore();
-    if(src!=='simulated'||isEst(f)){var est=isEst(f),pl=est?(f.ps==='fallback'?'Straight-ahead path estimate — lanes unclear'+(f.pr?' ('+f.pr+')':''):'Straight-ahead path estimate — not lane detection'):(f.ps==='lanes'?'Lane-following path':f.ps==='held'?'Lane path held through a gap':f.ps==='one-line'?'One lane line found, width assumed':'Path from data');if(!est&&f.pc!=null)pl+=' · confidence '+Math.round(f.pc*100)+'%';c.font='700 13px system-ui,sans-serif';c.fillStyle=f.ps==='lanes'||src==='simulated'?'rgba(20,35,50,.8)':'rgba(143,87,16,.92)';c.fillRect(10,H-34,c.measureText(pl).width+16,24);c.fillStyle='#fff';c.fillText(pl,18,H-17)}}
+    if(src!=='simulated'||isEst(f)){var est=isEst(f),pl=est?(f.ps==='fallback'?'Straight-ahead path estimate — lanes unclear'+(f.pr?' ('+f.pr+')':''):'Straight-ahead path estimate — not lane detection'):(f.ps==='lanes'?'Lane-following path':f.ps==='held'?'Lane path held through a gap':f.ps==='one-line'?'One lane line found, width assumed':'Path from data');if(!est&&f.pc!=null)pl+=' · experimental confidence '+Math.round(f.pc*100)+'%';c.font='700 13px system-ui,sans-serif';c.fillStyle=f.ps==='lanes'||src==='simulated'?'rgba(20,35,50,.8)':'rgba(143,87,16,.92)';c.fillRect(10,H-34,c.measureText(pl).width+16,24);c.fillStyle='#fff';c.fillText(pl,18,H-17)}}
   f.b.forEach(function(o){
     if(o.unk?!L.unknown:!L.boxes)return;
     var ov=overlap(o,cor(f)),col=o.unk?'#f0a33a':(L.corridor&&ov>0?'#ff8a78':'#6fd9e8'),x=o.x*W,y=o.y*H,w=o.w*W,h=o.h*H;
@@ -294,13 +294,13 @@ function loadJSON(d){
   if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
   F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,pr:(fr.path&&fr.path.reason)||null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,x:o.x,y:o.y,w:o.w,h:o.h}})}});
   N=F.length;FPS=d.fps||10;src=d.source||'unknown';
-  $('#sl').max=N-1;$('#bd').textContent='From '+src;setPlay(false);go(0);
+  $('#sl').max=N-1;$('#bd').textContent='From '+src;$('#hp').textContent='Real detections';setPlay(false);go(0);
 }
 $('#fj').onchange=function(e){
   var file=e.target.files[0];if(!file)return;
   file.text().then(function(t){loadJSON(JSON.parse(t));$('#jm').textContent='Loaded '+N+' frames from '+src+'.'}).catch(function(er){$('#jm').textContent='Could not read that file: '+er.message})
 };
-$('#rs').onclick=function(){vid=null;$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';$('#sl').max=N-1;$('#bd').textContent='Simulated overlay';$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
+$('#rs').onclick=function(){vid=null;$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';$('#sl').max=N-1;$('#bd').textContent='Simulated overlay';$('#hp').textContent='Simulated data';$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
 
 function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onloadeddata=function(){vid=v;go(0)};v.loop=true;v.onseeked=draw;v.src=u}
 function say(t){$('#dm').textContent=t}
