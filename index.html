@@ -725,6 +725,14 @@ function drawRoute(rt,a,b,startIsGps){
   if(!startIsGps)layers.push(L.circleMarker([a.lat,a.lon],{radius:8,color:'#fff',weight:3,fillColor:'#6e6aa8',fillOpacity:1}).addTo(map));
   map.fitBounds(L.latLngBounds(rt.pts),{padding:[24,24]});
 }
+/* arrival time for a trip of `sec` seconds; adds the day when it is not today (a 30 hour trip should not say just "10:00 PM") */
+function etaText(sec,sp){
+  var d=new Date(Date.now()+sec*1000),n=new Date(),t=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),
+      days=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
+  if(days<=0)return sp?'at '+t:t;
+  if(days===1)return sp?'tomorrow at '+t:'tomorrow '+t;
+  var wd=d.toLocaleDateString([],{weekday:'long'});return sp?wd+' at '+t:wd.slice(0,3)+' '+t;
+}
 function update(){
   if(!ROUTE)return;var rt=ROUTE.rt,along=0,live=ROUTE.mode==='gps'&&fresh();
   if(live){
@@ -740,9 +748,9 @@ function update(){
   var k=nextStep(rt,along),st=rt.steps[k],rem=Math.max(0,rt.total-along);
   $('#nvman').textContent=st?mtxt(st.s):'Follow the route';
   $('#nvdist').textContent=st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'';
-  var eta=new Date(Date.now()+rt.dur*(rt.total?rem/rt.total:0)*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  var eta=etaText(rt.dur*(rt.total?rem/rt.total:0));
   $('#nvtot').textContent=(live?'':'If you left now: ')+fmtDur(rt.dur*(rt.total?rem/rt.total:0))+' · '+fmtDist(rem,IMP)+' · arrive '+eta;
-  NAVF={active:true,live:live,off_route:false,next_maneuver:st?mtxt(st.s):'Follow the route',distance_to_maneuver:st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'',remaining_trip:fmtDur(rt.dur*(rt.total?rem/rt.total:0))+', '+fmtDist(rem,IMP)+', arrive '+eta};
+  NAVF={active:true,live:live,off_route:false,destination:ROUTE.dest||'',next_maneuver:st?mtxt(st.s):'Follow the route',distance_to_maneuver:st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'',remaining_trip:fmtDur(rt.dur*(rt.total?rem/rt.total:0))+', '+fmtDist(rem,IMP)+', arrive '+eta};
   if(live)callouts(rt,k,st,along);
 }
 
@@ -786,8 +794,8 @@ function go(){
     return resolve($('#nvto'),A_to,'destination').then(function(b){
       if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
       return fetchRoute(a,b).then(function(r){
-        var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null};NAVF={active:false};
-        follow=true;drawRoute(rt,a,b,a.gps);if(a.gps)tell('Route ready. '+fmtDur(rt.dur)+', '+fmtDist(rt.total,IMP)+' to your destination.');update();setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
+        var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label};NAVF={active:false};
+        follow=true;drawRoute(rt,a,b,a.gps);if(a.gps)tell('Route ready. Heading to '+b.label+'. '+fmtDur(rt.dur)+', '+fmtDist(rt.total,IMP)+'. You will arrive '+etaText(rt.dur,true)+'.');update();setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
     });
   }).catch(function(e){
