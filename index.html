@@ -85,6 +85,7 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
 @media(min-width:600px){.nvsum{grid-template-columns:3fr 2fr}}
 .nvsum .tile b{font-size:18px;line-height:1.3}
 .nvsum .tile span{display:block;color:var(--mut);font-weight:700;font-size:14px;margin-top:2px}
+.nvsay{min-height:40px;padding:6px 14px;font-size:13px;margin-top:8px}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 </head>
@@ -133,7 +134,7 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
   <p class="note" id="nvmsg" role="status" aria-live="polite" hidden></p>
   <div class="nvsum">
     <div class="tile"><small>Next maneuver</small><b id="nvman">Enter a destination and tap GO.</b><span id="nvdist"></span></div>
-    <div class="tile"><small>Trip</small><b id="nvtot">&mdash;</b></div>
+    <div class="tile"><small>Trip</small><span id="nvdest"></span><b id="nvtot">&mdash;</b><button type="button" class="nvsay" id="nvsay" aria-label="Hear the destination and arrival time" hidden>SAY ETA</button></div>
   </div>
   <p class="note" id="nvnote">Map view. Trae reads out your turns as you drive. Navigation does not steer the car.</p>
   <p class="note">Map data &copy; OpenStreetMap contributors. Search by Photon, routes by OSRM.</p>
@@ -749,10 +750,19 @@ function update(){
   $('#nvman').textContent=st?mtxt(st.s):'Follow the route';
   $('#nvdist').textContent=st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'';
   var eta=etaText(rt.dur*(rt.total?rem/rt.total:0));
+  ROUTE.left={sec:rt.dur*(rt.total?rem/rt.total:0),m:rem,live:live};
+  $('#nvdest').textContent=ROUTE.dest?'To '+ROUTE.dest:'';$('#nvsay').hidden=!ROUTE.dest;
   $('#nvtot').textContent=(live?'':'If you left now: ')+fmtDur(rt.dur*(rt.total?rem/rt.total:0))+' · '+fmtDist(rem,IMP)+' · arrive '+eta;
   NAVF={active:true,live:live,off_route:false,destination:ROUTE.dest||'',next_maneuver:st?mtxt(st.s):'Follow the route',distance_to_maneuver:st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'',remaining_trip:fmtDur(rt.dur*(rt.total?rem/rt.total:0))+', '+fmtDist(rem,IMP)+', arrive '+eta};
   if(live)callouts(rt,k,st,along);
 }
+
+/* what Trae says about the trip: destination, time left, distance left, arrival. Built from the same numbers the Trip card shows. */
+function tripLine(lead){
+  var L=ROUTE&&ROUTE.left;if(!L)return'';
+  return(lead||'')+'Heading to '+ROUTE.dest+'. '+(L.live?'':'If you left now, ')+fmtDur(L.sec)+', '+fmtDist(L.m,IMP)+(L.live?' to go':'')+'. You will arrive '+etaText(L.sec,true)+'.';
+}
+$('#nvsay').onclick=function(){if(!ROUTE)return;update();if(ROUTE.off)return;var t=tripLine('');if(t)tell(t,{urgent:true})};
 
 /* ---- spoken turn-by-turn: fixed wording, so it is instant and never waits on the AI server ---- */
 var STAGES=[100,300,800];   // metres before a maneuver at which Trae speaks up
@@ -795,7 +805,7 @@ function go(){
       if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
       return fetchRoute(a,b).then(function(r){
         var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label};NAVF={active:false};
-        follow=true;drawRoute(rt,a,b,a.gps);if(a.gps)tell('Route ready. Heading to '+b.label+'. '+fmtDur(rt.dur)+', '+fmtDist(rt.total,IMP)+'. You will arrive '+etaText(rt.dur,true)+'.');update();setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
+        follow=true;drawRoute(rt,a,b,a.gps);update();tell(tripLine(a.gps?'Route ready. ':'Route preview, not live. '));setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
     });
   }).catch(function(e){
