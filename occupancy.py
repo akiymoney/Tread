@@ -55,9 +55,28 @@ def classify(box, corridor, path):
     return {"state": "uncertain", "overlap": share, "why": "straddles the path edge"}
 
 
+def side_of(box, corridor, path):
+    """"left" or "right" of the estimated path, or None.
+
+    A side is given ONLY when classify() calls the object "outside", so it passes exactly the same
+    trust gate (fresh two-line lane path, decent confidence, within the corridor's reach). Inside,
+    straddling, farther-than-reach, untrusted and no-path objects get None, never a guess.
+    The side is where the box centre sits relative to the middle of the corridor at the object's
+    ground row. It is a position, not a lane, and says nothing about movement.
+    """
+    if classify(box, corridor, path)["state"] != "outside":
+        return None
+    left, right = _edges(corridor)
+    y = min(box["y"] + box["h"], 1.0)
+    mid = (_x_at(left, y) + _x_at(right, y)) / 2
+    return "left" if box["x"] + box["w"] / 2 < mid else "right"
+
+
 def annotate(boxes, lane):
-    """Add in_path / path_overlap / in_path_why to every box (additive fields)."""
+    """Add in_path / path_overlap / in_path_why / path_side to every box (additive fields)."""
     for b in boxes:
-        r = classify(b, lane.get("corridor") or [], lane.get("path") or {})
+        corridor, path = lane.get("corridor") or [], lane.get("path") or {}
+        r = classify(b, corridor, path)
         b["in_path"], b["path_overlap"], b["in_path_why"] = r["state"], r["overlap"], r["why"]
+        b["path_side"] = side_of(b, corridor, path)
     return boxes
