@@ -4,6 +4,11 @@ Classic computer vision only (colour + thin-feature filter + line segments + a
 curve fit). No model. It returns a corridor polygon, where it came from, and a
 confidence. When the paint isn't trustworthy it returns an empty corridor so the
 viewer falls back to the straight-ahead estimate and says so.
+
+Honesty layer: `conf` is no longer just "how much paint was found". It is the paint
+support scaled by how steadily BOTH lane lines have been seen over the last few frames.
+When that is too low the tracker reports a fallback instead of drawing a corridor.
+Extra path fields (additive, the viewer may ignore them): support, stability, top, reason.
 """
 import cv2
 import numpy as np
@@ -14,6 +19,8 @@ Y_HORIZON = 0.47       # assumed horizon row; used only to narrow a one-sided la
 Y_TOP_MAX = 0.68       # a path shorter than this is not worth drawing
 MIN_CONF = 0.45
 HOLD_FRAMES = 4        # frames to keep the last good path through a short gap
+STABILITY_WINDOW = 6   # recent frames used to judge how steadily the lane lines are being seen
+SOURCE_WEIGHT = {"lanes": 1.0, "one-line": 0.5}   # held / fallback frames count as 0
 
 
 def _poly(c, y):
@@ -92,8 +99,26 @@ class LaneTracker:
         self.width = 0.40          # typical lane width at the bottom row, as a fraction of frame width
         self.hold = 0
         self.last_conf = 0.0
+        self.recent = []           # SOURCE_WEIGHT of the last few frames
 
     def update(self, img, boxes=()):
+        """Same contract as before: {"corridor": [...], "path": {"source", "conf", ...}}."""
+        out = self._estimate(img, boxes)
+        path = out["path"]
+        support = path["conf"]
+        self.recent = (self.recent + [SOURCE_WEIGHT.get(path["source"], 0.0)])[-STABILITY_WINDOW:]
+        stability = round(sum(self.recent) / len(self.recent), 2)
+        if path["source"] == "fallback":
+            path.update(support=support, stability=stability, reason="no usable lane lines")
+            return out
+        conf = round(support * (0.4 + 0.6 * stability), 2)
+        if conf < MIN_CONF:       # we do not know the path well enough to draw it
+            return {"corridor": [], "path": {"source": "fallback", "conf": conf, "support": support,
+                                             "stability": stability, "reason": "lane lines seen too unsteadily"}}
+        path.update(conf=conf, support=support, stability=stability)
+        return out
+
+    def _estimate(self, img, boxes=()):
         h, w = img.shape[:2]
         segs = _segments(img, boxes)
         L, R = _side(segs, w, h, "left"), _side(segs, w, h, "right")
@@ -152,4 +177,4 @@ class LaneTracker:
         lp = [[float(np.clip(_poly(left, y), 0, 1)), float(y)] for y in ys]
         rp = [[float(np.clip(_poly(right, y), 0, 1)), float(y)] for y in ys][::-1]
         poly = [[round(x, 4), round(y, 4)] for x, y in lp + rp]
-        return {"corridor": poly, "path": {"source": source, "conf": round(float(conf), 2)}}
+        return {"corridor": poly, "path": {"source": source, "conf": round(float(conf), 2), "top": round(float(y_top), 3)}}
