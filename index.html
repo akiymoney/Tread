@@ -342,7 +342,7 @@ function syncPath(){$('#ph').value=Math.round(PATH.h*100);$('#pw').value=Math.ro
 ['#ph','#pw'].forEach(function(s){$(s).oninput=function(){PATH={h:$('#ph').value/100,w:$('#pw').value/100};syncPath();try{localStorage.setItem('tread-path',JSON.stringify(PATH))}catch(e){}draw()}});
 
 /* ---- Tread AI: the server interprets the scene state; nothing here measures anything ---- */
-var AI={inflight:false,lastSig:null,lastSend:0,failUntil:0,failed:false,recent:[],st:''};
+var AI={inflight:false,lastSig:null,lastSend:0,failUntil:0,failed:false,recent:[],st:'',scene:null};
 function aiStatus(t){if(AI.st===t)return;AI.st=t;$('#ais').textContent=t}
 function aiAdd(level,text,n){
   var ch=$('#ch'),m=h('div','msg '+level),d=new Date(),hm=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
@@ -354,7 +354,7 @@ function aiAdd(level,text,n){
   if(st>0)ch.scrollTop=st+(ch.scrollHeight-before);  // keep whatever you were reading in place
 }
 function aiReset(){
-  AI.lastSig=null;AI.recent=[];AI.failed=false;AI.failUntil=0;AI.lastSend=0;AI.st='';$('#ch').innerHTML='';
+  AI.lastSig=null;AI.recent=[];AI.scene=null;AI.failed=false;AI.failUntil=0;AI.lastSend=0;AI.st='';$('#ch').innerHTML='';
   if(src==='simulated'){aiStatus('Waiting for detections');aiAdd('info','Run detection on a clip, or load a detection file, and I’ll start reporting what Tread Lab sees.',null)}
   else aiStatus('Initializing');
 }
@@ -367,7 +367,8 @@ function gInfo(o,n){
 function aiRel(o){return o.ip==='inside'||o.ip==='uncertain'||o.k==='person'||o.unk}
 function aiSnap(n){
   var f=F[n],st=f.ps==='lanes'?'lane_path_fresh':f.ps==='held'?'lane_path_held_through_a_gap':f.ps==='one-line'?'one_lane_line_other_side_assumed':f.ps==='fallback'?'fallback_straight_ahead_estimate':isEst(f)?'straight_ahead_estimate_not_lane_detection':'path_supplied_with_data';
-  var all=f.b.slice().sort(function(a,b){return (aiRel(b)-aiRel(a))||(b.w-a.w)});
+  function rk(o){return o.ip==='inside'?3:(o.k==='person'||o.unk)?2:aiRel(o)?1:0}
+  var all=f.b.slice().sort(function(a,b){return (rk(b)-rk(a))||(b.w-a.w)});
   var inP=0,unc=0;f.b.forEach(function(o){if(o.ip==='inside')inP++;else if(o.ip==='uncertain')unc++});
   return{
     clip:{source:src,frame:n,seconds:+(n/FPS).toFixed(1),playing:!!playing},
@@ -375,7 +376,7 @@ function aiSnap(n){
     objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),in_path:o.ip||'not_evaluated',in_path_reason:o.ipw||null,growth:gInfo(o,n)}}),
     objects_total:f.b.length,in_path_count:inP,uncertain_count:unc,
     flagged_frames:flags.slice(0,20),
-    _rel:f.b.filter(aiRel).map(function(o){return (o.id||o.label)+':'+(o.ip||'-')}).sort().join(',')
+    _rel:f.b.filter(aiRel).map(function(o){var g=o.id?growth(track(o.id,n)):null,c=g&&g.g>DZ&&g.res<.05?(1/g.g<=3?'^^':'^'):'';return (o.id||o.label)+':'+(o.ip||'-')+c}).sort().join(',')
   };
 }
 function aiTick(){
@@ -387,10 +388,10 @@ function aiTick(){
   var trig=AI.lastSig===null?'first_look':sig!==AI.lastSig?'scene_change':'periodic_check';
   AI.lastSig=sig;AI.lastSend=now;AI.inflight=true;
   var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},25000);
-  fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({trigger:trig,snapshot:s,recent:AI.recent.slice(-6)})})
+  fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({trigger:trig,snapshot:s,recent:AI.recent.slice(-6),previous_scene:AI.scene})})
   .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.detail||('server '+r.status));return j})})
   .then(function(j){
-    AI.failed=false;aiStatus('Monitoring');
+    AI.failed=false;aiStatus('Monitoring');if(j.scene)AI.scene=j.scene;
     if(j.speak&&j.text){var lv=j.level==='caution'||j.level==='critical'?j.level:'info';AI.recent.push({level:lv,text:j.text,clip_seconds:+(n/FPS).toFixed(1)});aiAdd(lv,j.text,n)}
   })
   .catch(function(e){
