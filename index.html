@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Tread Lab</title>
-<meta name="claude:search" content="Tread Lab, a card-based viewer for road perception experiments. It shows a raw video card above a processed card with toggleable overlays for the road corridor, object boxes and unknown obstacles, plus a frame slider, stat tiles and a flag-frame list. Includes an object growth and approach card with tracking ids, a map navigation card and a voice assistant log. Light silver-white glass look with electric cyan accents, like a futuristic car instrument panel.">
+<meta name="claude:search" content="Tread Lab, a card-based viewer for road perception experiments. It shows a processed video card with toggleable overlays for the road corridor, object boxes and unknown obstacles, plus a frame slider, stat tiles and a flag-frame list. Includes an object growth and approach card with tracking ids, a map navigation card and a voice assistant log. Light silver-white glass look with electric cyan accents, like a futuristic car instrument panel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -30,7 +30,8 @@ main{max-width:1000px;margin:0 auto;padding:16px 14px 44px;display:grid;gap:16px
 h1,h2{margin:0;font-family:var(--f-head);font-weight:600}
 h1{font-size:28px;letter-spacing:.01em}
 h2{font-size:16px;letter-spacing:.01em}
-.mod{font-size:12px;color:var(--mut);font-weight:600}
+.mod{display:none;font-size:12px;color:var(--mut);font-weight:600}   /* developer labels: hidden in the normal interface */
+#tech .mod{display:inline}                                          /* ...but kept visible inside Technical data */
 /* status chip with a small live indicator */
 .pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:var(--tile);border:1px solid var(--edge);font-size:12px;font-weight:700;color:var(--vio);white-space:nowrap}
 .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal);flex:none}
@@ -38,6 +39,7 @@ h2{font-size:16px;letter-spacing:.01em}
 canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;display:block;background:var(--screen);border:1px solid rgba(80,200,255,.28);box-shadow:inset 0 0 24px rgba(0,0,0,.45),0 0 18px -6px var(--glow)}
 .grid2{display:grid;gap:16px}
 @media(min-width:860px){.grid2{grid-template-columns:1fr 1fr}}
+#g-video{grid-template-columns:1fr}   /* Raw video card is hidden, so the video row is one column. To restore the Raw video card: remove this line and the hidden attribute on #m-raw. */
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tile{background:var(--tile);border:1px solid var(--edge);border-radius:14px;padding:12px;box-shadow:inset 0 1px 0 var(--hi)}
 .tile small{display:block;color:var(--mut);font-weight:700;font-size:12px}
@@ -120,8 +122,8 @@ pre{margin:0;padding:12px;border-radius:12px;background:var(--screen);border:1px
   <p class="note" style="margin:0">Experiment 001: Road Perception Lab. Every card is its own module. The banner on the processed video says where its detections come from.</p>
 </section>
 
-<div class="grid2">
-  <section class="card" id="m-raw">
+<div class="grid2" id="g-video">
+  <section class="card" id="m-raw" hidden>
     <div class="hd"><h2>Raw video</h2><span class="mod">module: raw-view</span></div>
     <canvas id="raw" width="640" height="360" aria-label="Raw video frame"></canvas>
   </section>
@@ -139,15 +141,6 @@ pre{margin:0;padding:12px;border-radius:12px;background:var(--screen);border:1px
     <button type="button" class="nvtg" id="nvtg" aria-label="Switch to road view">ROAD VIEW</button>
     <button type="button" class="nvrc" id="nvrc" aria-label="Recenter the map on my location" hidden>RECENTER</button>
     <div class="nvpanel" id="nvpanel">
-      <button type="button" class="nvchip" id="nvfc" aria-expanded="false" aria-controls="nvsr">From: My location</button>
-      <div class="nvsr" id="nvsr" hidden>
-        <label class="nvl" for="nvfrom">START</label>
-        <div class="nvr">
-          <div class="nvac"><input class="nvin" id="nvfrom" type="text" placeholder="My current location" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nvfl"><div class="nvlist" id="nvfl" role="listbox" hidden></div></div>
-          <button type="button" id="nvloc" aria-label="Use my current location">My location</button>
-        </div>
-        <p class="note" id="nvfn">Using live GPS.</p>
-      </div>
       <div class="nvr">
         <div class="nvac"><label class="sr" for="nvto">Destination</label><input class="nvin" id="nvto" type="text" placeholder="Enter destination address" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nvtl"><div class="nvlist" id="nvtl" role="listbox" hidden></div></div>
         <button type="button" class="nvgo" id="nvgo">GO</button>
@@ -662,7 +655,7 @@ function tell(t,o){if(window.TreadAI)window.TreadAI.say('info',t,o)}
 var G={pos:null,acc:null,ts:0,watch:null};
 function fresh(){return G.pos&&Date.now()-G.ts<30000}
 function startGps(){
-  if(!window.isSecureContext||!navigator.geolocation){setSt('GPS unavailable');msg('GPS needs a secure (https) page and a device that supports location. You can type a starting address instead.');return false}
+  if(!window.isSecureContext||!navigator.geolocation){setSt('GPS unavailable');msg('Your current location is unavailable. Tread needs a secure (https) page and a device that supports location.');return false}
   if(G.watch!=null)return true;
   setSt('Locating…');
   G.watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
@@ -683,17 +676,13 @@ function onPos(p){
   startNote();
 }
 function onErr(e){
-  if(e.code===1){stopGps();setSt('Location blocked');msg('Location is blocked for this site. Allow it in your browser’s site settings, or type a starting address instead.')}
-  else if(e.code===2){setSt('GPS unavailable');msg('Your device can’t get a GPS position right now. You can type a starting address instead.')}
+  if(e.code===1){stopGps();setSt('Location blocked');msg('Your current location is unavailable because location is blocked for this site. Allow it in your browser’s site settings, then tap GO again.')}
+  else if(e.code===2){setSt('GPS unavailable');msg('Your current location is unavailable. Your device can’t get a GPS position right now.')}
   else setSt('GPS is slow…');
   startNote();
 }
 function waitFix(ms){return new Promise(function(res){var t0=Date.now();(function chk(){if(fresh())return res(true);if(Date.now()-t0>ms)return res(false);setTimeout(chk,250)})()})}
-function startNote(){
-  var typed=$('#nvfrom').value.trim();
-  $('#nvfc').textContent=typed?'From: '+(typed.length>26?typed.slice(0,25)+'…':typed)+' (not live)':'From: My location';
-  $('#nvfn').textContent=typed?'Using the address you typed. This is not your live location, so the route is only a preview.':(fresh()?'Using live GPS.':(G.watch!=null?'Using live GPS as soon as a position arrives.':'Using live GPS once you allow location.'));
-}
+function startNote(){}   /* the start selector was removed; navigation always starts from live GPS. Kept so existing callers still work. */
 
 /* ---- map ---- */
 var map=null,me=null,acc=null,follow=true,ROUTE=null,layers=[];
@@ -727,7 +716,7 @@ function ac(inp,box,onChange,onEnter){
   box.addEventListener('click',function(e){var k=e.target.dataset&&e.target.dataset.k;if(k!=null)choose(st.items[+k])});
   return st;
 }
-var A_from=ac($('#nvfrom'),$('#nvfl'),startNote),A_to=ac($('#nvto'),$('#nvtl'),function(){},function(){go()});
+var A_to=ac($('#nvto'),$('#nvtl'),function(){},function(){go()});
 function geocodeOne(q){
   return fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=1&lang=en'+bias()).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){return parsePhoton(j)[0]||null});
 }
@@ -816,14 +805,12 @@ function resolve(inp,A,what){
 }
 function go(){
   if(busy)return;msg('');
-  var fromTxt=$('#nvfrom').value.trim(),toTxt=$('#nvto').value.trim();
+  var toTxt=$('#nvto').value.trim();
   if(!toTxt){msg('Enter a destination first.');$('#nvto').focus();return}
   busy=true;$('#nvgo').disabled=true;$('#nvgo').textContent='…';
-  var startP;
-  if(!fromTxt){
-    startP=(startGps()?(fresh()?Promise.resolve(true):(setSt('Locating…'),waitFix(12000))):Promise.resolve(false)).then(function(ok){
-      if(!ok)throw new Error('nogps');return{lat:G.pos[0],lon:G.pos[1],gps:true}});
-  }else startP=resolve($('#nvfrom'),A_from,'start').then(function(p){return{lat:p.lat,lon:p.lon,gps:false}});
+  /* the route always starts from the live GPS position */
+  var startP=(startGps()?(fresh()?Promise.resolve(true):(setSt('Locating…'),waitFix(12000))):Promise.resolve(false)).then(function(ok){
+    if(!ok)throw new Error('nogps');return{lat:G.pos[0],lon:G.pos[1],gps:true}});
   startP.then(function(a){
     return resolve($('#nvto'),A_to,'destination').then(function(b){
       if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
@@ -834,7 +821,7 @@ function go(){
     });
   }).catch(function(e){
     var m=String(e&&e.message||'');
-    if(m==='nogps')msg(G.watch==null?'I need your location to start from here. Allow location, or type a starting address.':'Still waiting for a GPS position. Try again in a moment, or type a starting address.');
+    if(m==='nogps')msg(G.watch==null?'Your current location is unavailable. Allow location access for this site, then tap GO again.':'Your current location is unavailable right now. Tread is still waiting for a GPS position. Try again in a moment.');
     else if(m.indexOf('nofind:')===0)msg('I couldn’t find that '+m.slice(7)+' address. Try adding the city.');
     else if(m==='there')msg('Those two places are almost the same spot.');
     else if(m==='noroute')msg('No driving route found between those places.');
@@ -842,8 +829,6 @@ function go(){
   }).then(function(){busy=false;$('#nvgo').disabled=false;$('#nvgo').textContent='GO'});
 }
 $('#nvgo').onclick=go;
-$('#nvfc').onclick=function(){var sr=$('#nvsr'),open=sr.hidden;sr.hidden=!open;this.setAttribute('aria-expanded',String(open));if(open)$('#nvfrom').focus()};
-$('#nvloc').onclick=function(){$('#nvfrom').value='';A_from.pick=null;msg('');startGps();startNote()};
 
 /* ---- MAP / ROAD VIEW ---- */
 function applyMode(){
