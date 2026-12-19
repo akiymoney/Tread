@@ -47,6 +47,14 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
 .rw span{color:var(--mut);font-weight:700}
 .rw i{font-style:normal;font-size:11px;color:var(--vio);margin-left:6px;font-weight:700}
 .rw b{text-align:right}
+[hidden]{display:none!important}
+.wide{width:100%;letter-spacing:.04em}
+.chat{display:grid;gap:8px;max-height:260px;overflow-y:auto;padding:2px}
+.msg{background:var(--tile);border:1px solid var(--edge);border-left:5px solid var(--teal);border-radius:14px;padding:10px 12px}
+.msg.caution{border-left-color:var(--amber)}
+.msg.critical{border-left-color:#c0504d;background:rgba(192,80,77,.16)}
+.msg small{display:block;color:var(--mut);font-weight:700;font-size:12px;margin-bottom:2px}
+.msg p{margin:0;line-height:1.4}
 </style>
 </head>
 <body>
@@ -67,15 +75,6 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
   </section>
 </div>
 
-<section class="card" id="m-path">
-  <div class="hd"><h2>Path estimate</h2><span class="mod">module: path</span></div>
-  <p class="note" style="margin:0 0 10px"><b>Fallback path.</b> When lane lines are unclear, the viewer falls back to this straight-ahead estimate, which is not lane detection. Line it up with the road ahead. Coral boxes are on the lane path and violet boxes are uncertain, which means “may occupy our path,” not collision risk.</p>
-  <label class="rd" for="ph"><span>Horizon height</span><span id="phv"></span></label>
-  <input type="range" id="ph" min="40" max="70" value="52">
-  <label class="rd" for="pw"><span>Corridor width</span><span id="pwv"></span></label>
-  <input type="range" id="pw" min="10" max="40" value="22">
-</section>
-
 <section class="card" id="m-play">
   <div class="hd"><h2>Playback</h2><span class="mod">module: timeline</span></div>
   <input type="range" id="sl" min="0" max="99" value="0" aria-label="Frame">
@@ -88,6 +87,24 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
   </div>
 </section>
 
+<section class="card" id="m-chat">
+  <div class="hd"><h2>Tread AI</h2><span class="pill" id="ais">Initializing</span></div>
+  <div class="chat" id="ch" role="log" aria-live="polite"></div>
+  <p class="note">Reads Tread Lab’s own measurements, not the video. It explains what the system reported and never controls the car.</p>
+</section>
+
+<button class="wide" id="tg" aria-expanded="false" aria-controls="tech">SHOW TECHNICAL DATA</button>
+
+<div class="stack" id="tech" hidden>
+<section class="card" id="m-path">
+  <div class="hd"><h2>Path estimate</h2><span class="mod">module: path</span></div>
+  <p class="note" style="margin:0 0 10px"><b>Fallback path.</b> When lane lines are unclear, the viewer falls back to this straight-ahead estimate, which is not lane detection. Line it up with the road ahead. Coral boxes are on the lane path and violet boxes are uncertain, which means “may occupy our path,” not collision risk.</p>
+  <label class="rd" for="ph"><span>Horizon height</span><span id="phv"></span></label>
+  <input type="range" id="ph" min="40" max="70" value="52">
+  <label class="rd" for="pw"><span>Corridor width</span><span id="pwv"></span></label>
+  <input type="range" id="pw" min="10" max="40" value="22">
+</section>
+
 <section class="card" id="m-stats">
   <div class="hd"><h2>Live interpretation</h2><span class="mod">module: stats</span></div>
   <div class="stats">
@@ -97,6 +114,7 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
   </div>
   <p class="note">Counts follow the boxes shown, and are simulated until a detection file is loaded. In path means a box’s ground contact (its lower edge) lies on the estimated lane path. Unsure means we can’t tell: no lane path, a path we don’t trust, an object beyond the path’s reach, or one straddling its edge. It isn’t a collision call.</p>
 </section>
+
 <section class="card" id="m-appr">
   <div class="hd"><h2>Object growth &amp; approach</h2><span class="pill" id="apb">Simulated</span></div>
   <div id="ap"></div>
@@ -138,6 +156,7 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
 }</pre>
   <p class="note">Coordinates run from 0 to 1 across the frame. A corridor with more than four points lists the left edge from bottom to top, then the right edge from top to bottom. An empty corridor means no path was found; path.reason then says why. Path conf is paint support scaled by how steadily both lane lines were seen; support, stability, top and reason are optional. An object keeps the same id on every frame it appears in. If tracking is unsure, track_conf drops instead of the id changing quietly. Render, Colab or an Android phone can all write this same file, and the viewer won’t care which.</p>
 </section>
+</div>
 
 <section class="card" id="m-detect">
   <div class="hd"><h2>Run detection</h2><span class="mod">module: detector</span></div>
@@ -145,7 +164,9 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
   <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles and people with a real model, then loads the results here. It needs the server from the repo and won’t work in a preview.</p>
 </section>
 
-<section class="card" id="m-load">
+<button class="wide" id="lb" aria-expanded="false" aria-controls="m-load">YOUR OWN CLIP</button>
+
+<section class="card" id="m-load" hidden>
   <div class="hd"><h2>Your own clip</h2><span class="mod">module: source</span></div>
   <div class="row">
     <input type="file" id="fi" accept="video/*" aria-label="Choose a video from your device">
@@ -294,13 +315,13 @@ function loadJSON(d){
   if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
   F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,pr:(fr.path&&fr.path.reason)||null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,ip:o.in_path||null,ipw:o.in_path_why||null,x:o.x,y:o.y,w:o.w,h:o.h}})}});
   N=F.length;FPS=d.fps||10;src=d.source||'unknown';
-  $('#sl').max=N-1;$('#bd').textContent='From '+src;$('#hp').textContent='Real detections';setPlay(false);go(0);
+  $('#sl').max=N-1;$('#bd').textContent='From '+src;$('#hp').textContent='Real detections';aiReset();setPlay(false);go(0);
 }
 $('#fj').onchange=function(e){
   var file=e.target.files[0];if(!file)return;
   file.text().then(function(t){loadJSON(JSON.parse(t));$('#jm').textContent='Loaded '+N+' frames from '+src+'.'}).catch(function(er){$('#jm').textContent='Could not read that file: '+er.message})
 };
-$('#rs').onclick=function(){vid=null;$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';$('#sl').max=N-1;$('#bd').textContent='Simulated overlay';$('#hp').textContent='Simulated data';$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
+$('#rs').onclick=function(){vid=null;$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';$('#sl').max=N-1;$('#bd').textContent='Simulated overlay';$('#hp').textContent='Simulated data';aiReset();$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
 
 function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onloadeddata=function(){vid=v;go(0)};v.loop=true;v.onseeked=draw;v.src=u}
 function say(t){$('#dm').textContent=t}
@@ -318,6 +339,67 @@ function poll(id){
 }
 function syncPath(){$('#ph').value=Math.round(PATH.h*100);$('#pw').value=Math.round(PATH.w*100);$('#phv').textContent=Math.round(PATH.h*100)+'% from top';$('#pwv').textContent=Math.round(PATH.w*200)+'% of frame at bottom'}
 ['#ph','#pw'].forEach(function(s){$(s).oninput=function(){PATH={h:$('#ph').value/100,w:$('#pw').value/100};syncPath();try{localStorage.setItem('tread-path',JSON.stringify(PATH))}catch(e){}draw()}});
+
+/* ---- Tread AI: the server interprets the scene state; nothing here measures anything ---- */
+var AI={inflight:false,lastSig:null,lastSend:0,failUntil:0,failed:false,recent:[],st:''};
+function aiStatus(t){if(AI.st===t)return;AI.st=t;$('#ais').textContent=t}
+function aiAdd(level,text,n){
+  var ch=$('#ch'),m=h('div','msg '+level),d=new Date(),hm=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+  m.appendChild(h('small',0,hm+(n==null?'':' · clip '+(n/FPS).toFixed(1)+' s')+(level==='info'?'':' · '+level)));
+  m.appendChild(h('p',0,text));ch.appendChild(m);
+  while(ch.children.length>50)ch.removeChild(ch.firstChild);
+  ch.scrollTop=ch.scrollHeight;
+}
+function aiReset(){
+  AI.lastSig=null;AI.recent=[];AI.failed=false;AI.failUntil=0;AI.lastSend=0;AI.st='';$('#ch').innerHTML='';
+  if(src==='simulated'){aiStatus('Waiting for detections');aiAdd('info','Run detection on a clip, or load a detection file, and I’ll start reporting what Tread Lab sees.',null)}
+  else aiStatus('Initializing');
+}
+function gInfo(o,n){
+  var g=o.id?growth(track(o.id,n)):null;if(!g)return{trend:'unavailable'};
+  var r={trend:g.g>DZ?'growing':g.g<-DZ?'shrinking':'stable',relative_growth_per_s:+g.g.toFixed(2),growth_confidence:(o.unk||g.res>=.05)?'low':'high'};
+  if(g.g>DZ)r.time_to_contact_s_experimental=+(1/g.g).toFixed(1);
+  return r;
+}
+function aiRel(o){return o.ip==='inside'||o.ip==='uncertain'||o.k==='person'||o.unk}
+function aiSnap(n){
+  var f=F[n],st=f.ps==='lanes'?'lane_path_fresh':f.ps==='held'?'lane_path_held_through_a_gap':f.ps==='one-line'?'one_lane_line_other_side_assumed':f.ps==='fallback'?'fallback_straight_ahead_estimate':isEst(f)?'straight_ahead_estimate_not_lane_detection':'path_supplied_with_data';
+  var all=f.b.slice().sort(function(a,b){return (aiRel(b)-aiRel(a))||(b.w-a.w)});
+  var inP=0,unc=0;f.b.forEach(function(o){if(o.ip==='inside')inP++;else if(o.ip==='uncertain')unc++});
+  return{
+    clip:{source:src,frame:n,seconds:+(n/FPS).toFixed(1),playing:!!playing},
+    path:{status:st,experimental_confidence:f.pc==null?null:+f.pc.toFixed(2),reason:f.pr||null},
+    objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),in_path:o.ip||'not_evaluated',in_path_reason:o.ipw||null,growth:gInfo(o,n)}}),
+    objects_total:f.b.length,in_path_count:inP,uncertain_count:unc,
+    flagged_frames:flags.slice(0,20),
+    _rel:f.b.filter(aiRel).map(function(o){return (o.id||o.label)+':'+(o.ip||'-')}).sort().join(',')
+  };
+}
+function aiTick(){
+  if(src==='simulated'||AI.inflight)return;
+  var now=Date.now();if(now<AI.failUntil||now-AI.lastSend<5000)return;
+  var n=i,s=aiSnap(n),sig=s.path.status+'|'+s._rel;delete s._rel;
+  var periodic=playing&&AI.lastSig!==null&&now-AI.lastSend>30000;
+  if(AI.lastSig!==null&&sig===AI.lastSig&&!periodic)return;
+  var trig=AI.lastSig===null?'first_look':sig!==AI.lastSig?'scene_change':'periodic_check';
+  AI.lastSig=sig;AI.lastSend=now;AI.inflight=true;
+  var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},25000);
+  fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({trigger:trig,snapshot:s,recent:AI.recent.slice(-6)})})
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.detail||('server '+r.status));return j})})
+  .then(function(j){
+    AI.failed=false;aiStatus('Monitoring');
+    if(j.speak&&j.text){var lv=j.level==='caution'||j.level==='critical'?j.level:'info';AI.recent.push({level:lv,text:j.text,clip_seconds:+(n/FPS).toFixed(1)});aiAdd(lv,j.text,n)}
+  })
+  .catch(function(e){
+    AI.failUntil=Date.now()+30000;AI.lastSig=null;aiStatus('Unavailable');
+    if(!AI.failed){AI.failed=true;aiAdd('caution','Tread AI is unavailable ('+(e.name==='AbortError'?'timed out':e.message)+'). Video and detection are unaffected.',null)}
+  })
+  .then(function(){clearTimeout(to);AI.inflight=false});
+}
+$('#tg').onclick=function(){var t=$('#tech'),open=t.hidden;t.hidden=!open;this.setAttribute('aria-expanded',open);this.textContent=open?'HIDE TECHNICAL DATA':'SHOW TECHNICAL DATA'};
+$('#lb').onclick=function(){var t=$('#m-load'),open=t.hidden;t.hidden=!open;this.setAttribute('aria-expanded',open);this.textContent=open?'HIDE YOUR OWN CLIP':'YOUR OWN CLIP'};
+setInterval(aiTick,700);
+aiReset();
 syncPath();renderFlags();draw();
 })();
 </script>
