@@ -176,9 +176,12 @@ def _vband(by, prev):
     return "upper" if by < UPPER_BELOW else "lower"
 
 
+UNKNOWN_VIEW = "ahead, with its position in our view unknown"
+
+
 def _view_phrase(region, band):
     if region is None:
-        return "ahead, with its position in our view unknown"
+        return UNKNOWN_VIEW
     if band == "upper":
         return "in the upper %s part of our view" % region
     return {"left": "on the left side of our view", "middle": "in the middle of our view",
@@ -242,8 +245,10 @@ def _detections(placed):
 
 
 def _group_counts(placed):
-    """Groups whose changes we track. On-path and edge objects are left out: diff() already reports those."""
-    return {"%s|%s" % (g, w): n for (g, w, b), n in _tally(placed).items() if w not in (WHERE["on_path"], WHERE["edge"])}
+    """Groups whose changes we track. On-path and edge objects are left out (diff() already reports those), and so are
+    objects whose position we do not know: a group message with no position says nothing diff() has not already said."""
+    skip = (WHERE["on_path"], WHERE["edge"], UNKNOWN_VIEW)
+    return {"%s|%s" % (g, w): n for (g, w, b), n in _tally(placed).items() if w not in skip}
 
 
 def _valid_groups(g):
