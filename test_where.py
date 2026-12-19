@@ -208,6 +208,12 @@ class GroupChanges(unittest.TestCase):
         self.assertEqual(len(scene.diff_groups({self.V: 3}, {self.V: 6})), 1)              # a few -> several
         self.assertEqual(scene.diff_groups({self.V: 6}, {}), [])
 
+    def test_no_group_message_without_a_position(self):
+        a1 = scene.analyze(snap([], t=0.0))
+        a2 = scene.analyze(snap([{"id": "p1", "label": "person", "in_path": "outside"}], t=1.0), a1["state"])
+        self.assertEqual(a2["changes"], ["new pedestrian beside our estimated path"])
+        self.assertEqual(a2["state"]["grp"], {})
+
     def test_end_to_end_three_people_appear(self):
         a1 = scene.analyze(snap([], t=0.0))
         a2 = scene.analyze(snap([obj(i, cx=0.85, ip="outside", side="right") for i in (1, 2, 3)], t=1.0), a1["state"])
