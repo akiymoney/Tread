@@ -238,7 +238,7 @@ def _nav(snap):
         return {"status": "off the planned route"}
     out = {"status": "following the planned route" if n.get("live") else "route preview only, not live"}
     for key, field in (("next_maneuver", "next_turn"), ("distance_to_maneuver", "distance_to_next_turn"),
-                       ("remaining_trip", "rest_of_trip")):
+                       ("remaining_trip", "rest_of_trip"), ("destination", "destination")):
         v = _text(n.get(key))
         if v:
             out[field] = v
