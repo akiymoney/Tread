@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Tread Lab</title>
-<meta name="claude:search" content="Tread Lab, a viewer for road perception experiments. It shows a processed video card with toggleable overlays for the road corridor, object boxes and unknown obstacles, plus a frame slider, stat tiles and a flag-frame list. Includes an object growth and approach card with tracking ids, a map navigation card and a voice assistant log. Light silver-white glass look with electric cyan accents, like a futuristic car instrument panel.">
+<meta name="claude:search" content="Tread Lab, a viewer for road perception experiments. It shows the processed video with toggleable overlays as a road view inside the navigation card for the road corridor, object boxes and unknown obstacles, plus a frame slider, stat tiles and a flag-frame list. Includes an object growth and approach card with tracking ids, a map navigation card and a voice assistant log. Light silver-white glass look with electric cyan accents, like a futuristic car instrument panel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -45,11 +45,12 @@ h2{font-size:16px;letter-spacing:.01em}
 canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;display:block;background:var(--screen);border:1px solid rgba(80,200,255,.28);box-shadow:inset 0 0 24px rgba(0,0,0,.45),0 0 18px -6px var(--glow)}
 .grid2{display:grid;gap:14px}
 @media(min-width:860px){.grid2{grid-template-columns:1fr 1fr}}
-#m-pro.hero{padding:14px;border-color:var(--edge);border-color:color-mix(in srgb,var(--teal) 45%,transparent);box-shadow:0 30px 60px -26px var(--glow),0 18px 40px -18px var(--sh),inset 0 1px 0 var(--hi)}
-#m-pro .hd{margin-bottom:12px}
-#m-pro .hd h2{font-size:18px}
-#m-pro .pill{font-size:13px;padding:6px 13px;border-color:var(--teal)}
-#m-pro canvas{border-color:rgba(80,200,255,.5);box-shadow:inset 0 0 28px rgba(0,0,0,.45),0 0 30px -4px var(--glow)}
+#m-nav.hero{padding:14px;border-color:var(--edge);border-color:color-mix(in srgb,var(--teal) 45%,transparent);box-shadow:0 30px 60px -26px var(--glow),0 18px 40px -18px var(--sh),inset 0 1px 0 var(--hi)}
+#m-nav .hd{margin-bottom:12px;flex-wrap:wrap}
+#m-nav .hd h2{font-size:18px}
+#m-nav .pills{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+#bd{border-color:var(--teal)}   /* detection source / simulated-vs-real: always legible */
+#m-nav .nvstage{border-color:rgba(80,200,255,.5);box-shadow:inset 0 0 28px rgba(0,0,0,.45),0 0 30px -4px var(--glow)}
 #g-video{grid-template-columns:1fr}   /* Raw video card is hidden, so the video row is one column. To restore the Raw video card: remove this line and the hidden attribute on #m-raw. */
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tile{background:var(--tile);border:1px solid var(--edge);border-radius:14px;padding:12px;box-shadow:inset 0 1px 0 var(--hi)}
@@ -76,10 +77,12 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .sec{background:transparent;min-height:40px;padding:8px 16px;font-size:14px;font-weight:600}
 .flag{background:transparent;color:var(--danger);border-color:var(--edge);min-height:40px;padding:8px 14px;font-size:13px;font-weight:600;margin-left:auto;box-shadow:none}
 .flag:hover{border-color:var(--danger);box-shadow:none}
-#m-play{padding:12px 16px 14px}
+#m-play{padding:12px 16px 14px;margin-top:-6px}   /* docks closer to Navigation */
 #m-play .hd{margin-bottom:4px}
 #m-play .hd h2{font-size:14px;color:var(--mut)}
-#m-play .rd{margin:0 2px 6px}
+#m-play .rd{margin:0 2px 4px;align-items:baseline}
+#fr{font-family:var(--f-head);font-size:13px;font-weight:600;color:var(--mut)}
+#tm{font-family:var(--f-head);font-size:24px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .note{color:var(--mut);font-size:14px;margin:8px 0 0;line-height:1.5}
 input[type=file]{font:inherit;color:var(--mut);max-width:100%}
@@ -99,21 +102,28 @@ pre{margin:0;padding:12px;border-radius:12px;background:var(--screen);border:1px
 #m-chat{background:linear-gradient(180deg,rgba(0,196,240,.10),transparent 55%),var(--card);border-color:var(--edge);border-color:color-mix(in srgb,var(--teal) 30%,transparent);box-shadow:0 22px 46px -22px var(--glow),0 18px 40px -18px var(--sh),inset 0 1px 0 var(--hi)}
 #m-chat .hd h2{font-size:18px}
 /* Trae log */
-.chat{height:200px;overflow-y:auto;padding:12px 14px;border-radius:14px;background:var(--tile);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi)}
-.msg{border-left:2px solid var(--teal);padding:2px 0 2px 12px;box-shadow:-6px 0 14px -10px var(--glow)}
-.msg+.msg{margin-top:18px}
-.msg.caution{border-left-color:var(--amber);box-shadow:-6px 0 14px -10px var(--amber)}
-.msg.critical{border-left-color:#d8483f;background:rgba(216,72,63,.14);border-radius:0 10px 10px 0}
-.msg small{display:block;color:var(--mut);font-weight:700;font-size:12px;margin-bottom:2px}
-.msg p{margin:0;line-height:1.45}
+.chat{height:260px;overflow-y:auto;padding:8px;border-radius:14px;background:var(--tile);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi)}
+.msg{padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--edge);border-left:3px solid var(--teal)}
+.msg+.msg{margin-top:8px}
+.msg.caution{border-left-color:var(--amber);background:linear-gradient(90deg,rgba(184,112,10,.09),transparent 65%),var(--card)}
+.msg.critical{border-left-color:#d8483f;background:linear-gradient(90deg,rgba(216,72,63,.2),rgba(216,72,63,.06)),var(--card);border-color:rgba(216,72,63,.45)}
+.msg small{display:flex;align-items:center;gap:8px;color:var(--mut);font-weight:700;font-size:12px;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.msg .sev{padding:1px 8px;border-radius:999px;border:1px solid currentColor;font-size:11px;font-weight:800}
+.msg .sev.caution{color:var(--amber)}
+.msg .sev.critical{color:var(--danger)}
+.msg p{margin:0;line-height:1.5;font-size:15px}
 /* ---- Tread Navigation card ---- */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.nvstage{position:relative;aspect-ratio:1/1;border-radius:14px;overflow:hidden;isolation:isolate;background:var(--screen);border:1px solid rgba(80,200,255,.28);box-shadow:inset 0 0 24px rgba(0,0,0,.35),0 0 18px -6px var(--glow)}
+.nvstage{transition:aspect-ratio .3s ease;position:relative;aspect-ratio:1/1;border-radius:14px;overflow:hidden;isolation:isolate;background:var(--screen);border:1px solid rgba(80,200,255,.28);box-shadow:inset 0 0 24px rgba(0,0,0,.35),0 0 18px -6px var(--glow)}
 @media(min-width:600px){.nvstage{aspect-ratio:16/9}}
 .nvstage.road{aspect-ratio:16/9}
 .nvstage #nvmap{position:absolute;inset:0}
 .nvstage canvas{position:absolute;inset:0;height:100%;aspect-ratio:auto;border-radius:0;border:0;box-shadow:none;object-fit:contain}
 .nvtg,.nvrc{position:absolute;right:10px;z-index:1200;padding:8px 14px;min-height:44px;font-size:13px;letter-spacing:.05em;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.nvtg,.nvrc{background:rgba(8,18,30,.72);color:#fff;border:1px solid rgba(80,200,255,.45);font-weight:700;box-shadow:0 8px 20px -8px rgba(0,0,0,.6),0 0 14px -4px var(--glow)}
+.nvtg:hover,.nvrc:hover{border-color:#3fe0ff;box-shadow:0 8px 20px -8px rgba(0,0,0,.6),0 0 0 3px var(--glow)}
+.nvtg::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;vertical-align:1px;border-radius:50%;background:#3fe0ff;box-shadow:0 0 8px #3fe0ff}
+.nvtg[aria-label="Switch to map view"]::before{background:transparent;border:2px solid #3fe0ff;width:9px;height:9px;vertical-align:0}   /* ring = you are in Road View */
 .nvtg{top:10px}
 .nvrc{top:64px}
 .nvpanel{position:absolute;left:10px;right:10px;bottom:28px;max-width:540px;margin:0 auto;z-index:1200;background:var(--card);border:1px solid var(--edge);border-radius:16px;padding:10px;box-shadow:0 14px 30px -10px var(--sh),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2)}
@@ -141,7 +151,7 @@ pre{margin:0;padding:12px;border-radius:12px;background:var(--screen);border:1px
 @media(max-width:600px){
  main{padding:6px 10px 36px;gap:12px}
  .card{--r:18px;padding:14px}
- #m-pro.hero{padding:12px}
+ #m-nav.hero{padding:12px}
  .brand h1{font-size:18px}
 }
 @media(max-width:480px){
@@ -158,19 +168,19 @@ pre{margin:0;padding:12px;border-radius:12px;background:var(--screen);border:1px
   <h1>Tread Lab</h1><span class="pill" id="hp">Simulated data</span>
 </header>
 
-<div class="grid2" id="g-video">
+<div class="grid2" id="g-video" hidden>   <!-- presentation hidden: the #pro canvas still renders every frame and feeds Road View. To restore: remove hidden here and on #m-pro. -->
   <section class="card" id="m-raw" hidden>
     <div class="hd"><h2>Raw video</h2><span class="mod">module: raw-view</span></div>
     <canvas id="raw" width="640" height="360" aria-label="Raw video frame"></canvas>
   </section>
-  <section class="card hero" id="m-pro">
-    <div class="hd"><h2>Processed video</h2><span class="pill" id="bd">Simulated overlay</span></div>
+  <section class="card" id="m-pro" hidden>
+    <div class="hd"><h2>Processed video</h2></div>
     <canvas id="pro" width="640" height="360" aria-label="Processed video frame with overlays"></canvas>
   </section>
 </div>
 
-<section class="card pri" id="m-nav">
-  <div class="hd"><h2>Tread Navigation</h2><span class="pill" id="nvst">GPS off</span></div>
+<section class="card hero pri" id="m-nav">
+  <div class="hd"><h2>Tread Navigation</h2><span class="pills"><span class="pill" id="bd">Simulated overlay</span><span class="pill" id="nvst">GPS off</span></span></div>
   <div class="nvstage" id="nvstage">
     <div id="nvmap"></div>
     <canvas id="nvroad" width="640" height="360" aria-label="Road view: the processed video" hidden></canvas>
@@ -195,9 +205,9 @@ pre{margin:0;padding:12px;border-radius:12px;background:var(--screen);border:1px
 
 <section class="card" id="m-play">
   <div class="hd"><h2>Playback</h2><span class="mod">module: timeline</span></div>
-  <input type="range" id="sl" min="0" max="99" value="0" aria-label="Frame">
   <div class="rd"><span id="fr">Frame 0</span><span id="tm">0.0 s</span></div>
-  <div class="row">
+  <input type="range" id="sl" min="0" max="99" value="0" aria-label="Frame">
+  <div class="row" style="margin-top:8px">
     <button id="pl" class="prim">Play</button>
     <button id="pv" class="sec" aria-label="Previous frame">&lsaquo; Frame</button>
     <button id="nx" class="sec" aria-label="Next frame">Frame &rsaquo;</button>
@@ -488,7 +498,7 @@ var AI={inflight:false,lastSig:null,lastSend:0,failUntil:0,failed:false,recent:[
 function aiStatus(t){if(AI.st===t)return;AI.st=t;$('#ais').textContent=t}
 function aiAdd(level,text,n){
   var ch=$('#ch'),m=h('div','msg '+level),d=new Date(),hm=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
-  m.appendChild(h('small',0,hm+(n==null?'':' · clip '+(n/FPS).toFixed(1)+' s')+(level==='info'?'':' · '+level)));
+  var sm=h('small',0,hm+(n==null?'':' · clip '+(n/FPS).toFixed(1)+' s'));if(level!=='info')sm.appendChild(h('span','sev '+level,level));m.appendChild(sm);
   m.appendChild(h('p',0,text));
   var st=ch.scrollTop,before=ch.scrollHeight;       // newest goes on top; never auto-scroll
   ch.insertBefore(m,ch.firstChild);
@@ -872,7 +882,7 @@ function applyMode(){
   $('#nvmap').hidden=road;$('#nvroad').hidden=!road;$('#nvrc').hidden=road||!fresh();$('#nvpanel').hidden=road;$('#nvattr').hidden=road;$('#nvstage').classList.toggle('road',road);
   $('#nvtg').textContent=road?'MAP VIEW':'ROAD VIEW';
   $('#nvtg').setAttribute('aria-label',road?'Switch to map view':'Switch to road view');
-  $('#nvnote').textContent=road?'Road view shows the clip loaded above, not a live camera. The route is not projected onto it yet.':'Map view. Trae reads out your turns as you drive. Navigation does not steer the car.';
+  $('#nvnote').textContent=road?'Road view shows the loaded clip with detections, not a live camera. The route is not projected onto it yet.':'Map view. Trae reads out your turns as you drive. Navigation does not steer the car.';
   if(road){var p=$('#pro');if(p)rc.drawImage(p,0,0,W,H)}else if(map)setTimeout(function(){map.invalidateSize()},0);
 }
 $('#nvtg').onclick=function(){mode=mode==='map'?'road':'map';applyMode()};
