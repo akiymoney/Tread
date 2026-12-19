@@ -128,14 +128,15 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
  "fps": 10,
  "frames": [{
   "corridor": [[0.18,1],[0.82,1],[0.54,0.52],[0.46,0.52]],
-  "path": {"source":"lanes","conf":0.82},
+  "path": {"source":"lanes","conf":0.82,
+   "support":0.9,"stability":0.83,"top":0.52},
   "boxes": [{"kind":"car","label":"Vehicle",
    "conf":0.91,"unknown":false,
    "id":"obj_001","track_conf":0.91,
    "x":0.43,"y":0.55,"w":0.14,"h":0.1}]
  }]
 }</pre>
-  <p class="note">Coordinates run from 0 to 1 across the frame. A corridor with more than four points lists the left edge from bottom to top, then the right edge from top to bottom. An empty corridor means no path was found. An object keeps the same id on every frame it appears in. If tracking is unsure, track_conf drops instead of the id changing quietly. Render, Colab or an Android phone can all write this same file, and the viewer won’t care which.</p>
+  <p class="note">Coordinates run from 0 to 1 across the frame. A corridor with more than four points lists the left edge from bottom to top, then the right edge from top to bottom. An empty corridor means no path was found; path.reason then says why. Path conf is paint support scaled by how steadily both lane lines were seen; support, stability, top and reason are optional. An object keeps the same id on every frame it appears in. If tracking is unsure, track_conf drops instead of the id changing quietly. Render, Colab or an Android phone can all write this same file, and the viewer won’t care which.</p>
 </section>
 
 <section class="card" id="m-detect">
@@ -205,7 +206,7 @@ function over(c,f){
   if(L.corridor){var cp=cor(f);path(c,cp);c.fillStyle='rgba(255,255,255,.14)';c.fill();c.save();c.lineCap='round';c.lineWidth=4;c.strokeStyle='#fff';c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=5;c.beginPath();var E=function(a){a.forEach(function(p,j){j?c.lineTo(p[0]*W,p[1]*H):c.moveTo(p[0]*W,p[1]*H)})},n2=cp.length/2;
     if(cp.length===4){E([cp[0],cp[3]]);E([cp[1],cp[2]])}else{E(cp.slice(0,n2));E(cp.slice(n2).reverse())}
     c.stroke();c.restore();
-    if(src!=='simulated'||isEst(f)){var est=isEst(f),pl=est?(f.ps==='fallback'?'Straight-ahead path estimate — lanes unclear':'Straight-ahead path estimate — not lane detection'):(f.ps==='lanes'?'Lane-following path':f.ps==='held'?'Lane path held through a gap':f.ps==='one-line'?'One lane line found, width assumed':'Path from data');if(!est&&f.pc!=null)pl+=' · score '+Math.round(f.pc*100)+'%';c.font='700 13px system-ui,sans-serif';c.fillStyle=f.ps==='lanes'||src==='simulated'?'rgba(20,35,50,.8)':'rgba(143,87,16,.92)';c.fillRect(10,H-34,c.measureText(pl).width+16,24);c.fillStyle='#fff';c.fillText(pl,18,H-17)}}
+    if(src!=='simulated'||isEst(f)){var est=isEst(f),pl=est?(f.ps==='fallback'?'Straight-ahead path estimate — lanes unclear'+(f.pr?' ('+f.pr+')':''):'Straight-ahead path estimate — not lane detection'):(f.ps==='lanes'?'Lane-following path':f.ps==='held'?'Lane path held through a gap':f.ps==='one-line'?'One lane line found, width assumed':'Path from data');if(!est&&f.pc!=null)pl+=' · confidence '+Math.round(f.pc*100)+'%';c.font='700 13px system-ui,sans-serif';c.fillStyle=f.ps==='lanes'||src==='simulated'?'rgba(20,35,50,.8)':'rgba(143,87,16,.92)';c.fillRect(10,H-34,c.measureText(pl).width+16,24);c.fillStyle='#fff';c.fillText(pl,18,H-17)}}
   f.b.forEach(function(o){
     if(o.unk?!L.unknown:!L.boxes)return;
     var ov=overlap(o,cor(f)),col=o.unk?'#f0a33a':(L.corridor&&ov>0?'#ff8a78':'#6fd9e8'),x=o.x*W,y=o.y*H,w=o.w*W,h=o.h*H;
@@ -291,7 +292,7 @@ $('#fi').onchange=function(e){
 var SIM=F;
 function loadJSON(d){
   if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
-  F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,x:o.x,y:o.y,w:o.w,h:o.h}})}});
+  F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,pr:(fr.path&&fr.path.reason)||null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,x:o.x,y:o.y,w:o.w,h:o.h}})}});
   N=F.length;FPS=d.fps||10;src=d.source||'unknown';
   $('#sl').max=N-1;$('#bd').textContent='From '+src;setPlay(false);go(0);
 }
