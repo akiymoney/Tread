@@ -8,7 +8,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
@@ -18,6 +18,11 @@ try:  # path occupancy is optional: if the file is missing the viewer falls back
     from occupancy import annotate
 except ImportError:
     annotate = None
+
+try:  # the AI interpreter is optional and separate from perception
+    import agent
+except ImportError:
+    agent = None
 
 BASE = Path(__file__).parent
 DATA = Path(os.environ.get("DATA_DIR", BASE / "data"))
@@ -184,3 +189,14 @@ def result(job_id: str):
 @app.get("/api/jobs/{job_id}/video")
 def video(job_id: str):
     return FileResponse(job_dir(job_id) / "video.mp4", media_type="video/mp4")
+
+
+@app.post("/api/agent")
+def agent_message(payload: dict = Body(...)):
+    """Tread AI: interpret one scene snapshot. The OpenAI key never leaves the server."""
+    if agent is None:
+        raise HTTPException(503, "The AI module (agent.py) is not installed.")
+    try:
+        return agent.interpret(payload)
+    except agent.AgentError as e:
+        raise HTTPException(e.status, e.message)
