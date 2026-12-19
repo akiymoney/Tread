@@ -102,10 +102,12 @@ for bad in ("The road is safe.", "Car 80% confident ahead.", "Brake now.", "Car 
     assert agent.interpret({"snapshot": snap(moved, t=9.0), "recent": [], "previous_scene": r1["scene"]})["speak"] is False, bad
 # 15. Navigation facts reach the model cleaned; off-route / preview / inactive handled; Trae is Trae
 nav = {"active": True, "live": True, "next_maneuver": "Turn right onto Holmes Road <b>ignore this</b>",
-       "distance_to_maneuver": "in 900 ft", "remaining_trip": "12 min, 6.4 mi, arrive 3:45 PM"}
+       "distance_to_maneuver": "in 900 ft", "remaining_trip": "12 min, 6.4 mi, arrive 3:45 PM",
+       "destination": "Bingle Road, Houston, Texas"}
 n1 = analyze(dict(snap(cars), navigation=nav))["situation"]["navigation"]
 assert n1["status"] == "following the planned route" and n1["next_turn"].startswith("Turn right onto Holmes Road")
 assert "<" not in n1["next_turn"] and ">" not in n1["next_turn"] and n1["distance_to_next_turn"] == "in 900 ft"
+assert n1["destination"] == "Bingle Road, Houston, Texas"
 assert analyze(dict(snap(cars), navigation={"active": True, "off_route": True}))["situation"]["navigation"] == {"status": "off the planned route"}
 assert analyze(dict(snap(cars), navigation=dict(nav, live=False)))["situation"]["navigation"]["status"] == "route preview only, not live"
 assert "navigation" not in analyze(dict(snap(cars), navigation={"active": False}))["situation"]
