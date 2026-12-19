@@ -14,6 +14,11 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from lanes import LaneTracker
 
+try:  # path occupancy is optional: if the file is missing the viewer falls back to its own check
+    from occupancy import annotate
+except ImportError:
+    annotate = None
+
 BASE = Path(__file__).parent
 DATA = Path(os.environ.get("DATA_DIR", BASE / "data"))
 JOBS = DATA / "jobs"
@@ -115,6 +120,11 @@ def process(d: Path):
                         lane = tracker.update(img, vehicles)
                     except Exception:  # a lane failure must never kill the whole clip
                         lane = {"corridor": [], "path": {"source": "fallback", "conf": 0.0}}
+                    if annotate:  # is each object on the estimated path? (detection only)
+                        try:
+                            annotate(boxes, lane)
+                        except Exception:
+                            pass
                     frames.append({"corridor": lane["corridor"], "path": lane["path"], "boxes": boxes})
                     if len(frames) % 5 == 0:
                         set_status(d, state="running", progress=idx / max(last, 1))
