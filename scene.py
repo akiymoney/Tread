@@ -1,4 +1,4 @@
-"""Scene understanding for Tread AI: one evolving picture of the road, built from Tread Lab's snapshots.
+"""Scene understanding for Trae: one evolving picture of the road, built from Tread Lab's snapshots.
 
 Pure functions, standard library only, no network. It sits between perception (YOLO, lanes,
 occupancy, growth) and the language model, so the model never has to rebuild the situation
@@ -224,6 +224,27 @@ def diff(prev, cur):
     return res[:MAX_CHANGES]
 
 
+def _text(s, n=80):
+    """Street names and distances come from the map service: keep plain characters only."""
+    return re.sub(r"[^A-Za-z0-9 .,:'\-]", "", str(s or "")).strip()[:n]
+
+
+def _nav(snap):
+    """Route facts from the navigation card, as context for the model. Context only: it never creates a 'change'."""
+    n = snap.get("navigation")
+    if not isinstance(n, dict) or not n.get("active"):
+        return None
+    if n.get("off_route"):
+        return {"status": "off the planned route"}
+    out = {"status": "following the planned route" if n.get("live") else "route preview only, not live"}
+    for key, field in (("next_maneuver", "next_turn"), ("distance_to_maneuver", "distance_to_next_turn"),
+                       ("remaining_trip", "rest_of_trip")):
+        v = _text(n.get(key))
+        if v:
+            out[field] = v
+    return out
+
+
 def analyze(snap, previous=None):
     """Return {"state", "situation", "changes", "level"}. changes is [] when nothing worth saying happened."""
     reliable, note, items = _items(snap)
@@ -233,5 +254,8 @@ def analyze(snap, previous=None):
         changes = ["first look at this moment: give a short opening status of the scene"]
     else:
         changes = diff(prev, cur)
-    return {"state": cur, "situation": describe(reliable, note, items, snap),
-            "changes": changes, "level": level_of(reliable, items)}
+    sit = describe(reliable, note, items, snap)
+    nav = _nav(snap)
+    if nav:
+        sit["navigation"] = nav
+    return {"state": cur, "situation": sit, "changes": changes, "level": level_of(reliable, items)}
