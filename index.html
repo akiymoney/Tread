@@ -135,7 +135,7 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
     <div class="tile"><small>Next maneuver</small><b id="nvman">Enter a destination and tap GO.</b><span id="nvdist"></span></div>
     <div class="tile"><small>Trip</small><b id="nvtot">&mdash;</b></div>
   </div>
-  <p class="note" id="nvnote">Map view. Navigation works on its own for now: it does not steer, and Tread AI does not use it yet.</p>
+  <p class="note" id="nvnote">Map view. Trae reads out your turns as you drive. Navigation does not steer the car.</p>
   <p class="note">Map data &copy; OpenStreetMap contributors. Search by Photon, routes by OSRM.</p>
 </section>
 
@@ -152,9 +152,9 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
 </section>
 
 <section class="card" id="m-chat">
-  <div class="hd"><h2>Tread AI</h2><span class="pill" id="ais">Initializing</span></div>
+  <div class="hd"><h2>Trae</h2><span class="row"><button type="button" id="vb" aria-pressed="true" aria-label="Turn Trae’s voice off" style="min-height:40px;padding:6px 14px">Voice on</button><span class="pill" id="ais">Initializing</span></span></div>
   <div class="chat" id="ch" role="log" aria-live="polite"></div>
-  <p class="note">Reads Tread Lab’s own measurements, not the video. It explains what the system reported and never controls the car.</p>
+  <p class="note">Trae reads Tread Lab’s own measurements and the route you set, not the video. It speaks up on its own, explains what the system reported, and never controls the car. Voice uses your browser’s built-in speech and starts after your first tap on the page.</p>
 </section>
 
 <button class="wide" id="tg" aria-expanded="false" aria-controls="tech">SHOW TECHNICAL DATA</button>
@@ -418,9 +418,64 @@ function aiAdd(level,text,n){
 }
 function aiReset(){
   AI.lastSig=null;AI.recent=[];AI.scene=null;AI.failed=false;AI.failUntil=0;AI.lastSend=0;AI.st='';$('#ch').innerHTML='';
-  if(src==='simulated'){aiStatus('Waiting for detections');aiAdd('info','Run detection on a clip, or load a detection file, and I’ll start reporting what Tread Lab sees.',null)}
+  if(src==='simulated'){aiStatus('Waiting for detections');aiAdd('info','Set a destination and tap GO and I’ll read out your turns. Run detection on a clip, or load a detection file, and I’ll also report what Tread Lab sees.',null)}
   else aiStatus('Initializing');
 }
+/* ---- Trae's voice: the browser's built-in speech. Free, no key, nothing is sent anywhere. ---- */
+var VOICE={ok:('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window),on:true,q:[],busy:false,cur:null,v:null,unlocked:false,blocked:false};
+try{if(localStorage.getItem('trae-voice')==='off')VOICE.on=false}catch(e){}
+function spoken(t){return String(t).replace(/\b1 mi\b/g,'1 mile').replace(/\bmi\b/g,'miles').replace(/\bkm\b/g,'kilometers').replace(/\bft\b/g,'feet').replace(/(\d)\s?m\b/g,'$1 meters').replace(/\b1 min\b/g,'1 minute').replace(/\bmin\b/g,'minutes').replace(/\b1 hr\b/g,'1 hour').replace(/\bhr\b/g,'hours')}
+function pickVoice(){
+  if(!VOICE.ok)return;
+  var vs=speechSynthesis.getVoices()||[],en=vs.filter(function(v){return /^en[-_]US/i.test(v.lang)});
+  VOICE.v=en.filter(function(v){return /google|natural|enhanced/i.test(v.name)})[0]||en[0]||vs.filter(function(v){return /^en/i.test(v.lang)})[0]||null;
+}
+function vLabel(){
+  var b=$('#vb');if(!b)return;
+  if(!VOICE.ok){b.textContent='Voice unavailable';b.disabled=true;b.setAttribute('aria-pressed','false');return}
+  b.textContent=VOICE.on?(VOICE.blocked?'Tap to hear Trae':'Voice on'):'Voice off';
+  b.setAttribute('aria-pressed',String(VOICE.on&&!VOICE.blocked));
+  b.setAttribute('aria-label',VOICE.on?'Turn Trae’s voice off':'Turn Trae’s voice on');
+}
+function vNext(){
+  if(!VOICE.ok||!VOICE.on||VOICE.busy||!VOICE.q.length)return;
+  var u=new SpeechSynthesisUtterance(spoken(VOICE.q.shift())),tm=0;
+  u.lang='en-US';if(VOICE.v)u.voice=VOICE.v;
+  VOICE.cur=u;VOICE.busy=true;
+  function done(e){
+    clearTimeout(tm);if(u._d)return;u._d=true;
+    if(VOICE.cur===u)VOICE.busy=false;
+    if(e&&e.error==='not-allowed'){VOICE.blocked=true;vLabel();return}   // the browser wants a tap first
+    vNext();
+  }
+  u.onend=done;u.onerror=done;
+  tm=setTimeout(function(){try{speechSynthesis.cancel()}catch(x){}done()},20000);   // a stuck utterance must not silence Trae for good
+  try{speechSynthesis.speak(u)}catch(x){done()}
+}
+function vSay(t,o){
+  if(!VOICE.ok||!VOICE.on||!t)return;o=o||{};
+  if(o.urgent){VOICE.q=[];VOICE.busy=false;try{speechSynthesis.cancel()}catch(x){}}   // a critical warning cuts in
+  if(o.front)VOICE.q.unshift(t);else VOICE.q.push(t);
+  while(VOICE.q.length>3){if(o.front)VOICE.q.pop();else VOICE.q.shift()}              // never read out a stale backlog
+  if(o.urgent)setTimeout(vNext,80);else vNext();
+}
+$('#vb').onclick=function(){
+  if(!VOICE.ok)return;
+  if(VOICE.on&&VOICE.blocked){VOICE.blocked=false;VOICE.unlocked=true;vLabel();vSay('Voice on.');return}
+  VOICE.on=!VOICE.on;try{localStorage.setItem('trae-voice',VOICE.on?'on':'off')}catch(x){}
+  if(!VOICE.on){VOICE.q=[];VOICE.busy=false;try{speechSynthesis.cancel()}catch(x){}}
+  VOICE.blocked=false;vLabel();
+  if(VOICE.on){VOICE.unlocked=true;vSay('Voice on.')}
+};
+document.addEventListener('pointerdown',function(){
+  if(!VOICE.ok||!VOICE.on)return;
+  if(!VOICE.unlocked){VOICE.unlocked=true;try{var u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(x){}}
+  if(VOICE.blocked){VOICE.blocked=false;vLabel();vNext()}
+},{passive:true});
+if(VOICE.ok){pickVoice();if('onvoiceschanged' in speechSynthesis)speechSynthesis.onvoiceschanged=pickVoice}
+vLabel();
+/* the navigation card says things through here, so every Trae message is logged and spoken the same way */
+window.TreadAI={say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
 function gInfo(o,n){
   var g=o.id?growth(track(o.id,n)):null;if(!g)return{trend:'unavailable'};
   var r={trend:g.g>DZ?'growing':g.g<-DZ?'shrinking':'stable',relative_growth_per_s:+g.g.toFixed(2),growth_confidence:(o.unk||g.res>=.05)?'low':'high'};
@@ -439,11 +494,13 @@ function aiSnap(n){
     objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),in_path:o.ip||'not_evaluated',in_path_reason:o.ipw||null,growth:gInfo(o,n)}}),
     objects_total:f.b.length,in_path_count:inP,uncertain_count:unc,
     flagged_frames:flags.slice(0,20),
+    navigation:(window.TreadNav&&window.TreadNav.facts)?window.TreadNav.facts():null,
     _rel:f.b.filter(aiRel).map(function(o){var g=o.id?growth(track(o.id,n)):null,c=g&&g.g>DZ&&g.res<.05?(1/g.g<=3?'^^':'^'):'';return (o.id||o.label)+':'+(o.ip||'-')+c}).sort().join(',')
   };
 }
 function aiTick(){
-  if(src==='simulated'||AI.inflight)return;
+  if(src==='simulated'){var nf=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();aiStatus(nf&&nf.active?'Guiding':'Waiting for detections');return}
+  if(AI.inflight)return;
   var now=Date.now();if(now<AI.failUntil||now-AI.lastSend<5000)return;
   var n=i,s=aiSnap(n),sig=s.path.status+'|'+s._rel;delete s._rel;
   var periodic=playing&&AI.lastSig!==null&&now-AI.lastSend>30000;
@@ -455,11 +512,11 @@ function aiTick(){
   .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.detail||('server '+r.status));return j})})
   .then(function(j){
     AI.failed=false;aiStatus('Monitoring');if(j.scene)AI.scene=j.scene;
-    if(j.speak&&j.text){var lv=j.level==='caution'||j.level==='critical'?j.level:'info';AI.recent.push({level:lv,text:j.text,clip_seconds:+(n/FPS).toFixed(1)});aiAdd(lv,j.text,n)}
+    if(j.speak&&j.text){var lv=j.level==='caution'||j.level==='critical'?j.level:'info';AI.recent.push({level:lv,text:j.text,clip_seconds:+(n/FPS).toFixed(1)});aiAdd(lv,j.text,n);vSay(j.text,{urgent:lv==='critical'})}
   })
   .catch(function(e){
     AI.failUntil=Date.now()+30000;AI.lastSig=null;aiStatus('Unavailable');
-    if(!AI.failed){AI.failed=true;aiAdd('caution','Tread AI is unavailable ('+(e.name==='AbortError'?'timed out':e.message)+'). Video and detection are unaffected.',null)}
+    if(!AI.failed){AI.failed=true;aiAdd('caution','Trae is unavailable ('+(e.name==='AbortError'?'timed out':e.message)+'). Video and detection are unaffected.',null)}
   })
   .then(function(){clearTimeout(to);AI.inflight=false});
 }
@@ -472,8 +529,8 @@ syncPath();renderFlags();draw();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-/* ---- Tread Navigation (Stage 1): independent of the perception modules and of Tread AI.
-   The only link to the rest of the page is TreadNav.onFrame, which copies the processed video
+/* ---- Tread Navigation (Stage 1): independent of the perception modules.
+   Links to the rest of the page: TreadNav.facts (route facts for Trae), TreadAI.say (Trae speaks the turns), and TreadNav.onFrame, which copies the processed video
    into this card for ROAD VIEW. Nothing here is projected onto the camera image. ---- */
 (function(){
 var PHOTON='https://photon.komoot.io/api/';            // address search with autocomplete (public, fair use)
@@ -548,6 +605,8 @@ var $=function(s){return document.querySelector(s)};
 var W=640,H=360,mode='map',rc=$('#nvroad').getContext('2d');
 function msg(t){var e=$('#nvmsg');e.textContent=t||'';e.hidden=!t}
 function setSt(t){$('#nvst').textContent=t}
+var NAVF={active:false};                  /* what Trae is told about the route; read through TreadNav.facts() */
+function tell(t,o){if(window.TreadAI)window.TreadAI.say('info',t,o)}
 
 /* ---- live GPS ---- */
 var G={pos:null,acc:null,ts:0,watch:null};
@@ -645,7 +704,11 @@ function update(){
   if(!ROUTE)return;var rt=ROUTE.rt,along=0,live=ROUTE.mode==='gps'&&fresh();
   if(live){
     var loc=locate(rt,G.pos,ROUTE.hint);ROUTE.hint=loc.i;
-    if(loc.d>Math.max(50,G.acc||0)){$('#nvman').textContent='Off route. Tap GO to reroute.';$('#nvdist').textContent='';$('#nvtot').textContent='—';return}
+    if(loc.d>Math.max(50,G.acc||0)){$('#nvman').textContent='Off route. Tap GO to reroute.';$('#nvdist').textContent='';$('#nvtot').textContent='—';
+      NAVF={active:true,live:true,off_route:true};
+      if(!ROUTE.off&&Date.now()-(ROUTE.offAt||0)>20000){ROUTE.offAt=Date.now();tell('You are off the route. Tap GO to reroute.')}
+      ROUTE.off=true;return}
+    ROUTE.off=false;
     along=loc.along;
     if(follow&&map)map.panTo(G.pos,{animate:true});
   }
@@ -654,6 +717,27 @@ function update(){
   $('#nvdist').textContent=st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'';
   var eta=new Date(Date.now()+rt.dur*(rt.total?rem/rt.total:0)*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
   $('#nvtot').textContent=(live?'':'If you left now: ')+fmtDur(rt.dur*(rt.total?rem/rt.total:0))+' · '+fmtDist(rem,IMP)+' · arrive '+eta;
+  NAVF={active:true,live:live,off_route:false,next_maneuver:st?mtxt(st.s):'Follow the route',distance_to_maneuver:st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'',remaining_trip:fmtDur(rt.dur*(rt.total?rem/rt.total:0))+', '+fmtDist(rem,IMP)+', arrive '+eta};
+  if(live)callouts(rt,k,st,along);
+}
+
+/* ---- spoken turn-by-turn: fixed wording, so it is instant and never waits on the AI server ---- */
+var STAGES=[100,300,800];   // metres before a maneuver at which Trae speaks up
+function lc(t){return t.charAt(0).toLowerCase()+t.slice(1)}
+function callouts(rt,k,st,along){
+  if(!st)return;
+  var A=ROUTE.ann||(ROUTE.ann={k:-1,done:{}}),d=Math.max(0,st.at-along),isNew=A.k!==k;
+  if(isNew){A.k=k;A.done={}}
+  var crossed=STAGES.filter(function(m){return d<=m}),arr=!!(st.s.maneuver&&st.s.maneuver.type==='arrive'),txt,front=false;
+  if(crossed.length){
+    var low=crossed[0];if(A.done[low])return;
+    crossed.forEach(function(m){A.done[m]=1});
+    front=low===STAGES[0];
+    txt=arr?(front?'Your destination is just ahead.':'Your destination is in '+fmtDist(d,IMP)+'.'):(front?mtxt(st.s)+'.':'In '+fmtDist(d,IMP)+', '+lc(mtxt(st.s))+'.');
+  }else if(isNew){    // a new step became next while it is still far away: say what is coming
+    txt=arr?'Your destination is in '+fmtDist(d,IMP)+'.':'In '+fmtDist(d,IMP)+', '+lc(mtxt(st.s))+'.';
+  }else return;
+  tell(txt,{front:front});
 }
 
 /* ---- GO ---- */
@@ -677,8 +761,8 @@ function go(){
     return resolve($('#nvto'),A_to,'destination').then(function(b){
       if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
       return fetchRoute(a,b).then(function(r){
-        var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null};
-        follow=true;drawRoute(rt,a,b,a.gps);update();setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
+        var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null};NAVF={active:false};
+        follow=true;drawRoute(rt,a,b,a.gps);if(a.gps)tell('Route ready. '+fmtDur(rt.dur)+', '+fmtDist(rt.total,IMP)+' to your destination.');update();setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
     });
   }).catch(function(e){
@@ -700,11 +784,11 @@ function applyMode(){
   $('#nvmap').hidden=road;$('#nvroad').hidden=!road;$('#nvrc').hidden=road||!fresh();$('#nvpanel').hidden=road;$('#nvattr').hidden=road;$('#nvstage').classList.toggle('road',road);
   $('#nvtg').textContent=road?'MAP VIEW':'ROAD VIEW';
   $('#nvtg').setAttribute('aria-label',road?'Switch to map view':'Switch to road view');
-  $('#nvnote').textContent=road?'Road view shows the clip loaded above, not a live camera. The route is not projected onto it yet.':'Map view. Navigation works on its own for now: it does not steer, and Tread AI does not use it yet.';
+  $('#nvnote').textContent=road?'Road view shows the clip loaded above, not a live camera. The route is not projected onto it yet.':'Map view. Trae reads out your turns as you drive. Navigation does not steer the car.';
   if(road){var p=$('#pro');if(p)rc.drawImage(p,0,0,W,H)}else if(map)setTimeout(function(){map.invalidateSize()},0);
 }
 $('#nvtg').onclick=function(){mode=mode==='map'?'road':'map';applyMode()};
-window.TreadNav={onFrame:function(c){if(mode==='road')rc.drawImage(c,0,0,W,H)}};
+window.TreadNav={onFrame:function(c){if(mode==='road')rc.drawImage(c,0,0,W,H)},facts:function(){return NAVF}};
 
 /* GPS starts without a prompt only if the browser already has permission */
 try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(function(r){if(r.state==='granted')startGps();else if(r.state==='denied')setSt('Location blocked')}).catch(function(){})}catch(e){}
