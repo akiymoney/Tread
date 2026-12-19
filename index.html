@@ -403,7 +403,7 @@ $('#fi').onchange=function(e){
 var SIM=F;
 function loadJSON(d){
   if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
-  F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,pr:(fr.path&&fr.path.reason)||null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,ip:o.in_path||null,ipw:o.in_path_why||null,x:o.x,y:o.y,w:o.w,h:o.h}})}});
+  F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,pr:(fr.path&&fr.path.reason)||null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,ip:o.in_path||null,ipw:o.in_path_why||null,ps:o.path_side||null,x:o.x,y:o.y,w:o.w,h:o.h}})}});
   N=F.length;FPS=d.fps||10;src=d.source||'unknown';
   $('#sl').max=N-1;$('#bd').textContent='From '+src;$('#hp').textContent='Real detections';aiReset();setPlay(false);go(0);
 }
@@ -517,11 +517,11 @@ function aiSnap(n){
   return{
     clip:{source:src,frame:n,seconds:+(n/FPS).toFixed(1),playing:!!playing},
     path:{status:st,experimental_confidence:f.pc==null?null:+f.pc.toFixed(2),reason:f.pr||null},
-    objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),in_path:o.ip||'not_evaluated',in_path_reason:o.ipw||null,growth:gInfo(o,n)}}),
+    objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),center_x:isFinite(o.x+o.w)?+(o.x+o.w/2).toFixed(3):null,bottom_y:isFinite(o.y+o.h)?+(o.y+o.h).toFixed(3):null,path_side:o.ps||null,in_path:o.ip||'not_evaluated',in_path_reason:o.ipw||null,growth:gInfo(o,n)}}),
     objects_total:f.b.length,in_path_count:inP,uncertain_count:unc,
     flagged_frames:flags.slice(0,20),
     navigation:(window.TreadNav&&window.TreadNav.facts)?window.TreadNav.facts():null,
-    _rel:f.b.filter(aiRel).map(function(o){var g=o.id?growth(track(o.id,n)):null,c=g&&g.g>DZ&&g.res<.05?(1/g.g<=3?'^^':'^'):'';return (o.id||o.label)+':'+(o.ip||'-')+c}).sort().join(',')
+    _rel:f.b.filter(aiRel).map(function(o){var g=o.id?growth(track(o.id,n)):null,c=g&&g.g>DZ&&g.res<.05?(1/g.g<=3?'^^':'^'):'';return (o.id||o.label)+':'+(o.ip||'-')+(o.k==='person'&&o.ps?'@'+o.ps:'')+c}).sort().join(',')
   };
 }
 function aiTick(){
