@@ -69,7 +69,7 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
 
 <section class="card" id="m-path">
   <div class="hd"><h2>Path estimate</h2><span class="mod">module: path</span></div>
-  <p class="note" style="margin:0 0 10px"><b>Fallback path.</b> When lane lines are unclear, the viewer falls back to this straight-ahead estimate, which is not lane detection. Line it up with the road ahead. Coral boxes overlap it, which means “may occupy our path,” not collision risk.</p>
+  <p class="note" style="margin:0 0 10px"><b>Fallback path.</b> When lane lines are unclear, the viewer falls back to this straight-ahead estimate, which is not lane detection. Line it up with the road ahead. Coral boxes are on the lane path and violet boxes are uncertain, which means “may occupy our path,” not collision risk.</p>
   <label class="rd" for="ph"><span>Horizon height</span><span id="phv"></span></label>
   <input type="range" id="ph" min="40" max="70" value="52">
   <label class="rd" for="pw"><span>Corridor width</span><span id="pwv"></span></label>
@@ -95,7 +95,7 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
     <div class="tile t2"><small>Unknown</small><b id="s2">0</b></div>
     <div class="tile t3"><small>In path (estimate)</small><b id="s3">0</b></div>
   </div>
-  <p class="note">Counts follow the boxes shown, and are simulated until a detection file is loaded. In path means a box’s lower edge overlaps the path shown. It isn’t a collision call.</p>
+  <p class="note">Counts follow the boxes shown, and are simulated until a detection file is loaded. In path means a box’s ground contact (its lower edge) lies on the estimated lane path. Unsure means we can’t tell: no lane path, a path we don’t trust, an object beyond the path’s reach, or one straddling its edge. It isn’t a collision call.</p>
 </section>
 <section class="card" id="m-appr">
   <div class="hd"><h2>Object growth &amp; approach</h2><span class="pill" id="apb">Simulated</span></div>
@@ -209,7 +209,7 @@ function over(c,f){
     if(src!=='simulated'||isEst(f)){var est=isEst(f),pl=est?(f.ps==='fallback'?'Straight-ahead path estimate — lanes unclear'+(f.pr?' ('+f.pr+')':''):'Straight-ahead path estimate — not lane detection'):(f.ps==='lanes'?'Lane-following path':f.ps==='held'?'Lane path held through a gap':f.ps==='one-line'?'One lane line found, width assumed':'Path from data');if(!est&&f.pc!=null)pl+=' · experimental confidence '+Math.round(f.pc*100)+'%';c.font='700 13px system-ui,sans-serif';c.fillStyle=f.ps==='lanes'||src==='simulated'?'rgba(20,35,50,.8)':'rgba(143,87,16,.92)';c.fillRect(10,H-34,c.measureText(pl).width+16,24);c.fillStyle='#fff';c.fillText(pl,18,H-17)}}
   f.b.forEach(function(o){
     if(o.unk?!L.unknown:!L.boxes)return;
-    var ov=overlap(o,cor(f)),col=o.unk?'#f0a33a':(L.corridor&&ov>0?'#ff8a78':'#6fd9e8'),x=o.x*W,y=o.y*H,w=o.w*W,h=o.h*H;
+    var ov=overlap(o,cor(f)),col=o.unk?'#f0a33a':(o.ip?(o.ip==='inside'?'#ff8a78':o.ip==='uncertain'?'#c9b8ff':'#6fd9e8'):(L.corridor&&ov>0?'#ff8a78':'#6fd9e8')),x=o.x*W,y=o.y*H,w=o.w*W,h=o.h*H;
     c.lineWidth=3;c.strokeStyle=col;c.strokeRect(x,y,w,h);
     if(L.labels){
       var tx=o.label+(o.conf?' '+Math.round(o.conf*100)+'%':'');
@@ -242,7 +242,7 @@ function approach(n){
     rw(c,'Time to contact','experimental estimate',gr&&gr.g>DZ?'~'+(1/gr.g).toFixed(1)+' s':'—');
     rw(c,'Growth confidence','estimate',gr?(o.unk||gr.res>=.05?'Low':'High'):'—');
     rw(c,'Tracking confidence','estimate',o.tc==null?'Not reported':Math.round(o.tc*100)+'%'+(o.tc<.7?' (low)':''));
-    rw(c,'Path overlap','estimate',ov==null?'No corridor':ov>=.5?'Mostly in path':ov>0?'Partly in path':'Outside path');
+    rw(c,'Path overlap','estimate',o.ip?(o.ip==='inside'?'In our path (estimate)':o.ip==='outside'?'Outside path (estimate)':'Uncertain: '+(o.ipw||'')):ov==null?'No corridor':ov>=.5?'Mostly in path':ov>0?'Partly in path':'Outside path');
     box.appendChild(c);
   });
 }
@@ -251,7 +251,7 @@ function draw(){
   scene(rx,f,i);scene(px,f,i);over(px,f);
   var occ=0,u=0;f.b.forEach(function(o){occ+=o.w*o.h;if(o.unk)u++});
   $('#s1').textContent=f.b.length;$('#s2').textContent=u;
-  var ip=0,cp2=cor(f);f.b.forEach(function(o){if(overlap(o,cp2)>0)ip++});$('#s3').textContent=ip;
+  var ip=0,cp2=cor(f);var un=0;f.b.forEach(function(o){if(o.ip){if(o.ip==='inside')ip++;else if(o.ip==='uncertain')un++}else if(overlap(o,cp2)>0)ip++});$('#s3').textContent=ip+(un?' (+'+un+' unsure)':'');
   approach(i);$('#sl').value=i;$('#fr').textContent='Frame '+i;$('#tm').textContent=(i/FPS).toFixed(1)+' s';
 }
 
@@ -292,7 +292,7 @@ $('#fi').onchange=function(e){
 var SIM=F;
 function loadJSON(d){
   if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
-  F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,pr:(fr.path&&fr.path.reason)||null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,x:o.x,y:o.y,w:o.w,h:o.h}})}});
+  F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,pr:(fr.path&&fr.path.reason)||null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,ip:o.in_path||null,ipw:o.in_path_why||null,x:o.x,y:o.y,w:o.w,h:o.h}})}});
   N=F.length;FPS=d.fps||10;src=d.source||'unknown';
   $('#sl').max=N-1;$('#bd').textContent='From '+src;$('#hp').textContent='Real detections';setPlay(false);go(0);
 }
