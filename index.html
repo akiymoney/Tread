@@ -56,7 +56,37 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
 .msg.critical{border-left-color:#c0504d;background:rgba(192,80,77,.16)}
 .msg small{display:block;color:var(--mut);font-weight:700;font-size:12px;margin-bottom:2px}
 .msg p{margin:0;line-height:1.4}
+/* ---- Tread Navigation card (Stage 1) ---- */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.nvstage{position:relative;aspect-ratio:1/1;border-radius:16px;overflow:hidden;isolation:isolate;background:#2a3b4d;box-shadow:inset 0 2px 8px rgba(0,0,0,.35)}
+@media(min-width:600px){.nvstage{aspect-ratio:16/9}}
+.nvstage.road{aspect-ratio:16/9}
+.nvstage #nvmap{position:absolute;inset:0}
+.nvstage canvas{position:absolute;inset:0;height:100%;aspect-ratio:auto;border-radius:0;object-fit:contain}
+.nvtg,.nvrc{position:absolute;right:10px;z-index:1200;padding:8px 14px;min-height:44px;font-size:13px;letter-spacing:.05em}
+.nvtg{top:10px}
+.nvrc{top:64px}
+.nvpanel{position:absolute;left:10px;right:10px;bottom:28px;max-width:540px;margin:0 auto;z-index:1200;background:var(--bg1);border:1px solid var(--edge);border-radius:20px;padding:10px;box-shadow:0 10px 24px var(--sh)}
+.nvchip{min-height:40px;padding:6px 14px;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:8px}
+.nvchip::after{content:" \25BE"}
+.nvchip[aria-expanded="true"]::after{content:" \25B4"}
+.nvsr{margin-bottom:8px}
+.nvl{display:block;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--mut);margin:0 2px 4px}
+.nvr{display:flex;gap:10px;align-items:stretch}
+.nvac{position:relative;flex:1;min-width:0}
+.nvin{width:100%;min-height:44px;border-radius:14px;border:1px solid var(--edge);background:var(--tile);color:var(--ink);padding:10px 14px;font:inherit;font-size:16px;box-shadow:inset 0 2px 6px var(--sh)}
+.nvlist{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:2000;max-height:176px;overflow-y:auto;background:var(--bg1);border:1px solid var(--edge);border-radius:14px;box-shadow:0 10px 24px var(--sh)}
+.nvopt{padding:12px 14px;min-height:44px;cursor:pointer;line-height:1.3;border-bottom:1px solid var(--edge)}
+.nvopt:last-child{border-bottom:0}
+.nvopt:hover{background:var(--tile)}
+.nvgo{background:var(--teal);color:#fff;border-color:transparent;letter-spacing:.06em;min-width:72px}
+.nvattr{position:absolute;left:0;right:0;bottom:0;z-index:1100;padding:3px 10px;font-size:11px;color:#fff;background:rgba(20,32,46,.72);text-align:center}
+.nvsum{display:grid;gap:10px;margin-top:12px}
+@media(min-width:600px){.nvsum{grid-template-columns:3fr 2fr}}
+.nvsum .tile b{font-size:18px;line-height:1.3}
+.nvsum .tile span{display:block;color:var(--mut);font-weight:700;font-size:14px;margin-top:2px}
 </style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 </head>
 <body>
 <main>
@@ -75,6 +105,39 @@ pre{margin:0;padding:12px;border-radius:14px;background:var(--tile);overflow-x:a
     <canvas id="pro" width="640" height="360" aria-label="Processed video frame with overlays"></canvas>
   </section>
 </div>
+
+<section class="card" id="m-nav">
+  <div class="hd"><h2>Tread Navigation</h2><span class="pill" id="nvst">GPS off</span></div>
+  <div class="nvstage" id="nvstage">
+    <div id="nvmap"></div>
+    <canvas id="nvroad" width="640" height="360" aria-label="Road view: the processed video" hidden></canvas>
+    <button type="button" class="nvtg" id="nvtg" aria-label="Switch to road view">ROAD VIEW</button>
+    <button type="button" class="nvrc" id="nvrc" aria-label="Recenter the map on my location" hidden>RECENTER</button>
+    <div class="nvpanel" id="nvpanel">
+      <button type="button" class="nvchip" id="nvfc" aria-expanded="false" aria-controls="nvsr">From: My location</button>
+      <div class="nvsr" id="nvsr" hidden>
+        <label class="nvl" for="nvfrom">START</label>
+        <div class="nvr">
+          <div class="nvac"><input class="nvin" id="nvfrom" type="text" placeholder="My current location" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nvfl"><div class="nvlist" id="nvfl" role="listbox" hidden></div></div>
+          <button type="button" id="nvloc" aria-label="Use my current location">My location</button>
+        </div>
+        <p class="note" id="nvfn">Using live GPS.</p>
+      </div>
+      <div class="nvr">
+        <div class="nvac"><label class="sr" for="nvto">Destination</label><input class="nvin" id="nvto" type="text" placeholder="Enter destination address" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nvtl"><div class="nvlist" id="nvtl" role="listbox" hidden></div></div>
+        <button type="button" class="nvgo" id="nvgo">GO</button>
+      </div>
+    </div>
+    <div class="nvattr" id="nvattr">Leaflet | © OpenStreetMap contributors</div>
+  </div>
+  <p class="note" id="nvmsg" role="status" aria-live="polite" hidden></p>
+  <div class="nvsum">
+    <div class="tile"><small>Next maneuver</small><b id="nvman">Enter a destination and tap GO.</b><span id="nvdist"></span></div>
+    <div class="tile"><small>Trip</small><b id="nvtot">&mdash;</b></div>
+  </div>
+  <p class="note" id="nvnote">Map view. Navigation works on its own for now: it does not steer, and Tread AI does not use it yet.</p>
+  <p class="note">Map data &copy; OpenStreetMap contributors. Search by Photon, routes by OSRM.</p>
+</section>
 
 <section class="card" id="m-play">
   <div class="hd"><h2>Playback</h2><span class="mod">module: timeline</span></div>
@@ -270,7 +333,7 @@ function approach(n){
 }
 function draw(){
   var f=F[i];
-  scene(rx,f,i);scene(px,f,i);over(px,f);
+  scene(rx,f,i);scene(px,f,i);over(px,f);if(window.TreadNav)window.TreadNav.onFrame($('#pro'));
   var occ=0,u=0;f.b.forEach(function(o){occ+=o.w*o.h;if(o.unk)u++});
   $('#s1').textContent=f.b.length;$('#s2').textContent=u;
   var ip=0,cp2=cor(f);var un=0;f.b.forEach(function(o){if(o.ip){if(o.ip==='inside')ip++;else if(o.ip==='uncertain')un++}else if(overlap(o,cp2)>0)ip++});$('#s3').textContent=ip+(un?' (+'+un+' unsure)':'');
@@ -405,6 +468,247 @@ $('#lb').onclick=function(){var t=$('#m-load'),open=t.hidden;t.hidden=!open;this
 setInterval(aiTick,700);
 aiReset();
 syncPath();renderFlags();draw();
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* ---- Tread Navigation (Stage 1): independent of the perception modules and of Tread AI.
+   The only link to the rest of the page is TreadNav.onFrame, which copies the processed video
+   into this card for ROAD VIEW. Nothing here is projected onto the camera image. ---- */
+(function(){
+var PHOTON='https://photon.komoot.io/api/';            // address search with autocomplete (public, fair use)
+var OSRM='https://router.project-osrm.org/route/v1/driving/';   // routing (public demo: about 1 request per second, non-commercial)
+var IMP=/^en-US/i.test(navigator.language||'');
+/*PURE-START*/
+var R=6371000,RAD=Math.PI/180;
+function hav(a,b){var dl=(b[0]-a[0])*RAD,dn=(b[1]-a[1])*RAD,s=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a[0]*RAD)*Math.cos(b[0]*RAD)*Math.sin(dn/2)*Math.sin(dn/2);return 2*R*Math.asin(Math.sqrt(s))}
+function segProj(p,a,b){var k=Math.cos(p[0]*RAD)*R*RAD,m=R*RAD,ax=(a[1]-p[1])*k,ay=(a[0]-p[0])*m,bx=(b[1]-p[1])*k,by=(b[0]-p[0])*m,dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy,t=l2?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/l2)):0,px=ax+t*dx,py=ay+t*dy;return{t:t,d:Math.sqrt(px*px+py*py)}}
+function buildRoute(r){
+  var pts=r.geometry.coordinates.map(function(c){return[c[1],c[0]]});
+  if(pts.length<2)pts.push(pts[0]);
+  var cum=[0],j;for(j=1;j<pts.length;j++)cum.push(cum[j-1]+hav(pts[j-1],pts[j]));
+  var steps=[],seg=0;
+  ((r.legs&&r.legs[0]&&r.legs[0].steps)||[]).forEach(function(s){
+    var loc=[s.maneuver.location[1],s.maneuver.location[0]],best=null;
+    for(var j=seg;j<pts.length-1;j++){var q=segProj(loc,pts[j],pts[j+1]);if(!best||q.d<best.d)best={d:q.d,j:j,t:q.t};if(q.d<2)break}
+    if(best)seg=best.j;
+    steps.push({at:best?cum[best.j]+best.t*(cum[best.j+1]-cum[best.j]):0,s:s});
+  });
+  return{pts:pts,cum:cum,total:cum[cum.length-1],dur:r.duration,steps:steps};
+}
+function locate(rt,p,hint){
+  var n=rt.pts.length-2;
+  function scan(a,b){var best=null;for(var j=a;j<=b;j++){var q=segProj(p,rt.pts[j],rt.pts[j+1]);if(!best||q.d<best.d)best={i:j,t:q.t,d:q.d}}return best}
+  var best=hint==null?null:scan(Math.max(0,hint-10),Math.min(n,hint+80));
+  if(!best||best.d>150)best=scan(0,n);
+  best.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);
+  return best;
+}
+function nextStep(rt,along){for(var k=1;k<rt.steps.length;k++)if(rt.steps[k].at>along+8)return k;return Math.max(0,rt.steps.length-1)}
+function fmtDist(m,imp){
+  if(imp){var ft=m*3.28084;if(ft<1000)return Math.max(50,Math.round(ft/50)*50)+' ft';var mi=m/1609.344;return(mi<10?mi.toFixed(1):Math.round(mi))+' mi'}
+  if(m<1000)return Math.max(10,Math.round(m/10)*10)+' m';var km=m/1000;return(km<10?km.toFixed(1):Math.round(km))+' km';
+}
+function fmtDur(s){var m=Math.max(1,Math.round(s/60));return m<60?m+' min':Math.floor(m/60)+' hr '+(m%60)+' min'}
+function compass(b){return['north','northeast','east','southeast','south','southwest','west','northwest'][Math.round(b/45)%8]}
+function mtxt(st){
+  var m=st.maneuver||{},t=m.type,mod=m.modifier,nm=st.name||'',on=nm?' onto '+nm:'',onr=nm?' on '+nm:'',dir=mod==='uturn'?'U-turn':(mod||'');var side=/right/.test(mod||'')?'right':/left/.test(mod||'')?'left':'';
+  switch(t){
+    case'depart':return'Head '+(m.bearing_after!=null?compass(m.bearing_after):'out')+onr;
+    case'arrive':return'Arrive at your destination'+(mod==='left'||mod==='right'?', on the '+mod:'');
+    case'turn':return mod==='uturn'?'Make a U-turn'+on:'Turn '+dir+on;
+    case'new name':return'Continue'+onr;
+    case'continue':return mod&&mod!=='straight'?'Continue '+dir+on:'Continue straight'+onr;
+    case'merge':return'Merge'+(mod&&mod!=='straight'?' '+dir:'')+on;
+    case'on ramp':return'Take the ramp'+(side?' on the '+side:'')+on;
+    case'off ramp':return'Take the exit'+(side?' on the '+side:'')+on;
+    case'fork':return'Keep '+(mod&&mod!=='straight'?dir:'straight')+' at the fork'+on;
+    case'end of road':return'Turn '+dir+on+' at the end of the road';
+    case'roundabout':case'rotary':return'At the roundabout, take exit '+(m.exit||'')+on;
+    case'roundabout turn':return'At the roundabout, turn '+dir+on;
+    case'exit roundabout':case'exit rotary':return'Exit the roundabout'+on;
+    default:return'Continue'+on;
+  }
+}
+function label(p){
+  var street=[p.housenumber,p.street].filter(Boolean).join(' '),a=[];
+  if(p.name&&p.name!==p.street)a.push(p.name);
+  if(street)a.push(street);
+  var c=p.city||p.town||p.village||p.county;if(c)a.push(c);
+  if(p.state)a.push(p.state);else if(p.country)a.push(p.country);
+  return a.filter(function(x,k){return x&&a.indexOf(x)===k}).join(', ')||'Unnamed place';
+}
+function parsePhoton(j){
+  return((j&&j.features)||[]).filter(function(f){return f&&f.geometry&&f.geometry.coordinates&&f.geometry.coordinates.length>=2}).map(function(f){
+    return{lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],label:label(f.properties||{})}});
+}
+/*PURE-END*/
+
+var $=function(s){return document.querySelector(s)};
+var W=640,H=360,mode='map',rc=$('#nvroad').getContext('2d');
+function msg(t){var e=$('#nvmsg');e.textContent=t||'';e.hidden=!t}
+function setSt(t){$('#nvst').textContent=t}
+
+/* ---- live GPS ---- */
+var G={pos:null,acc:null,ts:0,watch:null};
+function fresh(){return G.pos&&Date.now()-G.ts<30000}
+function startGps(){
+  if(!window.isSecureContext||!navigator.geolocation){setSt('GPS unavailable');msg('GPS needs a secure (https) page and a device that supports location. You can type a starting address instead.');return false}
+  if(G.watch!=null)return true;
+  setSt('Locating…');
+  G.watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+  startNote();return true;
+}
+function stopGps(){if(G.watch!=null)navigator.geolocation.clearWatch(G.watch);G.watch=null;G.pos=null}
+function onPos(p){
+  G.pos=[p.coords.latitude,p.coords.longitude];G.acc=p.coords.accuracy||0;G.ts=Date.now();
+  setSt('GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m');
+  if(map){
+    var first=!me;
+    if(!me){me=L.circleMarker(G.pos,{radius:8,color:'#fff',weight:3,fillColor:'#2a7de1',fillOpacity:1}).addTo(map);acc=L.circle(G.pos,{radius:G.acc,color:'#2a7de1',weight:1,fillOpacity:.12}).addTo(map)}
+    else{me.setLatLng(G.pos);acc.setLatLng(G.pos);acc.setRadius(G.acc)}
+    if(first||(follow&&ROUTE))map.setView(G.pos,first?15:map.getZoom(),{animate:!first});
+    $('#nvrc').hidden=mode==='road';
+  }
+  if(ROUTE&&ROUTE.mode==='gps')update();
+  startNote();
+}
+function onErr(e){
+  if(e.code===1){stopGps();setSt('Location blocked');msg('Location is blocked for this site. Allow it in your browser’s site settings, or type a starting address instead.')}
+  else if(e.code===2){setSt('GPS unavailable');msg('Your device can’t get a GPS position right now. You can type a starting address instead.')}
+  else setSt('GPS is slow…');
+  startNote();
+}
+function waitFix(ms){return new Promise(function(res){var t0=Date.now();(function chk(){if(fresh())return res(true);if(Date.now()-t0>ms)return res(false);setTimeout(chk,250)})()})}
+function startNote(){
+  var typed=$('#nvfrom').value.trim();
+  $('#nvfc').textContent=typed?'From: '+(typed.length>26?typed.slice(0,25)+'…':typed)+' (not live)':'From: My location';
+  $('#nvfn').textContent=typed?'Using the address you typed. This is not your live location, so the route is only a preview.':(fresh()?'Using live GPS.':(G.watch!=null?'Using live GPS as soon as a position arrives.':'Using live GPS once you allow location.'));
+}
+
+/* ---- map ---- */
+var map=null,me=null,acc=null,follow=true,ROUTE=null,layers=[];
+if(window.L){
+  map=L.map('nvmap',{zoomControl:true,attributionControl:false}).setView([39.5,-98.35],4);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  map.on('dragstart',function(){follow=false});
+}else{msg('The map library could not load. Check your connection and reload.')}
+$('#nvrc').onclick=function(){follow=true;if(map&&fresh())map.setView(G.pos,Math.max(map.getZoom(),15))};
+
+/* ---- address search (Photon) ---- */
+function bias(){var p=fresh()?G.pos:null;return p?'&lat='+p[0].toFixed(4)+'&lon='+p[1].toFixed(4):''}
+function ac(inp,box,onChange,onEnter){
+  var st={pick:null,t:0,ctl:null,items:[]};
+  function close(){box.hidden=true;inp.setAttribute('aria-expanded','false')}
+  function render(items){box.textContent='';st.items=items;items.forEach(function(it,k){var d=document.createElement('div');d.setAttribute('role','option');d.className='nvopt';d.dataset.k=k;d.textContent=it.label;box.appendChild(d)});box.hidden=!items.length;inp.setAttribute('aria-expanded',String(!!items.length))}
+  function choose(it){st.pick=it;inp.value=it.label;close();onChange()}
+  function search(q){
+    if(st.ctl)st.ctl.abort();st.ctl=new AbortController();
+    fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=5&lang=en'+bias(),{signal:st.ctl.signal})
+      .then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){render(parsePhoton(j))})
+      .catch(function(e){if(e&&e.name==='AbortError')return;close();msg('Address search is unavailable right now. Try again in a moment.')});
+  }
+  inp.addEventListener('input',function(){st.pick=null;onChange();clearTimeout(st.t);var q=inp.value.trim();if(q.length<3){close();return}st.t=setTimeout(function(){search(q)},350)});
+  inp.addEventListener('keydown',function(e){
+    if(e.key==='Escape')close();
+    else if(e.key==='Enter'){e.preventDefault();if(!box.hidden&&st.items[0])choose(st.items[0]);else if(onEnter)onEnter()}
+  });
+  inp.addEventListener('blur',function(){setTimeout(close,120)});
+  box.addEventListener('pointerdown',function(e){e.preventDefault()});
+  box.addEventListener('click',function(e){var k=e.target.dataset&&e.target.dataset.k;if(k!=null)choose(st.items[+k])});
+  return st;
+}
+var A_from=ac($('#nvfrom'),$('#nvfl'),startNote),A_to=ac($('#nvto'),$('#nvtl'),function(){},function(){go()});
+function geocodeOne(q){
+  return fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=1&lang=en'+bias()).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){return parsePhoton(j)[0]||null});
+}
+
+/* ---- routing (OSRM) ---- */
+function fetchRoute(a,b){
+  var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},15000);
+  var url=OSRM+a.lon.toFixed(6)+','+a.lat.toFixed(6)+';'+b.lon.toFixed(6)+','+b.lat.toFixed(6)+'?overview=full&geometries=geojson&steps=true';
+  return fetch(url,{signal:ctl.signal}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){
+    if(j.code==='NoRoute')throw new Error('noroute');
+    if(!r.ok||j.code!=='Ok'||!j.routes||!j.routes[0])throw new Error('http');
+    return j.routes[0]})}).then(function(x){clearTimeout(to);return x},function(e){clearTimeout(to);throw e});
+}
+function clearRoute(){layers.forEach(function(l){map.removeLayer(l)});layers=[]}
+function drawRoute(rt,a,b,startIsGps){
+  if(!map)return;clearRoute();
+  layers.push(L.polyline(rt.pts,{color:'#fff',weight:10,opacity:.85}).addTo(map));
+  layers.push(L.polyline(rt.pts,{color:'#2c8a98',weight:6,opacity:.95}).addTo(map));
+  layers.push(L.circleMarker([b.lat,b.lon],{radius:9,color:'#fff',weight:3,fillColor:'#c0504d',fillOpacity:1}).addTo(map));
+  if(!startIsGps)layers.push(L.circleMarker([a.lat,a.lon],{radius:8,color:'#fff',weight:3,fillColor:'#6e6aa8',fillOpacity:1}).addTo(map));
+  map.fitBounds(L.latLngBounds(rt.pts),{padding:[24,24]});
+}
+function update(){
+  if(!ROUTE)return;var rt=ROUTE.rt,along=0,live=ROUTE.mode==='gps'&&fresh();
+  if(live){
+    var loc=locate(rt,G.pos,ROUTE.hint);ROUTE.hint=loc.i;
+    if(loc.d>Math.max(50,G.acc||0)){$('#nvman').textContent='Off route. Tap GO to reroute.';$('#nvdist').textContent='';$('#nvtot').textContent='—';return}
+    along=loc.along;
+    if(follow&&map)map.panTo(G.pos,{animate:true});
+  }
+  var k=nextStep(rt,along),st=rt.steps[k],rem=Math.max(0,rt.total-along);
+  $('#nvman').textContent=st?mtxt(st.s):'Follow the route';
+  $('#nvdist').textContent=st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'';
+  var eta=new Date(Date.now()+rt.dur*(rt.total?rem/rt.total:0)*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  $('#nvtot').textContent=(live?'':'If you left now: ')+fmtDur(rt.dur*(rt.total?rem/rt.total:0))+' · '+fmtDist(rem,IMP)+' · arrive '+eta;
+}
+
+/* ---- GO ---- */
+var busy=false;
+function resolve(inp,A,what){
+  var q=inp.value.trim();
+  if(A.pick)return Promise.resolve(A.pick);
+  return geocodeOne(q).then(function(p){if(!p)throw new Error('nofind:'+what);inp.value=p.label;A.pick=p;return p});
+}
+function go(){
+  if(busy)return;msg('');
+  var fromTxt=$('#nvfrom').value.trim(),toTxt=$('#nvto').value.trim();
+  if(!toTxt){msg('Enter a destination first.');$('#nvto').focus();return}
+  busy=true;$('#nvgo').disabled=true;$('#nvgo').textContent='…';
+  var startP;
+  if(!fromTxt){
+    startP=(startGps()?(fresh()?Promise.resolve(true):(setSt('Locating…'),waitFix(12000))):Promise.resolve(false)).then(function(ok){
+      if(!ok)throw new Error('nogps');return{lat:G.pos[0],lon:G.pos[1],gps:true}});
+  }else startP=resolve($('#nvfrom'),A_from,'start').then(function(p){return{lat:p.lat,lon:p.lon,gps:false}});
+  startP.then(function(a){
+    return resolve($('#nvto'),A_to,'destination').then(function(b){
+      if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
+      return fetchRoute(a,b).then(function(r){
+        var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null};
+        follow=true;drawRoute(rt,a,b,a.gps);update();setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
+      });
+    });
+  }).catch(function(e){
+    var m=String(e&&e.message||'');
+    if(m==='nogps')msg(G.watch==null?'I need your location to start from here. Allow location, or type a starting address.':'Still waiting for a GPS position. Try again in a moment, or type a starting address.');
+    else if(m.indexOf('nofind:')===0)msg('I couldn’t find that '+m.slice(7)+' address. Try adding the city.');
+    else if(m==='there')msg('Those two places are almost the same spot.');
+    else if(m==='noroute')msg('No driving route found between those places.');
+    else msg('Routing is unavailable right now. Try again in a moment.');
+  }).then(function(){busy=false;$('#nvgo').disabled=false;$('#nvgo').textContent='GO'});
+}
+$('#nvgo').onclick=go;
+$('#nvfc').onclick=function(){var sr=$('#nvsr'),open=sr.hidden;sr.hidden=!open;this.setAttribute('aria-expanded',String(open));if(open)$('#nvfrom').focus()};
+$('#nvloc').onclick=function(){$('#nvfrom').value='';A_from.pick=null;msg('');startGps();startNote()};
+
+/* ---- MAP / ROAD VIEW ---- */
+function applyMode(){
+  var road=mode==='road';
+  $('#nvmap').hidden=road;$('#nvroad').hidden=!road;$('#nvrc').hidden=road||!fresh();$('#nvpanel').hidden=road;$('#nvattr').hidden=road;$('#nvstage').classList.toggle('road',road);
+  $('#nvtg').textContent=road?'MAP VIEW':'ROAD VIEW';
+  $('#nvtg').setAttribute('aria-label',road?'Switch to map view':'Switch to road view');
+  $('#nvnote').textContent=road?'Road view shows the clip loaded above, not a live camera. The route is not projected onto it yet.':'Map view. Navigation works on its own for now: it does not steer, and Tread AI does not use it yet.';
+  if(road){var p=$('#pro');if(p)rc.drawImage(p,0,0,W,H)}else if(map)setTimeout(function(){map.invalidateSize()},0);
+}
+$('#nvtg').onclick=function(){mode=mode==='map'?'road':'map';applyMode()};
+window.TreadNav={onFrame:function(c){if(mode==='road')rc.drawImage(c,0,0,W,H)}};
+
+/* GPS starts without a prompt only if the browser already has permission */
+try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(function(r){if(r.state==='granted')startGps();else if(r.state==='denied')setSt('Location blocked')}).catch(function(){})}catch(e){}
+startNote();
 })();
 </script>
 </body>
