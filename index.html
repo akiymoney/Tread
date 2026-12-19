@@ -289,6 +289,7 @@ function isEst(f){return !(f.cor&&f.cor.length>=3)}
 function cor(f){return isEst(f)?pathEst():f.cor}
 /* Detection boxes: tinted glass, glowing corner brackets and a dark tag, in the same four status colors as before. */
 var BX={in:'#ff6a5a',unsure:'#b9a8ff',out:'#5fe3ff',unk:'#ffb23e'};
+var TAGW=.09;   // a plain "beside the path" box only gets a tag once it is this wide (share of the frame), so distant cars do not pile up labels
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 function drawBox(c,o,x,y,w,h,col,kind){
   var k=Math.max(7,Math.min(22,Math.min(w,h)*.24)),loose=kind==='unsure'||kind==='unk';
@@ -305,7 +306,7 @@ function drawBox(c,o,x,y,w,h,col,kind){
   c.moveTo(x+k,y+h);c.lineTo(x,y+h);c.lineTo(x,y+h-k);
   c.stroke();
   c.restore();
-  if(L.labels){
+  if(L.labels&&(kind!=='out'||o.k==='person'||o.w>=TAGW)){     // tag: on our path, unsure, unknown, a person, or big enough to be near
     var tx=o.label+(o.conf?' '+Math.round(o.conf*100)+'%':'');
     c.save();c.font='700 12px system-ui,sans-serif';
     var tw=Math.ceil(c.measureText(tx).width)+26,th=22,lx=Math.max(2,Math.min(x,W-tw-2)),ly=y>th+8?y-th-6:y+h+6;
