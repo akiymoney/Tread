@@ -287,6 +287,35 @@ try{var sv=JSON.parse(localStorage.getItem('tread-path'));if(sv&&sv.h&&sv.w)PATH
 function pathEst(){var t=PATH.h,b=.82,hw=PATH.w,tw=hw*.14;return[[.5-hw,b],[.5+hw,b],[.5+tw,t],[.5-tw,t]]}
 function isEst(f){return !(f.cor&&f.cor.length>=3)}
 function cor(f){return isEst(f)?pathEst():f.cor}
+/* Detection boxes: tinted glass, glowing corner brackets and a dark tag, in the same four status colors as before. */
+var BX={in:'#ff6a5a',unsure:'#b9a8ff',out:'#5fe3ff',unk:'#ffb23e'};
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function drawBox(c,o,x,y,w,h,col,kind){
+  var k=Math.max(7,Math.min(22,Math.min(w,h)*.24)),loose=kind==='unsure'||kind==='unk';
+  c.save();
+  c.fillStyle=col;c.globalAlpha=kind==='in'?.16:.09;c.fillRect(x,y,w,h);                      // faint tinted glass, a little stronger on our path
+  c.globalAlpha=.5;c.lineWidth=1.25;c.strokeStyle=col;
+  if(loose)c.setLineDash([5,4]);                                                              // dashed edge = we are not sure
+  c.strokeRect(x+.5,y+.5,w-1,h-1);c.setLineDash([]);c.globalAlpha=1;
+  c.lineWidth=kind==='in'?3.5:3;c.lineCap='round';c.lineJoin='round';c.shadowColor=col;c.shadowBlur=9;   // glowing corner brackets
+  c.beginPath();
+  c.moveTo(x,y+k);c.lineTo(x,y);c.lineTo(x+k,y);
+  c.moveTo(x+w-k,y);c.lineTo(x+w,y);c.lineTo(x+w,y+k);
+  c.moveTo(x+w,y+h-k);c.lineTo(x+w,y+h);c.lineTo(x+w-k,y+h);
+  c.moveTo(x+k,y+h);c.lineTo(x,y+h);c.lineTo(x,y+h-k);
+  c.stroke();
+  c.restore();
+  if(L.labels){
+    var tx=o.label+(o.conf?' '+Math.round(o.conf*100)+'%':'');
+    c.save();c.font='700 12px system-ui,sans-serif';
+    var tw=Math.ceil(c.measureText(tx).width)+26,th=22,lx=Math.max(2,Math.min(x,W-tw-2)),ly=y>th+8?y-th-6:y+h+6;
+    rr(c,lx,ly,tw,th,6);c.fillStyle='rgba(8,16,26,.82)';c.fill();
+    c.lineWidth=1;c.strokeStyle=col;c.globalAlpha=.85;c.stroke();c.globalAlpha=1;
+    c.beginPath();c.arc(lx+11,ly+th/2,3.5,0,7);c.fillStyle=col;c.shadowColor=col;c.shadowBlur=6;c.fill();c.shadowBlur=0;   // status dot
+    c.fillStyle='#fff';c.textBaseline='middle';c.fillText(tx,lx+20,ly+th/2+.5);
+    c.restore();
+  }
+}
 function over(c,f){
   if(L.corridor){var cp=cor(f);path(c,cp);c.fillStyle='rgba(255,255,255,.14)';c.fill();c.save();c.lineCap='round';c.lineWidth=4;c.strokeStyle='#fff';c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=5;c.beginPath();var E=function(a){a.forEach(function(p,j){j?c.lineTo(p[0]*W,p[1]*H):c.moveTo(p[0]*W,p[1]*H)})},n2=cp.length/2;
     if(cp.length===4){E([cp[0],cp[3]]);E([cp[1],cp[2]])}else{E(cp.slice(0,n2));E(cp.slice(n2).reverse())}
@@ -294,13 +323,8 @@ function over(c,f){
     if(src!=='simulated'||isEst(f)){var est=isEst(f),pl=est?(f.ps==='fallback'?'Straight-ahead path estimate — lanes unclear'+(f.pr?' ('+f.pr+')':''):'Straight-ahead path estimate — not lane detection'):(f.ps==='lanes'?'Lane-following path':f.ps==='held'?'Lane path held through a gap':f.ps==='one-line'?'One lane line found, width assumed':'Path from data');if(!est&&f.pc!=null)pl+=' · experimental confidence '+Math.round(f.pc*100)+'%';c.font='700 13px system-ui,sans-serif';c.fillStyle=f.ps==='lanes'||src==='simulated'?'rgba(20,35,50,.8)':'rgba(143,87,16,.92)';c.fillRect(10,H-34,c.measureText(pl).width+16,24);c.fillStyle='#fff';c.fillText(pl,18,H-17)}}
   f.b.forEach(function(o){
     if(o.unk?!L.unknown:!L.boxes)return;
-    var ov=overlap(o,cor(f)),col=o.unk?'#f0a33a':(o.ip?(o.ip==='inside'?'#ff8a78':o.ip==='uncertain'?'#c9b8ff':'#6fd9e8'):(L.corridor&&ov>0?'#ff8a78':'#6fd9e8')),x=o.x*W,y=o.y*H,w=o.w*W,h=o.h*H;
-    c.lineWidth=3;c.strokeStyle=col;c.strokeRect(x,y,w,h);
-    if(L.labels){
-      var tx=o.label+(o.conf?' '+Math.round(o.conf*100)+'%':'');
-      c.font='700 14px system-ui,sans-serif';var tw=c.measureText(tx).width+12,ly=y>24?y-22:y+h+2;
-      c.fillStyle=col;c.fillRect(x,ly,tw,20);c.fillStyle='#10202f';c.fillText(tx,x+6,ly+15);
-    }
+    var ov=overlap(o,cor(f)),kind=o.unk?'unk':(o.ip?(o.ip==='inside'?'in':o.ip==='uncertain'?'unsure':'out'):(L.corridor&&ov>0?'in':'out'));
+    drawBox(c,o,o.x*W,o.y*H,o.w*W,o.h*H,BX[kind],kind);
   });
   var lb=src==='simulated'?'SIMULATED overlay, not real detection':'Detections from '+src;
   c.font='700 13px system-ui,sans-serif';c.fillStyle=src==='simulated'?'rgba(160,55,40,.92)':'rgba(20,35,50,.8)';c.fillRect(10,10,c.measureText(lb).width+16,24);
