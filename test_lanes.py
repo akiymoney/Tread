@@ -1,18 +1,19 @@
 """Checks path.side on synthetic frames: a grey road with white lane lines drawn on it. No video or model needed."""
 import cv2
 import numpy as np
+import lanes
 from lanes import LaneTracker, HOLD_FRAMES
 
 W, H = 640, 360
 
 
-def frame(left=True, right=True):
+def frame(left=True, right=True, color=(255, 255, 255)):
     img = np.full((H, W, 3), 90, np.uint8)
     y_bot, y_top = int(0.82 * H), int(0.52 * H)
     if left:
-        cv2.line(img, (int(0.30 * W), y_bot), (int(0.44 * W), y_top), (255, 255, 255), 6)
+        cv2.line(img, (int(0.30 * W), y_bot), (int(0.44 * W), y_top), color, 6)
     if right:
-        cv2.line(img, (int(0.70 * W), y_bot), (int(0.56 * W), y_top), (255, 255, 255), 6)
+        cv2.line(img, (int(0.70 * W), y_bot), (int(0.56 * W), y_top), color, 6)
     return img
 
 
@@ -71,5 +72,74 @@ t, _ = warmed()
 p = t.update(frame(right=False))["path"]
 for k in ("source", "conf", "top", "support", "stability"):
     assert k in p, k
+
+# --- through the public update(), which applies the confidence and stability gate after _estimate() ---
+BOTH, LEFT, RIGHT, NONE = {}, {"right": False}, {"left": False}, {"left": False, "right": False}
+
+
+def run(kinds):
+    t = LaneTracker()
+    return [t.update(frame(**k))["path"] for k in kinds]
+
+
+SIDE_OK = {"lanes": {"both"}, "one-line": {"left", "right"}, "held": {"both", "left", "right"}}
+
+
+def check_invariants(paths):
+    for p in paths:
+        if p["source"] == "fallback":
+            assert "side" not in p, p                      # a fallback has no corridor, so it never reports a side
+        else:
+            assert p.get("side") in SIDE_OK[p["source"]], p
+
+
+# one-line frames after a steady two-line run reach the viewer with the right side
+ps = run([BOTH] * 6 + [LEFT] * 2)
+assert [p["source"] for p in ps[-2:]] == ["one-line"] * 2 and [p["side"] for p in ps[-2:]] == ["left"] * 2, ps[-2:]
+ps = run([BOTH] * 6 + [RIGHT] * 2)
+assert [p["side"] for p in ps[-2:]] == ["right"] * 2, ps[-2:]
+
+# a gap right after a one-line path: the stability gate turns it into a fallback (no side), so a held one-sided path
+# never reaches the viewer today. This pins the CURRENT behaviour on synthetic frames, not a promise about real footage.
+ps = run([BOTH] * 6 + [LEFT] + [NONE] * 3)
+assert ps[-3]["source"] == "fallback" and "side" not in ps[-3], ps[-3]
+
+# a gap after a two-line path is held for a couple of frames with side "both", then falls back
+ps = run([BOTH] * 6 + [NONE] * 5)
+assert ps[6]["source"] == "held" and ps[6]["side"] == "both", ps[6]
+assert ps[-1]["source"] == "fallback", ps[-1]
+
+# whatever the sequence, side only ever agrees with the source
+for seq in ([BOTH] * 6 + [LEFT, NONE, LEFT, NONE, BOTH, RIGHT, RIGHT, NONE, NONE, NONE],
+            [LEFT, RIGHT, BOTH, NONE] * 4, [NONE] * 3 + [BOTH] * 3 + [LEFT] * 6):
+    check_invariants(run(seq))
+
+# --- scope: white lane lines only. Yellow paint must not be taken for a lane boundary ---
+YELLOW = (0, 200, 255)    # BGR
+t = LaneTracker()
+for _ in range(4):
+    out = t.update(frame(color=YELLOW))
+assert out["corridor"] == [] and out["path"]["source"] == "fallback", out
+t = LaneTracker()
+for _ in range(4):
+    out = t.update(frame(right=False, color=YELLOW))      # a lone yellow line (e.g. a freeway's left edge) draws nothing
+assert out["path"]["source"] == "fallback" and "side" not in out["path"], out
+# a white line beside a yellow one is a one-line path from the WHITE side only
+mixed = frame(left=False)
+cv2.line(mixed, (int(0.30 * W), int(0.82 * H)), (int(0.44 * W), int(0.52 * H)), YELLOW, 6)
+t = LaneTracker()
+for _ in range(4):
+    t.update(frame())                                      # steady history, so a one-line frame may draw
+p = t.update(mixed)["path"]
+assert p["source"] == "one-line" and p["side"] == "right", p
+# the old behaviour is one switch away
+lanes.DETECT_YELLOW = True
+try:
+    t = LaneTracker()
+    for _ in range(4):
+        out = t.update(frame(color=YELLOW))
+    assert out["path"]["source"] == "lanes" and out["path"]["side"] == "both", out
+finally:
+    lanes.DETECT_YELLOW = False
 
 print("lanes unit tests passed")
