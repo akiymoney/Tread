@@ -340,7 +340,22 @@ details[open]>summary{margin-bottom:6px}
           <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles and people with a real model, then loads the results here. It needs the server from the repo and won’t work in a preview.</p>
         </section>
 
-        <section class="card" id="m-load">
+                <section class="card" id="m-live">
+          <div class="hd"><h2>Live camera</h2><span class="mod">module: live · experimental</span></div>
+          <div style="position:relative;background:#000;border-radius:12px;overflow:hidden">
+            <video id="lv-v" playsinline muted style="width:100%;display:block;aspect-ratio:16/9;object-fit:cover"></video>
+            <canvas id="lv-c" width="640" height="360" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+            <span id="lv-badge" class="pill" data-s="off" style="position:absolute;top:10px;left:10px">CAMERA OFF</span>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button id="lv-start">Start live camera</button>
+            <button id="lv-stop" disabled>Stop</button>
+          </div>
+          <p class="note" id="lv-diag">About 1 frame per second is analyzed on the server. The overlay shows the latest result and its age; it is not continuous.</p>
+          <p class="note">Frames leave this device and are processed on Tread's server. They are not stored or recorded. Observational only: no vehicle control.</p>
+        </section>
+
+<section class="card" id="m-load">
           <div class="hd"><h2>Your own clip</h2><span class="mod">module: source</span></div>
           <div class="row">
             <input type="file" id="fi" accept="video/*" aria-label="Choose a video from your device">
@@ -1201,6 +1216,86 @@ window.TreadNav={onFrame:function(c){if(mode==='road')rc.drawImage(c,0,0,W,H)},f
 /* GPS starts without a prompt only if the browser already has permission */
 try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(function(r){if(r.state==='granted')startGps();else if(r.state==='denied')setSt('Location blocked')}).catch(function(){})}catch(e){}
 startNote();
+})();
+</script>
+<script>
+/* Phase 3 live camera: ~1fps offered, latest-frame-wins server-side, truthful stale states.
+   Badge: LIVE (result <3s old) / STALE / CAMERA OFF / UNAVAILABLE. Never simulated boxes. */
+(function(){
+ var v=document.getElementById('lv-v'),cv=document.getElementById('lv-c'),badge=document.getElementById('lv-badge'),
+     diag=document.getElementById('lv-diag'),bStart=document.getElementById('lv-start'),bStop=document.getElementById('lv-stop');
+ if(!v)return;
+ var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,lastFrame=null,processed=0,startedAt=0;
+ function setBadge(txt,s){badge.textContent=txt;badge.dataset.s=s}
+ function draw(){
+  var c=cv.getContext('2d');c.clearRect(0,0,640,360);
+  if(!lastFrame)return;
+  var f=lastFrame.frame;
+  if(f.corridor&&f.corridor.length>2){c.beginPath();f.corridor.forEach(function(p,i){i?c.lineTo(p[0]*640,p[1]*360):c.moveTo(p[0]*640,p[1]*360)});c.closePath();c.strokeStyle='rgba(63,224,255,.9)';c.lineWidth=2;c.stroke()}
+  (f.boxes||[]).forEach(function(b){
+   c.strokeStyle=b.in_path==='inside'?'#ff5a4d':b.in_path==='uncertain'?'#ffb84d':'#3fe0ff';c.lineWidth=2;
+   c.strokeRect(b.x*640,b.y*360,b.w*640,b.h*360);
+   c.fillStyle=c.strokeStyle;c.font='13px sans-serif';
+   c.fillText(b.label+(b.id?' '+b.id.replace('obj_','#'):''),b.x*640,Math.max(12,b.y*360-4));
+  });
+ }
+ setInterval(function(){  // frame-age truth, updated even when nothing arrives
+  if(!stream)return;
+  var age=lastResultAt?(Date.now()-lastResultAt)/1000:null;
+  if(age===null)setBadge('LIVE · waiting','wait');
+  else if(age<3)setBadge('LIVE · '+age.toFixed(1)+'s old','live');
+  else setBadge('STALE · '+age.toFixed(0)+'s old','sim');
+ },250);
+ function stop(){
+  if(timer)clearInterval(timer);timer=null;
+  if(ws){try{ws.close()}catch(e){}ws=null}
+  if(stream){stream.getTracks().forEach(function(tr){tr.stop()});stream=null}
+  v.srcObject=null;lastFrame=null;lastResultAt=0;draw();
+  setBadge('CAMERA OFF','off');bStart.disabled=false;bStop.disabled=true;
+  diag.textContent='Camera off. About 1 frame per second is analyzed on the server when live.';
+ }
+ bStop.onclick=stop;
+ document.addEventListener('visibilitychange',function(){if(document.hidden&&stream){setBadge('STALE · page hidden','sim')}});
+ bStart.onclick=function(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setBadge('UNAVAILABLE','sim');diag.textContent='This browser does not support camera access.';return}
+  bStart.disabled=true;setBadge('STARTING','wait');
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(function(s){
+   stream=s;v.srcObject=s;return v.play();
+  }).then(function(){
+   var proto=location.protocol==='https:'?'wss:':'ws:';
+   ws=new WebSocket(proto+'//'+location.host+'/api/live');
+   ws.onmessage=function(ev){
+    var m;try{m=JSON.parse(ev.data)}catch(e){return}
+    if(m.error){setBadge('UNAVAILABLE','sim');diag.textContent=m.detail||'Live stream unavailable.';stop();return}
+    lastFrame=m;lastResultAt=Date.now();processed++;draw();
+    var lat=Date.now()-m.t_capture,eff=processed/Math.max(1,(Date.now()-startedAt)/1000);
+    diag.textContent='Server processing '+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
+   };
+   ws.onclose=function(){if(stream){setBadge('UNAVAILABLE','sim');diag.textContent='Live connection closed.';stop()}};
+   ws.onerror=function(){if(stream){setBadge('UNAVAILABLE','sim')}};
+   ws.onopen=function(){
+    startedAt=Date.now();processed=0;bStop.disabled=false;setBadge('LIVE · waiting','wait');
+    var cap=document.createElement('canvas');cap.width=640;cap.height=360;
+    timer=setInterval(function(){
+     if(!ws||ws.readyState!==1||v.readyState<2)return;
+     var c=cap.getContext('2d');
+     // center-crop to 16:9 so overlay coordinates match what the server sees
+     var vw=v.videoWidth,vh=v.videoHeight,tw=vw,th=vw*9/16;
+     if(th>vh){th=vh;tw=vh*16/9}
+     c.drawImage(v,(vw-tw)/2,(vh-th)/2,tw,th,0,0,640,360);
+     cap.toBlob(function(blob){
+      if(!blob||!ws||ws.readyState!==1)return;
+      ws.send(JSON.stringify({seq:seq++,t_capture:Date.now()}));
+      blob.arrayBuffer().then(function(buf){if(ws&&ws.readyState===1)ws.send(buf)});
+     },'image/jpeg',0.6);
+    },1000);
+   };
+  }).catch(function(e){
+   setBadge('UNAVAILABLE','sim');bStart.disabled=false;
+   diag.textContent='Camera unavailable: '+(e&&e.name==='NotAllowedError'?'permission denied.':(e&&e.message)||e);
+   if(stream)stop();
+  });
+ };
 })();
 </script>
 <script>
