@@ -1,161 +1,154 @@
 TREAD LAB - WHERE WE STAND AND WHAT'S NEXT
-Written from: the live repo (github.com/akiymoney/Tread, main), the ChatGPT feedback, and your four screenshots.
-Nothing was built or changed while writing this.
+Updated 2026-12-20. Replaces the earlier Files/StatusAndNextSteps (save this over it, or rename it to match).
+Written from: the live repo (github.com/akiymoney/Tread, main), a second review by ChatGPT of the latest commits,
+and a fresh read plus test run of every file. Nothing was built or changed while writing this.
 
 ================================================================
 1. LIVE STATE OF THE REPO
 ================================================================
-Latest commit on main: c79437b "Update index.html" (2026-12-20 01:43 UTC). It changed index.html only
-(+24 / -6 lines), which matches the house-number fix. So the live site now has:
+Head of main: 283a344 "Update index.html" (2026-12-20 02:05 UTC). The three files from the last Claude pass are on main
+and match the delivered files byte for byte (lanes.py, test_lanes.py, index.html).
 
-  - Precision Corridor lane renderer (layered strokes, dark rim, gradient fill, center guide, depth ticks)
-  - Refined object boxes (hairline frame, slim brackets with halo, compact tags, ground-contact edge on in-path boxes)
-  - Refined map (cyan route, cyan position marker with halo, coral destination ring)
-  - Critical-state red perimeter on the Navigation screen (CSS only, no animation)
-  - House-number destination search (Nominatim lookup on GO, Photon still used for autocomplete)
+Repo files: index.html, main.py, lanes.py, occupancy.py, scene.py, agent.py, Dockerfile, requirements.txt, tools/validate_where.py,
+Files/StatusAndNextSteps, and tests: test_lanes, test_occupancy, test_scene, test_validate_where, test_where.
 
-Repo files: index.html, main.py, lanes.py, occupancy.py, scene.py, agent.py, Dockerfile, requirements.txt,
-tools/, and tests (test_occupancy, test_scene, test_validate_where, test_where). There is no test for lanes.py.
-
-================================================================
-2. WHAT YOUR SCREENSHOTS SHOW
-================================================================
-Working well
-  - Real detections load; Trae speaks and logs caution messages; route and ETA display correctly.
-  - Fallback state at the crosswalk reads correctly: muted amber dashed path, plate says
-    "Straight-ahead path estimate - lanes unclear (no usable lane lines)". It does not look like lane detection.
-  - Map, GO button and dropdown look consistent with the HUD.
-
-Problems visible in the screenshots (none fixed yet)
-  A. Label collisions in dense scenes. "Car 47% / Car 53%" overlap; "Person 91% / Person 72% / Car 74%" stack
-     on top of each other at the right edge. Needs label de-confliction (see section 6).
-  B. Possibly misleading confidence. Screenshot 1 shows "Lane-following path - experimental confidence 100%",
-     but the right-hand cyan line cuts diagonally toward the hood and does not clearly follow a lane line.
-     The confidence number saturates and can look more certain than the geometry deserves.
-  C. Yellow center line. The left cyan line follows the yellow center line only partway. See section 4.
-  D. Address dropdown showed the same street twice and dropped the typed house number. This is the bug the
-     latest commit targets.
+What the live site has now
+  - Precision Corridor lane renderer, refined object boxes, refined map, critical-state red perimeter (all from before)
+  - House-number destination search, now with an EXACT number check (see section 3)
+  - path.side: one-line paths say which lane line was actually seen (section 2)
+  - White-line-only lane detection, made explicit (section 2)
 
 ================================================================
-3. WHAT IS NOT VALIDATED YET
+2. WHAT WAS DONE SINCE THE LAST STATUS DOC
 ================================================================
-  - House-number lookup was written without browser testing and from memory of Nominatim's response format.
-    Test: "8036 Parnell Street, Houston", an address you know exists, and one that does not.
-    Expected: exact address when OpenStreetMap has it; otherwise the message
-    "I couldn't find house number ..., so I'm routing to the street."
-  - Lane renderer and box refinements have only been run against a mock canvas. Real footage is the real test.
-  - Critical perimeter: confirm it shows and clears with Trae's critical state (40 s hold), in light and dark mode.
+A. path.side (lanes.py + index.html)
+   - Path now carries side: "both" (two lines), "left" or "right" (the one line really seen), carried through "held",
+     omitted for "fallback". Additive only; conf, stability, hold and fallback logic are unchanged.
+   - Viewer: seen edge solid cyan, assumed edge faint dashed, no fill / centre guide / ticks in one-line mode.
+     Plate says "Left lane line found, right edge assumed" (and the mirror). Older result files without side keep the old
+     both-edges-dashed look. side is also in the snapshot sent to Trae and in the Tools-panel data-format note.
+   - Decision taken (you had not objected): faint dashed assumed edge, not "omit the assumed edge".
+   - Honesty check done: occupancy.py only calls inside/outside on a two-line "lanes" path, and scene.py only trusts
+     "lane_path_fresh". The assumed edge of a one-line path never feeds an in-path decision. main.py, occupancy.py, scene.py and
+     agent.py needed no change.
+
+B. White-only detection (lanes.py)
+   - Yellow is no longer in the paint mask. DETECT_YELLOW = False by default; setting it True restores the old behaviour.
+   - Consequence: a yellow line (freeway left edge, centre lines) is ignored. On a road with yellow on one side and white on
+     the other, Tread can only see the white side, so expect one-line or fallback paths there.
+
+C. Exact house number (index.html)
+   - nomOne() now accepts a Nominatim result only if its house_number equals the number typed (sameNum()). A list such as
+     "8034;8036" counts if it contains the number. A range such as "8036-8040" is NOT accepted, nor is any different number.
+     When nothing matches it falls back to Photon and says "I couldn't find house number ..., so I'm routing to the street."
+
+D. test_lanes.py (new)
+   - Synthetic frames (grey road, white or yellow painted lines). Covers both / left / right, held carry-through, fallback
+     reset, yellow-only, lone yellow, white beside yellow, the DETECT_YELLOW switch, and (through the public update()) a sweep
+     checking that side always agrees with source.
 
 ================================================================
-4. WHAT THE BACKEND ACTUALLY DOES (read from lanes.py and main.py)
+3. TEST EVIDENCE: WHAT IS AND IS NOT VERIFIED
+================================================================
+Run on the current main files in a sandbox (2026-12-20), each as a plain script:
+  test_occupancy.py       passed
+  test_scene.py           passed ("scene + agent tests passed"; the "[agent] dropped a message" lines are expected output)
+  test_validate_where.py  passed (5 tests)
+  test_where.py           passed (36 tests)
+  test_lanes.py           passed
+Also checked outside the repo: both inline scripts in index.html parse; sameNum()/wantNum() passed 10 hand checks in Node;
+the one-sided drawing was exercised against a mock canvas (correct edge solid, other edge dashed).
+
+NOT verified
+  - Real browser behaviour of anything in this document
+  - Real footage (freeway or city): lane detection, one-line behaviour, yellow-line consequences
+  - Live Nominatim lookup ("8036 Parnell Street, Houston", an address that does not exist)
+  - Critical-state perimeter showing and clearing (40 s hold), light and dark mode
+  - Label collisions and the confidence display on real clips
+  - The sameNum() checks are NOT a permanent test file; they exist only as a one-off run.
+
+================================================================
+4. WHAT THE BACKEND ACTUALLY DOES (re-read from the current files)
 ================================================================
 lanes.py
-  - Classic CV only. Finds paint with a thin-bright filter plus a white OR yellow color mask, Hough segments,
-    then fits a curve per side.
-  - path.source values: "lanes" (both sides found), "one-line" (one side found, other side computed from a
-    typical lane width), "held" (reusing the last path for up to 4 frames), "fallback" (empty corridor).
-  - Extra path fields today: conf, support, stability, top, reason.
-  - IMPORTANT: yellow is already in the color mask. The detector can latch onto a yellow center line as a lane
-    boundary. So "yellow lines out of scope" is a roadmap statement, not a guarantee that yellow is ignored.
-    Dashed yellow gaps are already bridged by the 4-frame hold.
-  - The one-line branch knows exactly which side it saw (L or R) and discards that fact.
+  - Classic CV: thin-bright filter AND white mask, Hough segments, one curve per side. Yellow excluded unless DETECT_YELLOW.
+  - path.source: "lanes" (both seen), "one-line" (one seen, other computed from a typical lane width), "held" (last path reused
+    up to 4 frames), "fallback" (empty corridor). path.side as in section 2. Other fields: conf, support, stability, top, reason.
+  - update() applies a stability gate AFTER the estimator: conf = support x (0.4 + 0.6 x stability), and below 0.45 the
+    path becomes a fallback ("lane lines seen too unsteadily").
 
-main.py
-  - Passes lane["path"] straight into each frame of result.json. A new field on the path dict flows through to the
-    viewer with NO main.py change.
-  - If lane estimation throws, the frame falls back safely; a lane failure never kills the clip.
-
-index.html (front end)
-  - loadJSON currently reads only path.source, path.conf and path.reason. It does not read any side field.
-  - One-line is currently drawn with both edges dashed, because the viewer cannot tell which edge was seen.
-
-NOT YET READ: occupancy.py, scene.py, agent.py. They consume the corridor and path source. Before changing the
-one-line behavior, check whether the "in path" decision uses the assumed edge (an honesty issue if it does).
+main.py: passes lane["path"] straight into each frame, so new path fields reach the viewer with no change. A lane failure
+  never kills a clip.
+occupancy.py: inside/outside only on a fresh two-line path with conf >= 0.7; everything else "uncertain".
+scene.py: groups, remembers and diffs; trusts only status lane_path_fresh with conf >= 0.7. Ignores path.side (it is dropped
+  before the situation reaches the model). agent.py: unchanged; hard-rule filters (no safety claims, no movement or distance
+  words, no numbers) still apply.
 
 ================================================================
-5. NEXT BUILD: path.side (agreed by you and ChatGPT)
+5. FINDINGS WORTH KNOWING BEFORE THE NEXT BUILD
 ================================================================
-Goal: one-line paths tell the truth about which edge was actually seen.
-
-Backend (lanes.py, small)
-  1. _out(...) gets a side argument and adds "side" to the path dict.
-       lanes    -> "both"
-       one-line -> "left" if only the left line was found, "right" if only the right line was found
-       held     -> carry the side from the path being held (store self.side when a path is accepted)
-       fallback -> no side field
-  2. Reset self.side wherever self.left/right are reset (init and the fallback reset).
-  3. Additive field only. conf, stability, hold and fallback logic stay exactly as they are.
-  4. Add a small test file for lanes (synthetic image with one line, two lines, none) that checks side values.
-
-Frontend (index.html, small)
-  1. loadJSON: also read path.side.
-  2. one-line rendering when side is present: detected edge drawn solid cyan; assumed edge drawn faint and
-     dashed (or omitted, see decision below); no center guide or ticks (they imply a known corridor).
-  3. Path plate wording: "Left lane line found, right edge assumed" (and the mirror).
-  4. If side is missing (older result files), keep today's both-edges-dashed behavior.
-  5. Add side to the snapshot sent to Trae so it can say which side it sees, and update the data-format note
-     in the Tools panel.
-
-DECISION NEEDED FROM YOU
-  ChatGPT wrote "draw only the detected boundary". Earlier we agreed on "solid detected edge, dashed assumed edge".
-  Recommendation: solid detected edge plus a very faint dashed assumed edge, clearly labelled as assumed. It keeps
-  the corridor readable without ever presenting the assumed edge as detected. Drawing only one line is the
-  stricter option and also acceptable.
-
-Protected during this build: GPS, routing, turn-by-turn, Trae behavior and safety wording, critical state,
-panels, theme handling, playback. Yellow-line support stays out of scope.
+1. A one-line path cannot last. Its support is capped at 0.55, and its stability weight is 0.5, so after a steady two-line run
+   it survives at most about 3 consecutive frames (about 0.3 s at 10 fps) before the gate turns it into a fallback.
+   (Derived from the constants and confirmed on synthetic frames: conf 0.52, 0.49, 0.47, then fallback.) In practice
+   one-line is a short bridge, not a mode. Real footage may behave differently; this has not been measured.
+2. A held one-sided path never reaches the viewer. A gap right after a one-line path goes straight to fallback. A held
+   two-line path lasts about two frames. The viewer code for held + side is harmless but currently unreachable.
+3. Roads with a yellow left edge (most freeways) will give one-line or fallback paths more often now that yellow is excluded.
+   Whatever is drawn must keep saying the missing edge is assumed (it does).
+4. Confidence honesty is still open: the screenshot showing "experimental confidence 100%" beside doubtful geometry. conf is
+   paint support x stability, not a correctness score.
+5. Label collisions in dense scenes are still unfixed (cars and people stacking at the right edge).
+6. Fractional addresses ("8036 1/2 Parnell Street"): wantNum() reads only "8036". A result of "8036 1/2" is then rejected by
+   sameNum(), so it falls back to the street with the honest message. Conservative, but not handled properly.
+7. Trae cannot yet say which lane line is seen: side reaches the snapshot but not scene.py.
 
 ================================================================
-6. SENSIBLE ORDER OF WORK
-================================================================
-  1. Browser-test what is already live (section 3). Use the outback clips and your freeway or city clips.
-  2. Build path.side (section 5).
-  3. Label de-confliction for dense scenes: stack or nudge tags, hide tags for small distant boxes, keep tags on
-     in-path, unsure and unknown objects. Rendering only.
-  4. Confidence honesty: review how "experimental confidence" is shown, since 100% appeared next to doubtful
-     geometry. Likely a display and formula-cap discussion, not a quick tweak. Do not present it as a safety score.
-  5. Later: more lane line types from the driving handbook (yellow, double lines, etc.), adaptive visuals for
-     different road conditions, route context in Road View (kept clearly separate from camera-derived lanes),
-     intelligent dock and panel behavior, performance and code audit.
-
-================================================================
-7. CHATGPT FEEDBACK: WHAT STANDS AND WHAT NEEDS A CAVEAT
+6. CHATGPT'S SECOND REVIEW: WHAT STANDS
 ================================================================
 Agree
-  - path.side as the next focused build; read the backend and frontend before editing.
-  - Validate in a real browser before more cosmetic work. Keep the sequence: reliable navigation, truthful lane
-    perception, then HUD refinement.
-  - Do not add yellow-line detection yet; do not redesign again before validation.
-
+  - path.side is present and consistent between backend and viewer; keep it, do not redesign.
+  - White-only scope is implemented and tested; documenting the held-after-one-line behaviour beats pretending it works.
+  - The house-number check is a real improvement.
+  - This status doc was out of date (yellow active, side as a future build, no lane tests, old house-number behaviour). Fixed here.
+  - After housekeeping, stop building and test on real driving footage.
 Caveats
-  - "Draw only the detected boundary" conflicts with the earlier dashed-assumed-edge idea (see decision above).
-  - "Complete replacement files": index.html is about 84 KB. Rewriting it in full is expensive. A small patch
-    applied to your uploaded copy is cheaper, easier to review and carries less regression risk. lanes.py is
-    short, so a full replacement is fine there.
-  - The "house-number fix is separate" point is right, but it is already committed to main, so it needs testing,
-    not building.
-  - The yellow-line note: the detector already treats yellow as paint (section 4), so behavior on yellow-lined
-    roads may be partial rather than absent.
+  - ChatGPT had not run the tests; they have now been run (section 3, all passing).
+  - The sameNum() Node checks should become a permanent test so address matching cannot silently break.
+  - Its fractional-address point is right but small (finding 6).
+
+================================================================
+7. SENSIBLE ORDER OF WORK
+================================================================
+  1. Housekeeping (small, no behaviour change): permanent sameNum()/wantNum() tests including 8036 1/2, ranges, lists, case;
+     decide how fractional numbers should be handled.
+  2. Browser-test what is already live: house-number lookup, critical perimeter, one-sided drawing (use a clip, or a
+     result.json edited to include side).
+  3. Run real freeway and city clips. Record: how often one-line appears, how often a yellow edge forces a fallback,
+     whether the 3-frame limit on one-line matters, whether confidence ever reads high on wrong geometry.
+  4. Decide from that evidence: keep one-line as a short bridge, or retune the gate (a deliberate change, not a quick tweak).
+  5. Then label de-confliction (rendering only) and the confidence-display review.
+  6. Later: let Trae say which lane line is seen (scene.py), more line types, adaptive visuals, route context in Road View,
+     panel behaviour, performance and code audit.
+
+Protected in every pass: GPS, routing, turn-by-turn, Trae behaviour and safety wording, critical state, panels, theme
+handling, playback, HUD design.
 
 ================================================================
 8. HOW TO START THE NEXT SESSION CHEAPLY
 ================================================================
-  - Upload the current index.html (from main) and lanes.py at the start so edits can be applied as small patches
-    instead of re-emitting the whole file.
-  - Paste the prompt below.
+  - Upload index.html (from main) and any file to be edited; small patches beat re-emitting the 88 KB viewer.
+  - If footage was tested, paste what you saw (screenshots or notes) first; that now outranks more synthetic work.
 
-PROMPT TO PASTE
-  Read lanes.py, occupancy.py, scene.py and the current index.html first, and tell me exactly where the changes
-  belong before editing. Build path.side: "left", "right" or "both" from real detector output; carry it through
-  held; omit it for fallback. In the viewer, draw the detected edge solid and the assumed edge faint, dashed and
-  clearly assumed (no center guide or ticks in one-line mode). Never fabricate a second lane boundary. Keep older
-  result files working when side is missing. Preserve lane confidence, tracking, fallback, critical state, GPS,
-  routing, turn-by-turn and all safety behavior. Keep the white-lined scope; no yellow-line work. No unrelated
-  redesign or refactoring. Add a small lanes test. Deliver lanes.py as a full .txt file and index.html as a full
-  .txt file, with a change summary and a list of anything still untested. Do not claim browser testing.
+PROMPT TO PASTE (housekeeping pass)
+  Read lanes.py, scene.py, the tests and the current index.html first. Do not change the HUD, lane detection, navigation,
+  GPS, routing or safety behaviour. Add a permanent test for sameNum() and wantNum() (exact match, mismatch, ; and , lists,
+  ranges rejected, upper/lower-case suffixes, 8036 1/2), and tell me what you recommend for fractional numbers before
+  changing wantNum(). Run every existing test and report each result. Deliver changed files as full .txt files with a change
+  summary and a list of anything untested. Do not claim browser or real-footage testing.
 
 ================================================================
 9. OPEN QUESTIONS
 ================================================================
-  - Assumed edge in one-line mode: faint dashed (recommended) or omitted?
-  - Do you want label de-confliction and the confidence-display review in the same session as path.side, or later?
+  - Is a one-line path meant to be a brief bridge (about 3 frames), or should it be sustainable? Real footage should decide.
+  - Fractional house numbers: route to the street with the message (current), or search the full "8036 1/2" form?
+  - Do you want label de-confliction and the confidence-display review before or after the real-footage pass?
