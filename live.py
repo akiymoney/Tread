@@ -67,12 +67,13 @@ def make_live_endpoint(is_authenticated, session_factory):
                 while time.monotonic() - started < MAX_SESSION_S:
                     if recv.done():
                         break  # client gone or idle: release the single-stream lock
-                    try:
-                        await asyncio.wait_for(wake.wait(), timeout=1)
-                    except asyncio.TimeoutError:
-                        continue
-                    wake.clear()
+                    if pending["item"] is None:
+                        try:
+                            await asyncio.wait_for(wake.wait(), timeout=1)
+                        except asyncio.TimeoutError:
+                            continue
                     item, pending["item"] = pending["item"], None
+                    wake.clear()
                     if item is None:
                         continue
                     header, data = item
