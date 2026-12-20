@@ -60,7 +60,7 @@ def _valid(token: str) -> bool:
     return exp > time.time() and hmac.compare_digest(_sign(exp), token)
 
 
-def require_auth(request: Request):
+def require_auth(request: Request):  # dormant: no route depends on this since the password gate was removed
     if PASSWORD and not _valid(request.cookies.get("tread_session", "")):
         raise HTTPException(401, "Login required")
 
@@ -146,7 +146,7 @@ def home():
 
 @app.get("/api/auth")
 def auth_status(request: Request):
-    return {"required": bool(PASSWORD), "authenticated": not PASSWORD or _valid(request.cookies.get("tread_session", ""))}
+    return {"required": False, "authenticated": True}  # password gate removed by owner decision 2026-12-20
 
 
 @app.post("/api/login")
@@ -179,7 +179,7 @@ def logout():
     return resp
 
 
-@app.post("/api/upload", dependencies=[Depends(require_auth)])
+@app.post("/api/upload")
 async def upload(bg: BackgroundTasks, file: UploadFile = File(...)):
     cleanup_jobs()
     if sum(1 for _ in JOBS.iterdir()) >= 10:
@@ -203,14 +203,14 @@ async def upload(bg: BackgroundTasks, file: UploadFile = File(...)):
     return {"id": job_id}
 
 
-@app.get("/api/jobs/{job_id}", dependencies=[Depends(require_auth)])
+@app.get("/api/jobs/{job_id}")
 def status(job_id: str):
     d = job_dir(job_id)
     p = d / "status.json"
     return json.loads(p.read_text()) if p.exists() else {"state": "queued", "progress": 0}
 
 
-@app.get("/api/jobs/{job_id}/result", dependencies=[Depends(require_auth)])
+@app.get("/api/jobs/{job_id}/result")
 def result(job_id: str):
     p = job_dir(job_id) / "result.json"
     if not p.exists():
@@ -218,12 +218,12 @@ def result(job_id: str):
     return FileResponse(p, media_type="application/json")
 
 
-@app.get("/api/jobs/{job_id}/video", dependencies=[Depends(require_auth)])
+@app.get("/api/jobs/{job_id}/video")
 def video(job_id: str):
     return FileResponse(job_dir(job_id) / "video.mp4", media_type="video/mp4")
 
 
-@app.post("/api/agent", dependencies=[Depends(require_auth)])
+@app.post("/api/agent")
 def agent_message(payload: dict = Body(...)):
     """Tread AI: interpret one scene snapshot. The OpenAI key never leaves the server."""
     if agent is None:
@@ -235,7 +235,7 @@ def agent_message(payload: dict = Body(...)):
 
 
 def _ws_authenticated(ws) -> bool:
-    return not PASSWORD or _valid(ws.cookies.get("tread_session", ""))
+    return True  # password gate removed by owner decision 2026-12-20; rate/session caps remain
 
 
 app.websocket("/api/live")(make_live_endpoint(_ws_authenticated, PerceptionSession))
