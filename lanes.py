@@ -162,7 +162,7 @@ class LaneTracker:
         segs = _segments(img, boxes)
         L, R = _side(segs, w, h, "left"), _side(segs, w, h, "right")
         left = right = None
-        y_top, conf, source, seen = Y_TOP_MAX, 0.0, "fallback", None
+        y_top, conf, source, seen, method = Y_TOP_MAX, 0.0, "fallback", None, None
 
         if L and R:
             left, right = L["coef"], R["coef"]
@@ -171,21 +171,22 @@ class LaneTracker:
             ok = 0.30 <= wd <= 0.65
             sl, sr = min(1.0, L["len"] / (w * 0.25)), min(1.0, R["len"] / (w * 0.25))
             conf = 0.5 * min(sl, sr) + 0.25 * (sl + sr) / 2 + 0.25 * ok
-            source, seen = "lanes", "both"
+            source, seen, method = "lanes", "both", "white-pair"
             if ok:
                 self.width = 0.8 * self.width + 0.2 * wd
-        elif R and _side(_yellow_segments(img, boxes), w, h, "left"):
-            YL = _side(_yellow_segments(img, boxes), w, h, "left")
+        elif R and (YL := _side(_yellow_segments(img, boxes), w, h, "left")):
             wb = _poly(R["coef"], Y_BOTTOM) - _poly(YL["coef"], Y_BOTTOM)
             wt = _poly(R["coef"], Y_SEARCH_TOP) - _poly(YL["coef"], Y_SEARCH_TOP)
-            if 0.35 <= wb <= 0.75 and 0.03 <= wt < wb:
+            quality = (YL["len"] >= w * 0.18 and R["len"] >= w * 0.18
+                       and YL["y_min"] <= 0.68 and R["y_min"] <= 0.68)
+            if quality and 0.35 <= wb <= 0.75 and 0.03 <= wt < wb:
                 # Pattern-pair specialist: yellow centre + white edge, both
                 # independently supported. Same conf formula as white two-line.
                 left, right = YL["coef"], R["coef"]
                 y_top = max(YL["y_min"], R["y_min"])
                 sl, sr = min(1.0, YL["len"] / (w * 0.25)), min(1.0, R["len"] / (w * 0.25))
                 conf = 0.5 * min(sl, sr) + 0.25 * (sl + sr) / 2 + 0.25
-                source, seen = "lanes", "both"
+                source, seen, method = "lanes", "both", "pattern-pair"
                 self.width = 0.8 * self.width + 0.2 * wb
             else:
                 L = None  # incompatible pair: fall through to one-line below
@@ -221,7 +222,7 @@ class LaneTracker:
 
         if left is not None and conf >= MIN_CONF:
             self.left, self.right, self.y_top, self.hold, self.last_conf, self.side = left, right, y_top, 0, conf, seen
-            return self._out(left, right, y_top, source, conf, seen)
+            return self._out(left, right, y_top, source, conf, seen, method)
 
         if self.left is not None and self.hold < HOLD_FRAMES:   # short gap, e.g. a dashed line
             self.hold += 1
@@ -233,7 +234,7 @@ class LaneTracker:
         return {"corridor": [], "path": {"source": "fallback", "conf": round(float(conf), 2)}}
 
     @staticmethod
-    def _out(left, right, y_top, source, conf, side=None):
+    def _out(left, right, y_top, source, conf, side=None, method=None):
         ys = np.linspace(Y_BOTTOM, y_top, 7)
         lp = [[float(np.clip(_poly(left, y), 0, 1)), float(y)] for y in ys]
         rp = [[float(np.clip(_poly(right, y), 0, 1)), float(y)] for y in ys][::-1]
@@ -241,4 +242,6 @@ class LaneTracker:
         path = {"source": source, "conf": round(float(conf), 2), "top": round(float(y_top), 3)}
         if side:
             path["side"] = side
+        if method:
+            path["method"] = method
         return {"corridor": poly, "path": path}
