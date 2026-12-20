@@ -1203,5 +1203,21 @@ try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.
 startNote();
 })();
 </script>
+<script>
+/* Login gate: only appears when the server requires it (TREAD_PASSWORD set). The session is an
+   HttpOnly cookie issued by the server; no secret is stored in the page or local storage. */
+fetch('/api/auth').then(function(r){return r.json()}).then(function(a){
+ if(!a.required||a.authenticated)return;
+ var o=document.createElement('div');
+ o.style.cssText='position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(8,18,30,.72)';
+ o.innerHTML='<form style="background:var(--pnl,#fff);color:var(--ink,#111);padding:22px;border-radius:16px;display:grid;gap:12px;width:min(320px,90vw)"><b>Tread login</b><input type="password" autocomplete="current-password" placeholder="Password" style="padding:12px;border-radius:10px;border:1px solid #999"><button type="submit">Log in</button><small role="status"></small></form>';
+ document.body.appendChild(o);
+ var f=o.querySelector('form'),i=o.querySelector('input'),m=o.querySelector('small');i.focus();
+ f.onsubmit=function(e){e.preventDefault();
+  fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:i.value})})
+  .then(function(r){if(r.ok){o.remove()}else{m.textContent=r.status===429?'Too many attempts; wait a minute.':'Wrong password.'}})
+  .catch(function(){m.textContent='Could not reach the server.'})};
+}).catch(function(){});
+</script>
 </body>
 </html>
