@@ -16,6 +16,28 @@ def test_tampered_token_rejected():
     assert not main._valid("garbage")
     assert not main._valid("")
 
+def test_endpoints():
+    from fastapi.testclient import TestClient
+    c = TestClient(main.app, base_url="https://test")
+    assert c.get("/api/auth").json() == {"required": True, "authenticated": False}
+    assert c.post("/api/upload").status_code == 401
+    assert c.post("/api/agent", json={}).status_code == 401
+    assert c.get("/api/jobs/" + "0" * 32).status_code == 401
+    assert c.post("/api/login", json={"password": "wrong"}).status_code == 401
+    r = c.post("/api/login", json={"password": os.environ["TREAD_PASSWORD"]})
+    assert r.status_code == 200
+    sc = r.headers.get("set-cookie", "").lower()
+    assert "httponly" in sc and "secure" in sc and "samesite=lax" in sc
+    assert c.get("/api/auth").json()["authenticated"] is True
+    assert c.get("/api/jobs/" + "0" * 32).status_code == 404  # past the gate, unknown job
+
+def test_login_rate_limit():
+    from fastapi.testclient import TestClient
+    c = TestClient(main.app, base_url="https://test")
+    codes = [c.post("/api/login", json={"password": "wrong"}).status_code for _ in range(7)]
+    assert 429 in codes, codes
+
 if __name__ == "__main__":
     test_token_roundtrip(); test_expired_token_rejected(); test_tampered_token_rejected()
+    test_endpoints(); test_login_rate_limit()
     print("test_auth: all passed")
