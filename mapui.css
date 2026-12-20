@@ -1,7 +1,7 @@
 /* Tread map-first layer. Added on top of index.html by main.py; delete this file to get the old layout back. */
 html,body{height:100%;overflow:hidden}
 main{max-width:none;padding:0;display:block;height:100%}
-#m-header,#m-nav .hd h2,#m-nav>p.note:not(#nvmsg){display:none}
+#m-header,#m-nav>.hd h2,#m-nav>p.note:not(#nvmsg){display:none}
 #m-nav.hero{position:fixed;inset:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 #m-nav::before,#m-nav::after{display:none}
 #nvhost{position:absolute;inset:0}
@@ -17,7 +17,7 @@ main{max-width:none;padding:0;display:block;height:100%}
 .nvgo{min-width:56px;padding:8px 16px}
 .nvlist{bottom:auto;top:calc(100% + 10px);left:-6px;right:-70px;max-height:min(260px,40vh);background:var(--pnl);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 /* status pills, under the search pill */
-#m-nav .hd{position:absolute;z-index:5;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 62px);margin:0;max-width:calc(100% - 84px)}
+#m-nav>.hd{position:absolute;z-index:5;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 62px);margin:0;max-width:calc(100% - 84px)}
 #m-nav .pills{margin:0;display:flex;border-radius:999px;overflow:hidden;flex-wrap:wrap}
 #m-nav .pills .pill{padding:4px 10px;font-size:11px}
 #m-nav .pills .pill+.trs{border-top:0;grid-column:auto}
@@ -58,4 +58,4 @@ body:not([data-route]) .nvsum{display:none}
 .nvstage .leaflet-left .leaflet-control{margin-left:0;margin-right:0}
 @media(prefers-color-scheme:dark){.nvin{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238ea9c1' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")}}
 @media(min-width:900px){.nvsum>.tile:last-child{left:max(10px,env(safe-area-inset-left));transform:none;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 24px)}}
-@media(max-height:480px){.nvsum>.tile:last-child{display:none}.nvsum>.tile:first-child{top:calc(max(10px,env(safe-area-inset-top)) + 62px)}#m-nav .hd{display:none}}
+@media(max-height:480px){.nvsum>.tile:last-child{display:none}.nvsum>.tile:first-child{top:calc(max(10px,env(safe-area-inset-top)) + 62px)}#m-nav>.hd{display:none}}
