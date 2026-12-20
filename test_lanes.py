@@ -99,10 +99,13 @@ assert [p["source"] for p in ps[-2:]] == ["one-line"] * 2 and [p["side"] for p i
 ps = run([BOTH] * 6 + [RIGHT] * 2)
 assert [p["side"] for p in ps[-2:]] == ["right"] * 2, ps[-2:]
 
-# a gap right after a one-line path: the stability gate turns it into a fallback (no side), so a held one-sided path
-# never reaches the viewer today. This pins the CURRENT behaviour on synthetic frames, not a promise about real footage.
-ps = run([BOTH] * 6 + [LEFT] + [NONE] * 3)
-assert ps[-3]["source"] == "fallback" and "side" not in ps[-3], ps[-3]
+# Phase 4: a steady one-line path is no longer double-penalized by the stability gate
+# (its support is already capped), so a short gap after it is held with its side, then falls back.
+ps = run([LEFT] * 6)
+assert ps[-1]["source"] == "one-line" and ps[-1]["side"] == "left", ps[-1]
+ps = run([BOTH] * 6 + [LEFT] + [NONE] * 6)
+assert ps[7]["source"] == "held" and ps[7]["side"] == "left", ps[7]
+assert ps[-1]["source"] == "fallback" and "side" not in ps[-1], ps[-1]
 
 # a gap after a two-line path is held for a couple of frames with side "both", then falls back
 ps = run([BOTH] * 6 + [NONE] * 5)
