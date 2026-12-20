@@ -8,6 +8,10 @@ viewer falls back to the straight-ahead estimate and says so.
 Honesty layer: `conf` is no longer just "how much paint was found". It is the paint
 support scaled by how steadily BOTH lane lines have been seen over the last few frames.
 When that is too low the tracker reports a fallback instead of drawing a corridor.
+Scope: white lane lines only for now. Yellow paint (centre lines, freeway left edges) is NOT detected, so it can't be
+mistaken for a lane boundary. Set DETECT_YELLOW = True to bring the old behaviour back; nothing else depends on it.
+A road whose only visible line is yellow therefore gives a fallback path or a one-line path from the white side.
+
 Extra path fields (additive, the viewer may ignore them): support, stability, top, reason, side.
 
 `side` says which lane line was actually SEEN, so the viewer never presents a computed edge as detected:
@@ -27,6 +31,7 @@ MIN_CONF = 0.45
 HOLD_FRAMES = 4        # frames to keep the last good path through a short gap
 STABILITY_WINDOW = 6   # recent frames used to judge how steadily the lane lines are being seen
 SOURCE_WEIGHT = {"lanes": 1.0, "one-line": 0.5}   # held / fallback frames count as 0
+DETECT_YELLOW = False  # white-lined roads are the current scope; yellow paint is left out of the paint mask
 
 
 def _poly(c, y):
@@ -44,8 +49,10 @@ def _segments(img, boxes):
     thin_bright = cv2.threshold(cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel), 28, 255, cv2.THRESH_BINARY)[1]
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
     white = cv2.inRange(hsv, (0, 0, 170), (180, 70, 255))
-    yellow = cv2.inRange(hsv, (12, 70, 100), (38, 255, 255))
-    mask = cv2.bitwise_and(cv2.bitwise_or(white, yellow), thin_bright)
+    paint = white
+    if DETECT_YELLOW:
+        paint = cv2.bitwise_or(white, cv2.inRange(hsv, (12, 70, 100), (38, 255, 255)))
+    mask = cv2.bitwise_and(paint, thin_bright)
     for (bx1, by1, bx2, by2) in boxes:  # ignore paint-like edges on detected vehicles
         a, b = int(bx1 * w) - 4, int(by1 * h) - y0 - 4
         c, d = int(bx2 * w) + 4, int(by2 * h) - y0 + 4
