@@ -724,7 +724,10 @@ function trSync(){
   if(s==='off'){n.textContent='Scene monitoring is paused'+(AI.why?' ('+AI.why.replace(/[.\s]+$/,'')+')':'')+'. Video, detection and spoken turns are unaffected. Trae will try again shortly.';n.hidden=false}else n.hidden=true;
 }
 function aiAdd(level,text,n){
-  if(level==='caution'||level==='critical'){AI.warn={level:level,at:Date.now()};trSync()}
+  if(level==='caution'||level==='critical'){
+    var cw=trWarn();   // a caution never replaces a critical that is still being held; the critical keeps its own timer. The message itself is still logged below.
+    if(!(cw&&cw.level==='critical'&&level==='caution'))AI.warn={level:level,at:Date.now()};
+    trSync()}
   var ch=$('#ch'),m=h('div','msg '+level),d=new Date(),hm=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
   var sm=h('small',0,hm+(n==null?'':' · clip '+(n/FPS).toFixed(1)+' s'));if(level!=='info')sm.appendChild(h('span','sev '+level,level));m.appendChild(sm);
   m.appendChild(h('p',0,text));
