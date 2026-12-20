@@ -17,13 +17,13 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!s.hidden){
 document.addEventListener('pointerdown',function(e){if(!s.hidden&&!e.target.closest('#nvsheet,#nvinfo'))sheet(false)},true);
 /* trip card: compact by default, tap to expand */
 var t=document.querySelector('.nvsum>.tile:last-child');
-if(t){t.tabIndex=0;t.setAttribute('role','button');t.setAttribute('aria-expanded','false');
- var tg=function(){var o=!t.classList.contains('open');t.classList.toggle('open',o);t.setAttribute('aria-expanded',String(o))};
- t.addEventListener('click',function(e){if(!e.target.closest('#nvsay'))tg()});
- t.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target===t){e.preventDefault();tg()}})}
+if(t){t.id=t.id||'nvtrip';
+ var x=document.createElement('button');x.type='button';x.className='nvexpand';x.textContent='Trip details';
+ x.setAttribute('aria-expanded','false');x.setAttribute('aria-controls',t.id);t.appendChild(x);
+ x.onclick=function(){var o=!t.classList.contains('open');t.classList.toggle('open',o);x.setAttribute('aria-expanded',String(o))}}
 /* the maneuver and trip cards only exist while a route is active */
 function sync(){var f=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();if(f&&f.active)document.body.dataset.route='1';else delete document.body.dataset.route}
 var m=$('#nvman');if(m&&window.MutationObserver)new MutationObserver(sync).observe(m,{childList:true,characterData:true,subtree:true});
 sync();
-}catch(e){}
+}catch(e){console.error('Tread map enhancement failed:',e)}
 })();
