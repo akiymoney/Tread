@@ -8,7 +8,13 @@ viewer falls back to the straight-ahead estimate and says so.
 Honesty layer: `conf` is no longer just "how much paint was found". It is the paint
 support scaled by how steadily BOTH lane lines have been seen over the last few frames.
 When that is too low the tracker reports a fallback instead of drawing a corridor.
-Extra path fields (additive, the viewer may ignore them): support, stability, top, reason.
+Extra path fields (additive, the viewer may ignore them): support, stability, top, reason, side.
+
+`side` says which lane line was actually SEEN, so the viewer never presents a computed edge as detected:
+  "both"   both lane lines were found                      (source "lanes")
+  "left"   only the left line was found, right is assumed   (source "one-line", or "held" from one)
+  "right"  only the right line was found, left is assumed   (source "one-line", or "held" from one)
+It is omitted for a fallback path, which has no corridor at all.
 """
 import cv2
 import numpy as np
@@ -96,6 +102,7 @@ def _side(segs, w, h, side):
 class LaneTracker:
     def __init__(self):
         self.left = self.right = self.y_top = None
+        self.side = None           # which line(s) were actually seen in the path we are tracking: "both" / "left" / "right"
         self.width = 0.40          # typical lane width at the bottom row, as a fraction of frame width
         self.hold = 0
         self.last_conf = 0.0
@@ -123,7 +130,7 @@ class LaneTracker:
         segs = _segments(img, boxes)
         L, R = _side(segs, w, h, "left"), _side(segs, w, h, "right")
         left = right = None
-        y_top, conf, source = Y_TOP_MAX, 0.0, "fallback"
+        y_top, conf, source, seen = Y_TOP_MAX, 0.0, "fallback", None
 
         if L and R:
             left, right = L["coef"], R["coef"]
@@ -132,7 +139,7 @@ class LaneTracker:
             ok = 0.30 <= wd <= 0.65
             sl, sr = min(1.0, L["len"] / (w * 0.25)), min(1.0, R["len"] / (w * 0.25))
             conf = 0.5 * min(sl, sr) + 0.25 * (sl + sr) / 2 + 0.25 * ok
-            source = "lanes"
+            source, seen = "lanes", "both"
             if ok:
                 self.width = 0.8 * self.width + 0.2 * wd
         elif L or R:
@@ -143,7 +150,7 @@ class LaneTracker:
             left, right = (one["coef"], other) if L else (other, one["coef"])
             y_top = one["y_min"]
             conf = min(0.55, 0.5 * min(1.0, one["len"] / (w * 0.25)) + 0.2)
-            source = "one-line"
+            source, seen = "one-line", ("left" if L else "right")   # the line we really found; the other edge is computed
 
         if left is not None:
             y_top = min(max(y_top, Y_SEARCH_TOP), 0.9)
@@ -159,22 +166,25 @@ class LaneTracker:
                     y_top = 0.6 * y_top + 0.4 * self.y_top
 
         if left is not None and conf >= MIN_CONF:
-            self.left, self.right, self.y_top, self.hold, self.last_conf = left, right, y_top, 0, conf
-            return self._out(left, right, y_top, source, conf)
+            self.left, self.right, self.y_top, self.hold, self.last_conf, self.side = left, right, y_top, 0, conf, seen
+            return self._out(left, right, y_top, source, conf, seen)
 
         if self.left is not None and self.hold < HOLD_FRAMES:   # short gap, e.g. a dashed line
             self.hold += 1
             held = self.last_conf * 0.85 ** self.hold
-            return self._out(self.left, self.right, self.y_top, "held", held)
+            return self._out(self.left, self.right, self.y_top, "held", held, self.side)   # same side as the path being held
 
-        self.left = self.right = self.y_top = None
+        self.left = self.right = self.y_top = self.side = None
         self.hold = 0
         return {"corridor": [], "path": {"source": "fallback", "conf": round(float(conf), 2)}}
 
     @staticmethod
-    def _out(left, right, y_top, source, conf):
+    def _out(left, right, y_top, source, conf, side=None):
         ys = np.linspace(Y_BOTTOM, y_top, 7)
         lp = [[float(np.clip(_poly(left, y), 0, 1)), float(y)] for y in ys]
         rp = [[float(np.clip(_poly(right, y), 0, 1)), float(y)] for y in ys][::-1]
         poly = [[round(x, 4), round(y, 4)] for x, y in lp + rp]
-        return {"corridor": poly, "path": {"source": source, "conf": round(float(conf), 2), "top": round(float(y_top), 3)}}
+        path = {"source": source, "conf": round(float(conf), 2), "top": round(float(y_top), 3)}
+        if side:
+            path["side"] = side
+        return {"corridor": poly, "path": path}
