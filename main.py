@@ -10,7 +10,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from perception import MODEL_NAME, PerceptionSession
@@ -93,6 +93,13 @@ def set_status(d: Path, **fields):
     (d / "status.json").write_text(json.dumps(fields))
 
 
+def _run_config() -> dict:
+    import lanes
+    return {"target_fps": TARGET_FPS, "max_seconds": MAX_SECONDS, "model": MODEL_NAME,
+            "lanes": {k: getattr(lanes, k) for k in
+                      ("MIN_CONF", "HOLD_FRAMES", "STABILITY_WINDOW", "DETECT_YELLOW")}}
+
+
 def process(d: Path):
     set_status(d, state="queued", progress=0)
     with LOCK:
@@ -124,15 +131,17 @@ def process(d: Path):
             result = {"version": 1, "source": MODEL_NAME, "fps": round(src_fps / stride, 2), "frames": frames}
             (d / "result.json").write_text(json.dumps(result))
             set_status(d, state="done", progress=1, frames=len(frames))
+            meta = json.loads((d / "meta.json").read_text()) if (d / "meta.json").exists() else {}
             memory_db.record_run(d / "video.mp4", status="done", model=MODEL_NAME,
-                                 config={"target_fps": TARGET_FPS, "max_seconds": MAX_SECONDS},
-                                 frames=frames, total_frames=total,
-                                 duration_s=round(total / src_fps, 2) if src_fps else None)
+                                 config=_run_config(), frames=frames, total_frames=total,
+                                 duration_s=round(total / src_fps, 2) if src_fps else None,
+                                 label=meta.get("label"), conditions=meta.get("conditions"))
         except Exception as e:  # report any failure to the viewer
             set_status(d, state="error", message=str(e)[:300])
+            meta = json.loads((d / "meta.json").read_text()) if (d / "meta.json").exists() else {}
             memory_db.record_run(d / "video.mp4", status="error", model=MODEL_NAME,
-                                 config={"target_fps": TARGET_FPS, "max_seconds": MAX_SECONDS},
-                                 error=str(e)[:300])
+                                 config=_run_config(), error=str(e)[:300],
+                                 label=meta.get("label"), conditions=meta.get("conditions"))
 
 
 def _read(name: str) -> str:
@@ -188,7 +197,8 @@ def logout():
 
 
 @app.post("/api/upload")
-async def upload(bg: BackgroundTasks, file: UploadFile = File(...)):
+async def upload(bg: BackgroundTasks, file: UploadFile = File(...),
+                 label: str = Form(""), conditions: str = Form("")):
     cleanup_jobs()
     if sum(1 for _ in JOBS.iterdir()) >= 10:
         raise HTTPException(429, "Too many stored jobs; try again later")
@@ -207,6 +217,18 @@ async def upload(bg: BackgroundTasks, file: UploadFile = File(...)):
         shutil.rmtree(d, ignore_errors=True)
         raise
     set_status(d, state="queued", progress=0)
+    meta = {}
+    if label.strip():
+        meta["label"] = label.strip()[:200]
+    if conditions.strip():
+        try:
+            parsed = json.loads(conditions)
+            if isinstance(parsed, dict):
+                meta["conditions"] = parsed
+        except Exception:
+            meta["conditions"] = {"note": conditions.strip()[:500]}
+    if meta:
+        (d / "meta.json").write_text(json.dumps(meta))
     bg.add_task(process, d)
     return {"id": job_id}
 
