@@ -13,12 +13,7 @@ from pathlib import Path
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
-from lanes import LaneTracker
-
-try:  # path occupancy is optional: if the file is missing the viewer falls back to its own check
-    from occupancy import annotate
-except ImportError:
-    annotate = None
+from perception import MODEL_NAME, PerceptionSession
 
 try:  # the AI interpreter is optional and separate from perception
     import agent
@@ -33,17 +28,6 @@ JOBS.mkdir(parents=True, exist_ok=True)
 MAX_MB = 150        # largest upload accepted
 MAX_SECONDS = 60    # only the first minute of a clip is analyzed
 TARGET_FPS = 10     # analyzed frames per second of video
-MODEL_NAME = "yolov8n"
-
-# COCO class id -> (kind, label)
-CLASSES = {
-    0: ("person", "Person"),
-    1: ("vehicle", "Bicycle"),
-    2: ("vehicle", "Car"),
-    3: ("vehicle", "Motorcycle"),
-    5: ("vehicle", "Bus"),
-    7: ("vehicle", "Truck"),
-}
 
 # Single-user security boundary: set TREAD_PASSWORD in the server environment to require login.
 # Login issues a signed, HttpOnly, Secure session cookie (no secret in URLs or local storage, which
@@ -107,19 +91,13 @@ def set_status(d: Path, **fields):
     (d / "status.json").write_text(json.dumps(fields))
 
 
-def clamp(v: float) -> float:
-    return round(max(0.0, min(1.0, v)), 4)
-
-
 def process(d: Path):
     set_status(d, state="queued", progress=0)
     with LOCK:
         try:
             import cv2
-            from ultralytics import YOLO
 
-            model = YOLO(f"{MODEL_NAME}.pt")  # fresh model per clip so track ids start over
-            tracker = LaneTracker()
+            session = PerceptionSession()
             cap = cv2.VideoCapture(str(d / "video.mp4"))
             src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
             total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
@@ -133,39 +111,7 @@ def process(d: Path):
                 if not ok:
                     break
                 if idx % stride == 0:
-                    h, w = img.shape[:2]
-                    if w > 640:
-                        img = cv2.resize(img, (640, int(h * 640 / w)))
-                    res = model.track(
-                        img, persist=True, conf=0.25, classes=list(CLASSES),
-                        tracker="bytetrack.yaml", verbose=False,
-                    )[0]
-                    ih, iw = res.orig_shape
-                    boxes = []
-                    for b in res.boxes:
-                        kind, label = CLASSES[int(b.cls[0])]
-                        x1, y1, x2, y2 = (float(v) for v in b.xyxy[0])
-                        box = {
-                            "kind": kind, "label": label,
-                            "conf": round(float(b.conf[0]), 3), "unknown": False,
-                            "x": clamp(x1 / iw), "y": clamp(y1 / ih),
-                            "w": clamp((x2 - x1) / iw), "h": clamp((y2 - y1) / ih),
-                        }
-                        if b.id is not None:
-                            box["id"] = "obj_%03d" % int(b.id[0])
-                        boxes.append(box)
-                    # lane-following path; vehicles are masked out so their edges aren't mistaken for paint
-                    vehicles = [(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]) for b in boxes if b["kind"] == "vehicle"]
-                    try:
-                        lane = tracker.update(img, vehicles)
-                    except Exception:  # a lane failure must never kill the whole clip
-                        lane = {"corridor": [], "path": {"source": "fallback", "conf": 0.0}}
-                    if annotate:  # is each object on the estimated path? (detection only)
-                        try:
-                            annotate(boxes, lane)
-                        except Exception:
-                            pass
-                    frames.append({"corridor": lane["corridor"], "path": lane["path"], "boxes": boxes})
+                    frames.append(session.process_frame(img))
                     if len(frames) % 5 == 0:
                         set_status(d, state="running", progress=idx / max(last, 1))
                 idx += 1
