@@ -936,8 +936,10 @@ function bias(){var p=fresh()?G.pos:null;return p?'&lat='+p[0].toFixed(4)+'&lon=
 function ac(inp,box,onChange,onEnter){
   var st={pick:null,t:0,ctl:null,items:[]};
   function close(){box.hidden=true;inp.setAttribute('aria-expanded','false')}
-  function render(items){box.textContent='';st.items=items;items.forEach(function(it,k){var d=document.createElement('div');d.setAttribute('role','option');d.className='nvopt';d.dataset.k=k;d.textContent=it.label;box.appendChild(d)});box.hidden=!items.length;inp.setAttribute('aria-expanded',String(!!items.length))}
-  function choose(it){st.pick=it;inp.value=it.label;close();onChange()}
+  function render(items){var seen={};items=items.filter(function(it){return seen[it.label]?false:(seen[it.label]=1)});box.textContent='';st.items=items;items.forEach(function(it,k){var d=document.createElement('div');d.setAttribute('role','option');d.className='nvopt';d.dataset.k=k;d.textContent=it.label;box.appendChild(d)});box.hidden=!items.length;inp.setAttribute('aria-expanded',String(!!items.length))}
+  function choose(it){var m=/^\s*(\d+[A-Za-z]?)\s/.exec(inp.value);   // typed a house number but the suggestion is street-only: remember it so GO can look the number up
+    if(m&&!new RegExp('(^|\\D)'+m[1]+'(\\D|$)').test(it.label)){it=Object.assign({},it,{want:m[1]});inp.value=m[1]+' '+it.label}else inp.value=it.label;
+    st.pick=it;close();onChange()}
   function search(q){
     if(st.ctl)st.ctl.abort();st.ctl=new AbortController();
     fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=5&lang=en'+bias(),{signal:st.ctl.signal})
@@ -955,8 +957,21 @@ function ac(inp,box,onChange,onEnter){
   return st;
 }
 var A_to=ac($('#nvto'),$('#nvtl'),function(){},function(){go()});
-function geocodeOne(q){
+function photonOne(q){
   return fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=1&lang=en'+bias()).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){return parsePhoton(j)[0]||null});
+}
+
+var NOM='https://nominatim.openstreetmap.org/search';   // house-number lookups only, once per GO (public service: no autocomplete use)
+function wantNum(q){var m=/^\s*(\d+[A-Za-z]?)\s+\S/.exec(q);return m?m[1]:null}
+function nomOne(q){
+  var vb='';if(fresh()){var d=.5;vb='&viewbox='+(G.pos[1]-d).toFixed(3)+','+(G.pos[0]+d).toFixed(3)+','+(G.pos[1]+d).toFixed(3)+','+(G.pos[0]-d).toFixed(3)}
+  return fetch(NOM+'?format=jsonv2&addressdetails=1&limit=1&accept-language=en&q='+encodeURIComponent(q)+vb).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){
+    var r=j&&j[0],a=r&&r.address;if(!a||!a.house_number)return null;   // only accept a result that really carries the number
+    return{lat:+r.lat,lon:+r.lon,label:label({housenumber:a.house_number,street:a.road||a.pedestrian,city:a.city||a.town||a.village||a.hamlet,county:a.county,state:a.state,country:a.country})}});
+}
+function geocodeOne(q){
+  var n=wantNum(q);if(!n)return photonOne(q);
+  return nomOne(q).catch(function(){return null}).then(function(p){return p||photonOne(q).then(function(r){if(r)r.noNum=n;return r})});
 }
 
 /* ---- routing (OSRM) ---- */
@@ -1040,9 +1055,12 @@ function callouts(rt,k,st,along){
 /* ---- GO ---- */
 var busy=false;
 function resolve(inp,A,what){
-  var q=inp.value.trim();
-  if(A.pick)return Promise.resolve(A.pick);
-  return geocodeOne(q).then(function(p){if(!p)throw new Error('nofind:'+what);inp.value=p.label;A.pick=p;return p});
+  var q=inp.value.trim(),p=A.pick;
+  if(p&&!p.want)return Promise.resolve(p);
+  return geocodeOne(q).then(function(r){
+    if(!r&&p)r=p;if(!r)throw new Error('nofind:'+what);
+    var miss=r.noNum||(r===p&&p.want);if(miss)msg('I couldn’t find house number '+miss+', so I’m routing to the street.');
+    inp.value=r.label;A.pick=r;return r});
 }
 function go(){
   if(busy)return;msg('');
