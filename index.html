@@ -346,7 +346,7 @@ details[open]>summary{margin-bottom:6px}
  "fps": 10,
  "frames": [{
   "corridor": [[0.18,1],[0.82,1],[0.54,0.52],[0.46,0.52]],
-  "path": {"source":"lanes","conf":0.82,
+  "path": {"source":"lanes","side":"both","conf":0.82,
    "support":0.9,"stability":0.83,"top":0.52},
   "boxes": [{"kind":"car","label":"Vehicle",
    "conf":0.91,"unknown":false,
@@ -354,7 +354,7 @@ details[open]>summary{margin-bottom:6px}
    "x":0.43,"y":0.55,"w":0.14,"h":0.1}]
  }]
 }</pre>
-            <p class="note">Coordinates run from 0 to 1 across the frame. A corridor with more than four points lists the left edge from bottom to top, then the right edge from top to bottom. An empty corridor means no path was found; path.reason then says why. Path conf is paint support scaled by how steadily both lane lines were seen; support, stability, top and reason are optional. An object keeps the same id on every frame it appears in. If tracking is unsure, track_conf drops instead of the id changing quietly. Render, Colab or an Android phone can all write this same file, and the viewer won’t care which.</p>
+            <p class="note">Coordinates run from 0 to 1 across the frame. A corridor with more than four points lists the left edge from bottom to top, then the right edge from top to bottom. An empty corridor means no path was found; path.reason then says why. Path conf is paint support scaled by how steadily both lane lines were seen; support, stability, top, reason and side are optional. side says which lane line was actually seen: both, left or right. A one-line or held path with side left or right draws the seen line solid and the other edge as a faint assumed edge; without side, both edges are drawn as assumed. An object keeps the same id on every frame it appears in. If tracking is unsure, track_conf drops instead of the id changing quietly. Render, Colab or an Android phone can all write this same file, and the viewer won’t care which.</p>
           </details>
         </section>
       </div></div>
@@ -449,14 +449,15 @@ function drawBox(c,o,x,y,w,h,col,kind){   // refined: hairline frame, slim brack
 /* ===== Precision Corridor HUD. Replaces the old over(): the later declaration wins. =====
    Path states keep their meaning:
    ln = lane geometry (solid cyan) | held = held through a gap (softer cyan, interrupted)
-   one = one line seen, width assumed (long dashes both edges) | fb = fallback estimate (muted amber dashed, never cyan) */
+   one = one line seen, width assumed (seen edge solid, assumed edge faint dashed; both dashed if side is unknown) | fb = fallback estimate (muted amber dashed, never cyan) */
 function cst(rgb,dash,core,glow,fill,ctr,tick){return{rgb:rgb,dash:dash,fill:fill,ctr:ctr,tick:tick,g:null,
   cs:'rgba('+rgb+','+core+')',gs:'rgba('+rgb+','+glow+')',ms:'rgba('+rgb+','+ctr+')',ts:'rgba('+rgb+','+tick+')',es:'rgba('+rgb+',.55)'}}
 var CS={
   ln:cst('40,214,255',null,.95,.2,.2,.4,.6),
   held:cst('110,190,222',[16,6],.75,.12,.12,.26,.38),
   one:cst('110,190,222',[9,7],.75,.12,.12,.26,.38),
-  fb:cst('232,164,58',[7,8],.8,.1,.1,0,0)
+  fb:cst('232,164,58',[7,8],.8,.1,.1,0,0),
+  det:cst('40,214,255',null,.95,.2,0,0,0)   // the one lane line that was actually seen: solid cyan, no fill, no guide, no ticks
 };
 var TK=[.16,.33,.49,.63,.75,.85,.93],DK=[2,9],SOLID=[];   // depth tick positions (bottom to top, tighter toward the horizon), center-guide dash, no dash
 function cmv(c,p,first){first?c.moveTo(p[0]*W,p[1]*H):c.lineTo(p[0]*W,p[1]*H)}
@@ -490,8 +491,19 @@ function clane(c,cp,s){   // no shadowBlur: glow is a wide faint stroke under a 
   if(s.tick&&cp.length===4){c.setLineDash(SOLID);c.beginPath();cticks(c,cp);c.strokeStyle=s.ts;c.lineWidth=1.25;c.stroke()}
   c.restore();
 }
+function cone(c,cp,s,side){   // one seen lane line (solid, or interrupted when held) plus a faint, clearly assumed other edge. No fill, centre guide or ticks: they would imply a known corridor
+  var seen=side==='left'?0:1;
+  c.save();c.lineCap='round';c.lineJoin='round';
+  c.setLineDash([3,9]);c.beginPath();cedge(c,cp,1-seen);c.strokeStyle='rgba(110,190,222,.34)';c.lineWidth=1.3;c.stroke();   // assumed edge, drawn first so it sits under the seen one
+  c.setLineDash(s.dash||SOLID);c.beginPath();cedge(c,cp,seen);
+  c.strokeStyle=s.gs;c.lineWidth=7;c.stroke();
+  c.strokeStyle='rgba(3,10,18,.55)';c.lineWidth=3.6;c.stroke();
+  c.strokeStyle=s.cs;c.lineWidth=1.6;c.stroke();
+  c.restore();
+}
+function oneSided(f){return !isEst(f)&&(f.ps==='one-line'||f.ps==='held')&&(f.sd==='left'||f.sd==='right')}
 function cplate(c,f,s,est){   // same wording as before, in a rounded plate with a status dot
-  var pl=est?(f.ps==='fallback'?'Straight-ahead path estimate — lanes unclear'+(f.pr?' ('+f.pr+')':''):'Straight-ahead path estimate — not lane detection'):(f.ps==='lanes'?'Lane-following path':f.ps==='held'?'Lane path held through a gap':f.ps==='one-line'?'One lane line found, width assumed':'Path from data');
+  var pl=est?(f.ps==='fallback'?'Straight-ahead path estimate — lanes unclear'+(f.pr?' ('+f.pr+')':''):'Straight-ahead path estimate — not lane detection'):(f.ps==='lanes'?'Lane-following path':f.ps==='held'?'Lane path held through a gap'+(oneSided(f)?' · '+(f.sd==='left'?'right':'left')+' edge assumed':''):f.ps==='one-line'?(oneSided(f)?(f.sd==='left'?'Left lane line found, right edge assumed':'Right lane line found, left edge assumed'):'One lane line found, width assumed'):'Path from data');
   if(!est&&f.pc!=null)pl+=' · experimental confidence '+Math.round(f.pc*100)+'%';
   c.save();c.font='700 13px system-ui,sans-serif';c.textBaseline='middle';
   var pw=Math.ceil(c.measureText(pl).width)+34,det=f.ps==='lanes'||src==='simulated';
@@ -502,7 +514,7 @@ function cplate(c,f,s,est){   // same wording as before, in a rounded plate with
 }
 function over(c,f){
   if(L.corridor){var cp=cor(f),est=isEst(f),s=CS[est?'fb':f.ps==='held'?'held':f.ps==='one-line'?'one':'ln'];
-    clane(c,cp,s);
+    if(oneSided(f)){s=f.ps==='held'?CS.held:CS.det;cone(c,cp,s,f.sd)}else clane(c,cp,s);
     if(src!=='simulated'||est)cplate(c,f,s,est)}
   f.b.forEach(function(o){
     if(o.unk?!L.unknown:!L.boxes)return;
@@ -588,7 +600,7 @@ $('#fi').onchange=function(e){
 var SIM=F;
 function loadJSON(d){
   if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
-  F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,pr:(fr.path&&fr.path.reason)||null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,ip:o.in_path||null,ipw:o.in_path_why||null,ps:o.path_side||null,x:o.x,y:o.y,w:o.w,h:o.h}})}});
+  F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,pr:(fr.path&&fr.path.reason)||null,sd:(fr.path&&(fr.path.side==='left'||fr.path.side==='right'||fr.path.side==='both'))?fr.path.side:null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,ip:o.in_path||null,ipw:o.in_path_why||null,ps:o.path_side||null,x:o.x,y:o.y,w:o.w,h:o.h}})}});
   N=F.length;FPS=d.fps||10;src=d.source||'unknown';
   $('#sl').max=N-1;$('#bd').textContent='From '+src;$('#hp').textContent='Real detections';aiReset();setPlay(false);go(0);
 }
@@ -719,7 +731,7 @@ function aiSnap(n){
   var inP=0,unc=0;f.b.forEach(function(o){if(o.ip==='inside')inP++;else if(o.ip==='uncertain')unc++});
   return{
     clip:{source:src,frame:n,seconds:+(n/FPS).toFixed(1),playing:!!playing},
-    path:{status:st,experimental_confidence:f.pc==null?null:+f.pc.toFixed(2),reason:f.pr||null},
+    path:{status:st,experimental_confidence:f.pc==null?null:+f.pc.toFixed(2),reason:f.pr||null,side:f.sd||null},
     objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),center_x:isFinite(o.x+o.w)?+(o.x+o.w/2).toFixed(3):null,bottom_y:isFinite(o.y+o.h)?+(o.y+o.h).toFixed(3):null,path_side:o.ps||null,in_path:o.ip||'not_evaluated',in_path_reason:o.ipw||null,growth:gInfo(o,n)}}),
     objects_total:f.b.length,in_path_count:inP,uncertain_count:unc,
     flagged_frames:flags.slice(0,20),
