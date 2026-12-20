@@ -1,0 +1,16 @@
+{
+  "name": "tread",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Dev tooling for Tread Lab. The app is index.html plus the Python backend; this file only declares the viewer status test and its dependency.",
+  "scripts": {
+    "test": "node test_viewer_status.js",
+    "test:viewer-status": "node test_viewer_status.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
