@@ -127,14 +127,15 @@ t = LaneTracker()
 for _ in range(4):
     out = t.update(frame(right=False, color=YELLOW))      # a lone yellow line (e.g. a freeway's left edge) draws nothing
 assert out["path"]["source"] == "fallback" and "side" not in out["path"], out
-# a white line beside a yellow one is a one-line path from the WHITE side only
+# pattern-pair specialist: yellow centre + white edge, both supported, is a
+# genuine two-edge lane (2026-12-20). Yellow alone still draws nothing (above).
 mixed = frame(left=False)
 cv2.line(mixed, (int(0.30 * W), int(0.82 * H)), (int(0.44 * W), int(0.52 * H)), YELLOW, 6)
 t = LaneTracker()
 for _ in range(4):
-    t.update(frame())                                      # steady history, so a one-line frame may draw
+    t.update(frame())                                      # steady history
 p = t.update(mixed)["path"]
-assert p["source"] == "one-line" and p["side"] == "right", p
+assert p["source"] == "lanes" and p["side"] == "both", p
 # the old behaviour is one switch away
 lanes.DETECT_YELLOW = True
 try:
