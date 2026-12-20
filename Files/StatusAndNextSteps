@@ -1,0 +1,161 @@
+TREAD LAB - WHERE WE STAND AND WHAT'S NEXT
+Written from: the live repo (github.com/akiymoney/Tread, main), the ChatGPT feedback, and your four screenshots.
+Nothing was built or changed while writing this.
+
+================================================================
+1. LIVE STATE OF THE REPO
+================================================================
+Latest commit on main: c79437b "Update index.html" (2026-12-20 01:43 UTC). It changed index.html only
+(+24 / -6 lines), which matches the house-number fix. So the live site now has:
+
+  - Precision Corridor lane renderer (layered strokes, dark rim, gradient fill, center guide, depth ticks)
+  - Refined object boxes (hairline frame, slim brackets with halo, compact tags, ground-contact edge on in-path boxes)
+  - Refined map (cyan route, cyan position marker with halo, coral destination ring)
+  - Critical-state red perimeter on the Navigation screen (CSS only, no animation)
+  - House-number destination search (Nominatim lookup on GO, Photon still used for autocomplete)
+
+Repo files: index.html, main.py, lanes.py, occupancy.py, scene.py, agent.py, Dockerfile, requirements.txt,
+tools/, and tests (test_occupancy, test_scene, test_validate_where, test_where). There is no test for lanes.py.
+
+================================================================
+2. WHAT YOUR SCREENSHOTS SHOW
+================================================================
+Working well
+  - Real detections load; Trae speaks and logs caution messages; route and ETA display correctly.
+  - Fallback state at the crosswalk reads correctly: muted amber dashed path, plate says
+    "Straight-ahead path estimate - lanes unclear (no usable lane lines)". It does not look like lane detection.
+  - Map, GO button and dropdown look consistent with the HUD.
+
+Problems visible in the screenshots (none fixed yet)
+  A. Label collisions in dense scenes. "Car 47% / Car 53%" overlap; "Person 91% / Person 72% / Car 74%" stack
+     on top of each other at the right edge. Needs label de-confliction (see section 6).
+  B. Possibly misleading confidence. Screenshot 1 shows "Lane-following path - experimental confidence 100%",
+     but the right-hand cyan line cuts diagonally toward the hood and does not clearly follow a lane line.
+     The confidence number saturates and can look more certain than the geometry deserves.
+  C. Yellow center line. The left cyan line follows the yellow center line only partway. See section 4.
+  D. Address dropdown showed the same street twice and dropped the typed house number. This is the bug the
+     latest commit targets.
+
+================================================================
+3. WHAT IS NOT VALIDATED YET
+================================================================
+  - House-number lookup was written without browser testing and from memory of Nominatim's response format.
+    Test: "8036 Parnell Street, Houston", an address you know exists, and one that does not.
+    Expected: exact address when OpenStreetMap has it; otherwise the message
+    "I couldn't find house number ..., so I'm routing to the street."
+  - Lane renderer and box refinements have only been run against a mock canvas. Real footage is the real test.
+  - Critical perimeter: confirm it shows and clears with Trae's critical state (40 s hold), in light and dark mode.
+
+================================================================
+4. WHAT THE BACKEND ACTUALLY DOES (read from lanes.py and main.py)
+================================================================
+lanes.py
+  - Classic CV only. Finds paint with a thin-bright filter plus a white OR yellow color mask, Hough segments,
+    then fits a curve per side.
+  - path.source values: "lanes" (both sides found), "one-line" (one side found, other side computed from a
+    typical lane width), "held" (reusing the last path for up to 4 frames), "fallback" (empty corridor).
+  - Extra path fields today: conf, support, stability, top, reason.
+  - IMPORTANT: yellow is already in the color mask. The detector can latch onto a yellow center line as a lane
+    boundary. So "yellow lines out of scope" is a roadmap statement, not a guarantee that yellow is ignored.
+    Dashed yellow gaps are already bridged by the 4-frame hold.
+  - The one-line branch knows exactly which side it saw (L or R) and discards that fact.
+
+main.py
+  - Passes lane["path"] straight into each frame of result.json. A new field on the path dict flows through to the
+    viewer with NO main.py change.
+  - If lane estimation throws, the frame falls back safely; a lane failure never kills the clip.
+
+index.html (front end)
+  - loadJSON currently reads only path.source, path.conf and path.reason. It does not read any side field.
+  - One-line is currently drawn with both edges dashed, because the viewer cannot tell which edge was seen.
+
+NOT YET READ: occupancy.py, scene.py, agent.py. They consume the corridor and path source. Before changing the
+one-line behavior, check whether the "in path" decision uses the assumed edge (an honesty issue if it does).
+
+================================================================
+5. NEXT BUILD: path.side (agreed by you and ChatGPT)
+================================================================
+Goal: one-line paths tell the truth about which edge was actually seen.
+
+Backend (lanes.py, small)
+  1. _out(...) gets a side argument and adds "side" to the path dict.
+       lanes    -> "both"
+       one-line -> "left" if only the left line was found, "right" if only the right line was found
+       held     -> carry the side from the path being held (store self.side when a path is accepted)
+       fallback -> no side field
+  2. Reset self.side wherever self.left/right are reset (init and the fallback reset).
+  3. Additive field only. conf, stability, hold and fallback logic stay exactly as they are.
+  4. Add a small test file for lanes (synthetic image with one line, two lines, none) that checks side values.
+
+Frontend (index.html, small)
+  1. loadJSON: also read path.side.
+  2. one-line rendering when side is present: detected edge drawn solid cyan; assumed edge drawn faint and
+     dashed (or omitted, see decision below); no center guide or ticks (they imply a known corridor).
+  3. Path plate wording: "Left lane line found, right edge assumed" (and the mirror).
+  4. If side is missing (older result files), keep today's both-edges-dashed behavior.
+  5. Add side to the snapshot sent to Trae so it can say which side it sees, and update the data-format note
+     in the Tools panel.
+
+DECISION NEEDED FROM YOU
+  ChatGPT wrote "draw only the detected boundary". Earlier we agreed on "solid detected edge, dashed assumed edge".
+  Recommendation: solid detected edge plus a very faint dashed assumed edge, clearly labelled as assumed. It keeps
+  the corridor readable without ever presenting the assumed edge as detected. Drawing only one line is the
+  stricter option and also acceptable.
+
+Protected during this build: GPS, routing, turn-by-turn, Trae behavior and safety wording, critical state,
+panels, theme handling, playback. Yellow-line support stays out of scope.
+
+================================================================
+6. SENSIBLE ORDER OF WORK
+================================================================
+  1. Browser-test what is already live (section 3). Use the outback clips and your freeway or city clips.
+  2. Build path.side (section 5).
+  3. Label de-confliction for dense scenes: stack or nudge tags, hide tags for small distant boxes, keep tags on
+     in-path, unsure and unknown objects. Rendering only.
+  4. Confidence honesty: review how "experimental confidence" is shown, since 100% appeared next to doubtful
+     geometry. Likely a display and formula-cap discussion, not a quick tweak. Do not present it as a safety score.
+  5. Later: more lane line types from the driving handbook (yellow, double lines, etc.), adaptive visuals for
+     different road conditions, route context in Road View (kept clearly separate from camera-derived lanes),
+     intelligent dock and panel behavior, performance and code audit.
+
+================================================================
+7. CHATGPT FEEDBACK: WHAT STANDS AND WHAT NEEDS A CAVEAT
+================================================================
+Agree
+  - path.side as the next focused build; read the backend and frontend before editing.
+  - Validate in a real browser before more cosmetic work. Keep the sequence: reliable navigation, truthful lane
+    perception, then HUD refinement.
+  - Do not add yellow-line detection yet; do not redesign again before validation.
+
+Caveats
+  - "Draw only the detected boundary" conflicts with the earlier dashed-assumed-edge idea (see decision above).
+  - "Complete replacement files": index.html is about 84 KB. Rewriting it in full is expensive. A small patch
+    applied to your uploaded copy is cheaper, easier to review and carries less regression risk. lanes.py is
+    short, so a full replacement is fine there.
+  - The "house-number fix is separate" point is right, but it is already committed to main, so it needs testing,
+    not building.
+  - The yellow-line note: the detector already treats yellow as paint (section 4), so behavior on yellow-lined
+    roads may be partial rather than absent.
+
+================================================================
+8. HOW TO START THE NEXT SESSION CHEAPLY
+================================================================
+  - Upload the current index.html (from main) and lanes.py at the start so edits can be applied as small patches
+    instead of re-emitting the whole file.
+  - Paste the prompt below.
+
+PROMPT TO PASTE
+  Read lanes.py, occupancy.py, scene.py and the current index.html first, and tell me exactly where the changes
+  belong before editing. Build path.side: "left", "right" or "both" from real detector output; carry it through
+  held; omit it for fallback. In the viewer, draw the detected edge solid and the assumed edge faint, dashed and
+  clearly assumed (no center guide or ticks in one-line mode). Never fabricate a second lane boundary. Keep older
+  result files working when side is missing. Preserve lane confidence, tracking, fallback, critical state, GPS,
+  routing, turn-by-turn and all safety behavior. Keep the white-lined scope; no yellow-line work. No unrelated
+  redesign or refactoring. Add a small lanes test. Deliver lanes.py as a full .txt file and index.html as a full
+  .txt file, with a change summary and a list of anything still untested. Do not claim browser testing.
+
+================================================================
+9. OPEN QUESTIONS
+================================================================
+  - Assumed edge in one-line mode: faint dashed (recommended) or omitted?
+  - Do you want label de-confliction and the confidence-display review in the same session as path.side, or later?
