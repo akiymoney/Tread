@@ -155,3 +155,41 @@ def journey_context(journey_id):
     except Exception as e:
         print(f"trip_memory: journey_context failed (ignored): {e}")
         return None
+
+
+def summarize_journey(journey_id):
+    """Deterministic rollup at journey end: counts by category, important
+    events, unresolved uncertainty. No model call. Also sweeps expired rows.
+    Best-effort; returns summary text or None."""
+    jid = _valid_uuid(journey_id)
+    if not jid:
+        return None
+    try:
+        conn = _connect()
+        if conn is None:
+            return None
+        from psycopg.types.json import Jsonb
+        with conn, conn.cursor() as cur:
+            cur.execute(SCHEMA)
+            cur.execute("DELETE FROM trip_memory WHERE expires_at <= now()")
+            cur.execute("SELECT category, description, resolved FROM trip_memory "
+                        "WHERE session_id=%s ORDER BY created_at", (jid,))
+            rows = cur.fetchall()
+            if not rows:
+                return None
+            from collections import Counter
+            counts = Counter(c for c, _, _ in rows)
+            events = [d for c, d, _ in rows if c == "event"][-10:]
+            unresolved = [d for c, d, r in rows if c == "uncertainty" and not r][-10:]
+            summary = (f"Journey memory: {counts.get('event', 0)} events, "
+                       f"{counts.get('observation', 0)} observations, "
+                       f"{counts.get('uncertainty', 0)} uncertain moments recorded.")
+            cur.execute("INSERT INTO trip_summaries (session_id, summary, important_events, unresolved) "
+                        "VALUES (%s,%s,%s,%s) ON CONFLICT (session_id) DO UPDATE SET "
+                        "summary=EXCLUDED.summary, important_events=EXCLUDED.important_events, "
+                        "unresolved=EXCLUDED.unresolved, updated_at=now()",
+                        (jid, summary, Jsonb(events), Jsonb(unresolved)))
+        return summary
+    except Exception as e:
+        print(f"trip_memory: summarize_journey failed (ignored): {e}")
+        return None
