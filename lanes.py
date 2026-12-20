@@ -30,7 +30,7 @@ Y_TOP_MAX = 0.68       # a path shorter than this is not worth drawing
 MIN_CONF = 0.45
 HOLD_FRAMES = 4        # frames to keep the last good path through a short gap
 STABILITY_WINDOW = 6   # recent frames used to judge how steadily the lane lines are being seen
-SOURCE_WEIGHT = {"lanes": 1.0, "one-line": 0.5}   # held / fallback frames count as 0
+SOURCE_WEIGHT = {"lanes": 1.0, "one-line": 1.0, "held": 0.5}  # stability = seen steadily; one-line support is already capped, do not double-penalize
 DETECT_YELLOW = False  # white-lined roads are the current scope; yellow paint is left out of the paint mask
 
 
