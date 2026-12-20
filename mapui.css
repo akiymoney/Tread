@@ -33,7 +33,7 @@ body:not([data-route]) .nvsum{display:none}
 .nvsum>.tile:last-child small,.nvsum>.tile:last-child #nvdest,.nvsum>.tile:last-child .nvsay{display:none}
 .nvsum>.tile.open:last-child small,.nvsum>.tile.open:last-child #nvdest,.nvsum>.tile.open:last-child .nvsay{display:block}
 .nvsum>.tile:last-child:focus-visible{outline:2px solid var(--teal)}
-body[data-route] #nvmsg{top:calc(max(10px,env(safe-area-inset-top)) + 196px)} /* below the maneuver card, never covering it */
+body[data-route] #nvmsg{top:var(--nvmsg-top,calc(max(10px,env(safe-area-inset-top)) + 196px))} /* below the maneuver card; mapui.js sets --nvmsg-top from its real height */
 #nvmsg{position:absolute;z-index:7;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 104px);width:min(360px,calc(100% - 84px));margin:0;padding:10px 14px;border-radius:14px}
 /* dock: floating glass pill, bottom centre */
 .dock{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 18px);width:min(440px,calc(100% - 20px));padding:4px 8px;border-radius:999px}
