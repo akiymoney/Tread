@@ -53,15 +53,19 @@ h2{font-size:16px;letter-spacing:.01em}
 .trs[data-s="off"]::before{width:8px;height:8px;background:transparent;border:1.5px solid var(--mut);box-shadow:none}
 /* video / canvas frames: dark glass screen with a thin cyan edge */
 canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;display:block;background:var(--screen);border:1px solid rgba(80,200,255,.28);box-shadow:inset 0 0 24px rgba(0,0,0,.45),0 0 18px -6px var(--glow)}
-.grid2{display:grid;gap:14px}
-@media(min-width:860px){.grid2{grid-template-columns:1fr 1fr}}
 #m-nav.hero{padding:14px;border-color:var(--edge);border-color:color-mix(in srgb,var(--teal) 45%,transparent);box-shadow:0 30px 60px -26px var(--glow),0 18px 40px -18px var(--sh),inset 0 1px 0 var(--hi)}
 #m-nav .hd{margin-bottom:12px;flex-wrap:wrap}
 #m-nav .hd h2{font-size:18px}
-#m-nav .pills{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+#m-nav .pills{display:flex;margin-left:auto;max-width:100%;border:1px solid var(--edge);border-radius:999px;background:var(--tile);overflow:hidden;box-shadow:inset 0 1px 0 var(--hi)}   /* one telemetry readout, three segments */
+#m-nav .pills .pill{border:0;border-radius:0;background:transparent;padding:5px 11px;font-size:11.5px;min-width:0}
+#m-nav .pills .pill+.pill{border-left:1px solid var(--edge)}
+#m-nav .pills .pill:not(.trs)::before{display:none}   /* the live dot belongs to Trae alone */
+#m-nav .pills #bd{color:var(--ink)}
+#m-nav .pills .trs[data-s="caution"]{box-shadow:inset 0 -2px 0 var(--amber)}
+#m-nav .pills .trs[data-s="critical"]{box-shadow:inset 0 -2px 0 var(--danger)}
+#m-nav .pills .trs[data-s="off"]{box-shadow:inset 0 -2px 0 var(--mut)}
 #bd{border-color:var(--teal)}   /* detection source / simulated-vs-real: always legible */
 #m-nav .nvstage{border-color:rgba(80,200,255,.5);border-bottom-color:rgba(80,200,255,.16);border-radius:14px 14px 0 0;box-shadow:inset 0 0 28px rgba(0,0,0,.45),0 0 30px -4px var(--glow)}
-#g-video{grid-template-columns:1fr}   /* Raw video card is hidden, so the video row is one column. To restore the Raw video card: remove this line and the hidden attribute on #m-raw. */
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tile{background:var(--tile);border:1px solid var(--edge);border-radius:14px;padding:12px;box-shadow:inset 0 1px 0 var(--hi)}
 .tile small{display:block;color:var(--mut);font-weight:700;font-size:12px}
@@ -158,23 +162,28 @@ details[open]>summary{margin-bottom:6px}
 .nvsay{min-height:40px;padding:6px 14px;font-size:13px;margin-top:8px}
 /* ---- Instrument dock: four controls mounted on the lower bezel of the Navigation screen ---- */
 .dock{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:6px 8px 7px;background:linear-gradient(180deg,rgba(80,200,255,.07),transparent 70%),var(--screen);border:1px solid rgba(80,200,255,.5);border-top:0;border-radius:0 0 14px 14px;box-shadow:0 18px 30px -20px var(--glow)}
-.dk{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;min-width:44px;padding:6px 2px;border:0;border-radius:10px;background:transparent;box-shadow:none;color:#9fbdd1;font-size:11.5px;font-weight:700;letter-spacing:.02em}
+.dk{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;min-width:44px;padding:6px 2px;border:0;border-radius:10px;background:transparent;box-shadow:none;color:#9fbdd1;font-size:11.5px;font-weight:700;letter-spacing:.02em;transition:color .15s,background-color .15s,box-shadow .2s}
 .dk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .dk:hover{border-color:transparent;color:#e8f3fb;background:rgba(80,200,255,.08);box-shadow:none}
 .dk:active{box-shadow:none}
-.dk[aria-expanded="true"]{color:#3fe0ff;background:rgba(63,224,255,.1);box-shadow:inset 0 2px 0 #3fe0ff}
+.dk[data-s="caution"]{color:#ffb23e}.dk[data-s="critical"]{color:#ff6a5a}.dk[data-s="off"]{color:#8ea9c1}   /* Trae's state is readable from the label, not only the dot */
+.dk[aria-expanded="true"]{color:#3fe0ff;background:rgba(63,224,255,.14);box-shadow:inset 0 2px 0 #3fe0ff,0 0 16px -6px rgba(63,224,255,.75)}   /* the open instrument */
+.dk[aria-expanded="true"] svg{filter:drop-shadow(0 0 4px rgba(63,224,255,.6))}
 /* small status dot: only on Playback while it plays, and on Trae (see trSync) */
 .dk .dot{position:absolute;top:8px;left:calc(50% + 8px);width:7px;height:7px;border-radius:50%;display:none}
 .dk[data-s="ok"] .dot{display:block;background:#3fe0ff;box-shadow:0 0 6px #3fe0ff}
 .dk[data-s="caution"] .dot{display:block;background:#ffb23e;box-shadow:0 0 7px #ffb23e}
 .dk[data-s="critical"] .dot{display:block;background:#ff6a5a;box-shadow:0 0 7px #ff6a5a}
 .dk[data-s="off"] .dot{display:block;width:8px;height:8px;background:transparent;border:1.5px solid #8ea9c1}
+@keyframes dkp{50%{opacity:.35}}
+#dk-play[data-s="ok"] .dot{animation:dkp 1.8s ease-in-out infinite}   /* Playback is running */
+.dk[data-s="caution"] .dot{animation:dkp 2.4s ease-in-out infinite}.dk[data-s="critical"] .dot{animation:dkp 1.1s ease-in-out infinite}   /* a warning draws the eye without opening anything */
 /* ---- Floating panel system: one presentation for every instrument ---- */
-.fp{--fpw:460px;position:absolute;left:10px;right:10px;bottom:calc(var(--dockh) + 8px);margin:0 auto;width:min(var(--fpw),calc(100% - 20px));max-height:min(460px,72vh);max-height:min(460px,72dvh);display:flex;flex-direction:column;z-index:30;background:var(--pnl);border:1px solid var(--edge);border-color:color-mix(in srgb,var(--teal) 38%,transparent);border-radius:18px;box-shadow:0 24px 48px -16px var(--sh),0 0 32px -12px var(--glow),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25);outline:0}
+.fp{--fpw:460px;position:absolute;left:10px;right:10px;bottom:var(--fpb,calc(var(--dockh) + 8px));margin:0 auto;width:min(var(--fpw),calc(100% - 20px));max-height:min(460px,72vh);max-height:min(460px,72dvh);display:flex;flex-direction:column;z-index:30;background:var(--pnl);border:1px solid var(--edge);border-color:color-mix(in srgb,var(--teal) 38%,transparent);border-radius:18px;box-shadow:0 24px 48px -16px var(--sh),0 0 32px -12px var(--glow),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25);outline:0}
 #pn-perc,#pn-tools{--fpw:540px}
 .fp:not([hidden]){animation:fpin .18s ease-out}
 @keyframes fpin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.fp:not([hidden]){animation:none}.nvstage{transition:none}}
+@media(prefers-reduced-motion:reduce){.fp:not([hidden]){animation:none}.nvstage{transition:none}.dk{transition:none}.dk .dot{animation:none!important}}
 .fph{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 4px 16px;flex:none}
 .fph h2{font-size:15px;letter-spacing:.04em}
 .fpx{min-height:44px;min-width:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:transparent;box-shadow:none;color:var(--mut)}
@@ -210,16 +219,7 @@ details[open]>summary{margin-bottom:6px}
   <h1>Tread Lab</h1><span class="pill" id="hp">Simulated data</span>
 </header>
 
-<div class="grid2" id="g-video" hidden>   <!-- presentation hidden: the #pro canvas still renders every frame and feeds Road View. To restore: remove hidden here and on #m-pro. -->
-  <section class="card" id="m-raw" hidden>
-    <div class="hd"><h2>Raw video</h2><span class="mod">module: raw-view</span></div>
-    <canvas id="raw" width="640" height="360" aria-label="Raw video frame"></canvas>
-  </section>
-  <section class="card" id="m-pro" hidden>
-    <div class="hd"><h2>Processed video</h2></div>
-    <canvas id="pro" width="640" height="360" aria-label="Processed video frame with overlays"></canvas>
-  </section>
-</div>
+<canvas id="pro" width="640" height="360" hidden aria-hidden="true"></canvas>   <!-- hidden render buffer: draws every frame and feeds Road View -->
 
 <section class="card hero pri" id="m-nav">
   <div class="hd"><h2>Tread Navigation</h2><span class="pills"><span class="pill" id="bd">Simulated overlay</span><span class="pill" id="nvst">GPS off</span><span class="pill trs" id="trs" data-s="idle" role="status">Trae · <span id="trst">Standing by</span></span></span></div>
@@ -373,7 +373,7 @@ details[open]>summary{margin-bottom:6px}
 (function(){
 var N=100,FPS=10,W=640,H=360,AREA=.1728;
 var $=function(s){return document.querySelector(s)};
-var rx=$('#raw').getContext('2d'),px=$('#pro').getContext('2d');
+var pro=$('#pro'),px=pro.getContext('2d');
 var i=0,timer=null,vid=null,flags=[],src='simulated';
 var L={corridor:1,boxes:1,unknown:1,labels:1};
 
@@ -485,7 +485,7 @@ function approach(n){
 }
 function draw(){
   var f=F[i];
-  scene(rx,f,i);scene(px,f,i);over(px,f);if(window.TreadNav)window.TreadNav.onFrame($('#pro'));
+  scene(px,f,i);over(px,f);if(window.TreadNav)window.TreadNav.onFrame(pro);
   var occ=0,u=0;f.b.forEach(function(o){occ+=o.w*o.h;if(o.unk)u++});
   $('#s1').textContent=f.b.length;$('#s2').textContent=u;
   var ip=0,cp2=cor(f);var un=0;f.b.forEach(function(o){if(o.ip){if(o.ip==='inside')ip++;else if(o.ip==='uncertain')un++}else if(overlap(o,cp2)>0)ip++});$('#s3').textContent=ip+(un?' (+'+un+' unsure)':'');
@@ -504,7 +504,9 @@ function go(n){
   if(vid&&vid.duration){var t=Math.min(i/FPS,vid.duration);if(Math.abs(vid.currentTime-t)<.001)draw();else vid.currentTime=t}else draw();
 }
 /* a small cyan dot on the Playback control while the clip plays, so a closed panel still tells the truth */
-function dkLive(on){var b=$('#dk-play');if(!b)return;if(on)b.dataset.s='ok';else delete b.dataset.s}
+function dkLive(on){var b=$('#dk-play');if(!b)return;if(on)b.dataset.s='ok';else delete b.dataset.s;
+  var pth=b.querySelector('path');if(pth)pth.setAttribute('d',on?'M9 5.5v13M15 5.5v13':'M8 5.5v13l10.5-6.5z');
+  if(on)b.setAttribute('aria-label','Playback, playing');else b.removeAttribute('aria-label')}
 function setPlay(on){
   clearInterval(timer);timer=null;$('#pl').textContent=on?'Pause':'Play';cancelAnimationFrame(raf);playing=on;dkLive(on);if(vid&&vid.duration){if(on){vid.play().then(tick).catch(function(){setPlay(false)})}else vid.pause();return}
   if(on)timer=setInterval(function(){go(i+1)},1000/FPS);
@@ -700,19 +702,24 @@ function aiTick(){
    so playback, the current frame and the Trae log are never reset. Dismiss with the close button, Escape or a click outside. ---- */
 var PN={open:null};
 function pnBtn(id){return document.querySelector('.dk[data-panel="'+id+'"]')}
-function pnFit(){   // keep a tall panel on the page: never let its top edge rise above the top of the document
+function pnFit(){   // place and size the open panel inside the visible screen. The page is never scrolled to make room.
   var hst=$('#nvhost'),dk=$('#dock');if(!hst||!dk)return;
   hst.style.setProperty('--dockh',dk.offsetHeight+'px');
   if(!PN.open)return;
-  var room=hst.getBoundingClientRect().bottom+(window.pageYOffset||0)-dk.offsetHeight-16;
-  document.getElementById(PN.open).style.maxHeight=Math.max(180,Math.min(460,Math.round(window.innerHeight*.72),Math.floor(room)))+'px';
+  var vv=window.visualViewport,vh=vv?vv.height:window.innerHeight,hr=hst.getBoundingClientRect(),dr=dk.getBoundingClientRect(),
+      bottom=Math.min(dr.top-8,vh-8),     // lower edge: just above the dock, or the bottom of the screen if the dock is below the fold (landscape)
+      top=Math.max(hr.top,0)+8;           // upper edge: never above the Navigation screen, so the header status stays visible
+  hst.style.setProperty('--fpb',Math.round(hr.bottom-bottom)+'px');
+  document.getElementById(PN.open).style.maxHeight=Math.max(160,Math.min(460,Math.floor(bottom-top)))+'px';
 }
+var pnRaf=0;
+function pnSoon(){if(pnRaf||!PN.open)return;pnRaf=requestAnimationFrame(function(){pnRaf=0;pnFit()})}   // refit after scroll, rotation or an on-screen keyboard
 function pnClose(restore){
   var id=PN.open;if(!id)return;
   var p=document.getElementById(id),b=pnBtn(id);
   p.hidden=true;if(b)b.setAttribute('aria-expanded','false');
   PN.open=null;
-  if(restore&&b){try{b.focus()}catch(e){}}
+  if(restore&&b){try{b.focus({preventScroll:true})}catch(e){}}
 }
 function pnOpen(id){
   if(PN.open===id)return;
@@ -721,7 +728,6 @@ function pnOpen(id){
   p.hidden=false;if(b)b.setAttribute('aria-expanded','true');
   PN.open=id;pnFit();
   try{p.focus({preventScroll:true})}catch(e){}
-  try{p.scrollIntoView({block:'nearest'})}catch(e){}
 }
 $('#dock').addEventListener('click',function(e){
   var b=e.target.closest&&e.target.closest('.dk');if(!b)return;
@@ -736,6 +742,9 @@ document.addEventListener('pointerdown',function(e){   // outside click or tap; 
 },true);
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&PN.open)pnClose(true)});
 window.addEventListener('resize',pnFit);
+window.addEventListener('scroll',pnSoon,{passive:true});
+window.addEventListener('orientationchange',pnSoon);
+if(window.visualViewport)window.visualViewport.addEventListener('resize',pnSoon);
 if(window.ResizeObserver)new ResizeObserver(pnFit).observe($('#nvhost'));
 pnFit();
 
