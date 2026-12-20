@@ -19,11 +19,13 @@ document.addEventListener('pointerdown',function(e){if(!s.hidden&&!e.target.clos
 var t=document.querySelector('.nvsum>.tile:last-child');
 if(t){t.id=t.id||'nvtrip';
  var x=document.createElement('button');x.type='button';x.className='nvexpand';x.textContent='Trip details';
- x.setAttribute('aria-expanded','false');x.setAttribute('aria-controls',t.id);t.appendChild(x);
+ x.setAttribute('aria-expanded','false');t.appendChild(x);
  x.onclick=function(){var o=!t.classList.contains('open');t.classList.toggle('open',o);x.setAttribute('aria-expanded',String(o))}}
 /* the maneuver and trip cards only exist while a route is active */
-function sync(){var f=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();if(f&&f.active)document.body.dataset.route='1';else delete document.body.dataset.route}
+function place(){var man=document.querySelector('.nvsum>.tile:first-child');
+ if(man&&document.body.dataset.route)document.documentElement.style.setProperty('--nvmsg-top',(man.getBoundingClientRect().bottom+8)+'px')}
+function sync(){var f=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();if(f&&f.active)document.body.dataset.route='1';else delete document.body.dataset.route;place()}
 var m=$('#nvman');if(m&&window.MutationObserver)new MutationObserver(sync).observe(m,{childList:true,characterData:true,subtree:true});
-sync();
+sync();window.addEventListener('resize',place);
 }catch(e){console.error('Tread map enhancement failed:',e)}
 })();
