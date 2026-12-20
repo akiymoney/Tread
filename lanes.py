@@ -8,9 +8,10 @@ viewer falls back to the straight-ahead estimate and says so.
 Honesty layer: `conf` is no longer just "how much paint was found". It is the paint
 support scaled by how steadily BOTH lane lines have been seen over the last few frames.
 When that is too low the tracker reports a fallback instead of drawing a corridor.
-Scope: white lane lines only for now. Yellow paint (centre lines, freeway left edges) is NOT detected, so it can't be
-mistaken for a lane boundary. Set DETECT_YELLOW = True to bring the old behaviour back; nothing else depends on it.
-A road whose only visible line is yellow therefore gives a fallback path or a one-line path from the white side.
+Specialist arbitration (2026-12-20): pattern-pair two-edge (yellow centre +
+white edge, both independently supported, compatible geometry) wins first;
+otherwise the existing white-line detector runs unchanged. Yellow is evidence
+for a boundary only inside a compatible pair, never a line on its own.
 
 Extra path fields (additive, the viewer may ignore them): support, stability, top, reason, side.
 
@@ -65,6 +66,30 @@ def _segments(img, boxes):
         for x1, yy1, x2, yy2 in lines.reshape(-1, 4):
             out.append((float(x1), float(yy1 + y0), float(x2), float(yy2 + y0)))
     return out
+
+
+def _yellow_segments(img, boxes):
+    """Yellow paint segments, same extraction as white but yellow mask."""
+    h, w = img.shape[:2]
+    y0, y1 = int(Y_SEARCH_TOP * h), int(Y_BOTTOM * h)
+    roi = img[y0:y1]
+    gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+    k = max(9, w // 40) | 1
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+    thin = cv2.threshold(cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel), 28, 255, cv2.THRESH_BINARY)[1]
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    paint = cv2.inRange(hsv, (12, 70, 100), (38, 255, 255))
+    mask = cv2.bitwise_and(paint, thin)
+    for (bx1, by1, bx2, by2) in boxes:
+        a, b = int(bx1 * w) - 4, int(by1 * h) - y0 - 4
+        c, d = int(bx2 * w) + 4, int(by2 * h) - y0 + 4
+        mask[max(0, b):max(0, d), max(0, a):max(0, c)] = 0
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    lines = cv2.HoughLinesP(cv2.Canny(mask, 50, 150), 1, np.pi / 180, 18,
+                            minLineLength=int(w * 0.04), maxLineGap=int(w * 0.02))
+    if lines is None:
+        return []
+    return [(float(x1), float(a + y0), float(x2), float(b + y0)) for x1, a, x2, b in lines.reshape(-1, 4)]
 
 
 def _side(segs, w, h, side):
@@ -149,6 +174,28 @@ class LaneTracker:
             source, seen = "lanes", "both"
             if ok:
                 self.width = 0.8 * self.width + 0.2 * wd
+        elif R and _side(_yellow_segments(img, boxes), w, h, "left"):
+            YL = _side(_yellow_segments(img, boxes), w, h, "left")
+            wb = _poly(R["coef"], Y_BOTTOM) - _poly(YL["coef"], Y_BOTTOM)
+            wt = _poly(R["coef"], Y_SEARCH_TOP) - _poly(YL["coef"], Y_SEARCH_TOP)
+            if 0.35 <= wb <= 0.75 and 0.03 <= wt < wb:
+                # Pattern-pair specialist: yellow centre + white edge, both
+                # independently supported. Same conf formula as white two-line.
+                left, right = YL["coef"], R["coef"]
+                y_top = max(YL["y_min"], R["y_min"])
+                sl, sr = min(1.0, YL["len"] / (w * 0.25)), min(1.0, R["len"] / (w * 0.25))
+                conf = 0.5 * min(sl, sr) + 0.25 * (sl + sr) / 2 + 0.25
+                source, seen = "lanes", "both"
+                self.width = 0.8 * self.width + 0.2 * wb
+            else:
+                L = None  # incompatible pair: fall through to one-line below
+                one = R
+                k = 1.0 / (Y_BOTTOM - Y_HORIZON)
+                other = one["coef"] + np.array([self.width * k * Y_HORIZON, -self.width * k, 0.0])
+                left, right = other, one["coef"]
+                y_top = one["y_min"]
+                conf = min(0.55, 0.5 * min(1.0, one["len"] / (w * 0.25)) + 0.2)
+                source, seen = "one-line", "right"
         elif L or R:
             one = L or R
             k = 1.0 / (Y_BOTTOM - Y_HORIZON)       # lane narrows toward the horizon
