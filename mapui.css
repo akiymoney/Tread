@@ -1,0 +1,61 @@
+/* Tread map-first layer. Added on top of index.html by main.py; delete this file to get the old layout back. */
+html,body{height:100%;overflow:hidden}
+main{max-width:none;padding:0;display:block;height:100%}
+#m-header,#m-nav .hd h2,#m-nav>p.note:not(#nvmsg){display:none}
+#m-nav.hero{position:fixed;inset:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#m-nav::before,#m-nav::after{display:none}
+#nvhost{position:absolute;inset:0}
+.nvstage,.nvstage.road{position:absolute;inset:0;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;transition:none}
+#m-nav .nvstage{border-radius:0;box-shadow:none}
+/* glass surfaces */
+.nvpanel,.dock,.nvinfo,.nvsheet,#nvmsg,.nvsum>.tile,#m-nav .pills,.nvtg,.nvrc{background:var(--card);color:var(--ink);border:1px solid var(--edge);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);box-shadow:0 10px 28px -12px var(--sh),inset 0 1px 0 var(--hi)}
+/* search pill, top left */
+.nvpanel{left:max(10px,env(safe-area-inset-left));right:auto;top:max(10px,env(safe-area-inset-top));bottom:auto;margin:0;width:min(420px,calc(100% - 84px));max-width:none;padding:5px;border-radius:999px;z-index:1200}
+.nvr{gap:6px;align-items:center}
+.nvin{border:0;background:transparent;box-shadow:none;border-radius:999px;padding:8px 12px 8px 40px;color:var(--ink);background-repeat:no-repeat;background-position:14px 50%;background-size:18px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23566d85' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")}
+.nvin:focus{box-shadow:0 0 0 2px var(--teal)}
+.nvgo{min-width:56px;padding:8px 16px}
+.nvlist{bottom:auto;top:calc(100% + 10px);left:-6px;right:-70px;max-height:min(260px,40vh);background:var(--pnl);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+/* status pills, under the search pill */
+#m-nav .hd{position:absolute;z-index:5;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 62px);margin:0;max-width:calc(100% - 84px)}
+#m-nav .pills{margin:0;display:flex;border-radius:999px;overflow:hidden;flex-wrap:wrap}
+#m-nav .pills .pill{padding:4px 10px;font-size:11px}
+#m-nav .pills .pill+.trs{border-top:0;grid-column:auto}
+/* maneuver card (only with a route), trip card (collapsible) */
+.nvsum{display:contents}
+body:not([data-route]) .nvsum{display:none}
+.nvsum>.tile{position:absolute;z-index:6;margin:0}
+.nvsum>.tile:first-child{left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 104px);width:min(360px,calc(100% - 84px));border-radius:18px;padding:10px 14px}
+.nvsum>.tile:first-child b{font-size:20px;line-height:1.25}
+.nvsum>.tile:first-child small{display:none}
+.nvsum>.tile:last-child{left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 92px);width:min(440px,calc(100% - 20px));border-radius:18px;padding:8px 14px;cursor:pointer}
+.nvsum>.tile:last-child b{font-size:15px;line-height:1.3}
+.nvsum>.tile:last-child small,.nvsum>.tile:last-child #nvdest,.nvsum>.tile:last-child .nvsay{display:none}
+.nvsum>.tile.open:last-child small,.nvsum>.tile.open:last-child #nvdest,.nvsum>.tile.open:last-child .nvsay{display:block}
+.nvsum>.tile:last-child:focus-visible{outline:2px solid var(--teal)}
+#nvmsg{position:absolute;z-index:7;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 104px);width:min(360px,calc(100% - 84px));margin:0;padding:10px 14px;border-radius:14px}
+/* dock: floating glass pill, bottom centre */
+.dock{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 18px);width:min(440px,calc(100% - 20px));padding:4px 8px;border-radius:999px}
+.dk{color:var(--mut)}
+.dk:hover{color:var(--ink);background:var(--tile)}
+.dk[aria-expanded="true"]{color:var(--teal);background:var(--tile);box-shadow:none}
+.dk::after{background:var(--teal);box-shadow:none}
+/* right column: info, view toggle, recenter */
+.nvtg,.nvrc{right:max(10px,env(safe-area-inset-right));color:var(--ink);font-size:11px;padding:6px 12px;min-height:44px;letter-spacing:.04em}
+.nvtg{top:calc(max(10px,env(safe-area-inset-top)) + 58px)}
+.nvrc{top:calc(max(10px,env(safe-area-inset-top)) + 110px)}
+.nvtg::before{background:var(--teal);box-shadow:none}
+.nvtg[aria-label="Switch to map view"]::before{border-color:var(--teal)}
+.nvinfo{position:absolute;z-index:1200;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center}
+.nvinfo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.nvsheet{position:absolute;z-index:1300;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 54px);width:min(340px,calc(100% - 20px));max-height:calc(100% - 140px);overflow-y:auto;border-radius:18px;padding:14px 16px;background:var(--pnl)}
+.nvsheet h2{font-size:15px;margin-bottom:8px}
+.nvsheet p{margin:0 0 10px;font-size:13.5px;line-height:1.5}
+.nvsheet p b{display:block;font-size:12px;letter-spacing:.05em;color:var(--mut)}
+/* map attribution stays visible; zoom buttons move out of the way */
+.nvattr{left:auto;right:max(6px,env(safe-area-inset-right));bottom:max(4px,env(safe-area-inset-bottom));width:auto;border-radius:8px;padding:2px 8px;font-size:10.5px;z-index:6}
+.nvstage .leaflet-top.leaflet-left{left:auto;right:max(10px,env(safe-area-inset-right));top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 100px)}
+.nvstage .leaflet-left .leaflet-control{margin-left:0;margin-right:0}
+@media(prefers-color-scheme:dark){.nvin{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238ea9c1' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")}}
+@media(min-width:900px){.nvsum>.tile:last-child{left:max(10px,env(safe-area-inset-left));transform:none;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 24px)}}
+@media(max-height:480px){.nvsum>.tile:last-child{display:none}.nvsum>.tile:first-child{top:calc(max(10px,env(safe-area-inset-top)) + 62px)}#m-nav .hd{display:none}}
