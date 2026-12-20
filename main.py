@@ -51,7 +51,11 @@ CLASSES = {
 # upload/agent endpoints; it is not multi-user auth and must be replaced before any public launch.
 # Without TREAD_PASSWORD the API is open, as before, for local development.
 PASSWORD = os.environ.get("TREAD_PASSWORD", "")
-SECRET = os.environ.get("TREAD_SECRET", PASSWORD)
+SECRET = os.environ.get("TREAD_SECRET", "")
+if PASSWORD and not SECRET:
+    print("WARNING: TREAD_SECRET is not set; falling back to the password as the session signing key. "
+          "Set a separate random TREAD_SECRET in the server environment.")
+    SECRET = PASSWORD
 SESSION_DAYS = 30
 app = FastAPI()
 _login_hits = {}
@@ -204,7 +208,11 @@ def login(request: Request, payload: dict = Body(...)):
         return {"ok": True, "required": False}
     ip = request.client.host if request.client else "?"
     now = time.time()
-    hits = [t for t in _login_hits.get(ip, []) if now - t < 60]
+    for k in list(_login_hits):  # prune stale entries so the dict cannot grow without bound
+        _login_hits[k] = [t for t in _login_hits[k] if now - t < 60]
+        if not _login_hits[k]:
+            del _login_hits[k]
+    hits = _login_hits.get(ip, [])
     if len(hits) >= 5:
         raise HTTPException(429, "Too many login attempts; wait a minute")
     if not hmac.compare_digest(str(payload.get("password", "")), PASSWORD):
