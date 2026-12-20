@@ -48,6 +48,11 @@ class PerceptionSession:
     Track ids come from the shared model's tracker, so a new session resets
     the tracker state to keep ids starting over per clip/stream, as clip mode
     did when it built a fresh model per clip.
+
+    SINGLE ACTIVE STREAM ONLY: ultralytics keeps tracking state on the shared
+    model predictor, so sessions are not independently tracked. Inference is
+    serialized and the server admits one clip/stream at a time; concurrent
+    streams would need separate model instances or an external tracker.
     """
 
     def __init__(self, model=None):
