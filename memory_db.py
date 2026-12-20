@@ -52,6 +52,11 @@ def fingerprint(path: Path) -> str:
 
 def summarize(frames):
     counts = Counter(f.get("path", {}).get("source", "unknown") for f in frames)
+    # method split: which specialist supplied two-edge lanes
+    for f in frames:
+        m = f.get("path", {}).get("method")
+        if m:
+            counts[f"method:{m}"] += 1
     total = len(frames)
     fallback_pct = round(100.0 * counts.get("fallback", 0) / total, 2) if total else None
     return dict(counts), fallback_pct
@@ -121,7 +126,10 @@ def regression_report():
     by_label = {}
     for label, sha, status, frames, fb, counts, created in rows:
         run = {"git_sha": sha, "frames": frames, "fallback_pct": fb,
-               "source_counts": counts or {}, "created_at": str(created)}
+               "source_counts": counts or {}, "created_at": str(created),
+               "two_line_pct": round(100.0 * (counts or {}).get("lanes", 0) / frames, 2) if frames else None,
+               "pattern_pair_pct": round(100.0 * (counts or {}).get("method:pattern-pair", 0) / frames, 2) if frames else None,
+               "white_pair_pct": round(100.0 * (counts or {}).get("method:white-pair", 0) / frames, 2) if frames else None}
         entry = by_label.setdefault(label, {"label": label, "baseline": None, "latest": None, "runs": 0})
         entry["runs"] += 1
         if sha == BASELINE_SHA and entry["baseline"] is None:
