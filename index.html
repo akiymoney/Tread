@@ -1217,7 +1217,13 @@ fetch('/api/auth').then(function(r){return r.json()}).then(function(a){
   fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:i.value})})
   .then(function(r){if(r.ok){o.remove()}else{m.textContent=r.status===429?'Too many attempts; wait a minute.':'Wrong password.'}})
   .catch(function(){m.textContent='Could not reach the server.'})};
-}).catch(function(){});
+}).catch(function(){
+ var o=document.createElement('div');
+ o.style.cssText='position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(8,18,30,.72)';
+ o.innerHTML='<div style="background:var(--pnl,#fff);color:var(--ink,#111);padding:22px;border-radius:16px;display:grid;gap:12px;width:min(320px,90vw)"><b>Could not verify login</b><span>The server did not answer the login check, so protected features may not work.</span><button type="button">Retry</button></div>';
+ document.body.appendChild(o);
+ o.querySelector('button').onclick=function(){location.reload()};
+});
 </script>
 </body>
 </html>
