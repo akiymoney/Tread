@@ -52,3 +52,19 @@ jobs:
       - name: test_where.py
         if: always()
         run: python test_where.py
+
+      - name: test_auth.py
+        if: always()
+        run: python test_auth.py
+
+      - name: test_perception.py
+        if: always()
+        run: python test_perception.py
+
+      - name: test_live.py
+        if: always()
+        run: python test_live.py
+
+      - name: test_memory_db.py
+        if: always()
+        run: python test_memory_db.py
