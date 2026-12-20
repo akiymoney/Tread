@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import BackgroundTasks, Body, FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 
 from lanes import LaneTracker
 
@@ -134,9 +134,21 @@ def process(d: Path):
             set_status(d, state="error", message=str(e)[:300])
 
 
+def _read(name: str) -> str:
+    p = BASE / name
+    return p.read_text(encoding="utf-8") if p.exists() else ""
+
+
 @app.get("/")
 def home():
-    return FileResponse(BASE / "index.html")
+    """index.html, with the map-first layer (mapui.css, mapui.js) added when those files are present."""
+    html = (BASE / "index.html").read_text(encoding="utf-8")
+    css, js = _read("mapui.css"), _read("mapui.js")
+    if css:
+        html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
+    if js:
+        html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
+    return HTMLResponse(html)
 
 
 @app.post("/api/upload")
