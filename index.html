@@ -41,30 +41,35 @@ h2{font-size:16px;letter-spacing:.01em}
 /* status chip with a small live indicator */
 .pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:var(--tile);border:1px solid var(--edge);font-size:12px;font-weight:700;color:var(--vio);white-space:nowrap}
 .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal);flex:none}
-/* Trae status on the Navigation card: calm unless something matters. idle = muted, ok = quiet cyan, caution = amber, critical = restrained red, off = hollow ring (AI service unavailable) */
+/* Trae status on the Navigation card. The dot shows the SERVICE (data-svc): ok = live cyan, idle = muted, off = hollow ring (AI service unavailable, never shown as healthy).
+   A caution or critical message is a separate badge (.trw) beside it, so "Monitoring" and "Recent caution" can both be true without contradicting each other.
+   data-s is the overall state: unavailable > critical > caution > ok > idle. */
 .trs[data-s="idle"],.trs[data-s="off"]{color:var(--mut)}
-.trs[data-s="idle"]::before{background:var(--mut);box-shadow:none;opacity:.7}
-.trs[data-s="ok"]::before{box-shadow:0 0 5px var(--teal)}
-.trs[data-s="caution"]{color:var(--amber);border-color:var(--amber)}
-.trs[data-s="caution"]::before{background:var(--amber);box-shadow:0 0 8px var(--amber)}
-.trs[data-s="critical"]{color:var(--danger);border-color:var(--danger)}
-.trs[data-s="critical"]::before{background:var(--danger);box-shadow:0 0 8px var(--danger)}
 .trs[data-s="off"]{border-style:dashed}
-.trs[data-s="off"]::before{width:8px;height:8px;background:transparent;border:1.5px solid var(--mut);box-shadow:none}
+.trw{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;border:1px solid currentColor;font-size:10.5px;font-weight:800;letter-spacing:.04em;line-height:1.5}
+.trw[data-w="caution"]{color:var(--amber)}
+.trw[data-w="critical"]{color:var(--danger)}
+.trw[data-p="held"]{opacity:.72;border-style:dashed}   /* a recent warning that is only being held, no longer new */
 /* video / canvas frames: dark glass screen with a thin cyan edge */
 canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;display:block;background:var(--screen);border:1px solid rgba(80,200,255,.28);box-shadow:inset 0 0 24px rgba(0,0,0,.45),0 0 18px -6px var(--glow)}
 #m-nav.hero{padding:14px;border-color:var(--edge);border-color:color-mix(in srgb,var(--teal) 45%,transparent);box-shadow:0 30px 60px -26px var(--glow),0 18px 40px -18px var(--sh),inset 0 1px 0 var(--hi)}
 #m-nav .hd{margin-bottom:12px;flex-wrap:wrap}
 #m-nav .hd h2{font-size:18px}
 #m-nav .pills{display:flex;margin-left:auto;max-width:100%;border:1px solid var(--edge);border-radius:999px;background:var(--tile);overflow:hidden;box-shadow:inset 0 1px 0 var(--hi)}   /* one telemetry readout, three segments */
-#m-nav .pills .pill{border:0;border-radius:0;background:transparent;padding:5px 11px;font-size:11.5px;min-width:0}
+#m-nav .pills .pill{border:0;border-radius:0;background:transparent;padding:6px 12px;font-size:11.5px;min-width:0;color:var(--ink);letter-spacing:.01em;font-variant-numeric:tabular-nums}
 #m-nav .pills .pill+.pill{border-left:1px solid var(--edge)}
-#m-nav .pills .pill:not(.trs)::before{display:none}   /* the live dot belongs to Trae alone */
-#m-nav .pills #bd{color:var(--ink)}
+/* one status-dot language for all three segments: filled cyan = live, amber = waiting, hollow ring = off or simulated */
+#m-nav .pills .pill::before{display:none;width:6px;height:6px;box-sizing:border-box;border:0;background:var(--teal);box-shadow:0 0 5px var(--teal)}
+#m-nav .pills .pill[data-s]::before{display:block}
+#m-nav .pills .pill[data-s="wait"]::before{background:var(--amber);box-shadow:none}
+#m-nav .pills .pill[data-s="sim"]::before,#m-nav .pills .pill[data-s="off"]::before{width:8px;height:8px;background:transparent;border:1.5px solid var(--mut);box-shadow:none}
+#m-nav .pills .trs[data-svc="ok"]::before{width:6px;height:6px;background:var(--teal);border:0;box-shadow:0 0 5px var(--teal);opacity:1}
+#m-nav .pills .trs[data-svc="idle"]::before{width:6px;height:6px;background:var(--mut);border:0;box-shadow:none;opacity:.7}
+#m-nav .pills .trs[data-svc="off"]::before{width:8px;height:8px;background:transparent;border:1.5px solid var(--mut);box-shadow:none;opacity:1}
+#m-nav .pills .trs[data-s="idle"],#m-nav .pills .trs[data-s="off"]{color:var(--mut)}
 #m-nav .pills .trs[data-s="caution"]{box-shadow:inset 0 -2px 0 var(--amber)}
 #m-nav .pills .trs[data-s="critical"]{box-shadow:inset 0 -2px 0 var(--danger)}
 #m-nav .pills .trs[data-s="off"]{box-shadow:inset 0 -2px 0 var(--mut)}
-#bd{border-color:var(--teal)}   /* detection source / simulated-vs-real: always legible */
 #m-nav .nvstage{border-color:rgba(80,200,255,.5);border-bottom-color:rgba(80,200,255,.16);border-radius:14px 14px 0 0;box-shadow:inset 0 0 28px rgba(0,0,0,.45),0 0 30px -4px var(--glow)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tile{background:var(--tile);border:1px solid var(--edge);border-radius:14px;padding:12px;box-shadow:inset 0 1px 0 var(--hi)}
@@ -168,8 +173,10 @@ details[open]>summary{margin-bottom:6px}
 .dk:hover{border-color:transparent;color:#e8f3fb;background:rgba(80,200,255,.08);box-shadow:none}
 .dk:active{box-shadow:none}
 .dk[data-s="caution"]{color:#ffb23e}.dk[data-s="critical"]{color:#ff6a5a}.dk[data-s="off"]{color:#8ea9c1}   /* Trae's state is readable from the label, not only the dot */
-.dk[aria-expanded="true"]{color:#3fe0ff;background:rgba(63,224,255,.14);box-shadow:inset 0 2px 0 #3fe0ff,0 0 16px -6px rgba(63,224,255,.75)}   /* the open instrument */
-.dk[aria-expanded="true"] svg{filter:drop-shadow(0 0 4px rgba(63,224,255,.6))}
+.dk::after{content:"";position:absolute;top:0;left:50%;width:0;height:2px;border-radius:0 0 2px 2px;background:#3fe0ff;box-shadow:0 0 8px rgba(63,224,255,.7);transform:translateX(-50%);transition:width .2s ease;pointer-events:none}
+.dk[aria-expanded="true"]{color:#3fe0ff;background:linear-gradient(180deg,rgba(63,224,255,.17),rgba(63,224,255,.04) 78%);box-shadow:inset 0 0 0 1px rgba(63,224,255,.16),0 0 16px -8px rgba(63,224,255,.7)}   /* the open instrument: lit from the top, with a short indicator bar */
+.dk[aria-expanded="true"]::after{width:56%}
+.dk[aria-expanded="true"] svg{filter:drop-shadow(0 0 3px rgba(63,224,255,.5))}
 /* small status dot: only on Playback while it plays, and on Trae (see trSync) */
 .dk .dot{position:absolute;top:8px;left:calc(50% + 8px);width:7px;height:7px;border-radius:50%;display:none}
 .dk[data-s="ok"] .dot{display:block;background:#3fe0ff;box-shadow:0 0 6px #3fe0ff}
@@ -178,13 +185,14 @@ details[open]>summary{margin-bottom:6px}
 .dk[data-s="off"] .dot{display:block;width:8px;height:8px;background:transparent;border:1.5px solid #8ea9c1}
 @keyframes dkp{50%{opacity:.35}}
 #dk-play[data-s="ok"] .dot{animation:dkp 1.8s ease-in-out infinite}   /* Playback is running */
-.dk[data-s="caution"] .dot{animation:dkp 2.4s ease-in-out infinite}.dk[data-s="critical"] .dot{animation:dkp 1.1s ease-in-out infinite}   /* a warning draws the eye without opening anything */
+.dk[data-s="caution"][data-p="new"] .dot{animation:dkp 2.8s ease-in-out infinite}.dk[data-s="critical"] .dot{animation:dkp 1.1s ease-in-out infinite}   /* a NEW caution breathes gently and settles to a steady dot once it is only being held; a critical one keeps pulsing */
+.dk[data-s="caution"][data-p="held"] .dot{box-shadow:none;opacity:.8}
 /* ---- Floating panel system: one presentation for every instrument ---- */
 .fp{--fpw:460px;position:absolute;left:10px;right:10px;bottom:var(--fpb,calc(var(--dockh) + 8px));margin:0 auto;width:min(var(--fpw),calc(100% - 20px));max-height:min(460px,72vh);max-height:min(460px,72dvh);display:flex;flex-direction:column;z-index:30;background:var(--pnl);border:1px solid var(--edge);border-color:color-mix(in srgb,var(--teal) 38%,transparent);border-radius:18px;box-shadow:0 24px 48px -16px var(--sh),0 0 32px -12px var(--glow),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25);outline:0}
 #pn-perc,#pn-tools{--fpw:540px}
 .fp:not([hidden]){animation:fpin .18s ease-out}
 @keyframes fpin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.fp:not([hidden]){animation:none}.nvstage{transition:none}.dk{transition:none}.dk .dot{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.fp:not([hidden]){animation:none}.nvstage{transition:none}.dk{transition:none}.dk::after{transition:none}.dk .dot{animation:none!important}}
 .fph{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 4px 16px;flex:none}
 .fph h2{font-size:15px;letter-spacing:.04em}
 .fpx{min-height:44px;min-width:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:transparent;box-shadow:none;color:var(--mut)}
@@ -211,6 +219,10 @@ details[open]>summary{margin-bottom:6px}
  #pn-play .sec{padding:8px 6px}
  #pn-play .flag{grid-column:1/-1;margin-left:0}
 }
+@media(max-width:700px){   /* the telemetry readout stacks (source and GPS, then Trae) before it can run out of room */
+ #m-nav .pills{display:grid;grid-template-columns:auto 1fr;width:100%;border-radius:14px}
+ #m-nav .pills .pill+.trs{grid-column:1/-1;border-left:0;border-top:1px solid var(--edge)}
+}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 </head>
@@ -223,7 +235,7 @@ details[open]>summary{margin-bottom:6px}
 <canvas id="pro" width="640" height="360" hidden aria-hidden="true"></canvas>   <!-- hidden render buffer: draws every frame and feeds Road View -->
 
 <section class="card hero pri" id="m-nav">
-  <div class="hd"><h2>Tread Navigation</h2><span class="pills"><span class="pill" id="bd">Simulated overlay</span><span class="pill" id="nvst">GPS off</span><span class="pill trs" id="trs" data-s="idle" role="status">Trae · <span id="trst">Standing by</span></span></span></div>
+  <div class="hd"><h2>Tread Navigation</h2><span class="pills"><span class="pill" id="bd" data-s="sim">Simulated overlay</span><span class="pill" id="nvst" data-s="off">GPS off</span><span class="pill trs" id="trs" data-s="idle" data-svc="idle" role="status">Trae · <span id="trst">Standing by</span><span class="trw" id="trw" hidden></span></span></span></div>
   <div class="nvhost" id="nvhost">
     <div class="nvstage" id="nvstage">
       <div id="nvmap"></div>
@@ -415,61 +427,98 @@ try{var sv=JSON.parse(localStorage.getItem('tread-path'));if(sv&&sv.h&&sv.w)PATH
 function pathEst(){var t=PATH.h,b=.82,hw=PATH.w,tw=hw*.14;return[[.5-hw,b],[.5+hw,b],[.5+tw,t],[.5-tw,t]]}
 function isEst(f){return !(f.cor&&f.cor.length>=3)}
 function cor(f){return isEst(f)?pathEst():f.cor}
-/* Detection boxes: tinted glass, glowing corner brackets and a dark tag, in the same four status colors as before. */
+/* Detection boxes: tinted glass and slim corner brackets, built like the lane lines (faint halo, dark rim, thin bright core), in the same four status colors as before. */
 var BX={in:'#ff6a5a',unsure:'#b9a8ff',out:'#5fe3ff',unk:'#ffb23e'};
 var TAGW=.09;   // a plain "beside the path" box only gets a tag once it is this wide (share of the frame), so distant cars do not pile up labels
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
-function drawBox(c,o,x,y,w,h,col,kind){   // refined: hairline frame, slim brackets with a soft halo (no shadowBlur), compact tag
-  var k=Math.max(6,Math.min(18,Math.min(w,h)*.22)),loose=kind==='unsure'||kind==='unk';
+/* Transitions: a new box, a box that changes status and a changed lane state ease in over about 0.2 s instead of snapping. Fade-in and color blend only; nothing loops.
+   Time-based, so it looks the same at 10 or 60 frames per second, and it is skipped when the system asks for reduced motion.
+   A lost lane path is removed at once: the old path is never kept on screen. */
+var TXMS=220,RM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches),TX={lk:null,lt:0,bx:{},raf:0,busy:false};
+function nowMs(){return window.performance&&performance.now?performance.now():Date.now()}
+function ramp(t0,t){if(RM)return 1;var u=(t-t0)/TXMS;if(u>=1)return 1;TX.busy=true;return u<=0?0:u*(2-u)}   // eased 0..1; marks the overlay as still moving
+function mixHex(a,b,u){
+  if(u>=1||a===b)return b;
+  var p=[1,3,5].map(function(k){return parseInt(a.substr(k,2),16)}),q=[1,3,5].map(function(k){return parseInt(b.substr(k,2),16)});
+  return'rgb('+p.map(function(v,k){return Math.round(v+(q[k]-v)*u)}).join(',')+')';
+}
+function plate(c,x,y,tx,fill,edge,dot){   // the one label plate: rounded dark glass, hairline edge, status dot, white text
+  c.save();c.font='700 13px system-ui,sans-serif';c.textBaseline='middle';
+  rr(c,x,y,Math.ceil(c.measureText(tx).width)+34,26,8);c.fillStyle=fill;c.fill();
+  c.lineWidth=1;c.strokeStyle=edge;c.stroke();
+  c.beginPath();c.arc(x+14,y+13,3.5,0,7);c.fillStyle=dot;c.fill();
+  c.fillStyle='#fff';c.fillText(tx,x+24,y+13.5);c.restore();
+}
+function drawBox(c,o,x,y,w,h,col,kind,ga){   // hairline frame, slim brackets (halo, dark rim, bright core; no shadowBlur), compact tag. ga fades the whole box in.
+  var k=Math.max(6,Math.min(16,Math.min(w,h)*.2)),loose=kind==='unsure'||kind==='unk';
   c.save();
-  c.fillStyle=col;c.globalAlpha=kind==='in'?.12:.06;c.fillRect(x,y,w,h);
-  c.globalAlpha=loose?.4:.28;c.lineWidth=1;c.strokeStyle=col;
+  c.fillStyle=col;c.globalAlpha=(kind==='in'?.12:.06)*ga;c.fillRect(x,y,w,h);
+  c.globalAlpha=(loose?.4:.28)*ga;c.lineWidth=1;c.strokeStyle=col;
   if(loose)c.setLineDash([4,4]);                       // dashed edge = we are not sure
-  c.strokeRect(x+.5,y+.5,w-1,h-1);c.setLineDash(SOLID);c.globalAlpha=1;
+  c.strokeRect(x+.5,y+.5,w-1,h-1);c.setLineDash(SOLID);
   c.lineCap='round';c.lineJoin='round';
   c.beginPath();
   c.moveTo(x,y+k);c.lineTo(x,y);c.lineTo(x+k,y);
   c.moveTo(x+w-k,y);c.lineTo(x+w,y);c.lineTo(x+w,y+k);
   c.moveTo(x+w,y+h-k);c.lineTo(x+w,y+h);c.lineTo(x+w-k,y+h);
   c.moveTo(x+k,y+h);c.lineTo(x,y+h);c.lineTo(x,y+h-k);
-  c.globalAlpha=.25;c.lineWidth=4.5;c.stroke();
-  c.globalAlpha=1;c.lineWidth=kind==='in'?2.5:2;c.stroke();
-  if(kind==='in'){c.beginPath();c.moveTo(x+k,y+h);c.lineTo(x+w-k,y+h);c.globalAlpha=.85;c.lineWidth=1.5;c.stroke()}   // ground contact edge: what "in path" is measured on
+  c.globalAlpha=.16*ga;c.lineWidth=5;c.stroke();                                   // faint halo
+  c.globalAlpha=.5*ga;c.lineWidth=3.2;c.strokeStyle='#030a12';c.stroke();          // dark rim: keeps the bracket legible on sky, white paint and wet asphalt
+  c.globalAlpha=ga;c.lineWidth=kind==='in'?2:1.6;c.strokeStyle=col;c.stroke();     // bright core
+  if(kind==='in'){c.beginPath();c.moveTo(x+k,y+h);c.lineTo(x+w-k,y+h);c.globalAlpha=.85*ga;c.lineWidth=1.5;c.stroke()}   // ground contact edge: what "in path" is measured on
   c.restore();
   if(L.labels&&(kind!=='out'||o.k==='person'||o.w>=TAGW)){
     var tx=o.label+(o.conf?' '+Math.round(o.conf*100)+'%':'');
-    c.save();c.font='700 11.5px system-ui,sans-serif';c.textBaseline='middle';
-    var tw=Math.ceil(c.measureText(tx).width)+18,th=20,lx=Math.max(2,Math.min(x,W-tw-2)),ly=y>th+8?y-th-5:y+h+5;
-    rr(c,lx,ly,tw,th,5);c.fillStyle='rgba(8,16,26,.8)';c.fill();
-    c.fillStyle=col;c.fillRect(lx,ly+4,2,th-8);          // status accent
-    c.fillStyle='#fff';c.fillText(tx,lx+9,ly+th/2+.5);
+    c.save();c.globalAlpha=ga;c.font='700 11.5px system-ui,sans-serif';c.textBaseline='middle';
+    var tw=Math.ceil(c.measureText(tx).width)+26,th=20,lx=Math.max(2,Math.min(x,W-tw-2)),ly=y>th+8?y-th-5:y+h+5;
+    rr(c,lx,ly,tw,th,6);c.fillStyle='rgba(8,16,26,.8)';c.fill();
+    c.lineWidth=1;c.strokeStyle=col;c.globalAlpha=.4*ga;c.stroke();c.globalAlpha=ga;   // hairline edge in the status color, like the lane plate
+    c.beginPath();c.arc(lx+10,ly+th/2,2.5,0,7);c.fillStyle=col;c.fill();               // status dot, like the lane plate
+    c.fillStyle='#fff';c.fillText(tx,lx+18,ly+th/2+.5);
     c.restore();
   }
 }
-/* ===== Precision Corridor HUD. Replaces the old over(): the later declaration wins. =====
-   Path states keep their meaning:
+/* ===== Precision Corridor HUD. Path states keep their meaning and each has its own color family:
    ln = lane geometry (solid cyan) | held = held through a gap (softer cyan, interrupted)
-   one = one line seen, width assumed (seen edge solid, assumed edge faint dashed; both dashed if side is unknown) | fb = fallback estimate (muted amber dashed, never cyan) */
-function cst(rgb,dash,core,glow,fill,ctr,tick){return{rgb:rgb,dash:dash,fill:fill,ctr:ctr,tick:tick,g:null,
+   one = one line seen, width assumed (the seen edge stays solid cyan, the assumed edge is faint dashed amber; both dashed amber if side is unknown)
+   fb = fallback estimate (muted violet dashed, never cyan, never amber). */
+function cst(rgb,dash,core,glow,fill,ctr,tick,pl){return{rgb:rgb,dash:dash,fill:fill,ctr:ctr,tick:tick,pl:pl,g:null,
   cs:'rgba('+rgb+','+core+')',gs:'rgba('+rgb+','+glow+')',ms:'rgba('+rgb+','+ctr+')',ts:'rgba('+rgb+','+tick+')',es:'rgba('+rgb+',.55)'}}
 var CS={
-  ln:cst('40,214,255',null,.95,.2,.2,.4,.6),
-  held:cst('110,190,222',[16,6],.75,.12,.12,.26,.38),
-  one:cst('110,190,222',[9,7],.75,.12,.12,.26,.38),
-  fb:cst('232,164,58',[7,8],.8,.1,.1,0,0),
-  det:cst('40,214,255',null,.95,.2,0,0,0)   // the one lane line that was actually seen: solid cyan, no fill, no guide, no ticks
+  ln:cst('40,214,255',null,.95,.2,.2,.4,.6,'rgba(8,18,30,.8)'),
+  held:cst('110,190,222',[16,6],.75,.12,.12,0,0,'rgba(14,32,46,.86)'),   // a reused old path: no center guide or ticks either
+  one:cst('232,164,58',[9,7],.8,.1,.08,0,0,'rgba(96,60,10,.92)'),     // no center guide or ticks: with both edges assumed they would imply a known corridor
+  fb:cst('168,152,232',[7,8],.8,.1,.08,0,0,'rgba(48,40,92,.92)'),
+  det:cst('40,214,255',null,.95,.2,0,0,0,'rgba(8,18,30,.8)')   // the one lane line that was actually seen: solid cyan, no fill, no guide, no ticks
 };
 var TK=[.16,.33,.49,.63,.75,.85,.93],DK=[2,9],SOLID=[];   // depth tick positions (bottom to top, tighter toward the horizon), center-guide dash, no dash
-function cmv(c,p,first){first?c.moveTo(p[0]*W,p[1]*H):c.lineTo(p[0]*W,p[1]*H)}
-function cedge(c,cp,side){   // one lane edge, bottom to top. 4 points = BL,BR,TR,TL; more = left edge up, then right edge down
-  var n=cp.length,m=n>>1,k;
-  if(n===4){if(side){c.moveTo(cp[1][0]*W,cp[1][1]*H);c.lineTo(cp[2][0]*W,cp[2][1]*H)}else{c.moveTo(cp[0][0]*W,cp[0][1]*H);c.lineTo(cp[3][0]*W,cp[3][1]*H)}return}
-  if(side){for(k=n-1;k>=m;k--)cmv(c,cp[k],k===n-1)}else{for(k=0;k<m;k++)cmv(c,cp[k],!k)}
+function cpts(cp,side){   // one lane edge as points, bottom to top. More than four points: left edge up, then right edge down
+  var n=cp.length,m=n>>1,k,r=[];
+  if(side){for(k=n-1;k>=m;k--)r.push(cp[k])}else{for(k=0;k<m;k++)r.push(cp[k])}
+  return r;
 }
-function cmid(c,cp){   // center guide: midpoint between the two edges, an estimate derived from the corridor
-  var n=cp.length,m=n>>1,k,x,y;
+function sm(c,pts,cont){   // smooth curve along the points: quadratic segments between midpoints, so the polyline's corners round off and the line follows the supplied geometry
+  var n=pts.length,k,p,q;
+  if(!n)return;
+  cont?c.lineTo(pts[0][0]*W,pts[0][1]*H):c.moveTo(pts[0][0]*W,pts[0][1]*H);
+  if(n<3){for(k=1;k<n;k++)c.lineTo(pts[k][0]*W,pts[k][1]*H);return}
+  for(k=1;k<n-1;k++){p=pts[k];q=pts[k+1];c.quadraticCurveTo(p[0]*W,p[1]*H,(p[0]+q[0])*W/2,(p[1]+q[1])*H/2)}
+  c.lineTo(pts[n-1][0]*W,pts[n-1][1]*H);
+}
+function cpath(c,cp){   // corridor outline for the fill: the same smooth edges as the strokes
+  var k;c.beginPath();
+  if(cp.length===4){c.moveTo(cp[0][0]*W,cp[0][1]*H);for(k=1;k<4;k++)c.lineTo(cp[k][0]*W,cp[k][1]*H);c.closePath();return}
+  sm(c,cpts(cp,0),false);sm(c,cpts(cp,1).reverse(),true);c.closePath();
+}
+function cedge(c,cp,side){   // one lane edge, bottom to top. 4 points = BL,BR,TR,TL; more = left edge up, then right edge down
+  if(cp.length===4){if(side){c.moveTo(cp[1][0]*W,cp[1][1]*H);c.lineTo(cp[2][0]*W,cp[2][1]*H)}else{c.moveTo(cp[0][0]*W,cp[0][1]*H);c.lineTo(cp[3][0]*W,cp[3][1]*H)}return}
+  sm(c,cpts(cp,side),false);
+}
+function cmid(c,cp){   // center guide: midpoint between the two edges. An estimate derived from the corridor, never a detected marking
+  var n=cp.length,m=n>>1,k,r=[];
   if(n===4){c.moveTo((cp[0][0]+cp[1][0])*W/2,(cp[0][1]+cp[1][1])*H/2);c.lineTo((cp[3][0]+cp[2][0])*W/2,(cp[3][1]+cp[2][1])*H/2);return}
-  for(k=0;k<m&&n-1-k>=m;k++){x=(cp[k][0]+cp[n-1-k][0])*W/2;y=(cp[k][1]+cp[n-1-k][1])*H/2;k?c.lineTo(x,y):c.moveTo(x,y)}
+  for(k=0;k<m&&n-1-k>=m;k++)r.push([(cp[k][0]+cp[n-1-k][0])/2,(cp[k][1]+cp[n-1-k][1])/2]);
+  sm(c,r,false);
 }
 function cticks(c,cp){   // short inward ticks at perspective-spaced depths (4-point corridors only)
   var j,s,y,xl,xr,t;
@@ -478,7 +527,7 @@ function cticks(c,cp){   // short inward ticks at perspective-spaced depths (4-p
 }
 function clane(c,cp,s){   // no shadowBlur: glow is a wide faint stroke under a dark rim under a thin bright core
   c.save();
-  path(c,cp);
+  cpath(c,cp);
   if(!s.g){s.g=c.createLinearGradient(0,H*.5,0,H);s.g.addColorStop(0,'rgba('+s.rgb+',0)');s.g.addColorStop(1,'rgba('+s.rgb+','+s.fill+')')}
   c.fillStyle=s.g;c.fill();
   c.lineCap='round';c.lineJoin='round';
@@ -491,10 +540,12 @@ function clane(c,cp,s){   // no shadowBlur: glow is a wide faint stroke under a 
   if(s.tick&&cp.length===4){c.setLineDash(SOLID);c.beginPath();cticks(c,cp);c.strokeStyle=s.ts;c.lineWidth=1.25;c.stroke()}
   c.restore();
 }
-function cone(c,cp,s,side){   // one seen lane line (solid, or interrupted when held) plus a faint, clearly assumed other edge. No fill, centre guide or ticks: they would imply a known corridor
+function cone(c,cp,s,side){   // one seen lane line (solid, or interrupted when held) plus a faint amber dashed edge that is plainly assumed. No fill, center guide or ticks: they would imply a known corridor
   var seen=side==='left'?0:1;
   c.save();c.lineCap='round';c.lineJoin='round';
-  c.setLineDash([3,9]);c.beginPath();cedge(c,cp,1-seen);c.strokeStyle='rgba(110,190,222,.34)';c.lineWidth=1.3;c.stroke();   // assumed edge, drawn first so it sits under the seen one
+  c.setLineDash([3,9]);c.beginPath();cedge(c,cp,1-seen);   // assumed edge, drawn first so it sits under the seen one
+  c.strokeStyle='rgba(3,10,18,.4)';c.lineWidth=3;c.stroke();
+  c.strokeStyle='rgba('+CS.one.rgb+',.6)';c.lineWidth=1.4;c.stroke();
   c.setLineDash(s.dash||SOLID);c.beginPath();cedge(c,cp,seen);
   c.strokeStyle=s.gs;c.lineWidth=7;c.stroke();
   c.strokeStyle='rgba(3,10,18,.55)';c.lineWidth=3.6;c.stroke();
@@ -502,28 +553,37 @@ function cone(c,cp,s,side){   // one seen lane line (solid, or interrupted when 
   c.restore();
 }
 function oneSided(f){return !isEst(f)&&(f.ps==='one-line'||f.ps==='held')&&(f.sd==='left'||f.sd==='right')}
-function cplate(c,f,s,est){   // same wording as before, in a rounded plate with a status dot
+function cplate(c,f,s,est){   // same wording as before, on the shared label plate; it only adds a note when the estimated center guide is drawn
   var pl=est?(f.ps==='fallback'?'Straight-ahead path estimate — lanes unclear'+(f.pr?' ('+f.pr+')':''):'Straight-ahead path estimate — not lane detection'):(f.ps==='lanes'?'Lane-following path':f.ps==='held'?'Lane path held through a gap'+(oneSided(f)?' · '+(f.sd==='left'?'right':'left')+' edge assumed':''):f.ps==='one-line'?(oneSided(f)?(f.sd==='left'?'Left lane line found, right edge assumed':'Right lane line found, left edge assumed'):'One lane line found, width assumed'):'Path from data');
   if(!est&&f.pc!=null)pl+=' · experimental confidence '+Math.round(f.pc*100)+'%';
-  c.save();c.font='700 13px system-ui,sans-serif';c.textBaseline='middle';
-  var pw=Math.ceil(c.measureText(pl).width)+34,det=f.ps==='lanes'||src==='simulated';
-  rr(c,10,H-38,pw,26,8);c.fillStyle=det?'rgba(8,18,30,.8)':'rgba(120,74,12,.92)';c.fill();
-  c.lineWidth=1;c.strokeStyle=s.es;c.stroke();
-  c.beginPath();c.arc(24,H-25,3.5,0,7);c.fillStyle=s.cs;c.fill();
-  c.fillStyle='#fff';c.fillText(pl,34,H-24.5);c.restore();
+  if(!est&&s.ctr&&!oneSided(f))pl+=' · center guide estimated';
+  plate(c,10,H-38,pl,s.pl,s.es,s.cs);
 }
 function over(c,f){
-  if(L.corridor){var cp=cor(f),est=isEst(f),s=CS[est?'fb':f.ps==='held'?'held':f.ps==='one-line'?'one':'ln'];
-    if(oneSided(f)){s=f.ps==='held'?CS.held:CS.det;cone(c,cp,s,f.sd)}else clane(c,cp,s);
-    if(src!=='simulated'||est)cplate(c,f,s,est)}
+  var t=nowMs();TX.busy=false;
+  if(L.corridor){
+    var cp=cor(f),est=isEst(f),k=est?'fb':f.ps==='held'?'held':f.ps==='one-line'?'one':'ln',s=CS[k],lk=k+(oneSided(f)?f.sd:'');
+    if(lk!==TX.lk){TX.lk=lk;TX.lt=t}
+    c.save();c.globalAlpha=.35+.65*ramp(TX.lt,t);   // a changed path state eases in
+    if(oneSided(f))cone(c,cp,k==='held'?CS.held:CS.det,f.sd);else clane(c,cp,s);
+    c.restore();
+    if(src!=='simulated'||est)cplate(c,f,s,est);   // the plate is never faded: the provenance label is readable at once
+  }else TX.lk=null;
+  var seen={};
   f.b.forEach(function(o){
     if(o.unk?!L.unknown:!L.boxes)return;
-    var ov=overlap(o,cor(f)),kind=o.unk?'unk':(o.ip?(o.ip==='inside'?'in':o.ip==='uncertain'?'unsure':'out'):(L.corridor&&ov>0?'in':'out'));
-    drawBox(c,o,o.x*W,o.y*H,o.w*W,o.h*H,BX[kind],kind);
+    var ov=overlap(o,cor(f)),kind=o.unk?'unk':(o.ip?(o.ip==='inside'?'in':o.ip==='uncertain'?'unsure':'out'):(L.corridor&&ov>0?'in':'out')),col=BX[kind],ga=1,tr;
+    if(o.id){   // tracked objects ease in when they first appear and blend when their status color changes
+      tr=TX.bx[o.id];
+      if(!tr)tr=TX.bx[o.id]={t:t,from:col,col:col,ct:t-TXMS};
+      else if(tr.col!==col){tr.from=tr.col;tr.col=col;tr.ct=t}
+      seen[o.id]=1;ga=.3+.7*ramp(tr.t,t);col=mixHex(tr.from,tr.col,ramp(tr.ct,t));
+    }
+    drawBox(c,o,Math.round(o.x*W),Math.round(o.y*H),Math.round(o.w*W),Math.round(o.h*H),col,kind,ga);
   });
-  var lb=src==='simulated'?'SIMULATED overlay, not real detection':'Detections from '+src;
-  c.font='700 13px system-ui,sans-serif';c.fillStyle=src==='simulated'?'rgba(160,55,40,.92)':'rgba(20,35,50,.8)';c.fillRect(10,10,c.measureText(lb).width+16,24);
-  c.fillStyle='#fff';c.fillText(lb,18,27);
+  for(var id in TX.bx)if(!seen[id])delete TX.bx[id];
+  var sim=src==='simulated';
+  plate(c,10,10,sim?'SIMULATED overlay, not real detection':'Detections from '+src,sim?'rgba(160,55,40,.92)':'rgba(8,18,30,.8)',sim?'rgba(255,150,130,.5)':'rgba(40,214,255,.5)',sim?'#ffb4a6':'rgba(40,214,255,.95)');
 }
 
 var WIN=8,DZ=.15;
@@ -550,9 +610,13 @@ function approach(n){
     box.appendChild(c);
   });
 }
+function paint(){   // draws the frame and its overlays; repeats on animation frames only while a status change is still easing in (about 0.2 s), then stops
+  scene(px,F[i],i);over(px,F[i]);if(window.TreadNav)window.TreadNav.onFrame(pro);
+  if(TX.busy&&!TX.raf)TX.raf=requestAnimationFrame(function(){TX.raf=0;paint()});
+}
 function draw(){
   var f=F[i];
-  scene(px,f,i);over(px,f);if(window.TreadNav)window.TreadNav.onFrame(pro);
+  paint();
   var occ=0,u=0;f.b.forEach(function(o){occ+=o.w*o.h;if(o.unk)u++});
   $('#s1').textContent=f.b.length;$('#s2').textContent=u;
   var ip=0,cp2=cor(f);var un=0;f.b.forEach(function(o){if(o.ip){if(o.ip==='inside')ip++;else if(o.ip==='uncertain')un++}else if(overlap(o,cp2)>0)ip++});$('#s3').textContent=ip+(un?' (+'+un+' unsure)':'');
@@ -598,17 +662,18 @@ $('#fi').onchange=function(e){
   v.onloadeddata=function(){vid=v;go(0)};v.loop=true;v.onseeked=draw;v.src=URL.createObjectURL(file);
 };
 var SIM=F;
+function bdSet(t,st){var e=$('#bd');e.textContent=t;e.dataset.s=st}   // detection source segment: text plus its status dot (sim = hollow ring, ok = real detections)
 function loadJSON(d){
   if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
   F=d.frames.map(function(fr){return{cor:fr.corridor||[],ps:(fr.path&&fr.path.source)||null,pc:fr.path?fr.path.conf:null,pr:(fr.path&&fr.path.reason)||null,sd:(fr.path&&(fr.path.side==='left'||fr.path.side==='right'||fr.path.side==='both'))?fr.path.side:null,b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,ip:o.in_path||null,ipw:o.in_path_why||null,ps:o.path_side||null,x:o.x,y:o.y,w:o.w,h:o.h}})}});
   N=F.length;FPS=d.fps||10;src=d.source||'unknown';
-  $('#sl').max=N-1;$('#bd').textContent='From '+src;$('#hp').textContent='Real detections';aiReset();setPlay(false);go(0);
+  $('#sl').max=N-1;bdSet('From '+src,'ok');$('#hp').textContent='Real detections';aiReset();setPlay(false);go(0);
 }
 $('#fj').onchange=function(e){
   var file=e.target.files[0];if(!file)return;
   file.text().then(function(t){loadJSON(JSON.parse(t));$('#jm').textContent='Loaded '+N+' frames from '+src+'.'}).catch(function(er){$('#jm').textContent='Could not read that file: '+er.message})
 };
-$('#rs').onclick=function(){vid=null;$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';$('#sl').max=N-1;$('#bd').textContent='Simulated overlay';$('#hp').textContent='Simulated data';aiReset();$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
+$('#rs').onclick=function(){vid=null;$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';$('#sl').max=N-1;bdSet('Simulated overlay','sim');$('#hp').textContent='Simulated data';aiReset();$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
 
 function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onloadeddata=function(){vid=v;go(0)};v.loop=true;v.onseeked=draw;v.src=u}
 function say(t){$('#dm').textContent=t}
@@ -634,17 +699,28 @@ function aiStatus(t){if(AI.st===t)return;AI.st=t;$('#ais').textContent=t;trSync(
 /* Trae status on the Navigation card and the dock, so a warning is never hidden just because the panel is closed.
    Precedence: unavailable (never shown as healthy) > critical > caution > monitoring or guiding > standing by.
    A caution or critical message holds the indicator for 25 s or 40 s; the message itself stays in the Trae log. */
+/* Two separate facts are shown for Trae. SERVICE: standing by, starting, monitoring, guiding, or unavailable (never shown as healthy).
+   WARNING: a caution or critical message, shown as its own badge. It is "new" for 8 s, then "recent" until the hold ends, so a held caution never reads as the live service state.
+   Overall state (data-s, also used by the dock and the red perimeter): unavailable > critical > caution > ok > idle. */
+function trWarn(){var w=AI.warn;if(!w)return null;var age=Date.now()-w.at;if(age>=(w.level==='critical'?40000:25000))return null;return{level:w.level,phase:age<8000?'new':'held'}}
+function trSvc(){return AI.st==='Unavailable'?'off':(AI.st==='Monitoring'||AI.st==='Guiding')?'ok':'idle'}
 function trState(){
   if(AI.st==='Unavailable')return'off';
-  var w=AI.warn;if(w&&Date.now()-w.at<(w.level==='critical'?40000:25000))return w.level;
-  return(AI.st==='Monitoring'||AI.st==='Guiding')?'ok':'idle';
+  var w=trWarn();if(w)return w.level;
+  return trSvc()==='ok'?'ok':'idle';
 }
 function trSync(){
-  var s=trState(),lab=s==='ok'?AI.st:s==='caution'?'Caution':s==='critical'?'Critical':s==='off'?'Unavailable':(AI.st==='Initializing'?'Starting':'Standing by'),
-      key=s+'|'+lab+'|'+(s==='off'?AI.why:'');
+  var s=trState(),w=trWarn(),svc=trSvc(),
+      lab=svc==='ok'?AI.st:svc==='off'?'Unavailable':(AI.st==='Initializing'?'Starting':'Standing by'),
+      wl=w?(w.phase==='held'?'Recent '+w.level:(w.level==='critical'?'Critical':'Caution')):'',
+      key=s+'|'+svc+'|'+lab+'|'+wl+'|'+(s==='off'?AI.why:'');
   if(key===TR.key)return;TR.key=key;
-  var p=$('#trs'),b=$('#dk-trae'),n=$('#aie');
-  p.dataset.s=s;$('#trst').textContent=lab;if(s==='critical')$('#nvstage').setAttribute('data-trae','critical');else $('#nvstage').removeAttribute('data-trae');b.dataset.s=s;b.setAttribute('aria-label','Trae, '+lab.toLowerCase());
+  var p=$('#trs'),b=$('#dk-trae'),n=$('#aie'),bw=$('#trw');
+  p.dataset.s=s;p.dataset.svc=svc;$('#trst').textContent=lab;
+  if(w){bw.textContent=wl;bw.dataset.w=w.level;bw.dataset.p=w.phase;bw.hidden=false}else bw.hidden=true;
+  if(s==='critical')$('#nvstage').setAttribute('data-trae','critical');else $('#nvstage').removeAttribute('data-trae');
+  b.dataset.s=s;if(w)b.dataset.p=w.phase;else delete b.dataset.p;
+  b.setAttribute('aria-label','Trae, '+lab.toLowerCase()+(wl?', '+wl.toLowerCase():''));
   if(s==='off'){n.textContent='Scene monitoring is paused'+(AI.why?' ('+AI.why.replace(/[.\s]+$/,'')+')':'')+'. Video, detection and spoken turns are unaffected. Trae will try again shortly.';n.hidden=false}else n.hidden=true;
 }
 function aiAdd(level,text,n){
@@ -897,7 +973,7 @@ function parsePhoton(j){
 var $=function(s){return document.querySelector(s)};
 var W=640,H=360,mode='map',rc=$('#nvroad').getContext('2d');
 function msg(t){var e=$('#nvmsg');e.textContent=t||'';e.hidden=!t}
-function setSt(t){$('#nvst').textContent=t}
+function setSt(t){var e=$('#nvst');e.textContent=t;e.dataset.s=/^GPS ready/.test(t)?'ok':/^(Locating|GPS is slow)/.test(t)?'wait':/^Route preview/.test(t)?'sim':'off'}   /* dot: cyan = live fix, amber = waiting, ring = off, blocked, unavailable or a preview that is not live */
 var NAVF={active:false};                  /* what Trae is told about the route; read through TreadNav.facts() */
 function tell(t,o){if(window.TreadAI)window.TreadAI.say('info',t,o)}
 
