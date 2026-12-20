@@ -1,304 +1,74 @@
-TREAD LAB - WHERE WE STAND AND WHAT'S NEXT
-Updated 2026-12-20 (sixth update that day). Replaces the earlier Files/StatusAndNextSteps (save this over it, or rename it to match).
-Written from: the live repo (github.com/akiymoney/Tread, main at e1fce99, read through the GitHub connector), the GitHub Actions run page for commit be78c66, ChatGPT's reviews, the user's
-phone/tablet screenshots of the deployed site, the earlier sandbox runs of every Python test and the viewer status test, a sandbox run of lanes.py on clip 1455, and ChatGPT's source-level review of the new map-first layer.
+TREAD — WHERE WE STAND AND WHAT'S NEXT
+Updated 2026-12-20 (evening). Head of main: 60f87ee. Deployed: tread-6jrz.onrender.com.
+Workflow: Arnaud product/quality gate, Muse implements in small PRs, ChatGPT reviews,
+Arnaud approves merges and tests on device. One product at a time: Tread first.
 
 ================================================================
-1. LIVE STATE OF THE REPO
+1. PRODUCT PRINCIPLES (settled)
 ================================================================
-Head of main: e1fce99 "Update main.py" (2026-12-20 05:51 UTC), the commit that put the map-first-layer version of main.py on main (14 lines
-added, 2 removed; that matches the delivered file). Earlier today: be78c66 "Create tests.yml" (the test workflow, run #1 succeeded, see
-section 3), ed60894 and 0e4ebea (status doc, .gitignore). The housekeeping files (package.json, the cleaned test_viewer_status.js,
-.gitignore), the warning-priority fix in index.html and the test workflow are on main. The perception backend (lanes.py, scene.py,
-occupancy.py, agent.py) has not changed since the viewer pass (e6502c6). main.py HAS changed twice: password login removed (2E) and the
-homepage now injects the map-first layer (2F).
-
-Files on main as far as this document knows: index.html (unchanged by the map layer), main.py, mapui.css, mapui.js, lanes.py, occupancy.py,
-scene.py, agent.py, Dockerfile (copies the whole repo, so new files ship automatically), requirements.txt, package.json, .gitignore,
-.github/workflows/tests.yml, tools/, Files/StatusAndNextSteps, and the tests test_lanes.py, test_occupancy.py, test_scene.py,
-test_validate_where.py, test_where.py, test_viewer_status.js. There is NO package-lock.json (not needed for the tests). The file list for
-mapui.css and mapui.js is from ChatGPT's review of the repo; it was not re-listed in this pass.
-
-What the live site has now
-  - Precision Corridor lane renderer with three path colors: cyan = detected lane lines, amber = assumed edge (one-line), violet = fallback
-  - Held paths: muted cyan dashed. Center guide only on a fresh two-line path, labelled "center guide estimated"
-  - Lane edges and fill drawn as smooth curves through the supplied corridor points (no new geometry is invented)
-  - 0.22 s time-based easing: new boxes fade in, status colors blend, a changed lane state eases in. A lost path is removed at once.
-    Skipped under reduced motion.
-  - Box brackets built like the lane lines (halo, dark rim, bright core); one shared label plate for source badge, lane plate, box tags
-  - Telemetry readout with one dot language (cyan live, amber waiting, ring off/simulated); stacks into two rows below 700 px
-  - Trae: SERVICE state (Standing by, Starting, Monitoring, Guiding, Unavailable) is separate from a WARNING badge
-    (Caution/Critical for 8 s, then Recent caution/Recent critical until the hold ends). Unavailable is never shown as healthy.
-  - Warning priority: a caution never replaces an active critical; a repeated critical refreshes its own hold
-  - Dock: top-lit open state with an indicator bar; a new caution dot breathes gently, then settles to steady
-  - House-number search with exact number check, path.side, white-line-only detection (all from before)
+- Core GPS navigation public and login-free like Waze. Advanced intelligence
+  (machine vision, advanced Trae, cloud, hardware) is the eventual premium layer.
+  No billing/accounts/subscriptions yet. Password gate removed 2026-12-20 for
+  development; revisit protection before public launch.
+- Strictly observational: no steering/braking/throttle/vehicle control, ever.
+- Truthful states: stale/simulated/unavailable never presented as live or clear.
+  If Tread cannot see, Trae says so; silence never means road clear.
+- Memory can inform perception, but it cannot certify perception. Current
+  camera evidence always outranks stored memory.
 
 ================================================================
-2. WHAT WAS DONE SINCE THE LAST STATUS DOC
+2. WHAT IS LIVE
 ================================================================
-A. path.side (lanes.py + index.html)
-   - Path now carries side: "both" (two lines), "left" or "right" (the one line really seen), carried through "held",
-     omitted for "fallback". Additive only; conf, stability, hold and fallback logic are unchanged.
-   - Viewer: seen edge solid cyan, assumed edge faint dashed, no fill / centre guide / ticks in one-line mode.
-     Plate says "Left lane line found, right edge assumed" (and the mirror). Older result files without side keep the old
-     both-edges-dashed look. side is also in the snapshot sent to Trae and in the Tools-panel data-format note.
-   - Decision taken (you had not objected): faint dashed assumed edge, not "omit the assumed edge".
-   - Honesty check done: occupancy.py only calls inside/outside on a two-line "lanes" path, and scene.py only trusts
-     "lane_path_fresh". The assumed edge of a one-line path never feeds an in-path decision. main.py, occupancy.py, scene.py and
-     agent.py needed no change.
-
-B. White-only detection (lanes.py)
-   - Yellow is no longer in the paint mask. DETECT_YELLOW = False by default; setting it True restores the old behaviour.
-   - Consequence: a yellow line (freeway left edge, centre lines) is ignored. On a road with yellow on one side and white on
-     the other, Tread can only see the white side, so expect one-line or fallback paths there.
-
-C. Exact house number (index.html)
-   - nomOne() now accepts a Nominatim result only if its house_number equals the number typed (sameNum()). A list such as
-     "8034;8036" counts if it contains the number. A range such as "8036-8040" is NOT accepted, nor is any different number.
-     When nothing matches it falls back to Photon and says "I couldn't find house number ..., so I'm routing to the street."
-
-D. test_lanes.py (new)
-   - Synthetic frames (grey road, white or yellow painted lines). Covers both / left / right, held carry-through, fallback
-     reset, yellow-only, lone yellow, white beside yellow, the DETECT_YELLOW switch, and (through the public update()) a sweep
-     checking that side always agrees with source.
+- Map-first UI stabilized (PR #1-#5): panel headers, overflow, message position
+  measured from maneuver card, landscape trip card above dock, accessible buttons.
+- Live camera (Phase 2-3, PR #10-#16): WS /api/live, latest-frame-wins, drop
+  counting, ~600ms/frame warm on Render, offered 1fps, Tools Live camera card
+  with LIVE/STALE/CAMERA OFF badge and diagnostics. Road View integration pending.
+- Phase 4 lane stability (PR #17-#19): one-line paths no longer double-penalized,
+  dim paint threshold V>=120, stability as modifier not gatekeeper.
+- Stage 1 engineering memory (PR #20-#23): Neon road_tests + detector_runs,
+  label/conditions on upload, full SHA-256 fingerprint, config snapshot,
+  GET /api/regressions baseline-vs-latest with regression flags.
+- Stage 2 Trae trip memory (PR #24-#27): journey UUID (localStorage, survives
+  refresh), idempotent start/end, structured events deduped, expiry
+  (observation 1h / event 7d / summary 30d), bounded PAST context (summary +
+  max 5 events) separate from current situation, deterministic summary rollup.
+- CI: full suite in GitHub Actions incl. test_auth/perception/live/memory_db/trip_memory
+  (trip_memory step still to add manually — workflow files cannot be edited by Muse).
 
 ================================================================
-2A. WARNING PRIORITY FIX AND VIEWER TEST (on main)
+3. REGRESSION BASELINE (protected)
 ================================================================
-  - Fixed a real, pre-existing priority bug in index.html (aiAdd): a caution arriving while a critical was still inside its 40 s hold
-    replaced the critical and started a 25 s caution hold, downgrading the display. Now a caution never replaces an active critical;
-    a repeated critical still refreshes its own hold. The message is still logged either way. No backend change.
-  - test_viewer_status.js (13 checks): monitoring, unavailable, caution, critical, expiry, caution-during-critical, repeated
-    critical, and unavailable while a caution or critical is active, each checking badge, dock, perimeter and service state together.
-    Earlier sandbox result: it failed 3 checks on the old index.html and passed all 13 on the fix.
-
-2B. HOUSEKEEPING (now on main)
-  - package.json: jsdom ^26.1.0 as a dev dependency, Node 18 or newer, scripts "test" and "test:viewer-status" (both run
-    node test_viewer_status.js). private: true.
-  - test_viewer_status.js: the machine-specific fallback to /home/claude/node_modules/jsdom is removed. If jsdom is missing, the
-    test prints "Run npm install" and exits with code 2. The 13 checks themselves are unchanged. (The file's hash on main changed
-    after c33b608, consistent with the cleaned version; its text was not re-read in this pass.)
-  - .gitignore: node_modules/, __pycache__/, *.pyc.
-  - Still missing: package-lock.json. It can only be generated by running "npm install" on a machine with Node and network access.
-    It is not needed for the tests to run (npm install works without it); it only pins exact dependency versions.
-
-2E. PASSWORD LOGIN REMOVED (main.py)
-  - The HTTP Basic login is gone: no TREAD_PASSWORD, no auth() function, FastAPI() with no dependencies. Tread now opens with no prompt.
-    Nothing else in main.py changed: upload limit (150 MB), 60 s analysis cap, job ID checks, one clip at a time, error handling.
-  - THIS MAKES EVERY ROUTE PUBLIC: upload, job results, video files and the AI endpoint. Known gaps, deliberately not fixed yet:
-      * The AI limit in agent.py is 20 requests per minute in TOTAL, not per visitor, so one visitor can use it all up for everyone, and
-        each allowed request costs money on the OpenAI account.
-      * Uploads have no per-visitor limit, and old job folders are never deleted, so storage can fill up.
-  - Not tested by any automated test (main.py has none). TREAD_PASSWORD should be removed from the hosting environment variables, and
-    any separate host-level password protection switched off.
-
-2F. MAP-FIRST LAYER (mapui.css, mapui.js, and main.py injecting them)
-  - index.html was NOT rewritten (it is 95 KB). main.py's home() reads index.html and adds mapui.css before </head> and mapui.js before
-    </body> when those files exist. Delete the two files and redeploy to get the old layout back.
-  - What it does: full-screen map with no page scroll; search as a translucent pill top left ("Where to?"); the three status pills under it;
-    next-maneuver card under those, shown only while a route is active; trip card above the dock, compact by default and expandable
-    (destination, SAY ETA); the four-button dock as a floating glass pill; round info button top right opening a sheet with the Navigation,
-    Map sources and Road View notes (Escape, outside tap and the button close it); Road View and Recenter buttons under it; zoom buttons
-    bottom right; "(c) OpenStreetMap" attribution kept on the map.
-  - Not done in that pass: dead-code cleanup of index.html, search pill collapsing after a route, a clear (x) button, icon-only map buttons.
-  - Never run in a browser or on the tablet. The JavaScript parses and main.py compiles; that is all that has been checked.
-  - ChatGPT's source-level review (it read the files, did not run the app) verdict: keep the three-file approach, fix these before relying on
-    it as the default interface:
-      1. Error messages (#nvmsg) and the maneuver card are at the same top position (104 px plus safe area), so an error can cover the maneuver.
-      2. The status pills may wrap to two rows on a narrow phone, while the maneuver card's top position is fixed, so they can overlap.
-      3. At screen heights of 480 px or less the trip card is hidden completely, which also removes SAY ETA and the destination.
-         Better: a minimal trip pill that can still expand.
-      4. The trip card is a div turned into role="button" with the SAY ETA button inside it: a button nested in a button. Better: a
-         separate expand/collapse button and SAY ETA as its own button.
-      5. mapui.js wraps everything in a try/catch that swallows every error. Better: check each element on its own and log unexpected errors,
-         so a missing element cannot silently half-break the layer.
-    Also suggested: make the floating items adapt to the space left (tablet vs phone), and keep the original layout working if the new
-    files fail to load or start. All five findings are source-level, not observed on a device.
+Baseline detector dc70824, five real-footage clips in Neon, server-measured:
+  coastal 0% fallback (246 one-line / 70 two-line / 6 held, 322 frames)
+  tree-lined street 15.77% · foggy highway 21.77% · forest road 31.63%
+  dim-paint highway 45.45%
+Never overwrite dc70824. A new baseline is versioned deliberately only after a
+candidate improves across the full set. Fallback % alone is not enough:
+one-line / two-line / held counts stay visible; two_line_pct delta to be added
+to /api/regressions next time it is touched.
 
 ================================================================
-3. TEST EVIDENCE: WHAT IS AND IS NOT VERIFIED
+4. WHAT'S NEXT (in order)
 ================================================================
-Earlier sandbox run (2026-12-20, against e6502c6 plus the warning fix), each Python test as a plain script:
-  test_occupancy.py       passed
-  test_scene.py           passed ("scene + agent tests passed"; the "[agent] dropped a message" lines are expected output)
-  test_validate_where.py  passed (5 tests)
-  test_where.py           passed (36 tests)
-  test_lanes.py           passed
-  test_viewer_status.js   13 of 13 passed on the fixed index.html
-Also checked outside the repo: both inline scripts in index.html parse (node --check); sameNum()/wantNum() passed 10 hand checks in
-Node; the one-sided drawing was exercised against a mock canvas (correct edge solid, other edge dashed).
-
-GitHub Actions, run #1 (workflow "tests", commit be78c66, push 2026-12-20 04:29): status SUCCESS, 1 min 1 s total. The workflow installs
-Node and Python dependencies, then runs npm test (the 13-check viewer test) and test_lanes.py, test_occupancy.py, test_scene.py,
-test_validate_where.py and test_where.py as separate steps, each with "if: always()", so a failure in any step would have turned the
-run red. This is the first real run on main after the housekeeping edits and the new package.json.
-Run #1 was on be78c66, before the main.py changes in 2E and 2F. No later run result has been read, and nothing tests main.py or the map layer.
-Limits of that evidence: the run page can only be read without signing in, so the per-step logs were not seen. The individual test
-counts (13, 5, 36 and so on) are therefore not confirmed from this run, only that the job as a whole succeeded. GitHub also printed a
-warning that the actions used (checkout@v4, setup-node@v4, setup-python@v5) target Node 20, which is being deprecated; it does not
-affect the result and can be handled later by moving the actions to their newer versions.
-
-Viewer test limits: it runs the page in jsdom with a no-op canvas, so it checks logic and DOM state only. It does not prove that the
-critical perimeter, dock animation, colors or layout look right in a real browser or on the tablet.
-
-Seen on a real device (the user's screenshots, tablet browser, deployed site): the telemetry readout with the Caution badge, the violet
-fallback path and plate, a cyan lane path with its plate including "center guide estimated", the dock with its Trae amber dot.
-Not seen yet: phone-width stacking, light/dark comparison, critical perimeter, the lane easing in motion.
-
-Real footage, clip 1455.mp4 (10 s, 1280x720, wet residential street ending at a signalled intersection with a crosswalk and pedestrians;
-lanes.py run offline at 10 fps, no YOLO boxes, 100 frames): lanes 58%, held 2%, fallback 40% (29 frames "no usable lane lines", 11 "seen
-too unsteadily"). side was "both" on every drawn frame; one-line never appeared. Of the drawn frames, confidence was at least 0.95 on 97%.
-The frames came in three solid runs: 58 lanes, 2 held, 40 fallback. Overlays at 1 s, 3 s and 5 s put the left edge on the double-yellow
-center line (again, see finding 8) and the right edge along the right-hand road edge, with the far end of the corridor on plausible
-geometry; at 5 s the corridor reaches the crosswalk at the intersection. At 8 s, with the car stopped at the crosswalk and pedestrians
-crossing, Tread fell back, which is the honest outcome. Note this was a copy of lanes.py rebuilt in the sandbox (comments removed, logic
-copied line for line), not the file run from the repo. The overlays are four frames, not a frame-by-frame review.
-
-Real footage (clip 1453.mp4, 10 s, residential street, lanes.py run offline at 10 fps without YOLO boxes): 120 frames analysed: lanes 79%,
-fallback 19% ("seen too unsteadily"), held 1%, one-line 1%. Where a path was drawn, confidence was 1.00 on the median and at least 0.95 on
-76% of frames. Overlaying the corridor on three frames showed it on plausible geometry: left line on the double-yellow center line, right
-line on the right edge line. One clip proves little; treat it as a first data point.
-
-NOT verified
-  - Per-step test results from the Actions run (logs need sign-in; only the overall Success was seen)
-  - Anything about main.py after be78c66 (public access, the injection of mapui.css and mapui.js)
-  - The map-first layer in a real browser, on the tablet, on a phone, in landscape, with the keyboard open, and in Road View
-  - Whether the old layout still works if mapui.css or mapui.js fail to load (expected to, since main.py skips missing files)
-  - Real browser behaviour of anything in this document
-  - Real footage (freeway or city): lane detection, one-line behaviour, yellow-line consequences
-  - Live Nominatim lookup ("8036 Parnell Street, Houston", an address that does not exist)
-  - Critical-state perimeter showing and clearing (40 s hold), light and dark mode
-  - Label collisions and the confidence display on real clips
-  - The sameNum() checks are NOT a permanent test file; they exist only as a one-off run.
+1. Live historical-vehicle test: narrate a clip, refresh, confirm Trae recalls
+   the journey and never claims a gone vehicle is present. (Device test.)
+2. Road View live integration: live feed + overlays in Road View, badge tells
+   live truth instead of "Simulated overlay". Confirm Tools live feed visible first.
+3. Next detector improvement measured against baseline: forest-road geometry
+   (solid left + dashed centre, 31.6%) and dim-paint remaining fallback.
+   Yellow-centre detection decision: should one-line ever support in-path
+   judgment, or wait for true two-line? Occupancy gate unchanged until decided.
+4. Trae corridor-relative language as confidence earns it; Phase 5 Trae live
+   (live frames into scene analysis), Phase 6 field validation
+   (parked -> passenger -> mounted, daylight first).
+5. Stage 3 scene-event memory only after Stage 2 proves reliable live.
+6. Before public launch: protection/entitlements, abuse limits, TREAD_SECRET,
+   shared rate limiting. Tracking identity churn is a known separate issue.
 
 ================================================================
-4. WHAT THE BACKEND ACTUALLY DOES (re-read from the current files)
+5. OPEN QUESTIONS
 ================================================================
-lanes.py
-  - Classic CV: thin-bright filter AND white mask, Hough segments, one curve per side. Yellow excluded unless DETECT_YELLOW.
-  - path.source: "lanes" (both seen), "one-line" (one seen, other computed from a typical lane width), "held" (last path reused
-    up to 4 frames), "fallback" (empty corridor). path.side as in section 2. Other fields: conf, support, stability, top, reason.
-  - update() applies a stability gate AFTER the estimator: conf = support x (0.4 + 0.6 x stability), and below 0.45 the
-    path becomes a fallback ("lane lines seen too unsteadily").
-
-main.py: no login (2E). passes lane["path"] straight into each frame, so new path fields reach the viewer with no change. A lane failure
-  never kills a clip. home() serves index.html with mapui.css and mapui.js injected when present (2F).
-occupancy.py: inside/outside only on a fresh two-line path with conf >= 0.7; everything else "uncertain".
-scene.py: groups, remembers and diffs; trusts only status lane_path_fresh with conf >= 0.7. Ignores path.side (it is dropped
-  before the situation reaches the model). agent.py: unchanged; hard-rule filters (no safety claims, no movement or distance
-  words, no numbers) still apply.
-
-================================================================
-5. FINDINGS WORTH KNOWING BEFORE THE NEXT BUILD
-================================================================
-1. A one-line path cannot last. Its support is capped at 0.55, and its stability weight is 0.5, so after a steady two-line run
-   it survives at most about 3 consecutive frames (about 0.3 s at 10 fps) before the gate turns it into a fallback.
-   (Derived from the constants and confirmed on synthetic frames: conf 0.52, 0.49, 0.47, then fallback.) In practice
-   one-line is a short bridge, not a mode. Real footage may behave differently; this has not been measured.
-2. A held one-sided path never reaches the viewer. A gap right after a one-line path goes straight to fallback. A held
-   two-line path lasts about two frames. The viewer code for held + side is harmless but currently unreachable.
-3. Roads with a yellow left edge (most freeways) will give one-line or fallback paths more often now that yellow is excluded.
-   Whatever is drawn must keep saying the missing edge is assumed (it does).
-4. Confidence honesty is still open: the screenshot showing "experimental confidence 100%" beside doubtful geometry. conf is
-   paint support x stability, not a correctness score.
-5. Label collisions in dense scenes are still unfixed (cars and people stacking at the right edge).
-6. Fractional addresses ("8036 1/2 Parnell Street"): wantNum() reads only "8036". A result of "8036 1/2" is then rejected by
-   sameNum(), so it falls back to the street with the honest message. Conservative, but not handled properly.
-7. Trae cannot yet say which lane line is seen: side reaches the snapshot but not scene.py.
-8. Yellow is meant to be excluded (DETECT_YELLOW = False) but on clip 1453 the double-yellow center line WAS used as the left lane line,
-   so the white mask lets some yellow paint through (it likely reads bright and low-saturation). The geometry happened to be right here;
-   the documented "yellow is ignored" claim is not reliable. Needs checking on more clips before anyone relies on it.
-9. Confidence saturates: on a clean two-line stretch conf sits at 1.00 for long runs, so "experimental confidence 100%" cannot tell
-   good geometry from lucky geometry. It remains a paint-support score, not a correctness score (see finding 4).
-10. 19% of frames on that clip fell back with "lane lines seen too unsteadily" on a gently curving street, so the stability gate may be
-   strict for curves. This is a measurement, not yet a decision to retune.
-11. Clip 1455 repeats finding 8: the double-yellow center line was used as the LEFT lane line on every drawn frame I looked at, although
-   yellow is supposedly excluded. Two clips now show it, both with a double-yellow center line, so it is probably not a one-off.
-12. Clip 1455 never produced a one-line path (finding 1 predicts it would be short-lived), and its fallback was a single 4 s block
-   at the intersection rather than flicker. Combined with 1453 that is two clips; still not enough to retune anything.
-13. Public access (2E): the global AI limit, missing per-visitor upload limits and no cleanup of old jobs are real cost and storage exposure
-   now that anyone with the link can use the app.
-
-================================================================
-6. CHATGPT'S REVIEWS: WHAT STANDS
-================================================================
-Second review (of e6502c6)
-  - path.side is present and consistent between backend and viewer; keep it, do not redesign.
-  - White-only scope is implemented and tested; documenting the held-after-one-line behaviour beats pretending it works.
-  - The house-number check is a real improvement.
-  - After housekeeping, stop building and test on real driving footage.
-  - The sameNum() Node checks should become a permanent test so address matching cannot silently break.
-  - Its fractional-address point is right but small (finding 6).
-Third review (of c33b608)
-  - Confirmed the viewer test and the warning-priority fix are committed and the backend was not altered.
-  - Raised: no package.json, machine-specific jsdom path, stale status document, test is logic-only. All handled (section 2B).
-Fourth review (of 0e4ebea)
-  - Confirmed package.json, the cleaned test and .gitignore are committed; package-lock.json is still missing.
-  - Said this status document was stale (it still listed the housekeeping files as awaiting upload). Fixed by this update.
-  - Recommends a clean baseline run (npm install, npm test, the five Python tests), committing the lock file, and recording real
-    results, then real-footage validation. It did not run the tests itself, and recommends not changing lane thresholds yet.
-Fifth review (of be78c66)
-  - Confirmed tests.yml is committed and its first run had started; said this status document was stale again (it still listed the
-    workflow as not on main). Fixed by this update, which also records the run's final result (Success) as read from the run page.
-  - Recommends not changing lane detection yet. Agreed.
-Sixth review (of the map-first layer, source only)
-  - Kept the three-file approach; raised the five findings listed in 2F. Not run in a browser. Its recommendation: do not rewrite the
-    whole index.html yet, refine the new layer first. Agreed.
-  - Agreed. The remaining driving-behaviour issues are findings 8, 1, 9, 10, 5 and 7 above, to be judged on real footage.
-
-================================================================
-7. SENSIBLE ORDER OF WORK
-================================================================
-  0. DONE: the workflow is on main and run #1 succeeded (section 3). From now on the Actions tab (in a browser) is the quick way to check
-     any new commit. Still to do on a computer later, not urgent: package-lock.json; moving the actions off the Node 20 versions.
-  0b. Fix pass on the map layer (mapui.css and mapui.js only, nothing else): the five findings in 2F, then look at it on the tablet in portrait,
-     landscape, with the keyboard open and in Road View, and send screenshots. This now comes before more footage work, because it
-     changes what the user sees on every visit.
-  1. Housekeeping (small, no behaviour change): permanent sameNum()/wantNum() tests including 8036 1/2, ranges, lists, case;
-     decide how fractional numbers should be handled.
-  2. Browser-test what is already live: house-number lookup, critical perimeter, one-sided drawing (use a clip, or a
-     result.json edited to include side).
-  3. Run real freeway and city clips (one residential clip is measured, section 3; more are needed). Record: how often one-line appears,
-     how often a yellow edge forces a fallback, whether the 3-frame limit on one-line matters, whether confidence ever reads high on
-     wrong geometry.
-  4. Decide from that evidence: keep one-line as a short bridge, or retune the gate (a deliberate change, not a quick tweak).
-  5. Then label de-confliction (rendering only) and the confidence-display review.
-  6. Later: let Trae say which lane line is seen (scene.py), more line types, adaptive visuals, route context in Road View,
-     panel behaviour, performance and code audit.
-
-Protected in every pass: GPS, routing, turn-by-turn, Trae behaviour and safety wording, critical state, panels, theme
-handling, playback, HUD design.
-
-================================================================
-8. HOW TO START THE NEXT SESSION CHEAPLY
-================================================================
-  - Upload index.html (from main) and any file to be edited; small patches beat re-emitting the 95 KB viewer.
-  - If footage was tested, paste what you saw (screenshots or notes) first; that now outranks more synthetic work.
-  - The user is on a tablet: deliver every change as complete .txt files to copy into the repo by hand, never as commands to run.
-
-PROMPT TO PASTE (map layer fix pass)
-  Read the current mapui.css, mapui.js, main.py and index.html first. Change only mapui.css and mapui.js. Do not touch index.html, the
-  Python backend or any navigation logic. Fix: (1) error messages and the maneuver card must never occupy the same spot; (2) the status
-  pills and the maneuver card must not overlap on a narrow phone (use a single compact status row or position by the real height);
-  (3) in landscape (height 480 px or less) keep a minimal trip pill that can still expand to the destination and SAY ETA, never hide
-  it; (4) make expand/collapse its own button and leave SAY ETA as a separate button; (5) check each element separately in mapui.js
-  and log unexpected errors instead of swallowing them. Deliver complete files as .txt with a change summary and what could not be
-  tested. Do not claim browser testing.
-
-PROMPT TO PASTE (housekeeping pass)
-  Read lanes.py, scene.py, the tests and the current index.html first. Do not change the HUD, lane detection, navigation,
-  GPS, routing or safety behaviour. Add a permanent test for sameNum() and wantNum() (exact match, mismatch, ; and , lists,
-  ranges rejected, upper/lower-case suffixes, 8036 1/2), and tell me what you recommend for fractional numbers before
-  changing wantNum(). Run every existing test and report each result. Deliver changed files as full .txt files with a change
-  summary and a list of anything untested. Do not claim browser or real-footage testing.
-
-================================================================
-9. OPEN QUESTIONS
-================================================================
-  - Is a one-line path meant to be a brief bridge (about 3 frames), or should it be sustainable? Real footage should decide.
-  - Fractional house numbers: route to the street with the message (current), or search the full "8036 1/2" form?
-  - Public app: add a per-visitor limit on uploads and AI requests, and automatic cleanup of old job folders, or leave it as is for now?
-  - Map layer: which comes first, the five fixes in 2F, or the full cleanup of index.html (dead code, duplicate listeners)?
-  - Do you want label de-confliction and the confidence-display review before or after the real-footage pass?
-  - Do you want the lane-detection issues (yellow leaking into the white-only mask, strict stability gate) investigated with more clips
-    first, or looked at in the code now?
+- One-line corridor: draw-only forever, or trusted for in-path when steady?
+- Render upgrade timing: only after repeating the exact benchmark post-upgrade.
+- Fitness app remains a possible future product; Tread first.
