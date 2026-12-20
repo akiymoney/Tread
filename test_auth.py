@@ -19,7 +19,7 @@ def test_tampered_token_rejected():
 def test_endpoints():
     from fastapi.testclient import TestClient
     c = TestClient(main.app, base_url="https://test")
-    assert c.get("/api/auth").json() == {"required": True, "authenticated": False}
+    assert c.get("/api/auth").json() == {"required": False, "authenticated": True}  # password gate removed by owner decision 2026-12-20
     assert c.post("/api/upload").status_code == 401
     assert c.post("/api/agent", json={}).status_code == 401
     assert c.get("/api/jobs/" + "0" * 32).status_code == 401
