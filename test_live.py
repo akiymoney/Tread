@@ -36,6 +36,41 @@ def test_echo_and_drops():
             assert first["seq"] == seq and first["t_capture"] == 1000 + seq, first
             assert "processing_ms" in first and set(first["frame"]) == {"corridor", "path", "boxes"}
 
+
+def test_drops_under_load_deterministic():
+    """Flood a slow fake session through the endpoint directly: newest wins, drops counted."""
+    import asyncio
+    from live import make_live_endpoint
+
+    class SlowSession:
+        def process_frame(self, img):
+            time.sleep(0.2)
+            return {"corridor": [], "path": {"source": "fallback", "conf": 0.0}, "boxes": []}
+
+    class FakeWS:
+        cookies = {}
+        def __init__(self):
+            self.inbox = asyncio.Queue()
+            self.sent = []
+        async def accept(self): pass
+        async def close(self, code=1000): pass
+        async def receive(self): return await self.inbox.get()
+        async def send_json(self, obj): self.sent.append(obj)
+
+    async def run():
+        ws = FakeWS()
+        for seq in range(6):
+            await ws.inbox.put({"type": "websocket.receive", "text": json.dumps({"seq": seq, "t_capture": seq})})
+            await ws.inbox.put({"type": "websocket.receive", "bytes": JPEG})
+        await ws.inbox.put({"type": "websocket.disconnect"})
+        await make_live_endpoint(lambda w: True, SlowSession)(ws)
+        return ws.sent
+
+    sent = asyncio.run(run())
+    assert sent, "no frames processed"
+    assert sent[-1]["dropped"] >= 3, sent  # most of the flood superseded, counted not queued
+    assert sent[-1]["seq"] == 5, sent      # newest frame wins
+
 if __name__ == "__main__":
-    test_open_without_password(); test_echo_and_drops()
+    test_open_without_password(); test_echo_and_drops(); test_drops_under_load_deterministic()
     print("test_live: all passed")
