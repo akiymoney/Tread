@@ -2,15 +2,13 @@
 import json
 import os
 import re
-import secrets
 import shutil
 import threading
 import uuid
 from pathlib import Path
 
-from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import BackgroundTasks, Body, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from lanes import LaneTracker
 
@@ -28,7 +26,6 @@ BASE = Path(__file__).parent
 DATA = Path(os.environ.get("DATA_DIR", BASE / "data"))
 JOBS = DATA / "jobs"
 JOBS.mkdir(parents=True, exist_ok=True)
-PASSWORD = os.environ.get("TREAD_PASSWORD", "")
 
 MAX_MB = 150        # largest upload accepted
 MAX_SECONDS = 60    # only the first minute of a clip is analyzed
@@ -45,17 +42,9 @@ CLASSES = {
     7: ("vehicle", "Truck"),
 }
 
-security = HTTPBasic()
-
-
-def auth(cred: HTTPBasicCredentials = Depends(security)):
-    if not PASSWORD:
-        raise HTTPException(503, "Set the TREAD_PASSWORD environment variable.")
-    if not secrets.compare_digest(cred.password.encode(), PASSWORD.encode()):
-        raise HTTPException(401, "Wrong password", headers={"WWW-Authenticate": "Basic"})
-
-
-app = FastAPI(dependencies=[Depends(auth)])
+# No password: every route below is publicly reachable. Uploads and AI requests can use server resources and cost money,
+# so the limits in this file (MAX_MB, MAX_SECONDS, one clip at a time) and the rate limit in agent.py stay in force.
+app = FastAPI()
 LOCK = threading.Lock()  # one clip at a time, so memory stays predictable
 
 
