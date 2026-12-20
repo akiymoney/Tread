@@ -62,3 +62,4 @@ body[data-route] #nvmsg{top:var(--nvmsg-top,calc(max(10px,env(safe-area-inset-to
 @media(max-height:480px){.nvsum>.tile:last-child{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 76px);padding:6px 12px;width:min(340px,calc(100% - 20px))}.nvsum>.tile:last-child b{font-size:13px}.nvsum>.tile:first-child{top:calc(max(10px,env(safe-area-inset-top)) + 62px)}#m-nav>.hd{display:none}}
 
 .nvexpand{min-height:36px;padding:4px 12px;font-size:12px;margin-top:6px}
+@media(orientation:landscape){.nvsum>.tile:last-child{left:max(10px,env(safe-area-inset-left));transform:none;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 100px);width:min(360px,42vw)}}
