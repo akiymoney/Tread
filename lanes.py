@@ -48,7 +48,7 @@ def _segments(img, boxes):
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
     thin_bright = cv2.threshold(cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel), 28, 255, cv2.THRESH_BINARY)[1]
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
-    white = cv2.inRange(hsv, (0, 0, 170), (180, 70, 255))
+    white = cv2.inRange(hsv, (0, 0, 120), (180, 70, 255))  # V>=120: real highway paint can read ~140 in shadow; 170 missed it entirely
     paint = white
     if DETECT_YELLOW:
         paint = cv2.bitwise_or(white, cv2.inRange(hsv, (12, 70, 100), (38, 255, 255)))
