@@ -92,3 +92,49 @@ def record_run(video_path, *, status, model, config, frames=None, total_frames=N
     except Exception as e:  # memory must never break perception
         print(f"memory_db: record_run failed (ignored): {e}")
         return False
+
+
+BASELINE_SHA = "dc70824efc962a5f7549f529591f53e9b1aa9570"  # first proven Stage 1 baseline, 2026-12-20
+
+
+def regression_report():
+    """Per labeled clip: baseline run vs latest run, with deltas and regression flags.
+
+    Read-only engineering view. Returns [] without DATABASE_URL or on DB error.
+    """
+    url = os.environ.get("DATABASE_URL", "")
+    if not url:
+        return []
+    try:
+        import psycopg
+        with psycopg.connect(url, connect_timeout=5) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT rt.label, dr.git_sha, dr.status, dr.processed_frames, "
+                    "dr.fallback_pct, dr.source_counts, dr.created_at "
+                    "FROM detector_runs dr JOIN road_tests rt ON rt.id = dr.road_test_id "
+                    "WHERE rt.label IS NOT NULL AND dr.status = 'done' ORDER BY dr.created_at")
+                rows = cur.fetchall()
+    except Exception as e:
+        print(f"memory_db: regression_report failed (ignored): {e}")
+        return []
+    by_label = {}
+    for label, sha, status, frames, fb, counts, created in rows:
+        run = {"git_sha": sha, "frames": frames, "fallback_pct": fb,
+               "source_counts": counts or {}, "created_at": str(created)}
+        entry = by_label.setdefault(label, {"label": label, "baseline": None, "latest": None, "runs": 0})
+        entry["runs"] += 1
+        if sha == BASELINE_SHA and entry["baseline"] is None:
+            entry["baseline"] = run
+        entry["latest"] = run
+    report = []
+    for entry in by_label.values():
+        base, latest = entry["baseline"], entry["latest"]
+        if base and latest and latest is not base:
+            entry["fallback_delta"] = round(latest["fallback_pct"] - base["fallback_pct"], 2)
+            entry["regression"] = entry["fallback_delta"] > 2.0  # >2pts worse than baseline
+        else:
+            entry["fallback_delta"] = 0.0
+            entry["regression"] = False
+        report.append(entry)
+    return sorted(report, key=lambda e: e["label"])
