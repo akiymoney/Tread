@@ -33,6 +33,7 @@ body:not([data-route]) .nvsum{display:none}
 .nvsum>.tile:last-child small,.nvsum>.tile:last-child #nvdest,.nvsum>.tile:last-child .nvsay{display:none}
 .nvsum>.tile.open:last-child small,.nvsum>.tile.open:last-child #nvdest,.nvsum>.tile.open:last-child .nvsay{display:block}
 .nvsum>.tile:last-child:focus-visible{outline:2px solid var(--teal)}
+body[data-route] #nvmsg{top:calc(max(10px,env(safe-area-inset-top)) + 196px)} /* below the maneuver card, never covering it */
 #nvmsg{position:absolute;z-index:7;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 104px);width:min(360px,calc(100% - 84px));margin:0;padding:10px 14px;border-radius:14px}
 /* dock: floating glass pill, bottom centre */
 .dock{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 18px);width:min(440px,calc(100% - 20px));padding:4px 8px;border-radius:999px}
@@ -58,4 +59,6 @@ body:not([data-route]) .nvsum{display:none}
 .nvstage .leaflet-left .leaflet-control{margin-left:0;margin-right:0}
 @media(prefers-color-scheme:dark){.nvin{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238ea9c1' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")}}
 @media(min-width:900px){.nvsum>.tile:last-child{left:max(10px,env(safe-area-inset-left));transform:none;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 24px)}}
-@media(max-height:480px){.nvsum>.tile:last-child{display:none}.nvsum>.tile:first-child{top:calc(max(10px,env(safe-area-inset-top)) + 62px)}#m-nav>.hd{display:none}}
+@media(max-height:480px){.nvsum>.tile:last-child{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 76px);padding:6px 12px;width:min(340px,calc(100% - 20px))}.nvsum>.tile:last-child b{font-size:13px}.nvsum>.tile:first-child{top:calc(max(10px,env(safe-area-inset-top)) + 62px)}#m-nav>.hd{display:none}}
+
+.nvexpand{min-height:36px;padding:4px 12px;font-size:12px;margin-top:6px}
