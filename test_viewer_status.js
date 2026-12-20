@@ -1,8 +1,9 @@
 // Viewer status tests: Trae service state, warning badge, dock indicator and critical perimeter, driven through the page's own code.
-// Dev-only check, not part of the app. Needs Node and jsdom:  npm i jsdom  then  node test_viewer_status.js [path/to/index.html]
+// Dev-only check, not part of the app. Needs Node 18+ and jsdom (declared in package.json):  npm install  then  npm test
+// (or: node test_viewer_status.js [path/to/index.html])
 // It runs index.html in jsdom with a no-op canvas, so it checks logic and DOM state only. It is NOT a real-browser or real-device test.
 const fs=require('fs'),path=require('path');
-let JSDOM;try{({JSDOM}=require('jsdom'))}catch(e){({JSDOM}=require(path.join('/home/claude','node_modules','jsdom')))}
+let JSDOM;try{({JSDOM}=require('jsdom'))}catch(e){console.error('jsdom is not installed. Run "npm install" in the repository root, then "npm test".');process.exit(2)}
 const file=process.argv[2]||path.join(__dirname,'index.html');
 const html=fs.readFileSync(file,'utf8').replace(/<script src="[^"]*leaflet[^"]*"><\/script>/,'');
 let fails=0,n=0;const ok=(c,m)=>{n++;console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
