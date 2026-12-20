@@ -1,21 +1,21 @@
 TREAD LAB - WHERE WE STAND AND WHAT'S NEXT
-Updated 2026-12-20 (third update that day). Replaces the earlier Files/StatusAndNextSteps (save this over it, or rename it to match).
-Written from: the live repo (github.com/akiymoney/Tread, main at c33b608, read through the GitHub connector), ChatGPT's review of that
-commit, the user's phone/tablet screenshots of the deployed site, and the earlier sandbox runs of every Python test and the viewer status test.
+Updated 2026-12-20 (fourth update that day). Replaces the earlier Files/StatusAndNextSteps (save this over it, or rename it to match).
+Written from: the live repo (github.com/akiymoney/Tread, main at 0e4ebea, read through the GitHub connector), ChatGPT's reviews, the user's
+phone/tablet screenshots of the deployed site, and the earlier sandbox runs of every Python test and the viewer status test.
 
 ================================================================
 1. LIVE STATE OF THE REPO
 ================================================================
-Head of main: c33b608 (2026-12-20). The warning-priority fix (section 2A) is in index.html on main, and test_viewer_status.js is in the
-repository root. The previous head, e6502c6, was the viewer pass delivered as index.html.txt. The backend files (lanes.py, scene.py,
-occupancy.py, main.py, agent.py) were not changed by the warning fix or the viewer test.
+Head of main: 0e4ebea "Create .gitignore" (2026-12-20 04:20 UTC). That commit only adds .gitignore. The housekeeping files from the
+previous pass are all on main now (package.json, the cleaned test_viewer_status.js, .gitignore). The warning-priority fix (section 2A) is in
+index.html. The backend files (lanes.py, scene.py, occupancy.py, main.py, agent.py) have not changed since the viewer pass (e6502c6).
 
-NOT yet on main (delivered as files, awaiting upload): package.json (declares jsdom and the npm test command), a cleaned
-test_viewer_status.js (the hard-coded /home/claude/node_modules fallback is removed), a .gitignore (node_modules, Python caches), and this
-document. There is no package-lock.json yet: it has to be generated on your machine with "npm install" and then committed.
+Repo root on main: .gitignore, Dockerfile, Files/, agent.py, index.html, lanes.py, main.py, occupancy.py, package.json, requirements.txt,
+scene.py, tools/, and tests test_lanes.py, test_occupancy.py, test_scene.py, test_validate_where.py, test_where.py, test_viewer_status.js.
+Files/StatusAndNextSteps is this document. There is NO package-lock.json.
 
-Repo files on main: index.html, main.py, lanes.py, occupancy.py, scene.py, agent.py, Dockerfile, requirements.txt, tools/validate_where.py,
-Files/StatusAndNextSteps, tests: test_lanes.py, test_occupancy.py, test_scene.py, test_validate_where.py, test_where.py, test_viewer_status.js.
+Not on main: an optional GitHub Actions workflow (.github/workflows/tests.yml, delivered as a file) that would run every test on GitHub's
+servers, so no local computer is needed. See section 7, step 0.
 
 What the live site has now
   - Precision Corridor lane renderer with three path colors: cyan = detected lane lines, amber = assumed edge (one-line), violet = fallback
@@ -61,7 +61,7 @@ D. test_lanes.py (new)
      checking that side always agrees with source.
 
 ================================================================
-2A. WARNING PRIORITY FIX AND VIEWER TEST (now on main)
+2A. WARNING PRIORITY FIX AND VIEWER TEST (on main)
 ================================================================
   - Fixed a real, pre-existing priority bug in index.html (aiAdd): a caution arriving while a critical was still inside its 40 s hold
     replaced the critical and started a 25 s caution hold, downgrading the display. Now a caution never replaces an active critical;
@@ -70,14 +70,15 @@ D. test_lanes.py (new)
     critical, and unavailable while a caution or critical is active, each checking badge, dock, perimeter and service state together.
     Earlier sandbox result: it failed 3 checks on the old index.html and passed all 13 on the fix.
 
-2B. HOUSEKEEPING IN THIS PASS (delivered as files, awaiting upload)
+2B. HOUSEKEEPING (now on main)
   - package.json: jsdom ^26.1.0 as a dev dependency, Node 18 or newer, scripts "test" and "test:viewer-status" (both run
-    node test_viewer_status.js). private: true, so it can never be published by accident.
+    node test_viewer_status.js). private: true.
   - test_viewer_status.js: the machine-specific fallback to /home/claude/node_modules/jsdom is removed. If jsdom is missing, the
-    test now prints "Run npm install" and exits with code 2. The 13 checks themselves are unchanged.
+    test prints "Run npm install" and exits with code 2. The 13 checks themselves are unchanged. (The file's hash on main changed
+    after c33b608, consistent with the cleaned version; its text was not re-read in this pass.)
   - .gitignore: node_modules/, __pycache__/, *.pyc.
-  - This document: head, repo contents and test evidence brought up to date.
-  - Not done here: package-lock.json (needs network and npm; generate it locally and commit it).
+  - Still missing: package-lock.json. It can only be generated by running "npm install" on a machine with Node and network access.
+    It is not needed for the tests to run (npm install works without it); it only pins exact dependency versions.
 
 ================================================================
 3. TEST EVIDENCE: WHAT IS AND IS NOT VERIFIED
@@ -92,8 +93,9 @@ Earlier sandbox run (2026-12-20, against e6502c6 plus the warning fix), each Pyt
 Also checked outside the repo: both inline scripts in index.html parse (node --check); sameNum()/wantNum() passed 10 hand checks in
 Node; the one-sided drawing was exercised against a mock canvas (correct edge solid, other edge dashed).
 
-NOT re-run on c33b608 itself, and NOT run at all after the housekeeping edits in 2B. Committing a test is not the same as having
-run it on the current main. First action after uploading: npm install, npm test, and each Python test, on main.
+NOT run on 0e4ebea. Nobody has run the tests against the current main, including after the housekeeping edits and the new package.json.
+Neither Claude nor ChatGPT has executed them on this commit; both only inspected the files. Treat "all passing" as unconfirmed for
+main until a real run is recorded here. The user works from a tablet, so a run needs either a computer or the GitHub Actions workflow.
 
 Viewer test limits: it runs the page in jsdom with a no-op canvas, so it checks logic and DOM state only. It does not prove that the
 critical perimeter, dock animation, colors or layout look right in a real browser or on the tablet.
@@ -108,13 +110,14 @@ fallback 19% ("seen too unsteadily"), held 1%, one-line 1%. Where a path was dra
 line on the right edge line. One clip proves little; treat it as a first data point.
 
 NOT verified
+  - Any test result on 0e4ebea (see above)
+  - npm install / npm test from a clean checkout (package.json is new and untested)
   - Real browser behaviour of anything in this document
   - Real footage (freeway or city): lane detection, one-line behaviour, yellow-line consequences
   - Live Nominatim lookup ("8036 Parnell Street, Houston", an address that does not exist)
   - Critical-state perimeter showing and clearing (40 s hold), light and dark mode
   - Label collisions and the confidence display on real clips
   - The sameNum() checks are NOT a permanent test file; they exist only as a one-off run.
-  - npm install / npm test from a clean checkout (package.json is new and untested)
 
 ================================================================
 4. WHAT THE BACKEND ACTUALLY DOES (re-read from the current files)
@@ -169,18 +172,23 @@ Second review (of e6502c6)
   - The sameNum() Node checks should become a permanent test so address matching cannot silently break.
   - Its fractional-address point is right but small (finding 6).
 Third review (of c33b608)
-  - Confirmed: test_viewer_status.js is committed, the warning-priority fix is in index.html, the Python tests are in place, and the
-    backend was not altered.
-  - Raised four points, all handled in 2B: no package.json / reproducible jsdom (added), machine-specific jsdom path in the test
-    (removed), stale status document (this update), and the test being logic-only rather than visual proof (stated in section 3;
-    real-browser testing stays on the list).
-  - Caveat: it had not executed the test against the repository either. Neither has this pass (section 3).
+  - Confirmed the viewer test and the warning-priority fix are committed and the backend was not altered.
+  - Raised: no package.json, machine-specific jsdom path, stale status document, test is logic-only. All handled (section 2B).
+Fourth review (of 0e4ebea)
+  - Confirmed package.json, the cleaned test and .gitignore are committed; package-lock.json is still missing.
+  - Said this status document was stale (it still listed the housekeeping files as awaiting upload). Fixed by this update.
+  - Recommends a clean baseline run (npm install, npm test, the five Python tests), committing the lock file, and recording real
+    results, then real-footage validation. It did not run the tests itself, and recommends not changing lane thresholds yet.
+  - Agreed. The remaining driving-behaviour issues are findings 8, 1, 9, 10, 5 and 7 above, to be judged on real footage.
 
 ================================================================
 7. SENSIBLE ORDER OF WORK
 ================================================================
-  0. Upload the files from 2B. Run "npm install", commit the generated package-lock.json, then run "npm test" and every Python test
-     on main and record the results here.
+  0. Get one real test run on main. The user is on a tablet, so the easiest route is the optional GitHub Actions workflow:
+     add .github/workflows/tests.yml, then open the repo's Actions tab in a browser to see which steps passed or failed. It runs
+     npm test and each Python test as separate steps. It has not itself been run yet; the first run may need small fixes (for
+     example the Python install is large because requirements.txt includes torch). Record the results in section 3.
+     package-lock.json can wait until someone has a computer; it is not needed for the tests to run.
   1. Housekeeping (small, no behaviour change): permanent sameNum()/wantNum() tests including 8036 1/2, ranges, lists, case;
      decide how fractional numbers should be handled.
   2. Browser-test what is already live: house-number lookup, critical perimeter, one-sided drawing (use a clip, or a
@@ -201,6 +209,7 @@ handling, playback, HUD design.
 ================================================================
   - Upload index.html (from main) and any file to be edited; small patches beat re-emitting the 95 KB viewer.
   - If footage was tested, paste what you saw (screenshots or notes) first; that now outranks more synthetic work.
+  - The user is on a tablet: deliver every change as complete .txt files to copy into the repo by hand, never as commands to run.
 
 PROMPT TO PASTE (housekeeping pass)
   Read lanes.py, scene.py, the tests and the current index.html first. Do not change the HUD, lane detection, navigation,
@@ -215,3 +224,4 @@ PROMPT TO PASTE (housekeeping pass)
   - Is a one-line path meant to be a brief bridge (about 3 frames), or should it be sustainable? Real footage should decide.
   - Fractional house numbers: route to the street with the message (current), or search the full "8036 1/2" form?
   - Do you want label de-confliction and the confidence-display review before or after the real-footage pass?
+  - Add the GitHub Actions workflow so tests can run without a computer?
