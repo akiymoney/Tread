@@ -8,9 +8,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ===== Tread design language: silver-white glass, electric cyan, deep blue. UI only. ===== */
-:root{--bg1:#f2f6fa;--bg2:#d9e4ee;--card:rgba(255,255,255,.64);--edge:rgba(116,148,184,.3);--hi:rgba(255,255,255,.95);--sh:rgba(28,62,104,.16);--ink:#0e2236;--mut:#566d85;--teal:#0589ab;--vio:#2447b0;--amber:#b8700a;--tile:rgba(255,255,255,.58);--btn:rgba(255,255,255,.85);--glow:rgba(0,196,240,.38);--screen:#0a1726;--danger:#b8403c;--f-head:"Sora","Manrope",system-ui,sans-serif;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#0b1624;--bg2:#050c15;--card:rgba(16,34,56,.64);--edge:rgba(104,190,236,.24);--hi:rgba(160,220,255,.1);--sh:rgba(0,0,0,.55);--ink:#e8f3fb;--mut:#8ea9c1;--teal:#3fe0ff;--vio:#8fb0ff;--amber:#ffb23e;--tile:rgba(120,190,240,.07);--btn:rgba(30,58,90,.72);--glow:rgba(63,224,255,.4);--screen:#050d18;--danger:#ff8a80;color-scheme:dark}}
-:root[data-theme="dark"]{--bg1:#0b1624;--bg2:#050c15;--card:rgba(16,34,56,.64);--edge:rgba(104,190,236,.24);--hi:rgba(160,220,255,.1);--sh:rgba(0,0,0,.55);--ink:#e8f3fb;--mut:#8ea9c1;--teal:#3fe0ff;--vio:#8fb0ff;--amber:#ffb23e;--tile:rgba(120,190,240,.07);--btn:rgba(30,58,90,.72);--glow:rgba(63,224,255,.4);--screen:#050d18;--danger:#ff8a80;color-scheme:dark}
+:root{--bg1:#f2f6fa;--bg2:#d9e4ee;--card:rgba(255,255,255,.64);--pnl:rgba(247,250,253,.88);--edge:rgba(116,148,184,.3);--hi:rgba(255,255,255,.95);--sh:rgba(28,62,104,.16);--ink:#0e2236;--mut:#566d85;--teal:#0589ab;--vio:#2447b0;--amber:#b8700a;--tile:rgba(255,255,255,.58);--btn:rgba(255,255,255,.85);--glow:rgba(0,196,240,.38);--screen:#0a1726;--danger:#b8403c;--f-head:"Sora","Manrope",system-ui,sans-serif;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#0b1624;--bg2:#050c15;--card:rgba(16,34,56,.64);--pnl:rgba(10,24,42,.88);--edge:rgba(104,190,236,.24);--hi:rgba(160,220,255,.1);--sh:rgba(0,0,0,.55);--ink:#e8f3fb;--mut:#8ea9c1;--teal:#3fe0ff;--vio:#8fb0ff;--amber:#ffb23e;--tile:rgba(120,190,240,.07);--btn:rgba(30,58,90,.72);--glow:rgba(63,224,255,.4);--screen:#050d18;--danger:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg1:#0b1624;--bg2:#050c15;--card:rgba(16,34,56,.64);--pnl:rgba(10,24,42,.88);--edge:rgba(104,190,236,.24);--hi:rgba(160,220,255,.1);--sh:rgba(0,0,0,.55);--ink:#e8f3fb;--mut:#8ea9c1;--teal:#3fe0ff;--vio:#8fb0ff;--amber:#ffb23e;--tile:rgba(120,190,240,.07);--btn:rgba(30,58,90,.72);--glow:rgba(63,224,255,.4);--screen:#050d18;--danger:#ff8a80;color-scheme:dark}
 *{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;min-height:100vh;color:var(--ink);font-family:"Manrope","Avenir Next",system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:500;
@@ -26,7 +26,7 @@ main{max-width:1000px;margin:0 auto;padding:8px 14px 44px;display:grid;gap:14px}
 .card::before,.card::after{content:"";display:none;position:absolute;width:16px;height:16px;pointer-events:none;border:0 solid var(--teal);opacity:.8}
 .card::before{top:-1px;left:-1px;border-top-width:2px;border-left-width:2px;border-top-left-radius:var(--r)}
 .card::after{bottom:-1px;right:-1px;border-bottom-width:2px;border-right-width:2px;border-bottom-right-radius:var(--r)}
-/* card hierarchy: hero (processed video) > primary (navigation, Trae) > bar (playback) > quiet (technical cards) */
+/* card hierarchy: hero (navigation, the permanent home screen) > panels (floating instruments) */
 .hero::before,.hero::after,.pri::before,.pri::after{display:block}
 .hero::before,.hero::after{width:24px;height:24px;opacity:1}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
@@ -37,10 +37,20 @@ h2{font-size:16px;letter-spacing:.01em}
 .brand h1{font-size:20px;letter-spacing:.05em;opacity:.8}
 .brand .pill{background:transparent}
 .mod{display:none;font-size:12px;color:var(--mut);font-weight:600}   /* developer labels: hidden in the normal interface */
-#tech .mod{display:inline}                                          /* ...but kept visible inside Technical data */
+#pn-perc .mod,#pn-tools .mod{display:inline}                        /* ...but kept visible inside the Perception and Tools panels */
 /* status chip with a small live indicator */
 .pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:var(--tile);border:1px solid var(--edge);font-size:12px;font-weight:700;color:var(--vio);white-space:nowrap}
 .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal);flex:none}
+/* Trae status on the Navigation card: calm unless something matters. idle = muted, ok = quiet cyan, caution = amber, critical = restrained red, off = hollow ring (AI service unavailable) */
+.trs[data-s="idle"],.trs[data-s="off"]{color:var(--mut)}
+.trs[data-s="idle"]::before{background:var(--mut);box-shadow:none;opacity:.7}
+.trs[data-s="ok"]::before{box-shadow:0 0 5px var(--teal)}
+.trs[data-s="caution"]{color:var(--amber);border-color:var(--amber)}
+.trs[data-s="caution"]::before{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.trs[data-s="critical"]{color:var(--danger);border-color:var(--danger)}
+.trs[data-s="critical"]::before{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+.trs[data-s="off"]{border-style:dashed}
+.trs[data-s="off"]::before{width:8px;height:8px;background:transparent;border:1.5px solid var(--mut);box-shadow:none}
 /* video / canvas frames: dark glass screen with a thin cyan edge */
 canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;display:block;background:var(--screen);border:1px solid rgba(80,200,255,.28);box-shadow:inset 0 0 24px rgba(0,0,0,.45),0 0 18px -6px var(--glow)}
 .grid2{display:grid;gap:14px}
@@ -50,7 +60,7 @@ canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;display:block
 #m-nav .hd h2{font-size:18px}
 #m-nav .pills{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 #bd{border-color:var(--teal)}   /* detection source / simulated-vs-real: always legible */
-#m-nav .nvstage{border-color:rgba(80,200,255,.5);box-shadow:inset 0 0 28px rgba(0,0,0,.45),0 0 30px -4px var(--glow)}
+#m-nav .nvstage{border-color:rgba(80,200,255,.5);border-bottom-color:rgba(80,200,255,.16);border-radius:14px 14px 0 0;box-shadow:inset 0 0 28px rgba(0,0,0,.45),0 0 30px -4px var(--glow)}
 #g-video{grid-template-columns:1fr}   /* Raw video card is hidden, so the video row is one column. To restore the Raw video card: remove this line and the hidden attribute on #m-raw. */
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tile{background:var(--tile);border:1px solid var(--edge);border-radius:14px;padding:12px;box-shadow:inset 0 1px 0 var(--hi)}
@@ -61,7 +71,7 @@ canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;display:block
 button{font:inherit;font-weight:700;color:var(--ink);background:var(--btn);border:1px solid var(--edge);border-radius:999px;padding:11px 18px;min-height:44px;box-shadow:0 4px 12px -6px var(--sh),inset 0 1px 0 var(--hi);cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s}
 button:hover{border-color:var(--teal);box-shadow:0 0 0 3px var(--glow),inset 0 1px 0 var(--hi)}
 button:active{transform:translateY(1px);box-shadow:inset 0 2px 6px var(--sh)}
-button:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 button[aria-pressed="true"]{border-color:var(--teal);color:var(--teal);box-shadow:0 0 12px -2px var(--glow),inset 0 1px 0 var(--hi)}
 button[aria-pressed="false"]{opacity:.6;box-shadow:none}
 button:disabled{opacity:.5;cursor:default}
@@ -77,17 +87,13 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .sec{background:transparent;min-height:40px;padding:8px 16px;font-size:14px;font-weight:600}
 .flag{background:transparent;color:var(--danger);border-color:var(--edge);min-height:40px;padding:8px 14px;font-size:13px;font-weight:600;margin-left:auto;box-shadow:none}
 .flag:hover{border-color:var(--danger);box-shadow:none}
-#m-play{padding:12px 16px 14px;margin-top:-6px}   /* docks closer to Navigation */
-#m-play .hd{margin-bottom:4px}
-#m-play .hd h2{font-size:14px;color:var(--mut)}
-#m-play .rd{margin:0 2px 4px;align-items:baseline}
+#pn-play .rd{margin:0 2px 4px;align-items:baseline}
 #fr{font-family:var(--f-head);font-size:13px;font-weight:600;color:var(--mut)}
 #tm{font-family:var(--f-head);font-size:24px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .note{color:var(--mut);font-size:14px;margin:8px 0 0;line-height:1.5}
 input[type=file]{font:inherit;color:var(--mut);max-width:100%}
 .stack{display:grid;gap:14px}
-#tech .card,#m-detect,#m-load{background:var(--tile);box-shadow:inset 0 1px 0 var(--hi);-webkit-backdrop-filter:none;backdrop-filter:none}
 pre{margin:0;padding:12px;border-radius:12px;background:var(--screen);border:1px solid rgba(80,200,255,.2);overflow-x:auto;font-size:12px;line-height:1.5;color:#bfe9f7}
 .ob{background:var(--tile);border:1px solid var(--edge);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:inset 0 1px 0 var(--hi)}
 .ot{margin-bottom:6px;font-family:var(--f-head);font-weight:600;font-size:15px}
@@ -97,23 +103,25 @@ pre{margin:0;padding:12px;border-radius:12px;background:var(--screen);border:1px
 .rw i{font-style:normal;font-size:11px;color:var(--vio);margin-left:6px;font-weight:700}
 .rw b{text-align:right}
 [hidden]{display:none!important}
-.wide{width:100%;letter-spacing:.04em;min-height:40px;font-size:13px;background:transparent;color:var(--mut);box-shadow:none}
-/* Trae: the copilot. A soft cyan wash from the top edge and a luminous rule set it apart from the other cards. */
-#m-chat{background:linear-gradient(180deg,rgba(0,196,240,.10),transparent 55%),var(--card);border-color:var(--edge);border-color:color-mix(in srgb,var(--teal) 30%,transparent);box-shadow:0 22px 46px -22px var(--glow),0 18px 40px -18px var(--sh),inset 0 1px 0 var(--hi)}
-#m-chat .hd h2{font-size:18px}
+details>summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-family:var(--f-head);font-weight:600;font-size:16px}
+details[open]>summary{margin-bottom:6px}
 /* Trae log */
-.chat{height:260px;overflow-y:auto;padding:8px;border-radius:14px;background:var(--tile);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi)}
+.chat{height:min(240px,34vh);min-height:120px;overflow-y:auto;padding:8px;border-radius:14px;background:var(--tile);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi)}
 .msg{padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--edge);border-left:3px solid var(--teal)}
 .msg+.msg{margin-top:8px}
 .msg.caution{border-left-color:var(--amber);background:linear-gradient(90deg,rgba(184,112,10,.09),transparent 65%),var(--card)}
 .msg.critical{border-left-color:#d8483f;background:linear-gradient(90deg,rgba(216,72,63,.2),rgba(216,72,63,.06)),var(--card);border-color:rgba(216,72,63,.45)}
+.msg.notice{border-left-color:var(--mut);border-left-style:dashed}   /* system notices (for example, the AI service is unavailable) are not scene cautions */
 .msg small{display:flex;align-items:center;gap:8px;color:var(--mut);font-weight:700;font-size:12px;margin-bottom:4px;font-variant-numeric:tabular-nums}
 .msg .sev{padding:1px 8px;border-radius:999px;border:1px solid currentColor;font-size:11px;font-weight:800}
 .msg .sev.caution{color:var(--amber)}
 .msg .sev.critical{color:var(--danger)}
+.msg .sev.notice{color:var(--mut)}
 .msg p{margin:0;line-height:1.5;font-size:15px}
+.aie{margin:0 0 10px;padding:8px 12px;border-left:3px dashed var(--mut);border-radius:8px;background:var(--tile);font-size:13px}
 /* ---- Tread Navigation card ---- */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.nvhost{--dockh:66px;position:relative}
 .nvstage{transition:aspect-ratio .3s ease;position:relative;aspect-ratio:1/1;border-radius:14px;overflow:hidden;isolation:isolate;background:var(--screen);border:1px solid rgba(80,200,255,.28);box-shadow:inset 0 0 24px rgba(0,0,0,.35),0 0 18px -6px var(--glow)}
 @media(min-width:600px){.nvstage{aspect-ratio:16/9}}
 .nvstage.road{aspect-ratio:16/9}
@@ -148,16 +156,50 @@ pre{margin:0;padding:12px;border-radius:12px;background:var(--screen);border:1px
 .nvsum .tile b{font-size:18px;line-height:1.3}
 .nvsum .tile span{display:block;color:var(--mut);font-weight:700;font-size:14px;margin-top:2px}
 .nvsay{min-height:40px;padding:6px 14px;font-size:13px;margin-top:8px}
+/* ---- Instrument dock: four controls mounted on the lower bezel of the Navigation screen ---- */
+.dock{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:6px 8px 7px;background:linear-gradient(180deg,rgba(80,200,255,.07),transparent 70%),var(--screen);border:1px solid rgba(80,200,255,.5);border-top:0;border-radius:0 0 14px 14px;box-shadow:0 18px 30px -20px var(--glow)}
+.dk{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;min-width:44px;padding:6px 2px;border:0;border-radius:10px;background:transparent;box-shadow:none;color:#9fbdd1;font-size:11.5px;font-weight:700;letter-spacing:.02em}
+.dk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.dk:hover{border-color:transparent;color:#e8f3fb;background:rgba(80,200,255,.08);box-shadow:none}
+.dk:active{box-shadow:none}
+.dk[aria-expanded="true"]{color:#3fe0ff;background:rgba(63,224,255,.1);box-shadow:inset 0 2px 0 #3fe0ff}
+/* small status dot: only on Playback while it plays, and on Trae (see trSync) */
+.dk .dot{position:absolute;top:8px;left:calc(50% + 8px);width:7px;height:7px;border-radius:50%;display:none}
+.dk[data-s="ok"] .dot{display:block;background:#3fe0ff;box-shadow:0 0 6px #3fe0ff}
+.dk[data-s="caution"] .dot{display:block;background:#ffb23e;box-shadow:0 0 7px #ffb23e}
+.dk[data-s="critical"] .dot{display:block;background:#ff6a5a;box-shadow:0 0 7px #ff6a5a}
+.dk[data-s="off"] .dot{display:block;width:8px;height:8px;background:transparent;border:1.5px solid #8ea9c1}
+/* ---- Floating panel system: one presentation for every instrument ---- */
+.fp{--fpw:460px;position:absolute;left:10px;right:10px;bottom:calc(var(--dockh) + 8px);margin:0 auto;width:min(var(--fpw),calc(100% - 20px));max-height:min(460px,72vh);max-height:min(460px,72dvh);display:flex;flex-direction:column;z-index:30;background:var(--pnl);border:1px solid var(--edge);border-color:color-mix(in srgb,var(--teal) 38%,transparent);border-radius:18px;box-shadow:0 24px 48px -16px var(--sh),0 0 32px -12px var(--glow),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25);outline:0}
+#pn-perc,#pn-tools{--fpw:540px}
+.fp:not([hidden]){animation:fpin .18s ease-out}
+@keyframes fpin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.fp:not([hidden]){animation:none}.nvstage{transition:none}}
+.fph{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 4px 16px;flex:none}
+.fph h2{font-size:15px;letter-spacing:.04em}
+.fpx{min-height:44px;min-width:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:transparent;box-shadow:none;color:var(--mut)}
+.fpx svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.fpb{padding:2px 16px 16px;overflow-y:auto;overscroll-behavior:contain;min-height:0}
+/* Trae is the copilot: a soft cyan wash from the top edge sets its panel apart */
+#pn-trae{background:linear-gradient(180deg,rgba(0,196,240,.10),transparent 55%),var(--pnl)}
+#pn-trae .note{font-size:12.5px}
+/* modules that now live inside the Perception and Tools panels */
+.fp .card{--r:14px;padding:14px;background:var(--tile);box-shadow:inset 0 1px 0 var(--hi);-webkit-backdrop-filter:none;backdrop-filter:none}
+.fpb .stack{gap:10px}
+.fp .stats .tile{min-width:0;padding:10px}
+.fp .stats .tile b{font-size:24px;overflow-wrap:anywhere}
 @media(max-width:600px){
  main{padding:6px 10px 36px;gap:12px}
  .card{--r:18px;padding:14px}
  #m-nav.hero{padding:12px}
  .brand h1{font-size:18px}
+ .fph{padding-left:14px}
+ .fpb{padding:2px 12px 14px}
 }
 @media(max-width:480px){
- #m-play .row{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
- #m-play .sec{padding:8px 6px}
- #m-play .flag{grid-column:1/-1;margin-left:0}
+ #pn-play .row{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
+ #pn-play .sec{padding:8px 6px}
+ #pn-play .flag{grid-column:1/-1;margin-left:0}
 }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -180,94 +222,123 @@ pre{margin:0;padding:12px;border-radius:12px;background:var(--screen);border:1px
 </div>
 
 <section class="card hero pri" id="m-nav">
-  <div class="hd"><h2>Tread Navigation</h2><span class="pills"><span class="pill" id="bd">Simulated overlay</span><span class="pill" id="nvst">GPS off</span></span></div>
-  <div class="nvstage" id="nvstage">
-    <div id="nvmap"></div>
-    <canvas id="nvroad" width="640" height="360" aria-label="Road view: the processed video" hidden></canvas>
-    <button type="button" class="nvtg" id="nvtg" aria-label="Switch to road view">ROAD VIEW</button>
-    <button type="button" class="nvrc" id="nvrc" aria-label="Recenter the map on my location" hidden>RECENTER</button>
-    <div class="nvpanel" id="nvpanel">
-      <div class="nvr">
-        <div class="nvac"><label class="sr" for="nvto">Destination</label><input class="nvin" id="nvto" type="text" placeholder="Enter destination address" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nvtl"><div class="nvlist" id="nvtl" role="listbox" hidden></div></div>
-        <button type="button" class="nvgo" id="nvgo">GO</button>
+  <div class="hd"><h2>Tread Navigation</h2><span class="pills"><span class="pill" id="bd">Simulated overlay</span><span class="pill" id="nvst">GPS off</span><span class="pill trs" id="trs" data-s="idle" role="status">Trae · <span id="trst">Standing by</span></span></span></div>
+  <div class="nvhost" id="nvhost">
+    <div class="nvstage" id="nvstage">
+      <div id="nvmap"></div>
+      <canvas id="nvroad" width="640" height="360" aria-label="Road view: the processed video" hidden></canvas>
+      <button type="button" class="nvtg" id="nvtg" aria-label="Switch to road view">ROAD VIEW</button>
+      <button type="button" class="nvrc" id="nvrc" aria-label="Recenter the map on my location" hidden>RECENTER</button>
+      <div class="nvpanel" id="nvpanel">
+        <div class="nvr">
+          <div class="nvac"><label class="sr" for="nvto">Destination</label><input class="nvin" id="nvto" type="text" placeholder="Enter destination address" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nvtl"><div class="nvlist" id="nvtl" role="listbox" hidden></div></div>
+          <button type="button" class="nvgo" id="nvgo">GO</button>
+        </div>
       </div>
+      <div class="nvattr" id="nvattr">Leaflet | © OpenStreetMap contributors</div>
     </div>
-    <div class="nvattr" id="nvattr">Leaflet | © OpenStreetMap contributors</div>
-  </div>
-  <p class="note" id="nvmsg" role="status" aria-live="polite" hidden></p>
-  <div class="nvsum">
-    <div class="tile"><small>Next maneuver</small><b id="nvman">Enter a destination and tap GO.</b><span id="nvdist"></span></div>
-    <div class="tile"><small>Trip</small><span id="nvdest"></span><b id="nvtot">&mdash;</b><button type="button" class="nvsay" id="nvsay" aria-label="Hear the destination and arrival time" hidden>SAY ETA</button></div>
-  </div>
-  <p class="note" id="nvnote">Map view. Trae reads out your turns as you drive. Navigation does not steer the car.</p>
-  <p class="note">Map data &copy; OpenStreetMap contributors. Search by Photon, routes by OSRM.</p>
-</section>
 
-<section class="card" id="m-play">
-  <div class="hd"><h2>Playback</h2><span class="mod">module: timeline</span></div>
-  <div class="rd"><span id="fr">Frame 0</span><span id="tm">0.0 s</span></div>
-  <input type="range" id="sl" min="0" max="99" value="0" aria-label="Frame">
-  <div class="row" style="margin-top:8px">
-    <button id="pl" class="prim">Play</button>
-    <button id="pv" class="sec" aria-label="Previous frame">&lsaquo; Frame</button>
-    <button id="nx" class="sec" aria-label="Next frame">Frame &rsaquo;</button>
-    <button class="flag" id="fg">Flag this frame</button>
-  </div>
-</section>
+    <nav class="dock" id="dock" aria-label="Instruments">
+      <button type="button" class="dk" id="dk-play" data-panel="pn-play" aria-expanded="false" aria-controls="pn-play"><i class="dot"></i><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Playback</span></button>
+      <button type="button" class="dk" id="dk-trae" data-panel="pn-trae" data-s="idle" aria-expanded="false" aria-controls="pn-trae" aria-label="Trae, standing by"><i class="dot"></i><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5v3M17 18h3"/></svg><span>Trae</span></button>
+      <button type="button" class="dk" id="dk-perc" data-panel="pn-perc" aria-expanded="false" aria-controls="pn-perc"><i class="dot"></i><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span>Perception</span></button>
+      <button type="button" class="dk" id="dk-tools" data-panel="pn-tools" aria-expanded="false" aria-controls="pn-tools"><i class="dot"></i><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg><span>Tools</span></button>
+    </nav>
 
-<section class="card pri" id="m-chat">
-  <div class="hd"><h2>Trae</h2><span class="row"><button type="button" id="vb" aria-pressed="true" aria-label="Turn Trae’s voice off" style="min-height:40px;padding:6px 14px">Voice on</button><span class="pill" id="ais">Initializing</span></span></div>
-  <div class="chat" id="ch" role="log" aria-live="polite"></div>
-  <p class="note">Trae reads Tread Lab’s own measurements and the route you set, not the video. It speaks up on its own, explains what the system reported, and never controls the car. Voice uses your browser’s built-in speech and starts after your first tap on the page.</p>
-</section>
+    <!-- Floating panels. All four share the .fp presentation and one controller (see "Floating instrument panels" in the script). Only one is open at a time. -->
+    <section class="fp" id="pn-play" role="dialog" aria-labelledby="pn-play-t" tabindex="-1" hidden>
+      <div class="fph"><h2 id="pn-play-t">Playback</h2><button type="button" class="fpx" data-close aria-label="Close Playback panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="fpb">
+        <div class="rd"><span id="fr">Frame 0</span><span id="tm">0.0 s</span></div>
+        <input type="range" id="sl" min="0" max="99" value="0" aria-label="Frame">
+        <div class="row" style="margin-top:8px">
+          <button id="pl" class="prim">Play</button>
+          <button id="pv" class="sec" aria-label="Previous frame">&lsaquo; Frame</button>
+          <button id="nx" class="sec" aria-label="Next frame">Frame &rsaquo;</button>
+          <button class="flag" id="fg">Flag this frame</button>
+        </div>
+      </div>
+    </section>
 
-<button class="wide" id="tg" aria-expanded="false" aria-controls="tech">SHOW TECHNICAL DATA</button>
+    <section class="fp" id="pn-trae" role="dialog" aria-labelledby="pn-trae-t" tabindex="-1" hidden>
+      <div class="fph"><h2 id="pn-trae-t">Trae</h2><button type="button" class="fpx" data-close aria-label="Close Trae panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="fpb">
+        <div class="row" style="margin-bottom:10px"><button type="button" id="vb" aria-pressed="true" aria-label="Turn Trae’s voice off" style="min-height:40px;padding:6px 14px">Voice on</button><span class="pill" id="ais">Initializing</span></div>
+        <p class="note aie" id="aie" hidden></p>
+        <div class="chat" id="ch" role="log" aria-live="polite"></div>
+        <p class="note">Trae reads Tread Lab’s own measurements and the route you set, not the video. It speaks up on its own, explains what the system reported, and never controls the car. Voice uses your browser’s built-in speech and starts after your first tap on the page.</p>
+      </div>
+    </section>
 
-<div class="stack" id="tech" hidden>
-<section class="card" id="m-path">
-  <div class="hd"><h2>Path estimate</h2><span class="mod">module: path</span></div>
-  <p class="note" style="margin:0 0 10px"><b>Fallback path.</b> When lane lines are unclear, the viewer falls back to this straight-ahead estimate, which is not lane detection. Line it up with the road ahead. Coral boxes are on the lane path and violet boxes are uncertain, which means “may occupy our path,” not collision risk.</p>
-  <label class="rd" for="ph"><span>Horizon height</span><span id="phv"></span></label>
-  <input type="range" id="ph" min="40" max="70" value="52">
-  <label class="rd" for="pw"><span>Corridor width</span><span id="pwv"></span></label>
-  <input type="range" id="pw" min="10" max="40" value="22">
-</section>
+    <section class="fp" id="pn-perc" role="dialog" aria-labelledby="pn-perc-t" tabindex="-1" hidden>
+      <div class="fph"><h2 id="pn-perc-t">Perception</h2><button type="button" class="fpx" data-close aria-label="Close Perception panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="fpb"><div class="stack">
+        <section class="card" id="m-stats">
+          <div class="hd"><h2>Live interpretation</h2><span class="mod">module: stats</span></div>
+          <div class="stats">
+            <div class="tile t1"><small>Obstacles</small><b id="s1">0</b></div>
+            <div class="tile t2"><small>Unknown</small><b id="s2">0</b></div>
+            <div class="tile t3"><small>In path (estimate)</small><b id="s3">0</b></div>
+          </div>
+          <p class="note">Counts follow the boxes shown, and are simulated until a detection file is loaded. In path means a box’s ground contact (its lower edge) lies on the estimated lane path. Unsure means we can’t tell: no lane path, a path we don’t trust, an object beyond the path’s reach, or one straddling its edge. It isn’t a collision call.</p>
+        </section>
 
-<section class="card" id="m-stats">
-  <div class="hd"><h2>Live interpretation</h2><span class="mod">module: stats</span></div>
-  <div class="stats">
-    <div class="tile t1"><small>Obstacles</small><b id="s1">0</b></div>
-    <div class="tile t2"><small>Unknown</small><b id="s2">0</b></div>
-    <div class="tile t3"><small>In path (estimate)</small><b id="s3">0</b></div>
-  </div>
-  <p class="note">Counts follow the boxes shown, and are simulated until a detection file is loaded. In path means a box’s ground contact (its lower edge) lies on the estimated lane path. Unsure means we can’t tell: no lane path, a path we don’t trust, an object beyond the path’s reach, or one straddling its edge. It isn’t a collision call.</p>
-</section>
+        <section class="card" id="m-appr">
+          <div class="hd"><h2>Object growth &amp; approach</h2><span class="pill" id="apb">Simulated</span></div>
+          <div id="ap"></div>
+          <p class="note">Growth comes from each object’s box width over the last 8 frames. Time to contact is experimental: it assumes steady speed and ignores turns. Growth isn’t a hazard call. Path overlap is shown separately, and no hazard assessment exists yet.</p>
+        </section>
 
-<section class="card" id="m-appr">
-  <div class="hd"><h2>Object growth &amp; approach</h2><span class="pill" id="apb">Simulated</span></div>
-  <div id="ap"></div>
-  <p class="note">Growth comes from each object’s box width over the last 8 frames. Time to contact is experimental: it assumes steady speed and ignores turns. Growth isn’t a hazard call. Path overlap is shown separately, and no hazard assessment exists yet.</p>
-</section>
+        <section class="card" id="m-path">
+          <div class="hd"><h2>Path estimate</h2><span class="mod">module: path</span></div>
+          <p class="note" style="margin:0 0 10px"><b>Fallback path.</b> When lane lines are unclear, the viewer falls back to this straight-ahead estimate, which is not lane detection. Line it up with the road ahead. Coral boxes are on the lane path and violet boxes are uncertain, which means “may occupy our path,” not collision risk.</p>
+          <label class="rd" for="ph"><span>Horizon height</span><span id="phv"></span></label>
+          <input type="range" id="ph" min="40" max="70" value="52">
+          <label class="rd" for="pw"><span>Corridor width</span><span id="pwv"></span></label>
+          <input type="range" id="pw" min="10" max="40" value="22">
+        </section>
 
-<div class="grid2">
-  <section class="card" id="m-layers">
-    <div class="hd"><h2>Layers</h2><span class="mod">module: overlays</span></div>
-    <div class="row" id="ly">
-      <button data-k="corridor" aria-pressed="true">Path lines</button>
-      <button data-k="boxes" aria-pressed="true">Object boxes</button>
-      <button data-k="unknown" aria-pressed="true">Unknown obstacles</button>
-      <button data-k="labels" aria-pressed="true">Labels</button>
-    </div>
-  </section>
-  <section class="card" id="m-flags">
-    <div class="hd"><h2>Flagged frames</h2><span class="mod">module: misses</span></div>
-    <ul id="fl"></ul>
-    <p class="note" id="fe">No flags yet. Flag any frame where the computer missed something.</p>
-  </section>
-</div>
+        <section class="card" id="m-layers">
+          <div class="hd"><h2>Layers</h2><span class="mod">module: overlays</span></div>
+          <div class="row" id="ly">
+            <button data-k="corridor" aria-pressed="true">Path lines</button>
+            <button data-k="boxes" aria-pressed="true">Object boxes</button>
+            <button data-k="unknown" aria-pressed="true">Unknown obstacles</button>
+            <button data-k="labels" aria-pressed="true">Labels</button>
+          </div>
+        </section>
 
-<section class="card" id="m-format">
-  <div class="hd"><h2>Detection data format</h2><span class="mod">module: contract</span></div>
+        <section class="card" id="m-flags">
+          <div class="hd"><h2>Flagged frames</h2><span class="mod">module: misses</span></div>
+          <ul id="fl"></ul>
+          <p class="note" id="fe">No flags yet. Flag any frame where the computer missed something.</p>
+        </section>
+      </div></div>
+    </section>
+
+    <section class="fp" id="pn-tools" role="dialog" aria-labelledby="pn-tools-t" tabindex="-1" hidden>
+      <div class="fph"><h2 id="pn-tools-t">Tools</h2><button type="button" class="fpx" data-close aria-label="Close Tools panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="fpb"><div class="stack">
+        <section class="card" id="m-detect">
+          <div class="hd"><h2>Run detection</h2><span class="mod">module: detector</span></div>
+          <div class="row"><input type="file" id="du" accept="video/*" aria-label="Choose a clip to analyze"><button id="db">Detect objects</button></div>
+          <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles and people with a real model, then loads the results here. It needs the server from the repo and won’t work in a preview.</p>
+        </section>
+
+        <section class="card" id="m-load">
+          <div class="hd"><h2>Your own clip</h2><span class="mod">module: source</span></div>
+          <div class="row">
+            <input type="file" id="fi" accept="video/*" aria-label="Choose a video from your device">
+            <button id="rs">Use simulated scene</button>
+          </div>
+          <div class="row" style="margin-top:10px"><label class="note" style="margin:0" for="fj">Detection file (.json):</label><input type="file" id="fj" accept=".json,application/json"></div>
+          <p class="note" id="jm">Load a file in data format v1 to replace the simulated detections.</p>
+          <p class="note">A clip chosen here plays only on your device, and its overlays stay simulated unless you also load a detection file. To get real detections, upload the clip to the Tread server.</p>
+        </section>
+
+        <section class="card" id="m-format">
+          <details>
+            <summary>Detection data format <span class="mod">module: contract</span></summary>
 <pre>{
  "version": 1,
  "source": "render",
@@ -282,27 +353,19 @@ pre{margin:0;padding:12px;border-radius:12px;background:var(--screen);border:1px
    "x":0.43,"y":0.55,"w":0.14,"h":0.1}]
  }]
 }</pre>
-  <p class="note">Coordinates run from 0 to 1 across the frame. A corridor with more than four points lists the left edge from bottom to top, then the right edge from top to bottom. An empty corridor means no path was found; path.reason then says why. Path conf is paint support scaled by how steadily both lane lines were seen; support, stability, top and reason are optional. An object keeps the same id on every frame it appears in. If tracking is unsure, track_conf drops instead of the id changing quietly. Render, Colab or an Android phone can all write this same file, and the viewer won’t care which.</p>
-</section>
-</div>
-
-<section class="card" id="m-detect">
-  <div class="hd"><h2>Run detection</h2><span class="mod">module: detector</span></div>
-  <div class="row"><input type="file" id="du" accept="video/*" aria-label="Choose a clip to analyze"><button id="db">Detect objects</button></div>
-  <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles and people with a real model, then loads the results here. It needs the server from the repo and won’t work in a preview.</p>
-</section>
-
-<button class="wide" id="lb" aria-expanded="false" aria-controls="m-load">YOUR OWN CLIP</button>
-
-<section class="card" id="m-load" hidden>
-  <div class="hd"><h2>Your own clip</h2><span class="mod">module: source</span></div>
-  <div class="row">
-    <input type="file" id="fi" accept="video/*" aria-label="Choose a video from your device">
-    <button id="rs">Use simulated scene</button>
+            <p class="note">Coordinates run from 0 to 1 across the frame. A corridor with more than four points lists the left edge from bottom to top, then the right edge from top to bottom. An empty corridor means no path was found; path.reason then says why. Path conf is paint support scaled by how steadily both lane lines were seen; support, stability, top and reason are optional. An object keeps the same id on every frame it appears in. If tracking is unsure, track_conf drops instead of the id changing quietly. Render, Colab or an Android phone can all write this same file, and the viewer won’t care which.</p>
+          </details>
+        </section>
+      </div></div>
+    </section>
   </div>
-  <div class="row" style="margin-top:10px"><label class="note" style="margin:0" for="fj">Detection file (.json):</label><input type="file" id="fj" accept=".json,application/json"></div>
-  <p class="note" id="jm">Load a file in data format v1 to replace the simulated detections.</p>
-  <p class="note">A clip chosen here plays only on your device, and its overlays stay simulated unless you also load a detection file. To get real detections, upload the clip to the Tread server.</p>
+  <p class="note" id="nvmsg" role="status" aria-live="polite" hidden></p>
+  <div class="nvsum">
+    <div class="tile"><small>Next maneuver</small><b id="nvman">Enter a destination and tap GO.</b><span id="nvdist"></span></div>
+    <div class="tile"><small>Trip</small><span id="nvdest"></span><b id="nvtot">&mdash;</b><button type="button" class="nvsay" id="nvsay" aria-label="Hear the destination and arrival time" hidden>SAY ETA</button></div>
+  </div>
+  <p class="note" id="nvnote">Map view. Trae reads out your turns as you drive. Navigation does not steer the car.</p>
+  <p class="note">Map data &copy; OpenStreetMap contributors. Search by Photon, routes by OSRM.</p>
 </section>
 </main>
 
@@ -440,8 +503,10 @@ function go(n){
   i=(n+N)%N;
   if(vid&&vid.duration){var t=Math.min(i/FPS,vid.duration);if(Math.abs(vid.currentTime-t)<.001)draw();else vid.currentTime=t}else draw();
 }
+/* a small cyan dot on the Playback control while the clip plays, so a closed panel still tells the truth */
+function dkLive(on){var b=$('#dk-play');if(!b)return;if(on)b.dataset.s='ok';else delete b.dataset.s}
 function setPlay(on){
-  clearInterval(timer);timer=null;$('#pl').textContent=on?'Pause':'Play';cancelAnimationFrame(raf);playing=on;if(vid&&vid.duration){if(on){vid.play().then(tick).catch(function(){setPlay(false)})}else vid.pause();return}
+  clearInterval(timer);timer=null;$('#pl').textContent=on?'Pause':'Play';cancelAnimationFrame(raf);playing=on;dkLive(on);if(vid&&vid.duration){if(on){vid.play().then(tick).catch(function(){setPlay(false)})}else vid.pause();return}
   if(on)timer=setInterval(function(){go(i+1)},1000/FPS);
 }
 
@@ -494,9 +559,27 @@ function syncPath(){$('#ph').value=Math.round(PATH.h*100);$('#pw').value=Math.ro
 ['#ph','#pw'].forEach(function(s){$(s).oninput=function(){PATH={h:$('#ph').value/100,w:$('#pw').value/100};syncPath();try{localStorage.setItem('tread-path',JSON.stringify(PATH))}catch(e){}draw()}});
 
 /* ---- Tread AI: the server interprets the scene state; nothing here measures anything ---- */
-var AI={inflight:false,lastSig:null,lastSend:0,failUntil:0,failed:false,recent:[],st:'',scene:null};
-function aiStatus(t){if(AI.st===t)return;AI.st=t;$('#ais').textContent=t}
+var AI={inflight:false,lastSig:null,lastSend:0,failUntil:0,failed:false,recent:[],st:'',scene:null,warn:null,why:''};
+var TR={key:''};   // last Trae status shown on the Navigation card (see trSync)
+function aiStatus(t){if(AI.st===t)return;AI.st=t;$('#ais').textContent=t;trSync()}
+/* Trae status on the Navigation card and the dock, so a warning is never hidden just because the panel is closed.
+   Precedence: unavailable (never shown as healthy) > critical > caution > monitoring or guiding > standing by.
+   A caution or critical message holds the indicator for 25 s or 40 s; the message itself stays in the Trae log. */
+function trState(){
+  if(AI.st==='Unavailable')return'off';
+  var w=AI.warn;if(w&&Date.now()-w.at<(w.level==='critical'?40000:25000))return w.level;
+  return(AI.st==='Monitoring'||AI.st==='Guiding')?'ok':'idle';
+}
+function trSync(){
+  var s=trState(),lab=s==='ok'?AI.st:s==='caution'?'Caution':s==='critical'?'Critical':s==='off'?'Unavailable':(AI.st==='Initializing'?'Starting':'Standing by'),
+      key=s+'|'+lab+'|'+(s==='off'?AI.why:'');
+  if(key===TR.key)return;TR.key=key;
+  var p=$('#trs'),b=$('#dk-trae'),n=$('#aie');
+  p.dataset.s=s;$('#trst').textContent=lab;b.dataset.s=s;b.setAttribute('aria-label','Trae, '+lab.toLowerCase());
+  if(s==='off'){n.textContent='Scene monitoring is paused'+(AI.why?' ('+AI.why.replace(/[.\s]+$/,'')+')':'')+'. Video, detection and spoken turns are unaffected. Trae will try again shortly.';n.hidden=false}else n.hidden=true;
+}
 function aiAdd(level,text,n){
+  if(level==='caution'||level==='critical'){AI.warn={level:level,at:Date.now()};trSync()}
   var ch=$('#ch'),m=h('div','msg '+level),d=new Date(),hm=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
   var sm=h('small',0,hm+(n==null?'':' · clip '+(n/FPS).toFixed(1)+' s'));if(level!=='info')sm.appendChild(h('span','sev '+level,level));m.appendChild(sm);
   m.appendChild(h('p',0,text));
@@ -506,7 +589,7 @@ function aiAdd(level,text,n){
   if(st>0)ch.scrollTop=st+(ch.scrollHeight-before);  // keep whatever you were reading in place
 }
 function aiReset(){
-  AI.lastSig=null;AI.recent=[];AI.scene=null;AI.failed=false;AI.failUntil=0;AI.lastSend=0;AI.st='';$('#ch').innerHTML='';
+  AI.lastSig=null;AI.recent=[];AI.scene=null;AI.failed=false;AI.failUntil=0;AI.lastSend=0;AI.st='';AI.warn=null;AI.why='';$('#ch').innerHTML='';
   if(src==='simulated'){aiStatus('Waiting for detections');aiAdd('info','Set a destination and tap GO and I’ll read out your turns. Run detection on a clip, or load a detection file, and I’ll also report what Tread Lab sees.',null)}
   else aiStatus('Initializing');
 }
@@ -588,6 +671,7 @@ function aiSnap(n){
   };
 }
 function aiTick(){
+  trSync();   // lets a caution or critical indicator expire on time
   if(src==='simulated'){var nf=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();aiStatus(nf&&nf.active?'Guiding':'Waiting for detections');return}
   if(AI.inflight)return;
   var now=Date.now();if(now<AI.failUntil||now-AI.lastSend<5000)return;
@@ -600,17 +684,61 @@ function aiTick(){
   fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({trigger:trig,snapshot:s,recent:AI.recent.slice(-6),previous_scene:AI.scene})})
   .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.detail||('server '+r.status));return j})})
   .then(function(j){
-    AI.failed=false;aiStatus('Monitoring');if(j.scene)AI.scene=j.scene;
+    AI.failed=false;AI.why='';aiStatus('Monitoring');if(j.scene)AI.scene=j.scene;
     if(j.speak&&j.text){var lv=j.level==='caution'||j.level==='critical'?j.level:'info';AI.recent.push({level:lv,text:j.text,clip_seconds:+(n/FPS).toFixed(1)});aiAdd(lv,j.text,n);vSay(j.text,{urgent:lv==='critical'})}
   })
   .catch(function(e){
-    AI.failUntil=Date.now()+30000;AI.lastSig=null;aiStatus('Unavailable');
-    if(!AI.failed){AI.failed=true;aiAdd('caution','Trae is unavailable ('+(e.name==='AbortError'?'timed out':e.message)+'). Video and detection are unaffected.',null)}
+    var why=(e.name==='AbortError'?'timed out':e.message);
+    AI.failUntil=Date.now()+30000;AI.lastSig=null;AI.why=why;aiStatus('Unavailable');trSync();
+    if(!AI.failed){AI.failed=true;aiAdd('notice','Trae is unavailable ('+why+'). Video and detection are unaffected.',null)}
   })
   .then(function(){clearTimeout(to);AI.inflight=false});
 }
-$('#tg').onclick=function(){var t=$('#tech'),open=t.hidden;t.hidden=!open;this.setAttribute('aria-expanded',open);this.textContent=open?'HIDE TECHNICAL DATA':'SHOW TECHNICAL DATA'};
-$('#lb').onclick=function(){var t=$('#m-load'),open=t.hidden;t.hidden=!open;this.setAttribute('aria-expanded',open);this.textContent=open?'HIDE YOUR OWN CLIP':'YOUR OWN CLIP'};
+
+/* ---- Floating instrument panels: one shared presentation system for Playback, Trae, Perception and Tools.
+   Only one panel is open at a time. Opening or closing a panel only shows or hides it: panel contents stay in the page,
+   so playback, the current frame and the Trae log are never reset. Dismiss with the close button, Escape or a click outside. ---- */
+var PN={open:null};
+function pnBtn(id){return document.querySelector('.dk[data-panel="'+id+'"]')}
+function pnFit(){   // keep a tall panel on the page: never let its top edge rise above the top of the document
+  var hst=$('#nvhost'),dk=$('#dock');if(!hst||!dk)return;
+  hst.style.setProperty('--dockh',dk.offsetHeight+'px');
+  if(!PN.open)return;
+  var room=hst.getBoundingClientRect().bottom+(window.pageYOffset||0)-dk.offsetHeight-16;
+  document.getElementById(PN.open).style.maxHeight=Math.max(180,Math.min(460,Math.round(window.innerHeight*.72),Math.floor(room)))+'px';
+}
+function pnClose(restore){
+  var id=PN.open;if(!id)return;
+  var p=document.getElementById(id),b=pnBtn(id);
+  p.hidden=true;if(b)b.setAttribute('aria-expanded','false');
+  PN.open=null;
+  if(restore&&b){try{b.focus()}catch(e){}}
+}
+function pnOpen(id){
+  if(PN.open===id)return;
+  if(PN.open)pnClose(false);
+  var p=document.getElementById(id),b=pnBtn(id);if(!p)return;
+  p.hidden=false;if(b)b.setAttribute('aria-expanded','true');
+  PN.open=id;pnFit();
+  try{p.focus({preventScroll:true})}catch(e){}
+  try{p.scrollIntoView({block:'nearest'})}catch(e){}
+}
+$('#dock').addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('.dk');if(!b)return;
+  var id=b.getAttribute('data-panel');
+  if(PN.open===id)pnClose(true);else pnOpen(id);
+});
+$('#nvhost').addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-close]'))pnClose(true)});
+document.addEventListener('pointerdown',function(e){   // outside click or tap; presses inside the panel or on the dock never close it
+  if(!PN.open)return;var t=e.target;
+  if(t&&t.closest&&(t.closest('#'+PN.open)||t.closest('#dock')))return;
+  pnClose(false);
+},true);
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&PN.open)pnClose(true)});
+window.addEventListener('resize',pnFit);
+if(window.ResizeObserver)new ResizeObserver(pnFit).observe($('#nvhost'));
+pnFit();
+
 setInterval(aiTick,700);
 aiReset();
 syncPath();renderFlags();draw();
