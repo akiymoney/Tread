@@ -161,6 +161,12 @@ def home():
     return HTMLResponse(html)
 
 
+@app.get("/api/regressions")
+def regressions():
+    """Engineering memory: baseline (dc70824) vs latest run per labeled clip."""
+    return {"baseline_sha": memory_db.BASELINE_SHA, "clips": memory_db.regression_report()}
+
+
 @app.get("/api/auth")
 def auth_status(request: Request):
     return {"required": False, "authenticated": True}  # password gate removed by owner decision 2026-12-20
