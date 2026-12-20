@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from perception import MODEL_NAME, PerceptionSession
 from live import make_live_endpoint
 import memory_db
+import trip_memory
 
 try:  # the AI interpreter is optional and separate from perception
     import agent
@@ -257,6 +258,20 @@ def result(job_id: str):
 @app.get("/api/jobs/{job_id}/video")
 def video(job_id: str):
     return FileResponse(job_dir(job_id) / "video.mp4", media_type="video/mp4")
+
+
+@app.post("/api/journey/start")
+def journey_start(payload: dict = Body(...)):
+    """Idempotent journey start by client UUID; returns bounded PAST context for resume."""
+    jid = payload.get("journey_id")
+    trip_memory.start_journey(jid)
+    return {"ok": True, "journey_context": trip_memory.journey_context(jid)}
+
+
+@app.post("/api/journey/end")
+def journey_end(payload: dict = Body(...)):
+    trip_memory.end_journey(payload.get("journey_id"))
+    return {"ok": True}
 
 
 @app.post("/api/agent")
