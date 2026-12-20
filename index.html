@@ -975,10 +975,14 @@ function photonOne(q){
 
 var NOM='https://nominatim.openstreetmap.org/search';   // house-number lookups only, once per GO (public service: no autocomplete use)
 function wantNum(q){var m=/^\s*(\d+[A-Za-z]?)\s+\S/.exec(q);return m?m[1]:null}
+function sameNum(want,got){   // the returned house_number must really be the one asked for. Nominatim may give "12;14" or "12, 14"; a range like "12-18" is not accepted (we cannot say 14 is in it), so it falls back to the street
+  var w=String(want||'').toLowerCase().replace(/\s+/g,'');
+  return !!w&&String(got||'').toLowerCase().split(/[;,]/).some(function(t){return t.replace(/\s+/g,'')===w});
+}
 function nomOne(q){
   var vb='';if(fresh()){var d=.5;vb='&viewbox='+(G.pos[1]-d).toFixed(3)+','+(G.pos[0]+d).toFixed(3)+','+(G.pos[1]+d).toFixed(3)+','+(G.pos[0]-d).toFixed(3)}
   return fetch(NOM+'?format=jsonv2&addressdetails=1&limit=1&accept-language=en&q='+encodeURIComponent(q)+vb).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){
-    var r=j&&j[0],a=r&&r.address;if(!a||!a.house_number)return null;   // only accept a result that really carries the number
+    var r=j&&j[0],a=r&&r.address;if(!a||!sameNum(wantNum(q),a.house_number))return null;   // only accept a result that carries the number that was asked for, not just any number
     return{lat:+r.lat,lon:+r.lon,label:label({housenumber:a.house_number,street:a.road||a.pedestrian,city:a.city||a.town||a.village||a.hamlet,county:a.county,state:a.state,country:a.country})}});
 }
 function geocodeOne(q){
