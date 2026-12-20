@@ -14,6 +14,7 @@ from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from perception import MODEL_NAME, PerceptionSession
+from live import make_live_endpoint
 
 try:  # the AI interpreter is optional and separate from perception
     import agent
@@ -231,3 +232,10 @@ def agent_message(payload: dict = Body(...)):
         return agent.interpret(payload)
     except agent.AgentError as e:
         raise HTTPException(e.status, e.message)
+
+
+def _ws_authenticated(ws) -> bool:
+    return not PASSWORD or _valid(ws.cookies.get("tread_session", ""))
+
+
+app.websocket("/api/live")(make_live_endpoint(_ws_authenticated, PerceptionSession))
