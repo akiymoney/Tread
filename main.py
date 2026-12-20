@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from perception import MODEL_NAME, PerceptionSession
 from live import make_live_endpoint
+import memory_db
 
 try:  # the AI interpreter is optional and separate from perception
     import agent
@@ -123,8 +124,15 @@ def process(d: Path):
             result = {"version": 1, "source": MODEL_NAME, "fps": round(src_fps / stride, 2), "frames": frames}
             (d / "result.json").write_text(json.dumps(result))
             set_status(d, state="done", progress=1, frames=len(frames))
+            memory_db.record_run(d / "video.mp4", status="done", model=MODEL_NAME,
+                                 config={"target_fps": TARGET_FPS, "max_seconds": MAX_SECONDS},
+                                 frames=frames, total_frames=total,
+                                 duration_s=round(total / src_fps, 2) if src_fps else None)
         except Exception as e:  # report any failure to the viewer
             set_status(d, state="error", message=str(e)[:300])
+            memory_db.record_run(d / "video.mp4", status="error", model=MODEL_NAME,
+                                 config={"target_fps": TARGET_FPS, "max_seconds": MAX_SECONDS},
+                                 error=str(e)[:300])
 
 
 def _read(name: str) -> str:
