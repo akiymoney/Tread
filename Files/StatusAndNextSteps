@@ -1,22 +1,32 @@
 TREAD LAB - WHERE WE STAND AND WHAT'S NEXT
-Updated 2026-12-20. Replaces the earlier Files/StatusAndNextSteps (save this over it, or rename it to match).
-Written from: the live repo (github.com/akiymoney/Tread, main), a second review by ChatGPT of the latest commits,
-and a fresh read plus test run of every file. Nothing was built or changed while writing this.
+Updated 2026-12-20 (second update that day). Replaces the earlier Files/StatusAndNextSteps (save this over it, or rename it to match).
+Written from: the live repo (github.com/akiymoney/Tread, main at e6502c6), ChatGPT's review of that commit, the user's phone/tablet
+screenshots of the deployed site, and a fresh run of every Python test plus the new viewer status test.
 
 ================================================================
 1. LIVE STATE OF THE REPO
 ================================================================
-Head of main: 283a344 "Update index.html" (2026-12-20 02:05 UTC). The three files from the last Claude pass are on main
-and match the delivered files byte for byte (lanes.py, test_lanes.py, index.html).
+Head of main: e6502c6 "Update index.html" (2026-12-20 02:48 UTC), parent ea22ab2. It is the viewer pass delivered as index.html.txt and is
+byte-identical to that file. Only index.html changed; lanes.py, scene.py, occupancy.py, main.py and agent.py are untouched.
+
+NOT yet on main (delivered as files, awaiting upload): a small index.html fix (warning priority, section 2A), the new test file
+test_viewer_status.js, and this document.
 
 Repo files: index.html, main.py, lanes.py, occupancy.py, scene.py, agent.py, Dockerfile, requirements.txt, tools/validate_where.py,
-Files/StatusAndNextSteps, and tests: test_lanes, test_occupancy, test_scene, test_validate_where, test_where.
+Files/StatusAndNextSteps, tests: test_lanes, test_occupancy, test_scene, test_validate_where, test_where (+ test_viewer_status.js once uploaded).
 
 What the live site has now
-  - Precision Corridor lane renderer, refined object boxes, refined map, critical-state red perimeter (all from before)
-  - House-number destination search, now with an EXACT number check (see section 3)
-  - path.side: one-line paths say which lane line was actually seen (section 2)
-  - White-line-only lane detection, made explicit (section 2)
+  - Precision Corridor lane renderer with three path colors: cyan = detected lane lines, amber = assumed edge (one-line), violet = fallback
+  - Held paths: muted cyan dashed. Center guide only on a fresh two-line path, labelled "center guide estimated"
+  - Lane edges and fill drawn as smooth curves through the supplied corridor points (no new geometry is invented)
+  - 0.22 s time-based easing: new boxes fade in, status colors blend, a changed lane state eases in. A lost path is removed at once.
+    Skipped under reduced motion.
+  - Box brackets built like the lane lines (halo, dark rim, bright core); one shared label plate for source badge, lane plate, box tags
+  - Telemetry readout with one dot language (cyan live, amber waiting, ring off/simulated); stacks into two rows below 700 px
+  - Trae: SERVICE state (Standing by, Starting, Monitoring, Guiding, Unavailable) is separate from a WARNING badge
+    (Caution/Critical for 8 s, then Recent caution/Recent critical until the hold ends). Unavailable is never shown as healthy.
+  - Dock: top-lit open state with an indicator bar; a new caution dot breathes gently, then settles to steady
+  - House-number search with exact number check, path.side, white-line-only detection (all from before)
 
 ================================================================
 2. WHAT WAS DONE SINCE THE LAST STATUS DOC
@@ -48,6 +58,17 @@ D. test_lanes.py (new)
      checking that side always agrees with source.
 
 ================================================================
+2A. SINCE THE PREVIOUS UPDATE (this pass)
+================================================================
+  - Reviewed e6502c6 and compared it with the delivered file: identical.
+  - Fixed a real, pre-existing priority bug in index.html (aiAdd): a caution arriving while a critical was still inside its 40 s hold
+    replaced the critical and started a 25 s caution hold, downgrading the display. Now a caution never replaces an active critical;
+    a repeated critical still refreshes its own hold. The message is still logged either way. No backend change.
+  - Added test_viewer_status.js (13 checks): monitoring, unavailable, caution, critical, expiry, caution-during-critical, repeated
+    critical, and unavailable while a caution or critical is active, each checking badge, dock, perimeter and service state together.
+    Verified to FAIL 3 checks on the old index.html and pass all 13 on the fix.
+
+================================================================
 3. TEST EVIDENCE: WHAT IS AND IS NOT VERIFIED
 ================================================================
 Run on the current main files in a sandbox (2026-12-20), each as a plain script:
@@ -58,6 +79,20 @@ Run on the current main files in a sandbox (2026-12-20), each as a plain script:
   test_lanes.py           passed
 Also checked outside the repo: both inline scripts in index.html parse; sameNum()/wantNum() passed 10 hand checks in Node;
 the one-sided drawing was exercised against a mock canvas (correct edge solid, other edge dashed).
+
+This update (2026-12-20, sandbox, against e6502c6): the same five Python tests were re-run and all pass (test_occupancy, test_scene,
+test_validate_where 5 tests, test_where 36 tests, test_lanes). test_viewer_status.js: 13 of 13 pass on the fixed index.html. Both inline
+scripts pass node --check, the CSS parses, and every DOM id the scripts use exists in the markup.
+test_viewer_status.js needs Node and jsdom (npm i jsdom). It runs the page with a no-op canvas, so it checks logic and DOM state only.
+
+Seen on a real device (the user's screenshots, tablet browser, deployed site): the telemetry readout with the Caution badge, the violet
+fallback path and plate, a cyan lane path with its plate including "center guide estimated", the dock with its Trae amber dot.
+Not seen yet: phone-width stacking, light/dark comparison, critical perimeter, the lane easing in motion.
+
+Real footage (clip 1453.mp4, 10 s, residential street, lanes.py run offline at 10 fps without YOLO boxes): 120 frames analysed: lanes 79%,
+fallback 19% ("seen too unsteadily"), held 1%, one-line 1%. Where a path was drawn, confidence was 1.00 on the median and at least 0.95 on
+76% of frames. Overlaying the corridor on three frames showed it on plausible geometry: left line on the double-yellow center line, right
+line on the right edge line. One clip proves little; treat it as a first data point.
 
 NOT verified
   - Real browser behaviour of anything in this document
@@ -98,6 +133,13 @@ scene.py: groups, remembers and diffs; trusts only status lane_path_fresh with c
 4. Confidence honesty is still open: the screenshot showing "experimental confidence 100%" beside doubtful geometry. conf is
    paint support x stability, not a correctness score.
 5. Label collisions in dense scenes are still unfixed (cars and people stacking at the right edge).
+8. Yellow is meant to be excluded (DETECT_YELLOW = False) but on clip 1453 the double-yellow center line WAS used as the left lane line,
+   so the white mask lets some yellow paint through (it likely reads bright and low-saturation). The geometry happened to be right here;
+   the documented "yellow is ignored" claim is not reliable. Needs checking on more clips before anyone relies on it.
+9. Confidence saturates: on a clean two-line stretch conf sits at 1.00 for long runs, so "experimental confidence 100%" cannot tell
+   good geometry from lucky geometry. It remains a paint-support score, not a correctness score (see finding 4).
+10. 19% of frames on that clip fell back with "lane lines seen too unsteadily" on a gently curving street, so the stability gate may be
+   strict for curves. This is a measurement, not yet a decision to retune.
 6. Fractional addresses ("8036 1/2 Parnell Street"): wantNum() reads only "8036". A result of "8036 1/2" is then rejected by
    sameNum(), so it falls back to the street with the honest message. Conservative, but not handled properly.
 7. Trae cannot yet say which lane line is seen: side reaches the snapshot but not scene.py.
@@ -123,7 +165,7 @@ Caveats
      decide how fractional numbers should be handled.
   2. Browser-test what is already live: house-number lookup, critical perimeter, one-sided drawing (use a clip, or a
      result.json edited to include side).
-  3. Run real freeway and city clips. Record: how often one-line appears, how often a yellow edge forces a fallback,
+  3. Run real freeway and city clips (one residential clip is measured, section 3; more are needed). Record: how often one-line appears, how often a yellow edge forces a fallback,
      whether the 3-frame limit on one-line matters, whether confidence ever reads high on wrong geometry.
   4. Decide from that evidence: keep one-line as a short bridge, or retune the gate (a deliberate change, not a quick tweak).
   5. Then label de-confliction (rendering only) and the confidence-display review.
