@@ -1,21 +1,19 @@
 TREAD LAB - WHERE WE STAND AND WHAT'S NEXT
-Updated 2026-12-20 (fourth update that day). Replaces the earlier Files/StatusAndNextSteps (save this over it, or rename it to match).
-Written from: the live repo (github.com/akiymoney/Tread, main at 0e4ebea, read through the GitHub connector), ChatGPT's reviews, the user's
-phone/tablet screenshots of the deployed site, and the earlier sandbox runs of every Python test and the viewer status test.
+Updated 2026-12-20 (fifth update that day). Replaces the earlier Files/StatusAndNextSteps (save this over it, or rename it to match).
+Written from: the live repo (github.com/akiymoney/Tread, main at be78c66, read through the GitHub connector), the GitHub Actions run page for that commit, ChatGPT's reviews, the user's
+phone/tablet screenshots of the deployed site, the earlier sandbox runs of every Python test and the viewer status test, and a sandbox run of lanes.py on clip 1455.
 
 ================================================================
 1. LIVE STATE OF THE REPO
 ================================================================
-Head of main: 0e4ebea "Create .gitignore" (2026-12-20 04:20 UTC). That commit only adds .gitignore. The housekeeping files from the
-previous pass are all on main now (package.json, the cleaned test_viewer_status.js, .gitignore). The warning-priority fix (section 2A) is in
-index.html. The backend files (lanes.py, scene.py, occupancy.py, main.py, agent.py) have not changed since the viewer pass (e6502c6).
+Head of main: be78c66 "Create tests.yml" (2026-12-20 04:29 UTC), the commit that added .github/workflows/tests.yml. The commit before it,
+ed60894 "Update StatusAndNextSteps", was the previous version of this document. Before that: 0e4ebea "Create .gitignore". The housekeeping
+files (package.json, the cleaned test_viewer_status.js, .gitignore) and the warning-priority fix in index.html are all on main. The backend
+files (lanes.py, scene.py, occupancy.py, main.py, agent.py) have not changed since the viewer pass (e6502c6).
 
-Repo root on main: .gitignore, Dockerfile, Files/, agent.py, index.html, lanes.py, main.py, occupancy.py, package.json, requirements.txt,
-scene.py, tools/, and tests test_lanes.py, test_occupancy.py, test_scene.py, test_validate_where.py, test_where.py, test_viewer_status.js.
-Files/StatusAndNextSteps is this document. There is NO package-lock.json.
-
-Not on main: an optional GitHub Actions workflow (.github/workflows/tests.yml, delivered as a file) that would run every test on GitHub's
-servers, so no local computer is needed. See section 7, step 0.
+Repo root on main: .github/workflows/tests.yml, .gitignore, Dockerfile, Files/, agent.py, index.html, lanes.py, main.py, occupancy.py,
+package.json, requirements.txt, scene.py, tools/, and tests test_lanes.py, test_occupancy.py, test_scene.py, test_validate_where.py,
+test_where.py, test_viewer_status.js. Files/StatusAndNextSteps is this document. There is NO package-lock.json (not needed for the tests).
 
 What the live site has now
   - Precision Corridor lane renderer with three path colors: cyan = detected lane lines, amber = assumed edge (one-line), violet = fallback
@@ -93,9 +91,14 @@ Earlier sandbox run (2026-12-20, against e6502c6 plus the warning fix), each Pyt
 Also checked outside the repo: both inline scripts in index.html parse (node --check); sameNum()/wantNum() passed 10 hand checks in
 Node; the one-sided drawing was exercised against a mock canvas (correct edge solid, other edge dashed).
 
-NOT run on 0e4ebea. Nobody has run the tests against the current main, including after the housekeeping edits and the new package.json.
-Neither Claude nor ChatGPT has executed them on this commit; both only inspected the files. Treat "all passing" as unconfirmed for
-main until a real run is recorded here. The user works from a tablet, so a run needs either a computer or the GitHub Actions workflow.
+GitHub Actions, run #1 (workflow "tests", commit be78c66, push 2026-12-20 04:29): status SUCCESS, 1 min 1 s total. The workflow installs
+Node and Python dependencies, then runs npm test (the 13-check viewer test) and test_lanes.py, test_occupancy.py, test_scene.py,
+test_validate_where.py and test_where.py as separate steps, each with "if: always()", so a failure in any step would have turned the
+run red. This is the first real run on main after the housekeeping edits and the new package.json.
+Limits of that evidence: the run page can only be read without signing in, so the per-step logs were not seen. The individual test
+counts (13, 5, 36 and so on) are therefore not confirmed from this run, only that the job as a whole succeeded. GitHub also printed a
+warning that the actions used (checkout@v4, setup-node@v4, setup-python@v5) target Node 20, which is being deprecated; it does not
+affect the result and can be handled later by moving the actions to their newer versions.
 
 Viewer test limits: it runs the page in jsdom with a no-op canvas, so it checks logic and DOM state only. It does not prove that the
 critical perimeter, dock animation, colors or layout look right in a real browser or on the tablet.
@@ -104,13 +107,22 @@ Seen on a real device (the user's screenshots, tablet browser, deployed site): t
 fallback path and plate, a cyan lane path with its plate including "center guide estimated", the dock with its Trae amber dot.
 Not seen yet: phone-width stacking, light/dark comparison, critical perimeter, the lane easing in motion.
 
+Real footage, clip 1455.mp4 (10 s, 1280x720, wet residential street ending at a signalled intersection with a crosswalk and pedestrians;
+lanes.py run offline at 10 fps, no YOLO boxes, 100 frames): lanes 58%, held 2%, fallback 40% (29 frames "no usable lane lines", 11 "seen
+too unsteadily"). side was "both" on every drawn frame; one-line never appeared. Of the drawn frames, confidence was at least 0.95 on 97%.
+The frames came in three solid runs: 58 lanes, 2 held, 40 fallback. Overlays at 1 s, 3 s and 5 s put the left edge on the double-yellow
+center line (again, see finding 8) and the right edge along the right-hand road edge, with the far end of the corridor on plausible
+geometry; at 5 s the corridor reaches the crosswalk at the intersection. At 8 s, with the car stopped at the crosswalk and pedestrians
+crossing, Tread fell back, which is the honest outcome. Note this was a copy of lanes.py rebuilt in the sandbox (comments removed, logic
+copied line for line), not the file run from the repo. The overlays are four frames, not a frame-by-frame review.
+
 Real footage (clip 1453.mp4, 10 s, residential street, lanes.py run offline at 10 fps without YOLO boxes): 120 frames analysed: lanes 79%,
 fallback 19% ("seen too unsteadily"), held 1%, one-line 1%. Where a path was drawn, confidence was 1.00 on the median and at least 0.95 on
 76% of frames. Overlaying the corridor on three frames showed it on plausible geometry: left line on the double-yellow center line, right
 line on the right edge line. One clip proves little; treat it as a first data point.
 
 NOT verified
-  - Any test result on 0e4ebea (see above)
+  - Per-step test results from the Actions run (logs need sign-in; only the overall Success was seen)
   - npm install / npm test from a clean checkout (package.json is new and untested)
   - Real browser behaviour of anything in this document
   - Real footage (freeway or city): lane detection, one-line behaviour, yellow-line consequences
@@ -160,6 +172,10 @@ scene.py: groups, remembers and diffs; trusts only status lane_path_fresh with c
    good geometry from lucky geometry. It remains a paint-support score, not a correctness score (see finding 4).
 10. 19% of frames on that clip fell back with "lane lines seen too unsteadily" on a gently curving street, so the stability gate may be
    strict for curves. This is a measurement, not yet a decision to retune.
+11. Clip 1455 repeats finding 8: the double-yellow center line was used as the LEFT lane line on every drawn frame I looked at, although
+   yellow is supposedly excluded. Two clips now show it, both with a double-yellow center line, so it is probably not a one-off.
+12. Clip 1455 never produced a one-line path (finding 1 predicts it would be short-lived), and its fallback was a single 4 s block
+   at the intersection rather than flicker. Combined with 1453 that is two clips; still not enough to retune anything.
 
 ================================================================
 6. CHATGPT'S REVIEWS: WHAT STANDS
@@ -179,16 +195,17 @@ Fourth review (of 0e4ebea)
   - Said this status document was stale (it still listed the housekeeping files as awaiting upload). Fixed by this update.
   - Recommends a clean baseline run (npm install, npm test, the five Python tests), committing the lock file, and recording real
     results, then real-footage validation. It did not run the tests itself, and recommends not changing lane thresholds yet.
+Fifth review (of be78c66)
+  - Confirmed tests.yml is committed and its first run had started; said this status document was stale again (it still listed the
+    workflow as not on main). Fixed by this update, which also records the run's final result (Success) as read from the run page.
+  - Recommends not changing lane detection yet. Agreed.
   - Agreed. The remaining driving-behaviour issues are findings 8, 1, 9, 10, 5 and 7 above, to be judged on real footage.
 
 ================================================================
 7. SENSIBLE ORDER OF WORK
 ================================================================
-  0. Get one real test run on main. The user is on a tablet, so the easiest route is the optional GitHub Actions workflow:
-     add .github/workflows/tests.yml, then open the repo's Actions tab in a browser to see which steps passed or failed. It runs
-     npm test and each Python test as separate steps. It has not itself been run yet; the first run may need small fixes (for
-     example the Python install is large because requirements.txt includes torch). Record the results in section 3.
-     package-lock.json can wait until someone has a computer; it is not needed for the tests to run.
+  0. DONE: the workflow is on main and run #1 succeeded (section 3). From now on the Actions tab (in a browser) is the quick way to check
+     any new commit. Still to do on a computer later, not urgent: package-lock.json; moving the actions off the Node 20 versions.
   1. Housekeeping (small, no behaviour change): permanent sameNum()/wantNum() tests including 8036 1/2, ranges, lists, case;
      decide how fractional numbers should be handled.
   2. Browser-test what is already live: house-number lookup, critical perimeter, one-sided drawing (use a clip, or a
@@ -224,4 +241,5 @@ PROMPT TO PASTE (housekeeping pass)
   - Is a one-line path meant to be a brief bridge (about 3 frames), or should it be sustainable? Real footage should decide.
   - Fractional house numbers: route to the street with the message (current), or search the full "8036 1/2" form?
   - Do you want label de-confliction and the confidence-display review before or after the real-footage pass?
-  - Add the GitHub Actions workflow so tests can run without a computer?
+  - Do you want the lane-detection issues (yellow leaking into the white-only mask, strict stability gate) investigated with more clips
+    first, or looked at in the code now?
