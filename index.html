@@ -337,6 +337,7 @@ details[open]>summary{margin-bottom:6px}
         <section class="card" id="m-detect">
           <div class="hd"><h2>Run detection</h2><span class="mod">module: detector</span></div>
           <div class="row"><input type="file" id="du" accept="video/*" aria-label="Choose a clip to analyze"><button id="db">Detect objects</button></div>
+          <div class="row"><input type="text" id="dl" placeholder="Regression label (optional, e.g. foggy-highway)" aria-label="Regression label" style="flex:1 1 180px;min-width:0"><input type="text" id="dc" placeholder="Conditions (optional)" aria-label="Road conditions" style="flex:1 1 180px;min-width:0"></div>
           <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles and people with a real model, then loads the results here. It needs the server from the repo and won’t work in a preview.</p>
         </section>
 
@@ -696,7 +697,7 @@ function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsI
 function say(t){$('#dm').textContent=t}
 $('#db').onclick=function(){
   var f=$('#du').files[0];if(!f){say('Choose a clip first.');return}
-  var fd=new FormData();fd.append('file',f);say('Uploading…');$('#db').disabled=true;
+  var fd=new FormData();fd.append('file',f);var lb=$('#dl').value.trim(),cd=$('#dc').value.trim();if(lb)fd.append('label',lb);if(cd)fd.append('conditions',cd);say('Uploading…');$('#db').disabled=true;
   fetch('/api/upload',{method:'POST',body:fd}).then(function(r){if(!r.ok)throw new Error('upload failed ('+r.status+')');return r.json()}).then(function(j){poll(j.id)}).catch(function(e){say('Could not reach the Tread server: '+e.message);$('#db').disabled=false});
 };
 function poll(id){
