@@ -42,15 +42,11 @@ CREATE TABLE IF NOT EXISTS detector_runs (
 
 
 def fingerprint(path: Path) -> str:
-    """Stable clip identity: size + hash of first/last MB (fast on big files)."""
+    """Stable clip identity: full streaming SHA-256 (uploads cap at 150 MB)."""
     h = hashlib.sha256()
-    size = path.stat().st_size
-    h.update(str(size).encode())
     with path.open("rb") as f:
-        h.update(f.read(1024 * 1024))
-        if size > 1024 * 1024:
-            f.seek(max(0, size - 1024 * 1024))
-            h.update(f.read(1024 * 1024))
+        while chunk := f.read(1024 * 1024):
+            h.update(chunk)
     return h.hexdigest()
 
 
@@ -62,29 +58,35 @@ def summarize(frames):
 
 
 def record_run(video_path, *, status, model, config, frames=None, total_frames=None,
-               duration_s=None, error=None):
+               duration_s=None, error=None, label=None, conditions=None):
     """Insert one road_test (by fingerprint) + one detector_run. Never raises."""
     url = os.environ.get("DATABASE_URL", "")
     if not url:
         return False
     try:
         import psycopg
+        from psycopg.types.json import Jsonb
         counts, fallback_pct = summarize(frames or [])
         config_json = json.dumps(config, sort_keys=True)
         with psycopg.connect(url, connect_timeout=5) as conn:
             with conn.cursor() as cur:
                 cur.execute(SCHEMA)
                 cur.execute(
-                    "INSERT INTO road_tests (fingerprint, duration_s, total_frames) VALUES (%s,%s,%s) "
-                    "ON CONFLICT (fingerprint) DO UPDATE SET total_frames=EXCLUDED.total_frames RETURNING id",
-                    (fingerprint(Path(video_path)), duration_s, total_frames))
+                    "INSERT INTO road_tests (fingerprint, label, conditions, duration_s, total_frames) "
+                    "VALUES (%s,%s,%s,%s,%s) ON CONFLICT (fingerprint) DO UPDATE SET "
+                    "total_frames=EXCLUDED.total_frames, "
+                    "label=COALESCE(EXCLUDED.label, road_tests.label), "
+                    "conditions=CASE WHEN EXCLUDED.conditions <> '{}'::jsonb "
+                    "THEN EXCLUDED.conditions ELSE road_tests.conditions END RETURNING id",
+                    (fingerprint(Path(video_path)), label, Jsonb(conditions or {}),
+                     duration_s, total_frames))
                 test_id = cur.fetchone()[0]
                 cur.execute(
                     "INSERT INTO detector_runs (road_test_id,status,git_sha,model,config,config_hash,"
                     "processed_frames,fallback_pct,source_counts,error) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                    (test_id, status, os.environ.get("RENDER_GIT_COMMIT"), model, config_json,
+                    (test_id, status, os.environ.get("RENDER_GIT_COMMIT"), model, Jsonb(config),
                      hashlib.sha256(config_json.encode()).hexdigest()[:16],
-                     len(frames or []), fallback_pct, json.dumps(counts), error))
+                     len(frames or []), fallback_pct, Jsonb(counts), error))
             conn.commit()
         return True
     except Exception as e:  # memory must never break perception
