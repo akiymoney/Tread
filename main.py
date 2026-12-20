@@ -271,7 +271,7 @@ def journey_start(payload: dict = Body(...)):
 @app.post("/api/journey/end")
 def journey_end(payload: dict = Body(...)):
     trip_memory.end_journey(payload.get("journey_id"))
-    return {"ok": True}
+    return {"ok": True, "summary": trip_memory.summarize_journey(payload.get("journey_id"))}
 
 
 @app.post("/api/agent")
