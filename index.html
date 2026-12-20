@@ -847,7 +847,7 @@ function aiTick(){
   var trig=AI.lastSig===null?'first_look':sig!==AI.lastSig?'scene_change':'periodic_check';
   AI.lastSig=sig;AI.lastSend=now;AI.inflight=true;
   var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},25000);
-  fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({trigger:trig,snapshot:s,recent:AI.recent.slice(-6),previous_scene:AI.scene})})
+  fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({trigger:trig,snapshot:s,recent:AI.recent.slice(-6),previous_scene:AI.scene,journey_id:window.__journeyId||null})})
   .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.detail||('server '+r.status));return j})})
   .then(function(j){
     AI.failed=false;AI.why='';aiStatus('Monitoring');if(j.scene)AI.scene=j.scene;
@@ -1326,6 +1326,14 @@ startNote();
   });
  };
 })();
+<script>
+(function(){try{
+  var id=localStorage.getItem('tread_journey_id');
+  if(!id){id=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c=='x'?r:(r&0x3|0x8)).toString(16)}));localStorage.setItem('tread_journey_id',id)}
+  window.__journeyId=id;
+  fetch('/api/journey/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({journey_id:id})})
+    .then(function(r){return r.json()}).then(function(d){window.__journeyContext=d.journey_context||null}).catch(function(){});
+}catch(e){}})();
 </script>
 </body>
 </html>
