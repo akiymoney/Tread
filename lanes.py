@@ -125,7 +125,7 @@ class LaneTracker:
         if path["source"] == "fallback":
             path.update(support=support, stability=stability, reason="no usable lane lines")
             return out
-        conf = round(support * (0.4 + 0.6 * stability), 2)
+        conf = round(support * (0.7 + 0.3 * stability), 2)
         if conf < MIN_CONF:       # we do not know the path well enough to draw it
             return {"corridor": [], "path": {"source": "fallback", "conf": conf, "support": support,
                                              "stability": stability, "reason": "lane lines seen too unsteadily"}}
