@@ -1,0 +1,29 @@
+/* Tread map-first layer: info button and sheet, collapsible trip card, "route active" flag. Runs after the page's own scripts. */
+(function(){
+try{
+var $=function(s){return document.querySelector(s)},stage=$('#nvstage'),inp=$('#nvto');
+if(!stage)return;
+if(inp)inp.placeholder='Where to?';
+/* information sheet: the explanations that used to sit under the map */
+var b=document.createElement('button');b.type='button';b.className='nvinfo';b.id='nvinfo';
+b.setAttribute('aria-label','About this map');b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','nvsheet');
+b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>';
+var s=document.createElement('section');s.className='nvsheet';s.id='nvsheet';s.hidden=true;s.setAttribute('role','dialog');s.setAttribute('aria-label','About this map');
+s.innerHTML='<h2>About this map</h2><p><b>NAVIGATION</b>Trae reads out your turns as you drive. Navigation does not steer the car.</p><p><b>MAP SOURCES</b>Map data © OpenStreetMap contributors. Search by Photon, routes by OSRM.</p><p><b>ROAD VIEW</b>Road view shows the loaded clip with detections, not a live camera. The route is not projected onto it yet.</p>';
+stage.appendChild(b);stage.appendChild(s);
+function sheet(on){s.hidden=!on;b.setAttribute('aria-expanded',String(on))}
+b.onclick=function(){sheet(s.hidden)};
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!s.hidden){sheet(false);b.focus()}});
+document.addEventListener('pointerdown',function(e){if(!s.hidden&&!e.target.closest('#nvsheet,#nvinfo'))sheet(false)},true);
+/* trip card: compact by default, tap to expand */
+var t=document.querySelector('.nvsum>.tile:last-child');
+if(t){t.tabIndex=0;t.setAttribute('role','button');t.setAttribute('aria-expanded','false');
+ var tg=function(){var o=!t.classList.contains('open');t.classList.toggle('open',o);t.setAttribute('aria-expanded',String(o))};
+ t.addEventListener('click',function(e){if(!e.target.closest('#nvsay'))tg()});
+ t.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target===t){e.preventDefault();tg()}})}
+/* the maneuver and trip cards only exist while a route is active */
+function sync(){var f=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();if(f&&f.active)document.body.dataset.route='1';else delete document.body.dataset.route}
+var m=$('#nvman');if(m&&window.MutationObserver)new MutationObserver(sync).observe(m,{childList:true,characterData:true,subtree:true});
+sync();
+}catch(e){}
+})();
