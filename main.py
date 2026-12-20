@@ -1,14 +1,17 @@
 """Tread server: upload a clip, detect vehicles and people, serve results to Tread Lab."""
+import hashlib
+import hmac
 import json
 import os
+import time
 import re
 import shutil
 import threading
 import uuid
 from pathlib import Path
 
-from fastapi import BackgroundTasks, Body, FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from lanes import LaneTracker
 
@@ -42,9 +45,48 @@ CLASSES = {
     7: ("vehicle", "Truck"),
 }
 
-# No password: every route below is publicly reachable. Uploads and AI requests can use server resources and cost money,
-# so the limits in this file (MAX_MB, MAX_SECONDS, one clip at a time) and the rate limit in agent.py stay in force.
+# Single-user security boundary: set TREAD_PASSWORD in the server environment to require login.
+# Login issues a signed, HttpOnly, Secure session cookie (no secret in URLs or local storage, which
+# also lets the future live WebSocket authenticate by cookie). This stops casual abuse of the
+# upload/agent endpoints; it is not multi-user auth and must be replaced before any public launch.
+# Without TREAD_PASSWORD the API is open, as before, for local development.
+PASSWORD = os.environ.get("TREAD_PASSWORD", "")
+SECRET = os.environ.get("TREAD_SECRET", PASSWORD)
+SESSION_DAYS = 30
 app = FastAPI()
+_login_hits = {}
+
+
+def _sign(exp: int) -> str:
+    sig = hmac.new(SECRET.encode(), str(exp).encode(), hashlib.sha256).hexdigest()
+    return f"{exp}.{sig}"
+
+
+def _valid(token: str) -> bool:
+    try:
+        exp_s, sig = token.split(".", 1)
+        exp = int(exp_s)
+    except (ValueError, AttributeError):
+        return False
+    return exp > time.time() and hmac.compare_digest(_sign(exp), token)
+
+
+def require_auth(request: Request):
+    if PASSWORD and not _valid(request.cookies.get("tread_session", "")):
+        raise HTTPException(401, "Login required")
+
+
+def cleanup_jobs(max_age_h: float = 24):
+    cutoff = time.time() - max_age_h * 3600
+    for d in JOBS.iterdir():
+        try:
+            if d.is_dir() and d.stat().st_mtime < cutoff:
+                shutil.rmtree(d, ignore_errors=True)
+        except OSError:
+            pass
+
+
+cleanup_jobs()
 LOCK = threading.Lock()  # one clip at a time, so memory stays predictable
 
 
@@ -151,8 +193,42 @@ def home():
     return HTMLResponse(html)
 
 
-@app.post("/api/upload")
+@app.get("/api/auth")
+def auth_status(request: Request):
+    return {"required": bool(PASSWORD), "authenticated": not PASSWORD or _valid(request.cookies.get("tread_session", ""))}
+
+
+@app.post("/api/login")
+def login(request: Request, payload: dict = Body(...)):
+    if not PASSWORD:
+        return {"ok": True, "required": False}
+    ip = request.client.host if request.client else "?"
+    now = time.time()
+    hits = [t for t in _login_hits.get(ip, []) if now - t < 60]
+    if len(hits) >= 5:
+        raise HTTPException(429, "Too many login attempts; wait a minute")
+    if not hmac.compare_digest(str(payload.get("password", "")), PASSWORD):
+        hits.append(now); _login_hits[ip] = hits
+        raise HTTPException(401, "Wrong password")
+    _login_hits.pop(ip, None)
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie("tread_session", _sign(int(now + SESSION_DAYS * 86400)),
+                    max_age=SESSION_DAYS * 86400, httponly=True, secure=True, samesite="lax", path="/")
+    return resp
+
+
+@app.post("/api/logout")
+def logout():
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie("tread_session", path="/")
+    return resp
+
+
+@app.post("/api/upload", dependencies=[Depends(require_auth)])
 async def upload(bg: BackgroundTasks, file: UploadFile = File(...)):
+    cleanup_jobs()
+    if sum(1 for _ in JOBS.iterdir()) >= 10:
+        raise HTTPException(429, "Too many stored jobs; try again later")
     job_id = uuid.uuid4().hex
     d = JOBS / job_id
     d.mkdir()
@@ -172,14 +248,14 @@ async def upload(bg: BackgroundTasks, file: UploadFile = File(...)):
     return {"id": job_id}
 
 
-@app.get("/api/jobs/{job_id}")
+@app.get("/api/jobs/{job_id}", dependencies=[Depends(require_auth)])
 def status(job_id: str):
     d = job_dir(job_id)
     p = d / "status.json"
     return json.loads(p.read_text()) if p.exists() else {"state": "queued", "progress": 0}
 
 
-@app.get("/api/jobs/{job_id}/result")
+@app.get("/api/jobs/{job_id}/result", dependencies=[Depends(require_auth)])
 def result(job_id: str):
     p = job_dir(job_id) / "result.json"
     if not p.exists():
@@ -187,12 +263,12 @@ def result(job_id: str):
     return FileResponse(p, media_type="application/json")
 
 
-@app.get("/api/jobs/{job_id}/video")
+@app.get("/api/jobs/{job_id}/video", dependencies=[Depends(require_auth)])
 def video(job_id: str):
     return FileResponse(job_dir(job_id) / "video.mp4", media_type="video/mp4")
 
 
-@app.post("/api/agent")
+@app.post("/api/agent", dependencies=[Depends(require_auth)])
 def agent_message(payload: dict = Body(...)):
     """Tread AI: interpret one scene snapshot. The OpenAI key never leaves the server."""
     if agent is None:
