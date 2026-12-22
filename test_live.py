@@ -14,7 +14,8 @@ from live import make_live_endpoint
 main.app.router.routes = [r for r in main.app.router.routes if getattr(r, "path", "") != "/api/live"]
 main.app.websocket("/api/live")(make_live_endpoint(main._ws_authenticated, FakeSession))
 
-JPEG = bytes.fromhex("ffd8ffe000104a46494600010100000100010000ffdb004300") + b"\x08"*64 + bytes.fromhex("ffd9")
+import cv2 as _cv2, numpy as _np
+JPEG = _cv2.imencode(".jpg", _np.full((36, 64, 3), 90, _np.uint8))[1].tobytes()  # decodable, so process_frame actually runs
 
 def test_open_without_password():
     # password gate removed by owner decision 2026-12-20
@@ -34,48 +35,46 @@ def test_echo_and_drops():
             ws.send_bytes(JPEG)
             first = json.loads(ws.receive_text())
             assert first["seq"] == seq and first["t_capture"] == 1000 + seq, first
-            assert "processing_ms" in first and set(first["frame"]) == {"corridor", "path", "boxes"}
+            assert "processing_ms" in first and {"corridor", "path", "boxes"} <= set(first["frame"])
 
 
 def test_drops_under_load_deterministic():
-    """Flood a slow fake session through the endpoint directly: newest wins, drops counted."""
-    import asyncio
+    """Block processing explicitly, flood, release: newest wins, drops counted."""
+    import asyncio, threading
     from live import make_live_endpoint
-
-    class SlowSession:
+    gate = threading.Event(); entered = threading.Event()
+    class BlockingSession:
         def process_frame(self, img):
-            time.sleep(0.2)
-            return {"corridor": [], "path": {"source": "fallback", "conf": 0.0}, "boxes": []}
-
+            entered.set(); gate.wait(5)
+            return {"corridor": [], "projected": [], "path": {"source": "fallback", "conf": 0.0}, "boxes": []}
     class FakeWS:
         cookies = {}
         def __init__(self):
-            self.inbox = asyncio.Queue()
-            self.sent = []
+            self.inbox = asyncio.Queue(); self.sent = []
         async def accept(self): pass
         async def close(self, code=1000): pass
         async def receive(self): return await self.inbox.get()
         async def send_json(self, obj): self.sent.append(obj)
-
     async def run():
         ws = FakeWS()
-        task = asyncio.create_task(make_live_endpoint(lambda w: True, SlowSession)(ws))
-        await asyncio.sleep(0.05)
-        for seq in range(6):
+        task = asyncio.create_task(make_live_endpoint(lambda w: True, BlockingSession)(ws))
+        await ws.inbox.put({"type": "websocket.receive", "text": json.dumps({"seq": 0, "t_capture": 0})})
+        await ws.inbox.put({"type": "websocket.receive", "bytes": JPEG})
+        while not entered.is_set(): await asyncio.sleep(0.01)  # frame 0 processing, blocked
+        for seq in range(1, 6):  # flood while blocked: 1-4 superseded, 5 pending
             await ws.inbox.put({"type": "websocket.receive", "text": json.dumps({"seq": seq, "t_capture": seq})})
             await ws.inbox.put({"type": "websocket.receive", "bytes": JPEG})
-        for _ in range(100):  # deterministic: wait until newest frame processed
-            if ws.sent and ws.sent[-1].get("seq") == 5:
-                break
+        await asyncio.sleep(0.2)  # let receiver consume flood into pending slot
+        gate.set()
+        for _ in range(100):
+            if ws.sent and ws.sent[-1].get("seq") == 5: break
             await asyncio.sleep(0.05)
         await ws.inbox.put({"type": "websocket.disconnect"})
         await asyncio.wait_for(task, timeout=5)
         return ws.sent
-
     sent = asyncio.run(run())
-    assert sent, "no frames processed"
-    assert sent[-1]["dropped"] >= 3, sent  # most of the flood superseded, counted not queued
-    assert sent[-1]["seq"] == 5, sent      # newest frame wins
+    assert [m["seq"] for m in sent] == [0, 5], sent
+    assert sent[-1]["dropped"] == 4, sent
 
 if __name__ == "__main__":
     test_open_without_password(); test_echo_and_drops(); test_drops_under_load_deterministic()
