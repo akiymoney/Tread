@@ -59,10 +59,11 @@ def test_drops_under_load_deterministic():
 
     async def run():
         ws = FakeWS()
+        task = asyncio.create_task(make_live_endpoint(lambda w: True, SlowSession)(ws))
+        await asyncio.sleep(0.05)
         for seq in range(6):
             await ws.inbox.put({"type": "websocket.receive", "text": json.dumps({"seq": seq, "t_capture": seq})})
             await ws.inbox.put({"type": "websocket.receive", "bytes": JPEG})
-        task = asyncio.create_task(make_live_endpoint(lambda w: True, SlowSession)(ws))
         for _ in range(100):  # deterministic: wait until newest frame processed
             if ws.sent and ws.sent[-1].get("seq") == 5:
                 break
