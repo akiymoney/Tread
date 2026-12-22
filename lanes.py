@@ -239,9 +239,25 @@ class LaneTracker:
         lp = [[float(np.clip(_poly(left, y), 0, 1)), float(y)] for y in ys]
         rp = [[float(np.clip(_poly(right, y), 0, 1)), float(y)] for y in ys][::-1]
         poly = [[round(x, 4), round(y, 4)] for x, y in lp + rp]
+        # Projected extension: visual only, never evidence. Continue the
+        # observed edges toward the horizon with damped curvature so
+        # extrapolation cannot run away. Occupancy never reads this.
+        proj = []
+        y_proj_top = max(0.30, y_top - 0.22)
+        if y_proj_top < y_top - 0.03:
+            def damp(coef, y):
+                # blend polynomial toward its tangent at y_top as y decreases
+                t = (y_top - y) / max(y_top - y_proj_top, 1e-6)
+                lin = _poly(coef, y_top) + (2 * coef[0] * y_top + coef[1]) * (y - y_top)
+                return (1 - 0.65 * t) * _poly(coef, y) + 0.65 * t * lin
+            pys = np.linspace(y_top, y_proj_top, 5)
+            pl = [[float(np.clip(damp(left, y), 0, 1)), float(y)] for y in pys]
+            pr = [[float(np.clip(damp(right, y), 0, 1)), float(y)] for y in pys][::-1]
+            if pl[-1][0] < pr[0][0]:
+                proj = [[round(x, 4), round(y, 4)] for x, y in pl + pr]
         path = {"source": source, "conf": round(float(conf), 2), "top": round(float(y_top), 3)}
         if side:
             path["side"] = side
         if method:
             path["method"] = method
-        return {"corridor": poly, "path": path}
+        return {"corridor": poly, "projected": proj, "path": path}
