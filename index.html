@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ===== Tread design language: silver-white glass, electric cyan, deep blue. UI only. ===== */
-:root{--bg1:#f2f6fa;--bg2:#d9e4ee;--card:rgba(255,255,255,.64);--pnl:rgba(247,250,253,.88);--edge:rgba(116,148,184,.3);--hi:rgba(255,255,255,.95);--sh:rgba(28,62,104,.16);--ink:#0e2236;--mut:#566d85;--teal:#0589ab;--vio:#2447b0;--amber:#b8700a;--tile:rgba(255,255,255,.58);--btn:rgba(255,255,255,.85);--glow:rgba(0,196,240,.38);--screen:#0a1726;--danger:#b8403c;--f-head:"Sora","Manrope",system-ui,sans-serif;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg1:#f2f6fa;--bg2:#d9e4ee;--card:rgba(255,255,255,.64);--pnl:rgba(247,250,253,.88);--edge:rgba(116,148,184,.3);--hi:rgba(255,255,255,.95);--sh:rgba(28,62,104,.16);--ink:#0e2236;--mut:#566d85;--teal:#0589ab;--vio:#2447b0;--amber:#b8700a;--tile:rgba(255,255,255,.58);--btn:rgba(255,255,255,.85);--glow:rgba(0,196,240,.38);--screen:#0a1726;--danger:#b8403c;--color-1:#94D7C3;--color-2:#D794CA;--color-3:#D7A194;--f-head:"Sora","Manrope",system-ui,sans-serif;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#0b1624;--bg2:#050c15;--card:rgba(16,34,56,.64);--pnl:rgba(10,24,42,.88);--edge:rgba(104,190,236,.24);--hi:rgba(160,220,255,.1);--sh:rgba(0,0,0,.55);--ink:#e8f3fb;--mut:#8ea9c1;--teal:#3fe0ff;--vio:#8fb0ff;--amber:#ffb23e;--tile:rgba(120,190,240,.07);--btn:rgba(30,58,90,.72);--glow:rgba(63,224,255,.4);--screen:#050d18;--danger:#ff8a80;color-scheme:dark}}
 :root[data-theme="dark"]{--bg1:#0b1624;--bg2:#050c15;--card:rgba(16,34,56,.64);--pnl:rgba(10,24,42,.88);--edge:rgba(104,190,236,.24);--hi:rgba(160,220,255,.1);--sh:rgba(0,0,0,.55);--ink:#e8f3fb;--mut:#8ea9c1;--teal:#3fe0ff;--vio:#8fb0ff;--amber:#ffb23e;--tile:rgba(120,190,240,.07);--btn:rgba(30,58,90,.72);--glow:rgba(63,224,255,.4);--screen:#050d18;--danger:#ff8a80;color-scheme:dark}
 *{box-sizing:border-box}
@@ -145,6 +145,12 @@ details[open]>summary{margin-bottom:5px}
 .nvtg::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;vertical-align:1px;border-radius:50%;background:#3fe0ff;box-shadow:0 0 8px #3fe0ff}
 .nvtg[aria-label="Switch to map view"]::before{background:transparent;border:2px solid #3fe0ff;width:8px;height:8px;vertical-align:0}   /* ring = you are in Road View */
 .nvtg{top:8px}
+.turnzone{position:absolute;top:0;bottom:0;width:33.333%;display:grid;place-items:center;pointer-events:none;z-index:1100}
+.turnzone.l{left:0}.turnzone.r{right:0}
+.turnarrow{font-size:89px;line-height:1;color:var(--color-1);opacity:0;text-shadow:0 0 34px var(--color-1),0 0 13px var(--color-1);transition:opacity .5s ease}
+.turnarrow.on{opacity:.55}
+.turnarrow.blink{animation:turnblink 1s ease-in-out 3}
+@keyframes turnblink{0%,100%{opacity:.12}50%{opacity:.85}}
 .nvrc{top:55px}
 .nvpanel{position:absolute;left:8px;right:8px;bottom:34px;max-width:610px;margin:0 auto;z-index:1200;background:var(--card);border:1px solid var(--edge);border-radius:13px;padding:8px;box-shadow:0 13px 34px -8px var(--sh),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
 .nvchip{min-height:34px;padding:5px 13px;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:8px}
@@ -244,6 +250,8 @@ details[open]>summary{margin-bottom:5px}
       <canvas id="nvroad" width="640" height="360" aria-label="Road view: the processed video" hidden></canvas>
       <video id="nv-live-v" playsinline muted hidden style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
       <canvas id="nv-live-c" width="640" height="360" hidden style="position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;box-shadow:none"></canvas>
+      <div class="turnzone l" aria-hidden="true"><span class="turnarrow" id="turn-l">⬅</span></div>
+      <div class="turnzone r" aria-hidden="true"><span class="turnarrow" id="turn-r">➡</span></div>
       <span id="nv-live-badge" class="pill" data-s="off" hidden style="position:absolute;top:10px;left:10px;z-index:1200">CAMERA OFF</span>
       <button type="button" class="nvtg" id="nvtg" aria-label="Switch to road view">LIVE VIEW</button>
       <button type="button" class="nvrc" id="nvrc" aria-label="Recenter the map on my location" hidden>RECENTER</button>
@@ -1141,7 +1149,7 @@ function update(){
   ROUTE.left={sec:rt.dur*(rt.total?rem/rt.total:0),m:rem,live:live};
   $('#nvdest').textContent=ROUTE.dest?'To '+ROUTE.dest:'';$('#nvsay').hidden=!ROUTE.dest;
   $('#nvtot').textContent=(live?'':'If you left now: ')+fmtDur(rt.dur*(rt.total?rem/rt.total:0))+' · '+fmtDist(rem,IMP)+' · arrive '+eta;
-  NAVF={active:true,live:live,off_route:false,destination:ROUTE.dest||'',next_maneuver:st?mtxt(st.s):'Follow the route',distance_to_maneuver:st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'',remaining_trip:fmtDur(rt.dur*(rt.total?rem/rt.total:0))+', '+fmtDist(rem,IMP)+', arrive '+eta};
+  var _side=st&&st.s.maneuver&&/right/.test(st.s.maneuver.modifier||'')?'right':st&&st.s.maneuver&&/left/.test(st.s.maneuver.modifier||'')?'left':'';var _dm=st?Math.max(0,st.at-along):null;NAVF={active:true,live:live,off_route:false,destination:ROUTE.dest||'',next_maneuver:st?mtxt(st.s):'Follow the route',turn_side:_side,distance_m:_dm,distance_to_maneuver:st?'in '+fmtDist(_dm,IMP):'',remaining_trip:fmtDur(rt.dur*(rt.total?rem/rt.total:0))+', '+fmtDist(rem,IMP)+', arrive '+eta};if(window.TreadArrows)TreadArrows(_side,_dm,k);
   if(live)callouts(rt,k,st,along);
 }
 
@@ -1362,6 +1370,20 @@ startNote();
   fetch('/api/journey/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({journey_id:id})})
     .then(function(r){return r.json()}).then(function(d){window.__journeyContext=d.journey_context||null}).catch(function(){});
 }catch(e){}})();
+</script>
+<script>
+/* Turn arrows: navigation instruction only, never lane evidence. Left/right third, 3 soft blinks then steady, mint --color-1. Shows within 400m of maneuver. */
+(function(){var lastKey=null;
+window.TreadArrows=function(side,distM,stepIdx){
+ var l=document.getElementById('turn-l'),r=document.getElementById('turn-r');if(!l||!r)return;
+ var show=side&&distM!=null&&distM<=400;
+ var key=show?side+':'+stepIdx:null;
+ [l,r].forEach(function(e){e.classList.remove('on','blink')});
+ if(!show){lastKey=null;return}
+ var el=side==='left'?l:r;el.classList.add('on');
+ if(key!==lastKey){void el.offsetWidth;el.classList.add('blink');lastKey=key}
+};
+})();
 </script>
 </body>
 </html>
