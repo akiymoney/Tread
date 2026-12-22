@@ -178,8 +178,8 @@ details[open]>summary{margin-bottom:5px}
 .nvsum .tile span{display:block;color:var(--mut);font-weight:700;font-size:13px;margin-top:2px}
 .nvsay{min-height:34px;padding:5px 13px;font-size:13px;margin-top:8px}
 /* ---- Instrument dock: four controls mounted on the lower bezel of the Navigation screen ---- */
-.dock{position:relative;display:flex;justify-content:center;align-items:center;height:55px;padding:5px 8px 8px;background:linear-gradient(180deg,rgba(80,200,255,.07),transparent 70%),var(--screen);border:1px solid rgba(80,200,255,.5);border-top:0;border-radius:0 0 13px 13px;box-shadow:0 21px 34px -21px var(--glow)}
-.dk{position:absolute;left:50%;bottom:8px;width:55px;height:55px;border-radius:50%;background:rgba(8,18,30,.92);border:1px solid rgba(80,200,255,.5);opacity:0;pointer-events:none;transform:translate(-50%,0) scale(.5);transition:transform .25s ease,opacity .2s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:34px;min-width:34px;padding:5px 2px;border:0;border-radius:8px;background:transparent;box-shadow:none;color:#9fbdd1;font-size:13px;font-weight:700;letter-spacing:.02em;transition:color .15s,background-color .15s,box-shadow .2s}
+.dock{position:relative;display:flex;justify-content:center;align-items:center;height:55px;padding:5px 8px 8px;background:transparent;border:0;box-shadow:none}
+.dk{position:absolute;left:50%;bottom:8px;width:55px;height:55px;border-radius:50%;background:rgba(215,148,202,.34);backdrop-filter:blur(8px);border:1px solid rgba(215,148,202,.55);color:#fff;opacity:0;pointer-events:none;transform:translate(-50%,0) scale(.5);transition:transform .25s ease,opacity .2s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:34px;min-width:34px;padding:5px 2px;border:0;border-radius:8px;background:transparent;box-shadow:none;color:#9fbdd1;font-size:13px;font-weight:700;letter-spacing:.02em;transition:color .15s,background-color .15s,box-shadow .2s}
 .dk svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .dk:hover{border-color:transparent;color:#e8f3fb;background:rgba(80,200,255,.08);box-shadow:none}
 .dk:active{box-shadow:none}
@@ -193,7 +193,7 @@ details[open]>summary{margin-bottom:5px}
 .dock.open #dk-trae{transform:translate(calc(-50% - 34px),-89px)}
 .dock.open #dk-perc{transform:translate(calc(-50% + 34px),-89px)}
 .dock.open #dk-tools{transform:translate(calc(-50% + 89px),-55px)}
-#dock-fab{width:55px;height:55px;border-radius:50%;background:var(--color-1);color:#0a1726;font-size:21px;font-weight:800;border:0;cursor:pointer;z-index:5}
+#dock-fab{width:55px;height:55px;border-radius:50%;background:rgba(148,215,195,.55);backdrop-filter:blur(8px);color:#0a1726;font-size:21px;font-weight:800;border:0;cursor:pointer;z-index:5}
 /* small status dot: only on Playback while it plays, and on Trae (see trSync) */
 .dk .dot{position:absolute;top:8px;left:calc(50% + 8px);width:8px;height:8px;border-radius:50%;display:none}
 .dk[data-s="ok"] .dot{display:block;background:#3fe0ff;box-shadow:0 0 5px #3fe0ff}
