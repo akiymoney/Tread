@@ -154,8 +154,8 @@ details[open]>summary{margin-bottom:5px}
 #nv-rec[hidden]{display:none}
 #nv-rec.recording{color:#ff5a4d;border-color:rgba(255,90,77,.8)}
 @keyframes turnblink{0%,100%{opacity:.12}50%{opacity:.85}}
-.nvrc{top:auto;bottom:89px;z-index:1300;right:13px;width:34px;height:34px;border-radius:50%;padding:0;display:grid;place-items:center;color:var(--color-1)}
-.nvrc svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.nvrc{top:auto;bottom:89px;z-index:1300;right:13px;width:34px;height:34px;min-height:34px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;line-height:0;color:var(--color-1)}
+.nvrc svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .nvpanel{position:absolute;left:8px;right:8px;bottom:34px;max-width:610px;margin:0 auto;z-index:1200;background:var(--card);border:1px solid var(--edge);border-radius:13px;padding:8px;box-shadow:0 13px 34px -8px var(--sh),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
 .nvchip{min-height:34px;padding:5px 13px;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:8px}
 .nvchip::after{content:" \25BE"}
