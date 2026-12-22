@@ -1135,7 +1135,7 @@ function update(){
   if(live){
     var loc=locate(rt,G.pos,ROUTE.hint);ROUTE.hint=loc.i;
     if(loc.d>Math.max(50,G.acc||0)){$('#nvman').textContent='Off route. Tap GO to reroute.';$('#nvdist').textContent='';$('#nvtot').textContent='—';
-      NAVF={active:true,live:true,off_route:true};
+      NAVF={active:true,live:true,off_route:true};if(window.TreadArrows)TreadArrows(null,null,null);
       if(!ROUTE.off&&Date.now()-(ROUTE.offAt||0)>20000){ROUTE.offAt=Date.now();tell('You are off the route. Tap GO to reroute.')}
       ROUTE.off=true;return}
     ROUTE.off=false;
@@ -1378,10 +1378,10 @@ window.TreadArrows=function(side,distM,stepIdx){
  var l=document.getElementById('turn-l'),r=document.getElementById('turn-r');if(!l||!r)return;
  var show=side&&distM!=null&&distM<=400;
  var key=show?side+':'+stepIdx:null;
+ if(key===lastKey&&show)return; /* same maneuver: don't interrupt blink */
  [l,r].forEach(function(e){e.classList.remove('on','blink')});
  if(!show){lastKey=null;return}
- var el=side==='left'?l:r;el.classList.add('on');
- if(key!==lastKey){void el.offsetWidth;el.classList.add('blink');lastKey=key}
+ var el=side==='left'?l:r;el.classList.add('on');void el.offsetWidth;el.classList.add('blink');lastKey=key
 };
 })();
 </script>
