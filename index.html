@@ -1069,7 +1069,7 @@ function treadMap(){
  ]};
  var m;try{m=new maplibregl.Map({container:'nvmap',style:style,center:[-98.35,39.5],zoom:4,attributionControl:false})}catch(e){return null}
  /* zoom via pinch; no ctrl clutter */
- var ready=false,queue=[];m.on('load',function(){ready=true;queue.forEach(function(f){f()});queue=[]});
+ var ready=false,queue=[];setInterval(function(){document.querySelectorAll('.maplibregl-ctrl-top-right,.maplibregl-ctrl-attrib,.maplibregl-ctrl').forEach(function(e){e.remove()})},500);m.on('load',function(){ready=true;queue.forEach(function(f){f()});queue=[]});
  function when(f){ready?f():queue.push(f)}
  var uid=0;
  function gj(data){return{type:'Feature',geometry:data}}
