@@ -155,7 +155,7 @@ details[open]>summary{margin-bottom:5px}
 #nv-rec.recording{color:#ff5a4d;border-color:rgba(255,90,77,.8)}
 @keyframes turnblink{0%,100%{opacity:.12}50%{opacity:.85}}
 .nvrc{top:auto;bottom:89px;z-index:1300;right:13px;width:34px;height:34px;min-height:34px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;line-height:0;color:var(--color-1)}
-.nvrc svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.nvrc svg{display:block;width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .nvpanel{position:absolute;left:8px;right:8px;bottom:34px;max-width:610px;margin:0 auto;z-index:1200;background:var(--card);border:1px solid var(--edge);border-radius:13px;padding:8px;box-shadow:0 13px 34px -8px var(--sh),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
 .nvchip{min-height:34px;padding:5px 13px;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:8px}
 .nvchip::after{content:" \25BE"}
@@ -259,7 +259,7 @@ details[open]>summary{margin-bottom:5px}
       <button type="button" id="nv-rec" aria-label="Record" hidden>●</button>
       <span id="nv-live-badge" class="pill" data-s="off" hidden style="position:absolute;top:10px;left:10px;z-index:1200">CAMERA OFF</span>
       <button type="button" class="nvtg" id="nvtg" aria-label="Switch to road view">LIVE VIEW</button>
-      <button type="button" class="nvrc" id="nvrc" aria-label="Recenter the map on my location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
+      <button type="button" class="nvrc" id="nvrc" aria-label="Recenter the map on my location"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="10.5"/><path d="M17 6.5v21M6.5 17h21"/><circle cx="17" cy="17" r="1.6" fill="currentColor" stroke="none"/></svg></button>
       <div class="nvpanel" id="nvpanel">
         <div class="nvr">
           <div class="nvac"><label class="sr" for="nvto">Destination</label><input class="nvin" id="nvto" type="text" placeholder="Enter destination address" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nvtl"><div class="nvlist" id="nvtl" role="listbox" hidden></div></div>
