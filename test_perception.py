@@ -17,7 +17,7 @@ class FakeModel:
 def test_frame_shape():
     s=perception.PerceptionSession(model=FakeModel())
     f=s.process_frame(np.zeros((360,640,3),dtype=np.uint8))
-    assert set(f)=={"corridor","path","boxes"}, f.keys()
+    assert set(f)=={"corridor","projected","path","boxes"}, f.keys()
     car,person=f["boxes"]
     for k,v in {"kind":"vehicle","label":"Car","conf":0.912,"unknown":False,
                 "x":0.1,"y":0.5,"w":0.2,"h":0.25,"id":"obj_007"}.items():
