@@ -235,7 +235,7 @@ details[open]>summary{margin-bottom:5px}
  #m-nav .pills .pill+.trs{grid-column:1/-1;border-left:0;border-top:1px solid var(--edge)}
 }
 </style>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><link href="https://unpkg.com/maplibre-gl@4/dist/maplibre-gl.css" rel="stylesheet">
 </head>
 <body>
 <main>
@@ -935,7 +935,7 @@ aiReset();
 syncPath();renderFlags();draw();
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="https://unpkg.com/maplibre-gl@4/dist/maplibre-gl.js"></script>
 <script>
 /* ---- Tread Navigation (Stage 1): independent of the perception modules.
    Links to the rest of the page: TreadNav.facts (route facts for Trae), TreadAI.say (Trae speaks the turns), and TreadNav.onFrame, which copies the processed video
@@ -1032,7 +1032,8 @@ function onPos(p){
   setSt('GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m');
   if(map){
     var first=!me;
-    if(!me){acc=L.circle(G.pos,{radius:G.acc,color:'#19c8ef',weight:1,opacity:.6,fillColor:'#19c8ef',fillOpacity:.1}).addTo(map);halo=L.circleMarker(G.pos,{radius:14,stroke:false,fillColor:'#19c8ef',fillOpacity:.2,interactive:false}).addTo(map);me=L.circleMarker(G.pos,{radius:7,color:'#fff',weight:2.5,fillColor:'#0a8fb5',fillOpacity:1}).addTo(map)}
+    if(map._gl){if(!me){me=new maplibregl.Marker({color:'#94D7C3'}).setLngLat([G.pos[1],G.pos[0]]).addTo(map._gl)}else me.setLngLat([G.pos[1],G.pos[0]])}
+    else if(!me){acc=L.circle(G.pos,{radius:G.acc,color:'#19c8ef',weight:1,opacity:.6,fillColor:'#19c8ef',fillOpacity:.1}).addTo(map);halo=L.circleMarker(G.pos,{radius:14,stroke:false,fillColor:'#19c8ef',fillOpacity:.2,interactive:false}).addTo(map);me=L.circleMarker(G.pos,{radius:7,color:'#fff',weight:2.5,fillColor:'#0a8fb5',fillOpacity:1}).addTo(map)}
     else{me.setLatLng(G.pos);halo.setLatLng(G.pos);acc.setLatLng(G.pos);acc.setRadius(G.acc)}
     if(first||(follow&&ROUTE))map.setView(G.pos,first?15:map.getZoom(),{animate:!first});
     $('#nvrc').hidden=mode==='road';
@@ -1049,9 +1050,44 @@ function onErr(e){
 function waitFix(ms){return new Promise(function(res){var t0=Date.now();(function chk(){if(fresh())return res(true);if(Date.now()-t0>ms)return res(false);setTimeout(chk,250)})()})}
 function startNote(){}   /* the start selector was removed; navigation always starts from live GPS. Kept so existing callers still work. */
 
+
+/* Tread map: MapLibre vector tiles in app palette; Leaflet fallback if GL fails. Nav logic unchanged. */
+function treadMap(){
+ if(!window.maplibregl)return null;
+ var style={version:8,sources:{ofm:{type:'vector',url:'https://tiles.openfreemap.org/planet'}},glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',layers:[
+  {id:'bg',type:'background',paint:{'background-color':'#0a1726'}},
+  {id:'water',type:'fill',source:'ofm','source-layer':'water',paint:{'fill-color':'#10283d'}},
+  {id:'park',type:'fill',source:'ofm','source-layer':'park',paint:{'fill-color':'#14332a'}},
+  {id:'building',type:'fill',source:'ofm','source-layer':'building',paint:{'fill-color':'#16283c'}},
+  {id:'road-minor',type:'line',source:'ofm','source-layer':'transportation',filter:['in','class','minor','service','path'],paint:{'line-color':'#33475e','line-width':1}},
+  {id:'road-major',type:'line',source:'ofm','source-layer':'transportation',filter:['in','class','primary','secondary','tertiary'],paint:{'line-color':'#5b7694','line-width':2}},
+  {id:'road-motorway',type:'line',source:'ofm','source-layer':'transportation',filter:['==','class','motorway'],paint:{'line-color':'#8ea9c1','line-width':3}},
+  {id:'label-place',type:'symbol',source:'ofm','source-layer':'place',layout:{'text-field':['get','name'],'text-size':13,'text-font':['Noto Sans Regular']},paint:{'text-color':'#e8f3fb','text-halo-color':'#0a1726','text-halo-width':1}},
+  {id:'label-road',type:'symbol',source:'ofm','source-layer':'transportation_name',layout:{'text-field':['get','name'],'text-size':11,'text-font':['Noto Sans Regular'],'symbol-placement':'line'},paint:{'text-color':'#b9cbdd','text-halo-color':'#0a1726','text-halo-width':1}}
+ ]};
+ var m;try{m=new maplibregl.Map({container:'nvmap',style:style,center:[-98.35,39.5],zoom:4,attributionControl:false})}catch(e){return null}
+ m.addControl(new maplibregl.NavigationControl({showCompass:false}));
+ var ready=false,queue=[];m.on('load',function(){ready=true;queue.forEach(function(f){f()});queue=[]});
+ function when(f){ready?f():queue.push(f)}
+ var uid=0;
+ function gj(data){return{type:'Feature',geometry:data}}
+ var api={_gl:m,
+  on:function(ev,cb){m.on(ev==='dragstart'?'dragstart':ev,cb);return api},
+  setView:function(pos,z){m.jumpTo({center:[pos[1],pos[0]],zoom:z});return api},
+  getZoom:function(){return m.getZoom()},
+  panTo:function(pos){m.panTo([pos[1],pos[0]])},
+  fitBounds:function(b){m.fitBounds([[b._west,b._south],[b._east,b._north]],{padding:24})},
+  invalidateSize:function(){m.resize()},
+  removeLayer:function(l){if(l&&l._id)when(function(){if(m.getLayer(l._id))m.removeLayer(l._id);if(m.getSource(l._id))m.removeSource(l._id)})}
+ };
+ window.__treadGL={map:m,when:when,uid:function(){return 't'+(++uid)},gj:gj};
+ return api;
+}
 /* ---- map ---- */
 var map=null,me=null,halo=null,acc=null,follow=true,ROUTE=null,layers=[];
-if(window.L){
+map=treadMap();
+if(map){map.on('dragstart',function(){follow=false});var at=$('#nvattr');if(at)at.textContent='MapLibre | © OpenStreetMap contributors | OpenFreeMap'}
+else if(window.L){
   map=L.map('nvmap',{zoomControl:true,attributionControl:false}).setView([39.5,-98.35],4);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
   map.on('dragstart',function(){follow=false});
@@ -1114,9 +1150,17 @@ function fetchRoute(a,b){
     if(!r.ok||j.code!=='Ok'||!j.routes||!j.routes[0])throw new Error('http');
     return j.routes[0]})}).then(function(x){clearTimeout(to);return x},function(e){clearTimeout(to);throw e});
 }
-function clearRoute(){layers.forEach(function(l){map.removeLayer(l)});layers=[]}
+function clearRoute(){layers.forEach(function(l){if(l._marker)l._marker.remove();else map.removeLayer(l)});layers=[]}
 function drawRoute(rt,a,b,startIsGps){
   if(!map)return;clearRoute();
+  if(map._gl){var G2=window.__treadGL,m=map._gl,id=G2.uid();
+    G2.when(function(){m.addSource(id,{type:'geojson',data:G2.gj({type:'LineString',coordinates:rt.pts.map(function(p){return[p[1],p[0]]})})});
+     m.addLayer({id:id+'-case',type:'line',source:id,paint:{'line-color':'#0a1726','line-width':9,'line-opacity':.55},layout:{'line-cap':'round','line-join':'round'}});
+     m.addLayer({id:id, type:'line',source:id,paint:{'line-color':'#94D7C3','line-width':5},layout:{'line-cap':'round','line-join':'round'}});});
+    layers.push({_id:id+'-case'},{_id:id});
+    layers.push({_marker:new maplibregl.Marker({color:'#D7A194'}).setLngLat([b.lon,b.lat]).addTo(m)});
+    var lats=rt.pts.map(function(p){return p[0]}),lons=rt.pts.map(function(p){return p[1]});
+    map.fitBounds({_west:Math.min.apply(null,lons),_east:Math.max.apply(null,lons),_south:Math.min.apply(null,lats),_north:Math.max.apply(null,lats)});return}
   var ro={lineCap:'round',lineJoin:'round',interactive:false};   // route: dark casing, soft cyan glow, thin bright core
   layers.push(L.polyline(rt.pts,Object.assign({color:'#0a1726',weight:9,opacity:.55},ro)).addTo(map));
   layers.push(L.polyline(rt.pts,Object.assign({color:'#19c8ef',weight:7,opacity:.28},ro)).addTo(map));
