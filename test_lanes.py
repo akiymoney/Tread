@@ -147,3 +147,20 @@ finally:
     lanes.DETECT_YELLOW = False
 
 print("lanes unit tests passed")
+
+
+# projected extension: visual only, sits above observed corridor top
+t, _ = warmed()
+r = t.update(frame())
+assert r.get("projected"), r
+assert min(p[1] for p in r["projected"]) < min(p[1] for p in r["corridor"]), r
+
+# pattern-pair positive: yellow centre-left + white right edge
+img = np.full((H, W, 3), 90, np.uint8)
+cv2.line(img, (int(0.30 * W), int(0.82 * H)), (int(0.44 * W), int(0.52 * H)), (0, 200, 255), 6)
+cv2.line(img, (int(0.70 * W), int(0.82 * H)), (int(0.56 * W), int(0.52 * H)), (255, 255, 255), 6)
+t = LaneTracker()
+for _ in range(4):
+    r = t.update(img)
+assert r["path"].get("method") == "pattern-pair", r["path"]
+print("projected + pattern-pair ok")
