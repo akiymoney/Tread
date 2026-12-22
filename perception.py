@@ -107,4 +107,4 @@ class PerceptionSession:
                 annotate(boxes, lane)
             except Exception:
                 pass
-        return {"corridor": lane["corridor"], "path": lane["path"], "boxes": boxes}
+        return {"corridor": lane["corridor"], "projected": lane.get("projected", []), "path": lane["path"], "boxes": boxes}
