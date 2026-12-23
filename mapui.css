@@ -75,3 +75,5 @@ body[data-route] #nvmsg{top:var(--nvmsg-top,calc(max(8px,env(safe-area-inset-top
 #dock.open #dk-trae{transform:translate(calc(-50% - 34px),-89px)}
 #dock.open #dk-perc{transform:translate(calc(-50% + 34px),-89px)}
 #dock.open #dk-tools{transform:translate(calc(-50% + 89px),-49px)}
+#dock-fab:hover{box-shadow:none}
+#dock-fab[aria-expanded="true"]{box-shadow:0 0 0 3px var(--glow)}
