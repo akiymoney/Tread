@@ -860,7 +860,7 @@ function aiSnap(n){
 }
 function aiTick(){
   trSync();   // lets a caution or critical indicator expire on time
-  if(src==='simulated'){var nf=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();aiStatus(nf&&nf.active?'Guiding':'Waiting for detections');return}
+  if(src==='simulated'){var nf=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();aiStatus(window.TreadLive&&TreadLive.active()?'Not watching camera':nf&&nf.active?'Guiding':'Waiting for detections');return}
   if(AI.inflight)return;
   var now=Date.now();if(now<AI.failUntil||now-AI.lastSend<5000)return;
   var n=i,s=aiSnap(n),sig=s.path.status+'|'+s._rel;delete s._rel;
@@ -1345,7 +1345,7 @@ startNote();
  var v=document.getElementById('lv-v'),cv=document.getElementById('lv-c'),badge=document.getElementById('lv-badge'),
      diag=document.getElementById('lv-diag'),bStart=document.getElementById('lv-start'),bStop=document.getElementById('lv-stop');
  if(!v)return;
- var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='ff27471';
+ var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='ff27471';
  function setBadge(txt,s){badge.textContent=txt;badge.dataset.s=s;var nb=document.getElementById('nv-live-badge');if(nb){nb.textContent=txt;nb.dataset.s=s}}
  function draw(){
   var c=cv.getContext('2d');c.clearRect(0,0,640,360);
@@ -1421,13 +1421,13 @@ startNote();
     var lat=Date.now()-m.t_capture,eff=processed/Math.max(1,(Date.now()-startedAt)/1000);
     if(!saveError)diag.textContent='Server processing '+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
    };
-   ws.onclose=function(){if(ws!==myWs)return;if(stream){setBadge('UNAVAILABLE','sim');if(!saveError)diag.textContent='Live connection closed — recording continues, retrying.';scheduleWs()}};
+   ws.onclose=function(){if(ws!==myWs)return;lastFrame=null;lastResultAt=0;draw();if(stream){setBadge('UNAVAILABLE','sim');if(!saveError)diag.textContent='Live connection closed — recording continues, retrying.';scheduleWs()}};
    ws.onerror=function(){if(stream){setBadge('UNAVAILABLE','sim')}};
    ws.onopen=function(){
-    wsRetry=0;lastResultAt=Date.now();startedAt=Date.now();processed=0;if(timer)clearInterval(timer);bStop.disabled=false;var rb=document.getElementById('lv-rec');if(rb)rb.disabled=false;setBadge('LIVE · waiting','wait');
+    wsRetry=0;wsOpenedAt=Date.now();lastResultAt=0;lastFrame=null;draw();startedAt=Date.now();processed=0;if(timer)clearInterval(timer);bStop.disabled=false;var rb=document.getElementById('lv-rec');if(rb)rb.disabled=false;setBadge('LIVE · waiting','wait');
     var cap=document.createElement('canvas');cap.width=640;cap.height=360;
     timer=setInterval(function(){
-     if(!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(lastResultAt&&Date.now()-lastResultAt>15000){try{ws.close()}catch(e){}return}
+     if(!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
      var c=cap.getContext('2d');
      // center-crop to 16:9 so overlay coordinates match what the server sees
      var vw=v.videoWidth,vh=v.videoHeight,tw=vw,th=vw*9/16;
