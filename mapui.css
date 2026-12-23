@@ -57,7 +57,7 @@ body[data-route] #nvmsg{top:var(--nvmsg-top,calc(max(8px,env(safe-area-inset-top
 .nvattr{left:auto;right:max(5px,env(safe-area-inset-right));bottom:max(3px,env(safe-area-inset-bottom));width:auto;border-radius:8px;padding:2px 8px;font-size:8px;z-index:6}
 .nvstage .leaflet-top.leaflet-left{left:auto;right:max(8px,env(safe-area-inset-right));top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 89px)}
 .nvstage .leaflet-left .leaflet-control{margin-left:0;margin-right:0}
-@media(prefers-color-scheme:dark){.nvin{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238ea9c1' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")}}
+:root[data-theme="dark"] .nvin{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238ea9c1' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")}
 @media(min-width:987px){.nvsum>.tile:last-child{left:max(8px,env(safe-area-inset-left));transform:none;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 21px)}}
 @media(max-height:377px){.nvsum>.tile:last-child{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 89px);padding:5px 13px;width:min(377px,calc(100% - 21px))}.nvsum>.tile:last-child b{font-size:13px}.nvsum>.tile:first-child{top:calc(max(8px,env(safe-area-inset-top)) + 55px)}#m-nav>.hd{display:none}}
 
@@ -221,4 +221,21 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
  #m-nav#m-nav #nvpanel{left:calc(max(8px,env(safe-area-inset-left)) + 97px);right:calc(max(8px,env(safe-area-inset-right)) + 29px);width:auto;margin:0}
  #nvpanel .nvlist{left:-102px;right:-39px}
  body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 105px)}
+}
+/* ===== DAY / NIGHT ===== */
+:root{--mk:#0589ab;--mkbg:#ffffff}
+:root[data-theme="dark"]{--mk:#94D7C3;--mkbg:#0a1726}
+:root .mepin,:root .menav{color:var(--mk)}
+:root .mepin path[fill],:root .menav path[fill]{fill:var(--mkbg)}
+:root .mepin svg,:root .menav svg{filter:drop-shadow(0 0 2px var(--mkbg)) drop-shadow(0 0 5px var(--mkbg))}
+:root[data-theme="light"] #nvstage .turnarrow{background:#0589ab}
+:root[data-theme="dark"] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.89)}
+/* ===== SHORTER STATUS BOX ===== */
+#m-nav#m-nav:not(:has(#nvstage.road)) .pills{min-height:89px}
+#m-nav#m-nav:not(:has(#nvstage.road)) .pills .pill{padding:2px 5px}
+body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 105px)}
+@media(max-width:609px){
+ #m-nav#m-nav:not(:has(#nvstage.road)) .pills{min-height:55px}
+ #m-nav#m-nav:not(:has(#nvstage.road)) .pills .pill{padding:1px 5px}
+ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 71px)}
 }
