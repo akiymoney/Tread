@@ -264,3 +264,5 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 }
 #nvgo{display:grid;place-items:center;flex:none}
 #nvgo svg{display:block}
+
+#m-nav:has(#nvstage.road) .nvsum{display:none}
