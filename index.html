@@ -360,7 +360,7 @@ details[open]>summary{margin-bottom:5px}
                 <section class="card" id="m-live">
           <div class="hd"><h2>Live camera</h2><span class="mod">module: live · experimental</span></div>
           <div style="position:relative;background:#000;border-radius:12px;overflow:hidden">
-            <video id="lv-v" playsinline muted style="width:100%;display:block;aspect-ratio:16/9;object-fit:cover"></video>
+            <video id="lv-v" playsinline muted style="width:100%;display:block"></video>
             <canvas id="lv-c" width="640" height="360" style="position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;box-shadow:none;border-radius:0"></canvas>
             <span id="lv-badge" class="pill" data-s="off" style="position:absolute;top:10px;left:10px">CAMERA OFF</span>
           </div>
@@ -368,8 +368,13 @@ details[open]>summary{margin-bottom:5px}
             <button id="lv-start">Start live camera</button>
             <button id="lv-stop" disabled>Stop</button>
             <button id="lv-rec" disabled>● Record</button>
+            <button id="lv-rot-l" type="button" aria-label="Rotate frame left">Rotate ↺</button>
+            <button id="lv-rot-r" type="button" aria-label="Rotate frame right">Rotate ↻</button>
+            <button id="lv-debug-t" type="button" aria-pressed="false">Debug frame</button>
             <span id="lv-rec-t" class="note" hidden></span>
           </div>
+          <p class="note" id="lv-hint" hidden></p>
+          <img id="lv-debug" alt="Exact frame sent to server" hidden style="max-width:100%;display:block;margin-top:8px">
           <p class="note" id="lv-diag">About 1 frame per second is analyzed on the server. The overlay shows the latest result and its age; it is not continuous.</p>
           <div id="lv-recs" class="note"></div>
           <p class="note">Frames leave this device for analysis on Tread's server and are not stored there. Recording, when you tap Record, saves raw video (no audio) plus perception data locally on this phone only. Observational only: no vehicle control.</p>
@@ -1236,23 +1241,29 @@ startNote();
  var v=document.getElementById('lv-v'),cv=document.getElementById('lv-c'),badge=document.getElementById('lv-badge'),
      diag=document.getElementById('lv-diag'),bStart=document.getElementById('lv-start'),bStop=document.getElementById('lv-stop');
  if(!v)return;
- var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='ff27471';
+ var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='ff27471',rot=0,debugOn=false,sentMeta={};
  function setBadge(txt,s){badge.textContent=txt;badge.dataset.s=s;var nb=document.getElementById('nv-live-badge');if(nb){nb.textContent=txt;nb.dataset.s=s}}
+ function invRot(u,v,r){return r===90?[v,1-u]:r===180?[1-u,1-v]:r===270?[1-v,u]:[u,v]}
+ var hint=document.getElementById('lv-hint');
+ function syncHint(){if(!hint)return;var vw=v.videoWidth,vh=v.videoHeight;if(vw&&vh>vw){hint.hidden=false;hint.textContent='Portrait stream ('+vw+'×'+vh+') — sent whole, as-is. If the scene itself is sideways, use Rotate.'}else hint.hidden=true}
+ var rl=document.getElementById('lv-rot-l'),rr=document.getElementById('lv-rot-r'),dt=document.getElementById('lv-debug-t');
+ if(rl)rl.onclick=function(){rot=(rot+270)%360;draw()};
+ if(rr)rr.onclick=function(){rot=(rot+90)%360;draw()};
+ if(dt)dt.onclick=function(){debugOn=!debugOn;dt.setAttribute('aria-pressed',String(debugOn));var im=document.getElementById('lv-debug');if(im)im.hidden=!debugOn};
  function draw(){
   var nc=document.getElementById('nv-live-c');
   var c=cv.getContext('2d');c.clearRect(0,0,640,360);
   if(nc){var r=nc.getBoundingClientRect(),dpr=window.devicePixelRatio||1;if(r.width){nc.width=Math.round(r.width*dpr);nc.height=Math.round(r.height*dpr)}}
   if(!lastFrame||(lastResultAt&&Date.now()-lastResultAt>3000)){if(nc)nc.getContext('2d').clearRect(0,0,nc.width,nc.height);return}
-  var f=lastFrame.frame;
-  function render(ctx,W,H,map){
-   function P(u,v){return map?map(u,v):[u*W,v*H]}
-   (f.boxes||[]).forEach(function(b){var a=P(b.x,b.y),d=P(b.x+b.w,b.y+b.h);ctx.strokeStyle=b.unknown?'#ffb84d':'#3fe0ff';ctx.lineWidth=2;ctx.strokeRect(a[0],a[1],d[0]-a[0],d[1]-a[1]);ctx.fillStyle=ctx.strokeStyle;ctx.font='13px sans-serif';ctx.fillText(b.label+(b.id?' '+b.id.replace('obj_','#'):''),a[0],Math.max(12,a[1]-4))});
+  var f=lastFrame.frame,meta=sentMeta[lastFrame.seq]||{rot:0,vw:v.videoWidth||1280,vh:v.videoHeight||720};
+  function render(ctx,map){
+   (f.boxes||[]).forEach(function(b){var a=map(b.x,b.y),d=map(b.x+b.w,b.y+b.h),x=Math.min(a[0],d[0]),y=Math.min(a[1],d[1]);ctx.strokeStyle=b.unknown?'#ffb84d':'#3fe0ff';ctx.lineWidth=2;ctx.strokeRect(x,y,Math.abs(d[0]-a[0]),Math.abs(d[1]-a[1]));ctx.fillStyle=ctx.strokeStyle;ctx.font='13px sans-serif';ctx.fillText(b.label+(b.id?' '+b.id.replace('obj_','#'):''),x,Math.max(12,y-4))});
   }
-  render(c,640,360,null);
+  // lab canvas: sent-frame coordinates directly
+  render(c,function(u,vv){return[u*640,vv*360]});
   if(nc&&!nc.hidden){var nctx=nc.getContext('2d');nctx.clearRect(0,0,nc.width,nc.height);
-   var vw=v.videoWidth||1280,vh=v.videoHeight||720,tw=vw,th=vw*9/16;if(th>vh){th=vh;tw=vh*16/9}
-   var cx=(vw-tw)/2,cy=(vh-th)/2,sc=Math.max(nc.width/vw,nc.height/vh),ox=(nc.width-vw*sc)/2,oy=(nc.height-vh*sc)/2;
-   render(nctx,nc.width,nc.height,function(u,vv){return[ox+(cx+u*tw)*sc,oy+(cy+vv*th)*sc]})}
+   var vw=meta.vw,vh=meta.vh,sc=Math.max(nc.width/vw,nc.height/vh),ox=(nc.width-vw*sc)/2,oy=(nc.height-vh*sc)/2;
+   render(nctx,function(u,vv){var o=invRot(u,vv,meta.rot);return[ox+o[0]*vw*sc,oy+o[1]*vh*sc]})}
  }
  window.addEventListener('resize',draw);
  setInterval(function(){  // frame-age truth, updated even when nothing arrives
@@ -1319,19 +1330,22 @@ startNote();
    ws.onerror=function(){if(stream){setBadge('UNAVAILABLE','sim')}};
    ws.onopen=function(){
     wsRetry=0;wsOpenedAt=Date.now();lastResultAt=0;lastFrame=null;draw();startedAt=Date.now();processed=0;if(timer)clearInterval(timer);bStop.disabled=false;var rb=document.getElementById('lv-rec');if(rb)rb.disabled=false;setBadge('LIVE · waiting','wait');
-    var cap=document.createElement('canvas');cap.width=640;cap.height=360;
+    var cap=document.createElement('canvas');
     timer=setInterval(function(){
      if(!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
-     var c=cap.getContext('2d');
-     // center-crop to 16:9 so overlay coordinates match what the server sees
-     var vw=v.videoWidth,vh=v.videoHeight,tw=vw,th=vw*9/16;
-     if(th>vh){th=vh;tw=vh*16/9}
-     c.drawImage(v,(vw-tw)/2,(vh-th)/2,tw,th,0,0,640,360);
-     cap.toBlob(function(blob){
+     syncHint();
+     var vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return;
+     var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc),r=rot;
+     cap.width=(r===90||r===270)?sh:sw;cap.height=(r===90||r===270)?sw:sh;
+     var c=cap.getContext('2d');c.save();c.translate(cap.width/2,cap.height/2);c.rotate(r*Math.PI/180);c.drawImage(v,-sw/2,-sh/2,sw,sh);c.restore();
+     var mySeq=seq;sentMeta[mySeq]={rot:r,vw:vw,vh:vh};Object.keys(sentMeta).forEach(function(k){if(mySeq-k>10)delete sentMeta[k]});
+     (function send(q){cap.toBlob(function(blob){
       if(!blob||!ws||ws.readyState!==1)return;
-      ws.send(JSON.stringify({seq:seq++,t_capture:Date.now()}));
+      if(blob.size>256*1024&&q>0.45){send(q-0.2);return}
+      if(debugOn){var im=document.getElementById('lv-debug');if(im){if(im.src)URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(blob);im.hidden=false}}
+      ws.send(JSON.stringify({seq:mySeq,t_capture:Date.now()}));seq++;
       blob.arrayBuffer().then(function(buf){if(ws&&ws.readyState===1)ws.send(buf)});
-     },'image/jpeg',0.6);
+     },'image/jpeg',q)})(0.8);
     },1000);
    };
    };
