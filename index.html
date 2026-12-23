@@ -267,6 +267,7 @@ details[open]>summary{margin-bottom:5px}
       <div class="turnzone l" aria-hidden="true"><span class="turnarrow" id="turn-l">⬅</span></div>
       <div class="turnzone r" aria-hidden="true"><span class="turnarrow" id="turn-r">➡</span></div>
       <button type="button" id="nv-rec" aria-label="Record" hidden>●</button><button type="button" id="nv-rot" aria-label="Rotate frame" hidden style="position:absolute;right:13px;bottom:81px;z-index:1200;width:55px;height:55px;border-radius:50%;background:rgba(8,18,30,.55);color:#fff;border:1px solid rgba(148,215,195,.6);font-size:21px">↻</button>
+      <span id="nv-live-notice" hidden style="position:absolute;bottom:8px;left:8px;right:8px;z-index:1200;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border-radius:8px;padding:4px 8px;text-align:center">Road data &amp; location are collected for shared road memory (lights/stop signs only; no video, names or faces stored).</span>
       <span id="nv-live-badge" class="pill" data-s="off" hidden style="position:absolute;top:10px;left:10px;z-index:1200">CAMERA OFF</span>
       <button type="button" class="nvtg" id="nvtg" aria-label="Switch to road view">LIVE</button>
       <button type="button" class="nvrc" id="nvrc" aria-label="Recenter the map on my location">RECENTER</button>
@@ -1316,8 +1317,8 @@ startNote();
   start:function(){camWanted=true;camSource='nav';if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(function(){});if(!stream)bStart.onclick()},
   stop:stop,active:function(){return !!stream},
   toolsClosed:function(){if(camSource==='tools')stop()},
-  attachNav:function(){var nv=document.getElementById('nv-live-v'),nc=document.getElementById('nv-live-c'),nb=document.getElementById('nv-live-badge'),nr=document.getElementById('nv-rec');if(nv){nv.hidden=false;nc.hidden=false;nb.hidden=false;if(nr)nr.hidden=false;var nrt=document.getElementById('nv-rot');if(nrt)nrt.hidden=false;if(stream&&nv.srcObject!==stream){nv.srcObject=stream;nv.play().catch(function(){})}}},
-  detachNav:function(){['nv-live-v','nv-live-c','nv-live-badge','nv-rec','nv-rot'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});if(camSource==='nav')stop()}};
+  attachNav:function(){var nv=document.getElementById('nv-live-v'),nc=document.getElementById('nv-live-c'),nb=document.getElementById('nv-live-badge'),nr=document.getElementById('nv-rec');if(nv){nv.hidden=false;nc.hidden=false;nb.hidden=false;var nn=document.getElementById('nv-live-notice');if(nn)nn.hidden=false;if(nr)nr.hidden=false;var nrt=document.getElementById('nv-rot');if(nrt)nrt.hidden=false;if(stream&&nv.srcObject!==stream){nv.srcObject=stream;nv.play().catch(function(){})}}},
+  detachNav:function(){['nv-live-v','nv-live-c','nv-live-badge','nv-live-notice','nv-rec','nv-rot'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});if(camSource==='nav')stop()}};
  bStop.onclick=stop;
  window.addEventListener('beforeunload',function(e){if(rec){e.preventDefault();e.returnValue='Recording in progress'}});document.addEventListener('visibilitychange',function(){
   if(document.hidden){if(camWanted||stream){resumeSource=camSource;stop()}return}
