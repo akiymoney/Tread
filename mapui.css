@@ -159,3 +159,4 @@ body[data-route] #m-nav .nvsum{padding:8px;gap:5px}
 #m-nav#m-nav>.hd{left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 26px);top:calc(max(21px,env(safe-area-inset-top)) + 55px)}
 #nvsheet{top:calc(max(21px,env(safe-area-inset-top)) + 47px)}
 body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,env(safe-area-inset-top)) + 110px)}
+#nvinfo{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
