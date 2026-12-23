@@ -8,7 +8,7 @@
 <script>(function(){var h=new Date().getHours();document.documentElement.dataset.theme=(h<7||h>=19)?'dark':'light'})()</script>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-/* ===== Tread design language: silver-white glass, electric cyan, deep blue. UI only. ===== */
+
 :root{--bg1:#f2f6fa;--bg2:#d9e4ee;--card:rgba(255,255,255,.64);--pnl:rgba(247,250,253,.88);--edge:rgba(116,148,184,.3);--hi:rgba(255,255,255,.95);--sh:rgba(28,62,104,.16);--ink:#0e2236;--mut:#566d85;--teal:#0589ab;--vio:#2447b0;--amber:#b8700a;--tile:rgba(255,255,255,.58);--btn:rgba(255,255,255,.85);--glow:rgba(0,196,240,.38);--screen:#0a1726;--danger:#b8403c;--color-1:#94D7C3;--color-2:#D794CA;--color-3:#D7A194;--f-head:"Sora","Manrope",system-ui,sans-serif;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#0b1624;--bg2:#050c15;--card:rgba(16,34,56,.64);--pnl:rgba(10,24,42,.88);--edge:rgba(104,190,236,.24);--hi:rgba(160,220,255,.1);--sh:rgba(0,0,0,.55);--ink:#e8f3fb;--mut:#8ea9c1;--teal:#3fe0ff;--vio:#8fb0ff;--amber:#ffb23e;--tile:rgba(120,190,240,.07);--btn:rgba(30,58,90,.72);--glow:rgba(63,224,255,.4);--screen:#050d18;--danger:#ff8a80;color-scheme:dark}}
 :root[data-theme="dark"]{--bg1:#0b1624;--bg2:#050c15;--card:rgba(16,34,56,.64);--pnl:rgba(10,24,42,.88);--edge:rgba(104,190,236,.24);--hi:rgba(160,220,255,.1);--sh:rgba(0,0,0,.55);--ink:#e8f3fb;--mut:#8ea9c1;--teal:#3fe0ff;--vio:#8fb0ff;--amber:#ffb23e;--tile:rgba(120,190,240,.07);--btn:rgba(30,58,90,.72);--glow:rgba(63,224,255,.4);--screen:#050d18;--danger:#ff8a80;color-scheme:dark}
@@ -22,12 +22,12 @@ background:
  linear-gradient(90deg,rgba(116,148,184,.07) 1px,transparent 1px) 0 0/34px 34px,
  linear-gradient(165deg,var(--bg1),var(--bg2));background-attachment:fixed}
 main{max-width:987px;margin:0 auto;padding:8px 13px 34px;display:grid;gap:13px}
-/* cards: glass panel, hairline border, small cyan corner brackets */
+
 .card{--r:21px;position:relative;background:var(--card);border:1px solid var(--edge);border-radius:var(--r);padding:21px;box-shadow:0 21px 34px -21px var(--sh),0 2px 5px rgba(28,62,104,.06),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
 .card::before,.card::after{content:"";display:none;position:absolute;width:13px;height:13px;pointer-events:none;border:0 solid var(--teal);opacity:.8}
 .card::before{top:-1px;left:-1px;border-top-width:2px;border-left-width:2px;border-top-left-radius:var(--r)}
 .card::after{bottom:-1px;right:-1px;border-bottom-width:2px;border-right-width:2px;border-bottom-right-radius:var(--r)}
-/* card hierarchy: hero (navigation, the permanent home screen) > panels (floating instruments) */
+
 .hero::before,.hero::after,.pri::before,.pri::after{display:block}
 .hero::before,.hero::after{width:21px;height:21px;opacity:1}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -37,9 +37,9 @@ h2{font-size:13px;letter-spacing:.01em}
 .brand{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 3px 0}
 .brand h1{font-size:21px;letter-spacing:.05em;opacity:.8}
 .brand .pill{background:transparent}
-.mod{display:none;font-size:13px;color:var(--mut);font-weight:600}   /* developer labels: hidden in the normal interface */
-#pn-perc .mod,#pn-tools .mod{display:inline}                        /* ...but kept visible inside the Perception and Tools panels */
-/* status chip with a small live indicator */
+.mod{display:none;font-size:13px;color:var(--mut);font-weight:600}   
+#pn-perc .mod,#pn-tools .mod{display:inline}                        
+
 .pill{display:inline-flex;align-items:center;gap:8px;padding:5px 13px;border-radius:987px;background:var(--tile);border:1px solid var(--edge);font-size:13px;font-weight:700;color:var(--vio);white-space:nowrap}
 .pill::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal);flex:none}
 /* Trae status on the Navigation card. The dot shows the SERVICE (data-svc): ok = live cyan, idle = muted, off = hollow ring (AI service unavailable, never shown as healthy).
@@ -50,16 +50,16 @@ h2{font-size:13px;letter-spacing:.01em}
 .trw{display:inline-flex;align-items:center;padding:1px 8px;border-radius:987px;border:1px solid currentColor;font-size:8px;font-weight:800;letter-spacing:.04em;line-height:1.5}
 .trw[data-w="caution"]{color:var(--amber)}
 .trw[data-w="critical"]{color:var(--danger)}
-.trw[data-p="held"]{opacity:.72;border-style:dashed}   /* a recent warning that is only being held, no longer new */
-/* video / canvas frames: dark glass screen with a thin cyan edge */
+.trw[data-p="held"]{opacity:.72;border-style:dashed}   
+
 canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:13px;display:block;background:var(--screen);border:1px solid rgba(80,200,255,.28);box-shadow:inset 0 0 21px rgba(0,0,0,.45),0 0 21px -5px var(--glow)}
 #m-nav.hero{padding:13px;border-color:var(--edge);border-color:color-mix(in srgb,var(--teal) 45%,transparent);box-shadow:0 34px 55px -21px var(--glow),0 21px 34px -21px var(--sh),inset 0 1px 0 var(--hi)}
 #m-nav .hd{margin-bottom:13px;flex-wrap:wrap}
 #m-nav .hd h2{font-size:21px}
-#m-nav .pills{display:flex;margin-left:auto;max-width:100%;border:1px solid var(--edge);border-radius:987px;background:var(--tile);overflow:hidden;box-shadow:inset 0 1px 0 var(--hi)}   /* one telemetry readout, three segments */
+#m-nav .pills{display:flex;margin-left:auto;max-width:100%;border:1px solid var(--edge);border-radius:987px;background:var(--tile);overflow:hidden;box-shadow:inset 0 1px 0 var(--hi)}   
 #m-nav .pills .pill{border:0;border-radius:0;background:transparent;padding:5px 13px;font-size:13px;min-width:0;color:var(--ink);letter-spacing:.01em;font-variant-numeric:tabular-nums}
 #m-nav .pills .pill+.pill{border-left:1px solid var(--edge)}
-/* one status-dot language for all three segments: filled cyan = live, amber = waiting, hollow ring = off or simulated */
+
 #m-nav .pills .pill::before{display:none;width:5px;height:5px;box-sizing:border-box;border:0;background:var(--teal);box-shadow:0 0 5px var(--teal)}
 #m-nav .pills .pill[data-s]::before{display:block}
 #m-nav .pills .pill[data-s="wait"]::before{background:var(--amber);box-shadow:none}
@@ -77,7 +77,7 @@ canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:13px;display:block
 .tile small{display:block;color:var(--mut);font-weight:700;font-size:13px}
 .tile b{display:block;font-family:var(--f-head);font-size:34px;font-weight:600;margin-top:2px}
 .t1 b{color:var(--teal)}.t2 b{color:var(--amber)}.t3 b{color:var(--vio)}
-/* buttons */
+
 button{font:inherit;font-weight:700;color:var(--ink);background:var(--btn);border:1px solid var(--edge);border-radius:987px;padding:13px 21px;min-height:34px;box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi);cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s}
 button:hover{border-color:var(--teal);box-shadow:0 0 0 3px var(--glow),inset 0 1px 0 var(--hi)}
 button:active{transform:translateY(1px);box-shadow:inset 0 2px 5px var(--sh)}
@@ -86,7 +86,7 @@ button[aria-pressed="true"]{border-color:var(--teal);color:var(--teal);box-shado
 button[aria-pressed="false"]{opacity:.6;box-shadow:none}
 button:disabled{opacity:.5;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.row>*{min-width:0}   /* flex children may shrink below content size instead of widening the card */
+.row>*{min-width:0}   
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;background:transparent;accent-color:var(--teal);margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:var(--edge)}
 input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:var(--edge)}
@@ -105,7 +105,7 @@ ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .note{color:var(--mut);font-size:13px;margin:8px 0 0;line-height:1.5}
 input[type=file]{font:inherit;color:var(--mut);max-width:100%;flex:1 1 144px;min-width:0}
 .stack{display:grid;gap:13px}
-.stack>*{min-width:0}   /* grid column tracks the panel, not the widest card content */
+.stack>*{min-width:0}   
 pre{margin:0;padding:13px;border-radius:13px;background:var(--screen);border:1px solid rgba(80,200,255,.2);overflow-x:auto;font-size:13px;line-height:1.5;color:#bfe9f7}
 .ob{background:var(--tile);border:1px solid var(--edge);border-radius:13px;padding:13px;margin-bottom:8px;box-shadow:inset 0 1px 0 var(--hi)}
 .ot{margin-bottom:5px;font-family:var(--f-head);font-weight:600;font-size:13px}
@@ -117,13 +117,13 @@ pre{margin:0;padding:13px;border-radius:13px;background:var(--screen);border:1px
 [hidden]{display:none!important}
 details>summary{display:flex;align-items:center;gap:8px;min-height:34px;cursor:pointer;font-family:var(--f-head);font-weight:600;font-size:13px}
 details[open]>summary{margin-bottom:5px}
-/* Trae log */
+
 .chat{height:min(233px,34vh);min-height:144px;overflow-y:auto;padding:8px;border-radius:13px;background:var(--tile);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi)}
 .msg{padding:8px 13px;border-radius:13px;background:var(--card);border:1px solid var(--edge);border-left:3px solid var(--teal)}
 .msg+.msg{margin-top:8px}
 .msg.caution{border-left-color:var(--amber);background:linear-gradient(90deg,rgba(184,112,10,.09),transparent 65%),var(--card)}
 .msg.critical{border-left-color:#d8483f;background:linear-gradient(90deg,rgba(216,72,63,.2),rgba(216,72,63,.06)),var(--card);border-color:rgba(216,72,63,.45)}
-.msg.notice{border-left-color:var(--mut);border-left-style:dashed}   /* system notices (for example, the AI service is unavailable) are not scene cautions */
+.msg.notice{border-left-color:var(--mut);border-left-style:dashed}   
 .msg small{display:flex;align-items:center;gap:8px;color:var(--mut);font-weight:700;font-size:13px;margin-bottom:3px;font-variant-numeric:tabular-nums}
 .msg .sev{padding:1px 8px;border-radius:987px;border:1px solid currentColor;font-size:13px;font-weight:800}
 .msg .sev.caution{color:var(--amber)}
@@ -131,20 +131,20 @@ details[open]>summary{margin-bottom:5px}
 .msg .sev.notice{color:var(--mut)}
 .msg p{margin:0;line-height:1.5;font-size:13px}
 .aie{margin:0 0 8px;padding:8px 13px;border-left:3px dashed var(--mut);border-radius:8px;background:var(--tile);font-size:13px}
-/* ---- Tread Navigation card ---- */
+
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .nvhost{--dockh:55px;position:relative}
 .nvstage{transition:aspect-ratio .3s ease;position:relative;aspect-ratio:1/1;border-radius:13px;overflow:hidden;isolation:isolate;background:var(--screen);border:1px solid rgba(80,200,255,.28);box-shadow:inset 0 0 21px rgba(0,0,0,.35),0 0 21px -5px var(--glow)}
 @media(min-width:610px){.nvstage{aspect-ratio:16/9}}
 .nvstage.road{aspect-ratio:16/9}
-.nvstage[data-trae="critical"]::after{content:"";position:absolute;inset:0;z-index:1300;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 2px rgba(255,106,90,.8),inset 0 0 21px rgba(255,106,90,.3)}   /* critical Trae state: restrained red perimeter, no animation */
+.nvstage[data-trae="critical"]::after{content:"";position:absolute;inset:0;z-index:1300;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 2px rgba(255,106,90,.8),inset 0 0 21px rgba(255,106,90,.3)}   
 .nvstage #nvmap{position:absolute;inset:0}
 .nvstage canvas{position:absolute;inset:0;height:100%;aspect-ratio:auto;border-radius:0;border:0;box-shadow:none;object-fit:contain}
 .nvtg,.nvrc{position:absolute;right:8px;z-index:1200;padding:8px 13px;min-height:34px;font-size:13px;letter-spacing:.05em;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .nvtg,.nvrc{background:rgba(8,18,30,.72);color:#fff;border:1px solid rgba(80,200,255,.45);font-weight:700;box-shadow:0 8px 21px -8px rgba(0,0,0,.6),0 0 13px -3px var(--glow)}
 .nvtg:hover,.nvrc:hover{border-color:#3fe0ff;box-shadow:0 8px 21px -8px rgba(0,0,0,.6),0 0 0 3px var(--glow)}
 .nvtg::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;vertical-align:1px;border-radius:50%;background:#3fe0ff;box-shadow:0 0 8px #3fe0ff}
-.nvtg[aria-label="Switch to map view"]::before{background:transparent;border:2px solid #3fe0ff;width:8px;height:8px;vertical-align:0}   /* ring = you are in Road View */
+.nvtg[aria-label="Switch to map view"]::before{background:transparent;border:2px solid #3fe0ff;width:8px;height:8px;vertical-align:0}   
 .nvtg{top:8px}
 .turnzone{position:absolute;top:0;bottom:0;width:33.333%;display:grid;place-items:center;pointer-events:none;z-index:1100}
 .turnzone.l{left:0}.turnzone.r{right:0}
@@ -178,7 +178,7 @@ details[open]>summary{margin-bottom:5px}
 .nvsum .tile b{font-size:21px;line-height:1.3}
 .nvsum .tile span{display:block;color:var(--mut);font-weight:700;font-size:13px;margin-top:2px}
 .nvsay{min-height:34px;padding:5px 13px;font-size:13px;margin-top:8px}
-/* ---- Instrument dock: four controls mounted on the lower bezel of the Navigation screen ---- */
+
 .dock{position:relative;display:flex;justify-content:center;align-items:center;height:55px;padding:5px 8px 8px;background:transparent;border:0;box-shadow:none}
 .dk{position:absolute;left:50%;bottom:8px;width:55px;height:55px;border-radius:50%;background:rgba(215,148,202,.34);backdrop-filter:blur(8px);border:1px solid rgba(215,148,202,.55);color:#fff;opacity:0;pointer-events:none;transform:translate(-50%,0) scale(.5);transition:transform .25s ease,opacity .2s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:34px;min-width:34px;padding:5px 2px;border:0;border-radius:8px;background:transparent;box-shadow:none;color:#9fbdd1;font-size:13px;font-weight:700;letter-spacing:.02em;transition:color .15s,background-color .15s,box-shadow .2s}
 .dk svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -186,7 +186,7 @@ details[open]>summary{margin-bottom:5px}
 .dk:active{box-shadow:none}
 .dk[data-s="caution"]{color:#ffb23e}.dk[data-s="critical"]{color:#ff6a5a}.dk[data-s="off"]{color:#8ea9c1}   /* Trae's state is readable from the label, not only the dot */
 .dk::after{content:"";position:absolute;top:0;left:50%;width:0;height:2px;border-radius:0 0 2px 2px;background:#3fe0ff;box-shadow:0 0 8px rgba(63,224,255,.7);transform:translateX(-50%);transition:width .2s ease;pointer-events:none}
-.dk[aria-expanded="true"]{color:#3fe0ff;background:linear-gradient(180deg,rgba(63,224,255,.17),rgba(63,224,255,.04) 78%);box-shadow:inset 0 0 0 1px rgba(63,224,255,.16),0 0 13px -8px rgba(63,224,255,.7)}   /* the open instrument: lit from the top, with a short indicator bar */
+.dk[aria-expanded="true"]{color:#3fe0ff;background:linear-gradient(180deg,rgba(63,224,255,.17),rgba(63,224,255,.04) 78%);box-shadow:inset 0 0 0 1px rgba(63,224,255,.16),0 0 13px -8px rgba(63,224,255,.7)}   
 .dk[aria-expanded="true"]::after{width:56%}
 .dk[aria-expanded="true"] svg{filter:drop-shadow(0 0 3px rgba(63,224,255,.5))}
 .dock.open .dk{opacity:1;pointer-events:auto}
@@ -195,17 +195,17 @@ details[open]>summary{margin-bottom:5px}
 .dock.open #dk-perc{transform:translate(calc(-50% + 34px),-89px)}
 .dock.open #dk-tools{transform:translate(calc(-50% + 89px),-55px)}
 #dock-fab{width:55px;height:55px;border-radius:50%;background:rgba(148,215,195,.55);backdrop-filter:blur(8px);color:#0a1726;font-size:21px;font-weight:800;border:0;cursor:pointer;z-index:5}
-/* small status dot: only on Playback while it plays, and on Trae (see trSync) */
+
 .dk .dot{position:absolute;top:8px;left:calc(50% + 8px);width:8px;height:8px;border-radius:50%;display:none}
 .dk[data-s="ok"] .dot{display:block;background:#3fe0ff;box-shadow:0 0 5px #3fe0ff}
 .dk[data-s="caution"] .dot{display:block;background:#ffb23e;box-shadow:0 0 8px #ffb23e}
 .dk[data-s="critical"] .dot{display:block;background:#ff6a5a;box-shadow:0 0 8px #ff6a5a}
 .dk[data-s="off"] .dot{display:block;width:8px;height:8px;background:transparent;border:1.5px solid #8ea9c1}
 @keyframes dkp{50%{opacity:.35}}
-#dk-play[data-s="ok"] .dot{animation:dkp 1.8s ease-in-out infinite}   /* Playback is running */
-.dk[data-s="caution"][data-p="new"] .dot{animation:dkp 2.8s ease-in-out infinite}.dk[data-s="critical"] .dot{animation:dkp 1.1s ease-in-out infinite}   /* a NEW caution breathes gently and settles to a steady dot once it is only being held; a critical one keeps pulsing */
+#dk-play[data-s="ok"] .dot{animation:dkp 1.8s ease-in-out infinite}   
+.dk[data-s="caution"][data-p="new"] .dot{animation:dkp 2.8s ease-in-out infinite}.dk[data-s="critical"] .dot{animation:dkp 1.1s ease-in-out infinite}   
 .dk[data-s="caution"][data-p="held"] .dot{box-shadow:none;opacity:.8}
-/* ---- Floating panel system: one presentation for every instrument ---- */
+
 .fp{--fpw:377px;position:absolute;left:8px;right:8px;bottom:var(--fpb,calc(var(--dockh) + 8px));margin:0 auto;width:min(var(--fpw),calc(100% - 21px));max-height:min(377px,72vh);max-height:min(377px,72dvh);display:flex;flex-direction:column;z-index:30;background:var(--pnl);border:1px solid var(--edge);border-color:color-mix(in srgb,var(--teal) 38%,transparent);border-radius:21px;box-shadow:0 21px 55px -13px var(--sh),0 0 34px -13px var(--glow),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(21px) saturate(1.25);backdrop-filter:blur(21px) saturate(1.25);outline:0}
 #pn-perc,#pn-tools{--fpw:610px}
 .fp:not([hidden]){animation:fpin .18s ease-out}
@@ -216,10 +216,10 @@ details[open]>summary{margin-bottom:5px}
 .fpx{min-height:34px;min-width:34px;padding:0;border-radius:50%;display:grid;place-items:center;background:transparent;box-shadow:none;color:var(--mut)}
 .fpx svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .fpb{padding:2px 13px 13px;overflow-y:auto;overscroll-behavior:contain;min-height:0}
-/* Trae is the copilot: a soft cyan wash from the top edge sets its panel apart */
+
 #pn-trae{background:linear-gradient(180deg,rgba(0,196,240,.10),transparent 55%),var(--pnl)}
 #pn-trae .note{font-size:13px}
-/* modules that now live inside the Perception and Tools panels */
+
 .fp .card{--r:13px;padding:13px;background:var(--tile);box-shadow:inset 0 1px 0 var(--hi);-webkit-backdrop-filter:none;backdrop-filter:none}
 .fpb .stack{gap:8px}
 .fp .stats .tile{min-width:0;padding:8px}
@@ -237,7 +237,7 @@ details[open]>summary{margin-bottom:5px}
  #pn-play .sec{padding:8px 5px}
  #pn-play .flag{grid-column:1/-1;margin-left:0}
 }
-@media(max-width:610px){   /* the telemetry readout stacks (source and GPS, then Trae) before it can run out of room */
+@media(max-width:610px){   
  #m-nav .pills{display:grid;grid-template-columns:auto 1fr;width:100%;border-radius:13px}
  #m-nav .pills .pill+.trs{grid-column:1/-1;border-left:0;border-top:1px solid var(--edge)}
 }
@@ -254,7 +254,7 @@ details[open]>summary{margin-bottom:5px}
   <h1>Tread Lab</h1><span class="pill" id="hp">Simulated data</span>
 </header>
 
-<canvas id="pro" width="640" height="360" hidden aria-hidden="true"></canvas>   <!-- hidden render buffer: draws every frame and feeds Road View -->
+<canvas id="pro" width="640" height="360" hidden aria-hidden="true"></canvas>   
 
 <section class="card hero pri" id="m-nav">
   <div class="hd"><h2>Tread Navigation</h2><span class="pills"><span class="pill" id="bd" data-s="sim">Simulated overlay</span><span class="pill" id="nvst" data-s="off">GPS off</span><span class="pill trs" id="trs" data-s="idle" data-svc="idle" role="status">Trae · <span id="trst">Standing by</span><span class="trw" id="trw" hidden></span></span></span></div>
@@ -286,7 +286,7 @@ details[open]>summary{margin-bottom:5px}
       <button type="button" class="dk" id="dk-tools" data-panel="pn-tools" aria-expanded="false" aria-controls="pn-tools"><i class="dot"></i><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg><span>Tools</span></button>
     </nav>
 
-    <!-- Floating panels. All four share the .fp presentation and one controller (see "Floating instrument panels" in the script). Only one is open at a time. -->
+    
     <section class="fp" id="pn-play" role="dialog" aria-labelledby="pn-play-t" tabindex="-1" hidden>
       <div class="fph"><h2 id="pn-play-t">Playback</h2><button type="button" class="fpx" data-close aria-label="Close Playback panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="fpb">
@@ -478,9 +478,7 @@ function cor(f){return isEst(f)?pathEst():f.cor}
 var BX={in:'#ff6a5a',unsure:'#b9a8ff',out:'#5fe3ff',unk:'#ffb23e'};
 var TAGW=.09;   // a plain "beside the path" box only gets a tag once it is this wide (share of the frame), so distant cars do not pile up labels
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
-/* Transitions: a new box, a box that changes status and a changed lane state ease in over about 0.2 s instead of snapping. Fade-in and color blend only; nothing loops.
-   Time-based, so it looks the same at 10 or 60 frames per second, and it is skipped when the system asks for reduced motion.
-   A lost lane path is removed at once: the old path is never kept on screen. */
+
 var TXMS=220,RM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches),TX={lk:null,lt:0,bx:{},raf:0,busy:false};
 function nowMs(){return window.performance&&performance.now?performance.now():Date.now()}
 function ramp(t0,t){if(RM)return 1;var u=(t-t0)/TXMS;if(u>=1)return 1;TX.busy=true;return u<=0?0:u*(2-u)}   // eased 0..1; marks the overlay as still moving
@@ -525,10 +523,7 @@ function drawBox(c,o,x,y,w,h,col,kind,ga){   // hairline frame, slim brackets (h
     c.restore();
   }
 }
-/* ===== Precision Corridor HUD. Path states keep their meaning and each has its own color family:
-   ln = lane geometry (solid cyan) | held = held through a gap (softer cyan, interrupted)
-   one = one line seen, width assumed (the seen edge stays solid cyan, the assumed edge is faint dashed amber; both dashed amber if side is unknown)
-   fb = fallback estimate (muted violet dashed, never cyan, never amber). */
+
 function cst(rgb,dash,core,glow,fill,ctr,tick,pl){return{rgb:rgb,dash:dash,fill:fill,ctr:ctr,tick:tick,pl:pl,g:null,
   cs:'rgba('+rgb+','+core+')',gs:'rgba('+rgb+','+glow+')',ms:'rgba('+rgb+','+ctr+')',ts:'rgba('+rgb+','+tick+')',es:'rgba('+rgb+',.55)'}}
 var CS={
@@ -681,7 +676,7 @@ function go(n){
   i=(n+N)%N;
   if(vid&&vid.duration){var t=Math.min(i/FPS,vid.duration);if(Math.abs(vid.currentTime-t)<.001)draw();else vid.currentTime=t}else draw();
 }
-/* a small cyan dot on the Playback control while the clip plays, so a closed panel still tells the truth */
+
 function dkLive(on){var b=$('#dk-play');if(!b)return;if(on)b.dataset.s='ok';else delete b.dataset.s;
   var pth=b.querySelector('path');if(pth)pth.setAttribute('d',on?'M9 5.5v13M15 5.5v13':'M8 5.5v13l10.5-6.5z');
   if(on)b.setAttribute('aria-label','Playback, playing');else b.removeAttribute('aria-label')}
@@ -739,13 +734,11 @@ function poll(id){
 function syncPath(){$('#ph').value=Math.round(PATH.h*100);$('#pw').value=Math.round(PATH.w*100);$('#phv').textContent=Math.round(PATH.h*100)+'% from top';$('#pwv').textContent=Math.round(PATH.w*200)+'% of frame at bottom'}
 ['#ph','#pw'].forEach(function(s){$(s).oninput=function(){PATH={h:$('#ph').value/100,w:$('#pw').value/100};syncPath();try{localStorage.setItem('tread-path',JSON.stringify(PATH))}catch(e){}draw()}});
 
-/* ---- Tread AI: the server interprets the scene state; nothing here measures anything ---- */
+
 var AI={inflight:false,lastSig:null,lastSend:0,failUntil:0,failed:false,recent:[],st:'',scene:null,warn:null,why:''};
 var TR={key:''};   // last Trae status shown on the Navigation card (see trSync)
 function aiStatus(t){if(AI.st===t)return;AI.st=t;$('#ais').textContent=t;trSync()}
-/* Trae status on the Navigation card and the dock, so a warning is never hidden just because the panel is closed.
-   Precedence: unavailable (never shown as healthy) > critical > caution > monitoring or guiding > standing by.
-   A caution or critical message holds the indicator for 25 s or 40 s; the message itself stays in the Trae log. */
+
 /* Two separate facts are shown for Trae. SERVICE: standing by, starting, monitoring, guiding, or unavailable (never shown as healthy).
    WARNING: a caution or critical message, shown as its own badge. It is "new" for 8 s, then "recent" until the hold ends, so a held caution never reads as the live service state.
    Overall state (data-s, also used by the dock and the red perimeter): unavailable > critical > caution > ok > idle. */
@@ -841,7 +834,7 @@ document.addEventListener('pointerdown',function(){
 },{passive:true});
 if(VOICE.ok){pickVoice();if('onvoiceschanged' in speechSynthesis)speechSynthesis.onvoiceschanged=pickVoice}
 vLabel();
-/* the navigation card says things through here, so every Trae message is logged and spoken the same way */
+
 window.TreadAI={say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
 function gInfo(o,n){
   var g=o.id?growth(track(o.id,n)):null;if(!g)return{trend:'unavailable'};
@@ -890,9 +883,7 @@ function aiTick(){
   .then(function(){clearTimeout(to);AI.inflight=false});
 }
 
-/* ---- Floating instrument panels: one shared presentation system for Playback, Trae, Perception and Tools.
-   Only one panel is open at a time. Opening or closing a panel only shows or hides it: panel contents stay in the page,
-   so playback, the current frame and the Trae log are never reset. Dismiss with the close button, Escape or a click outside. ---- */
+
 var PN={open:null};
 function pnBtn(id){return document.querySelector('.dk[data-panel="'+id+'"]')}
 function pnFit(){   // place and size the open panel inside the visible screen. The page is never scrolled to make room.
@@ -948,14 +939,12 @@ syncPath();renderFlags();draw();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="https://unpkg.com/maplibre-gl@4/dist/maplibre-gl.js"></script>
 <script>
-/* ---- Tread Navigation (Stage 1): independent of the perception modules.
-   Links to the rest of the page: TreadNav.facts (route facts for Trae), TreadAI.say (Trae speaks the turns), and TreadNav.onFrame, which copies the processed video
-   into this card for ROAD VIEW. Nothing here is projected onto the camera image. ---- */
+
 (function(){
 var PHOTON='https://photon.komoot.io/api/';            // address search with autocomplete (public, fair use)
 var OSRM='https://router.project-osrm.org/route/v1/driving/';   // routing (public demo: about 1 request per second, non-commercial)
 var IMP=/^en-US/i.test(navigator.language||'');
-/*PURE-START*/
+
 var R=6371000,RAD=Math.PI/180;
 function hav(a,b){var dl=(b[0]-a[0])*RAD,dn=(b[1]-a[1])*RAD,s=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a[0]*RAD)*Math.cos(b[0]*RAD)*Math.sin(dn/2)*Math.sin(dn/2);return 2*R*Math.asin(Math.sqrt(s))}
 function segProj(p,a,b){var k=Math.cos(p[0]*RAD)*R*RAD,m=R*RAD,ax=(a[1]-p[1])*k,ay=(a[0]-p[0])*m,bx=(b[1]-p[1])*k,by=(b[0]-p[0])*m,dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy,t=l2?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/l2)):0,px=ax+t*dx,py=ay+t*dy;return{t:t,d:Math.sqrt(px*px+py*py)}}
@@ -1018,16 +1007,16 @@ function parsePhoton(j){
   return((j&&j.features)||[]).filter(function(f){return f&&f.geometry&&f.geometry.coordinates&&f.geometry.coordinates.length>=2}).map(function(f){
     return{lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],label:label(f.properties||{})}});
 }
-/*PURE-END*/
+
 
 var $=function(s){return document.querySelector(s)};
 var W=640,H=360,mode='map',rc=$('#nvroad').getContext('2d');
 function msg(t){var e=$('#nvmsg');e.textContent=t||'';e.hidden=!t}
-function setSt(t){var e=$('#nvst');e.textContent=t;e.dataset.s=/^GPS ready/.test(t)?'ok':/^(Locating|GPS is slow)/.test(t)?'wait':/^Route preview/.test(t)?'sim':'off'}   /* dot: cyan = live fix, amber = waiting, ring = off, blocked, unavailable or a preview that is not live */
-var NAVF={active:false};                  /* what Trae is told about the route; read through TreadNav.facts() */
+function setSt(t){var e=$('#nvst');e.textContent=t;e.dataset.s=/^GPS ready/.test(t)?'ok':/^(Locating|GPS is slow)/.test(t)?'wait':/^Route preview/.test(t)?'sim':'off'}   
+var NAVF={active:false};                  
 function tell(t,o){if(window.TreadAI)window.TreadAI.say('info',t,o)}
 
-/* ---- live GPS ---- */
+
 var G={pos:null,acc:null,ts:0,watch:null};
 function fresh(){return G.pos&&Date.now()-G.ts<30000}
 function startGps(){
@@ -1084,10 +1073,10 @@ function onErr(e){
   startNote();
 }
 function waitFix(ms){return new Promise(function(res){var t0=Date.now();(function chk(){if(fresh())return res(true);if(Date.now()-t0>ms)return res(false);setTimeout(chk,250)})()})}
-function startNote(){}   /* the start selector was removed; navigation always starts from live GPS. Kept so existing callers still work. */
+function startNote(){}   
 
 
-/* Tread map: MapLibre vector tiles in app palette; Leaflet fallback if GL fails. Nav logic unchanged. */
+
 function treadMap(){
  if(!window.maplibregl)return null;
  var style={version:8,sources:{ofm:{type:'vector',url:'https://tiles.openfreemap.org/planet'}},glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',layers:[
@@ -1102,7 +1091,7 @@ function treadMap(){
   {id:'label-road',type:'symbol',source:'ofm','source-layer':'transportation_name',layout:{'text-field':['get','name'],'text-size':11,'text-font':['Noto Sans Regular'],'symbol-placement':'line'},paint:{'text-color':'#b9cbdd','text-halo-color':'#0a1726','text-halo-width':1}}
  ]};
  var m;try{m=new maplibregl.Map({container:'nvmap',style:style,center:[-98.35,39.5],zoom:4,attributionControl:false})}catch(e){return null}
- /* zoom via pinch; no ctrl clutter */
+ 
  var ready=false,queue=[];m.on('load',function(){ready=true;queue.forEach(function(f){f()});queue=[]});
  function when(f){ready?f():queue.push(f)}
  var uid=0;
@@ -1119,7 +1108,7 @@ function treadMap(){
  window.__treadGL={map:m,when:when,uid:function(){return 't'+(++uid)},gj:gj};
  return api;
 }
-/* ---- map ---- */
+
 var map=null,me=null,halo=null,acc=null,follow=true,ROUTE=null,layers=[];
 var PAL={
  day:{bg:'#eef2f6',water:'#b9d7ee',park:'#cde5d3',building:'#dbe2ea',minor:'#b3bfce',major:'#8597ae',motorway:'#5b728e',place:'#0e2236',road:'#33485f',halo:'#ffffff',route:'#0589ab',casing:'#ffffff'},
@@ -1157,7 +1146,7 @@ else if(window.L){
 }else{msg('The map library could not load. Check your connection and reload.')}
 $('#nvrc').onclick=function(){follow=true;if(map&&fresh())map.setView(G.pos,Math.max(map.getZoom(),15));else if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()};
 
-/* ---- address search (Photon) ---- */
+
 function bias(){var p=fresh()?G.pos:null;return p?'&lat='+p[0].toFixed(4)+'&lon='+p[1].toFixed(4):''}
 function ac(inp,box,onChange,onEnter){
   var st={pick:null,t:0,ctl:null,items:[]};
@@ -1204,7 +1193,7 @@ function geocodeOne(q){
   return nomOne(q).catch(function(){return null}).then(function(p){return p||photonOne(q).then(function(r){if(r)r.noNum=n;return r})});
 }
 
-/* ---- routing (OSRM) ---- */
+
 function fetchRoute(a,b){
   var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},15000);
   var url=OSRM+a.lon.toFixed(6)+','+a.lat.toFixed(6)+';'+b.lon.toFixed(6)+','+b.lat.toFixed(6)+'?overview=full&geometries=geojson&steps=true';
@@ -1264,14 +1253,14 @@ function update(){
   if(live)callouts(rt,k,st,along);
 }
 
-/* what Trae says about the trip: destination, time left, distance left, arrival. Built from the same numbers the Trip card shows. */
+
 function tripLine(lead){
   var L=ROUTE&&ROUTE.left;if(!L)return'';
   return(lead||'')+'Heading to '+ROUTE.dest+'. '+(L.live?'':'If you left now, ')+fmtDur(L.sec)+', '+fmtDist(L.m,IMP)+(L.live?' to go':'')+'. You will arrive '+etaText(L.sec,true)+'.';
 }
 $('#nvsay').onclick=function(){if(!ROUTE)return;update();if(ROUTE.off)return;var t=tripLine('');if(t)tell(t,{urgent:true})};
 
-/* ---- spoken turn-by-turn: fixed wording, so it is instant and never waits on the AI server ---- */
+
 var STAGES=[100,300,800];   // metres before a maneuver at which Trae speaks up
 function lc(t){return t.charAt(0).toLowerCase()+t.slice(1)}
 function callouts(rt,k,st,along){
@@ -1290,7 +1279,7 @@ function callouts(rt,k,st,along){
   tell(txt,{front:front});
 }
 
-/* ---- GO ---- */
+
 var busy=false;
 function resolve(inp,A,what){
   var q=inp.value.trim(),p=A.pick;
@@ -1305,7 +1294,7 @@ function go(){
   var toTxt=$('#nvto').value.trim();
   if(!toTxt){msg('Enter a destination first.');$('#nvto').focus();return}
   busy=true;$('#nvgo').disabled=true;$('#nvgo').textContent='…';
-  /* the route always starts from the live GPS position */
+  
   var startP=(startGps()?(fresh()?Promise.resolve(true):(setSt('Locating…'),waitFix(12000))):Promise.resolve(false)).then(function(ok){
     if(!ok)throw new Error('nogps');return{lat:G.pos[0],lon:G.pos[1],gps:true}});
   startP.then(function(a){
@@ -1327,7 +1316,7 @@ function go(){
 }
 $('#nvgo').onclick=go;
 
-/* ---- MAP / ROAD VIEW ---- */
+
 function applyMode(){
   var road=mode==='road';
   $('#nvmap').hidden=road;$('#nvroad').hidden=!road;$('#nvrc').hidden=road;$('#nvpanel').hidden=road;$('#nvattr').hidden=road;$('#nvstage').classList.toggle('road',road);
@@ -1339,19 +1328,18 @@ function applyMode(){
 $('#nvtg').onclick=function(){mode=mode==='map'?'road':'map';applyMode()};
 window.TreadNav={gps:function(){return G},startGps:startGps,onFrame:function(c){if(mode==='road')rc.drawImage(c,0,0,W,H)},facts:function(){return NAVF}};
 
-/* GPS starts without a prompt only if the browser already has permission */
+
 try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(function(r){if(r.state==='granted')startGps();else if(r.state==='denied')setSt('Location blocked')}).catch(function(){})}catch(e){}
 startNote();
 })();
 </script>
 <script>
-/* Phase 3 live camera: ~1fps offered, latest-frame-wins server-side, truthful stale states.
-   Badge: LIVE (result <3s old) / STALE / CAMERA OFF / UNAVAILABLE. Never simulated boxes. */
+
 (function(){
  var v=document.getElementById('lv-v'),cv=document.getElementById('lv-c'),badge=document.getElementById('lv-badge'),
      diag=document.getElementById('lv-diag'),bStart=document.getElementById('lv-start'),bStop=document.getElementById('lv-stop');
  if(!v)return;
- var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='ff27471';
+ var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='ff27471';
  function setBadge(txt,s){badge.textContent=txt;badge.dataset.s=s;var nb=document.getElementById('nv-live-badge');if(nb){nb.textContent=txt;nb.dataset.s=s}}
  function draw(){
   var c=cv.getContext('2d');c.clearRect(0,0,640,360);
@@ -1385,26 +1373,27 @@ startNote();
 
  function idb(){return new Promise(function(res,rej){var r=indexedDB.open('tread-rec',1);r.onupgradeneeded=function(){r.result.createObjectStore('recs',{keyPath:'id'})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
  function idbTx(mode,fn){return idb().then(function(db){return new Promise(function(res,rej){var tx=db.transaction('recs',mode),st=tx.objectStore('recs');var out=fn(st);tx.oncomplete=function(){res(out&&out.result)};tx.onerror=function(){rej(tx.error)}})})}
- function listRecs(){var box=document.getElementById('lv-recs');if(!box)return;idbTx('readonly',function(st){return st.getAll()}).then(function(all){all=(all||[]).sort(function(a,b){return b.started-a.started});box.innerHTML=all.length?'<b>Recordings</b><br>'+all.map(function(r){return new Date(r.started).toLocaleString()+' · '+Math.round(r.duration_ms/1000)+'s · '+(r.size/1048576).toFixed(1)+'MB <button data-dl="'+r.id+'">Video</button> <button data-ds="'+r.id+'">Sidecar</button> <button data-del="'+r.id+'">Delete</button>'}).join('<br>'):'';box.querySelectorAll('button').forEach(function(b){b.onclick=function(){var id=+b.dataset.dl||+b.dataset.ds||+b.dataset.del;idbTx('readonly',function(st){return st.get(id)}).then(function(r){if(!r)return;if(b.dataset.del){idbTx('readwrite',function(st){st.delete(id)}).then(listRecs);return}var blob=b.dataset.dl?r.video:new Blob([JSON.stringify(r.sidecar,null,1)],{type:'application/json'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=r.name+(b.dataset.dl?'.webm':'.json');a.click()})}})}).catch(function(){box.textContent='Recordings unavailable (storage blocked).'})}
+ function listRecs(){var box=document.getElementById('lv-recs');if(!box)return;idbTx('readonly',function(st){return st.getAll()}).then(function(all){all=(all||[]).sort(function(a,b){return b.started-a.started});box.innerHTML=all.length?'<b>Recordings</b><br>'+all.map(function(r){return new Date(r.started).toLocaleString()+' · '+Math.round(r.duration_ms/1000)+'s · '+(r.size/1048576).toFixed(1)+'MB <button data-dl="'+r.id+'">Video</button> <button data-ds="'+r.id+'">Sidecar</button> <button data-del="'+r.id+'">Delete</button>'}).join('<br>'):'';box.querySelectorAll('button').forEach(function(b){b.onclick=function(){var id=+b.dataset.dl||+b.dataset.ds||+b.dataset.del;idbTx('readonly',function(st){return st.get(id)}).then(function(r){if(!r)return;if(b.dataset.del){if(b.textContent!=='Confirm delete?'){b.textContent='Confirm delete?';return}idbTx('readwrite',function(st){st.delete(id)}).then(listRecs);return}var blob=b.dataset.dl?r.video:new Blob([JSON.stringify(r.sidecar,null,1)],{type:'application/json'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=r.name+(b.dataset.dl?((r.video&&/mp4/.test(r.video.type))?'.mp4':'.webm'):'.json');a.click()})}})}).catch(function(){box.textContent='Recordings unavailable (storage blocked).'})}
+ function alertRec(t){saveError=true;diag.textContent='⚠ '+t+' — tap to dismiss.';diag.onclick=function(){saveError=false;diag.onclick=null;diag.textContent=''};var nb=document.getElementById('nv-live-badge');if(nb){nb.textContent='⚠ REC';nb.dataset.s='sim'}}
  function acquireWake(){if(!('wakeLock' in navigator)){diag.textContent='Screen wake lock unsupported — keep screen on manually.';return}navigator.wakeLock.request('screen').then(function(w){wakeLock=w}).catch(function(){})}
  function stopRec(final){if(final===undefined)final=true;if(!rec)return;var r=rec;rec=null;if(final){clearTimeout(segTimer);driveId=null;segment=0;if(wakeLock){wakeLock.release().catch(function(){});wakeLock=null}}clearInterval(recTimer);var t=document.getElementById('lv-rec-t');if(t)t.hidden=true;var rb=document.getElementById('lv-rec');if(rb)rb.textContent='● Record';var nr=document.getElementById('nv-rec');if(nr&&final){nr.textContent='●';nr.classList.remove('recording')}try{r.stop()}catch(e){}}
  function startRec(cont){if(!stream||rec)return;if(typeof MediaRecorder==='undefined'){diag.textContent='Recording not supported in this browser — perception continues.';return}
-  if(!cont){driveId='drive-'+Date.now();segment=1;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();acquireWake();if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()}
+  if(!cont){saveError=false;driveStart=Date.now();segsSaved=0;driveId='drive-'+Date.now();segment=1;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();acquireWake();if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()}
   recChunks=[];recSide=[];recGps=[];lastGpsTs=0;recStart=Date.now();
   try{rec=new MediaRecorder(stream,{videoBitsPerSecond:2500000})}catch(e){diag.textContent='Recording failed to start: '+e.message;rec=null;return}
   var myRec=rec,myChunks=recChunks,mySide=recSide,myGps=recGps,myStart=recStart,myDrive=driveId,mySeg=segment;
-  rec.ondataavailable=function(e){if(e.data&&e.data.size)myChunks.push(e.data)};
-  rec.onerror=function(){diag.textContent='Recording error — recording stopped, perception continues.';stopRec()};
+  lastChunkAt=Date.now();rec.ondataavailable=function(e){if(e.data&&e.data.size){myChunks.push(e.data);lastChunkAt=Date.now()}};
+  rec.onerror=function(){alertRec('Recording error — recording stopped');stopRec()};
   rec.onstop=function(){var nr0=document.getElementById('nv-rec');if(nr0&&!rec){nr0.textContent='…';nr0.classList.remove('recording')}var started=myStart,blob=new Blob(myChunks,{type:myRec.mimeType||'video/webm'});var tr=stream?stream.getVideoTracks()[0]:null,ts=tr&&tr.getSettings?tr.getSettings():{};var side={session:sessionName,drive_id:myDrive,segment:mySeg,detector_commit:detectorCommit,config:{capture:{width:ts.width||null,height:ts.height||null,frameRate:ts.frameRate||null},offered_fps:1,recording:'raw camera, no audio'},started_at:new Date(started).toISOString(),frames:mySide,gps:myGps};
-   idbTx('readwrite',function(st){st.put({id:started,name:'tread-'+new Date(started).toISOString().replace(/[:.]/g,'-'),started:started,duration_ms:Date.now()-started,size:blob.size,video:blob,sidecar:side})}).then(function(){listRecs();if(!saveError)diag.textContent='Recording saved.';var nr=document.getElementById('nv-rec');if(nr&&!rec){nr.textContent='✓';setTimeout(function(){if(!rec)nr.textContent='●'},2000)}}).catch(function(e){saveError=true;diag.textContent='⚠ Recording could not be saved — tap to dismiss. '+(e&&e.message||e)+' — ';diag.onclick=function(){saveError=false;diag.onclick=null;diag.textContent=''};diag.textContent+='Recording could not be saved (storage full?): '+(e&&e.message||e);var nr=document.getElementById('nv-rec');if(nr){nr.textContent='✕';nr.classList.add('recording')}})};
-  rec.start(1000);var rb=document.getElementById('lv-rec');if(rb)rb.textContent='■ Stop rec';var nr=document.getElementById('nv-rec');if(nr){nr.textContent='■';nr.classList.add('recording')}
+   idbTx('readwrite',function(st){st.put({id:started,name:'tread-'+new Date(started).toISOString().replace(/[:.]/g,'-'),started:started,duration_ms:Date.now()-started,size:blob.size,video:blob,sidecar:side})}).then(function(){segsSaved++;listRecs();if(!saveError)diag.textContent='Recording saved.';var nr=document.getElementById('nv-rec');if(nr&&!rec){nr.textContent='✓';setTimeout(function(){if(!rec)nr.textContent='●'},2000)}}).catch(function(e){alertRec('Recording could not be saved (storage full?): '+(e&&e.message||e));var nr=document.getElementById('nv-rec');if(nr){nr.textContent='✕';nr.classList.add('recording')}})};
+  try{rec.start(1000)}catch(e){alertRec('Recording failed to start: '+e.message);rec=null;setTimeout(function(){if(stream&&!rec&&driveId)startRec(true)},2000);return}if(rec.state!=='recording'){alertRec('Recorder not recording');return}var rb=document.getElementById('lv-rec');if(rb)rb.textContent='■ Stop rec';var nr=document.getElementById('nv-rec');if(nr){nr.textContent='■';nr.classList.add('recording')}
   segTimer=setTimeout(function(){if(rec){segment++;stopRec(false);startRec(true)}},300000);
-  var t=document.getElementById('lv-rec-t');if(t){t.hidden=false;recTimer=setInterval(function(){t.textContent='REC '+Math.floor((Date.now()-recStart)/1000)+'s';var _g=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;if(_g&&_g.pos&&_g.ts&&_g.ts!==lastGpsTs){lastGpsTs=_g.ts;recGps.push({t_video_ms:_g.ts-recStart,lat:_g.pos[0],lon:_g.pos[1],acc_m:_g.acc!=null?_g.acc:null,heading:_g.heading!=null?_g.heading:null,speed_mps:_g.speed!=null?_g.speed:null,fix_time:new Date(_g.ts).toISOString()})}},500)}}
+  var t=document.getElementById('lv-rec-t');if(t){t.hidden=false;recTimer=setInterval(function(){var _g2=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;t.textContent='REC '+Math.floor((Date.now()-driveStart)/1000)+'s · seg '+(segsSaved+1)+' · '+(_g2&&_g2.pos&&Date.now()-_g2.ts<30000?'GPS OK':'GPS —');if(Date.now()-lastChunkAt>10000){alertRec('No video data for 10s — camera may have died');stopRec(false);setTimeout(function(){if(stream&&!rec&&driveId)startRec(true)},1000)}var _g=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;if(_g&&_g.pos&&_g.ts&&_g.ts!==lastGpsTs){lastGpsTs=_g.ts;recGps.push({t_video_ms:_g.ts-recStart,lat:_g.pos[0],lon:_g.pos[1],acc_m:_g.acc!=null?_g.acc:null,heading:_g.heading!=null?_g.heading:null,speed_mps:_g.speed!=null?_g.speed:null,fix_time:new Date(_g.ts).toISOString()})}},500)}}
  var rb=document.getElementById('lv-rec');if(rb)rb.onclick=function(){rec?stopRec():startRec()};var nr=document.getElementById('nv-rec');if(nr)nr.onclick=function(){rec?stopRec():startRec()};
  listRecs();
  window.TreadLive={recording:function(){return !!rec},start:function(){if(!stream)bStart.onclick()},stop:stop,active:function(){return !!stream},attachNav:function(){var nv=document.getElementById('nv-live-v'),nc=document.getElementById('nv-live-c'),nb=document.getElementById('nv-live-badge'),nr=document.getElementById('nv-rec');if(nv){nv.hidden=false;nc.hidden=false;nb.hidden=false;if(nr)nr.hidden=false;if(stream&&nv.srcObject!==stream){nv.srcObject=stream;nv.play().catch(function(){})}}},detachNav:function(){['nv-live-v','nv-live-c','nv-live-badge','nv-rec'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true})}};
  bStop.onclick=stop;
- document.addEventListener('visibilitychange',function(){if(rec&&!document.hidden)acquireWake();if(!stream)return;if(document.hidden){setBadge('STALE · page hidden','sim');return}
+ window.addEventListener('beforeunload',function(e){if(rec){e.preventDefault();e.returnValue='Recording in progress'}});document.addEventListener('visibilitychange',function(){if(rec&&document.hidden){stopRec(false);setTimeout(function(){if(stream&&!rec&&driveId&&stream.getVideoTracks()[0]&&stream.getVideoTracks()[0].readyState==='live')startRec(true)},500)}if(rec&&!document.hidden)acquireWake();if(!stream)return;if(document.hidden){setBadge('STALE · page hidden','sim');return}
   var tr=stream.getVideoTracks()[0];
   if(!tr||tr.readyState!=='live'||tr.muted){setBadge('UNAVAILABLE','sim');diag.textContent='Camera did not recover after backgrounding — tap Stop, then Start.';return}
   lastResultAt=0;setBadge('LIVE · waiting','wait');v.play().catch(function(){})});
@@ -1414,25 +1403,25 @@ startNote();
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setBadge('UNAVAILABLE','sim');diag.textContent='This browser does not support camera access.';return}
   bStart.disabled=true;setBadge('STARTING','wait');
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(s){
-   stream=s;v.srcObject=s;var nv=document.getElementById('nv-live-v');if(nv&&!nv.hidden){nv.srcObject=s;nv.play().catch(function(){})}return v.play();
+   stream=s;bStop.disabled=false;var _rb=document.getElementById('lv-rec');if(_rb)_rb.disabled=false;var _tr=s.getVideoTracks()[0];if(_tr){_tr.onended=function(){if(rec){alertRec('Camera lost — saving what exists');stopRec(false)}};_tr.onmute=function(){if(rec)alertRec('Camera muted — check recording')}}v.srcObject=s;var nv=document.getElementById('nv-live-v');if(nv&&!nv.hidden){nv.srcObject=s;nv.play().catch(function(){})}return v.play();
   }).then(function(){
    connectWs=function(){
    var proto=location.protocol==='https:'?'wss:':'ws:';
    ws=new WebSocket(proto+'//'+location.host+'/api/live');
-   ws.onmessage=function(ev){
+   var myWs=ws;ws.onmessage=function(ev){if(ws!==myWs)return;
     var m;try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.error){setBadge('UNAVAILABLE','sim');diag.textContent=m.detail||'Live stream unavailable — recording continues.';try{ws.close()}catch(e){}return}
     lastFrame=m;lastResultAt=Date.now();processed++;draw();if(rec)recSide.push({seq:m.seq,t_capture:m.t_capture,t_video_ms:recStart?m.t_capture-recStart:null,processing_ms:m.processing_ms,dropped:m.dropped,frame:m.frame});
     var lat=Date.now()-m.t_capture,eff=processed/Math.max(1,(Date.now()-startedAt)/1000);
     if(!saveError)diag.textContent='Server processing '+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
    };
-   ws.onclose=function(){if(stream){setBadge('UNAVAILABLE','sim');if(!saveError)diag.textContent='Live connection closed — recording continues, retrying.';scheduleWs()}};
+   ws.onclose=function(){if(ws!==myWs)return;if(stream){setBadge('UNAVAILABLE','sim');if(!saveError)diag.textContent='Live connection closed — recording continues, retrying.';scheduleWs()}};
    ws.onerror=function(){if(stream){setBadge('UNAVAILABLE','sim')}};
    ws.onopen=function(){
     wsRetry=0;startedAt=Date.now();processed=0;if(timer)clearInterval(timer);bStop.disabled=false;var rb=document.getElementById('lv-rec');if(rb)rb.disabled=false;setBadge('LIVE · waiting','wait');
     var cap=document.createElement('canvas');cap.width=640;cap.height=360;
     timer=setInterval(function(){
-     if(!ws||ws.readyState!==1||v.readyState<2)return;
+     if(!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(lastResultAt&&Date.now()-lastResultAt>15000){try{ws.close()}catch(e){}return}
      var c=cap.getContext('2d');
      // center-crop to 16:9 so overlay coordinates match what the server sees
      var vw=v.videoWidth,vh=v.videoHeight,tw=vw,th=vw*9/16;
@@ -1456,9 +1445,7 @@ startNote();
 })();
 </script>
 <script>
-/* Product boundary: core navigation is public and never gated. Login is only for the
-   experimental perception/Trae endpoints, and only appears when one of them returns 401.
-   The session is an HttpOnly cookie issued by the server; no secret is stored in the page. */
+
 (function(){
  var shown=false;
  function showLogin(){
@@ -1494,7 +1481,7 @@ startNote();
 }catch(e){}})();
 </script>
 <script>
-/* Turn arrows: navigation instruction only, never lane evidence. Left/right third, 3 soft blinks then steady, mint --color-1. Shows within 400m of maneuver. */
+
 (function(){var lastKey=null;
 window.TreadArrows=function(side,distM,stepIdx){
  var l=document.getElementById('turn-l'),r=document.getElementById('turn-r');if(!l||!r)return;
