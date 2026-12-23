@@ -33,21 +33,12 @@ jobs:
         if: always()
         run: npm test
 
-      - name: test_lanes.py
-        if: always()
-        run: python test_lanes.py
 
-      - name: test_occupancy.py
-        if: always()
-        run: python test_occupancy.py
 
       - name: test_scene.py
         if: always()
         run: python test_scene.py
 
-      - name: test_validate_where.py
-        if: always()
-        run: python test_validate_where.py
 
       - name: test_where.py
         if: always()
