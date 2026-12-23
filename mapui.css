@@ -123,3 +123,24 @@ body[data-route] #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 89px
 body[data-route] #m-nav .nvsum{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 68px);width:min(377px,calc(100% - 26px))}
 body[data-route] #m-nav:has(#dock.open) .nvsum{visibility:hidden}
 }
+
+/* card: bottom edge level with + and C, centered between them on every screen */
+body[data-route] #m-nav .nvsum{bottom:max(21px,env(safe-area-inset-bottom));width:min(377px,calc(100% - 178px))}
+
+/* phone widths: tighter type so both buttons stay side by side */
+@media(max-width:609px){
+body[data-route] #m-nav .nvsum{padding:8px;gap:5px}
+#m-nav#m-nav .nvsum>.tile:first-child b{font-size:13px}
+#m-nav#m-nav .nvsum>.tile:last-child{gap:5px}
+#m-nav#m-nav .nvsum>.tile>.nvsay,#m-nav#m-nav .nvsum>.tile>.nvexpand{padding:3px 0}
+}
+/* hide the card only while the open arc would cover it */
+@media(max-width:816px){body[data-route] #m-nav:has(#dock.open) .nvsum{visibility:hidden}}
+
+/* C one Fibonacci step smaller: 55 to 34 */
+#nvrc{width:34px;height:34px;min-height:34px}
+
+/* all cards more see-through: 64% to 55% opacity */
+:root{--card:rgba(255,255,255,.55)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:rgba(16,34,56,.55)}}
+:root[data-theme="dark"]{--card:rgba(16,34,56,.55)}
