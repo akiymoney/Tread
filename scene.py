@@ -73,7 +73,11 @@ def _items(snap):
         if not isinstance(o, dict):
             continue
         g = _group(o)
-        items.append({"id": o.get("id"), "group": g, "alert": _alert(o), "what": _what(o, g)})
+        a = _alert(o)
+        cx = _frac(o.get("center_x"))
+        if a == 2 and not (cx is not None and REGION_LEFT <= cx <= REGION_RIGHT):
+            a = 1  # critical only for middle of view; side/unknown caps at caution
+        items.append({"id": o.get("id"), "group": g, "alert": a, "what": _what(o, g)})
     return items
 
 
