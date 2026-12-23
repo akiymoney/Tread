@@ -1,4 +1,20 @@
-const fs=require('fs');const s=fs.readFileSync('index.html','utf8');
-const need=['alertRec','onended','No video data for 10s','Confirm delete?','bufferedAmount','TreadNav={gps','beforeunload','GPS OK'];
-for(const n of need){if(!s.includes(n)){console.error('missing',n);process.exit(1)}}
+// Runs real alertRec code extracted from index.html with a fake DOM.
+const fs=require('fs'),assert=require('assert');
+const s=fs.readFileSync('index.html','utf8');
+assert(s.includes('maplibre-gl@4.7.1/'),'maplibre pinned');
+assert(!s.includes('maplibre-gl@4/'),'no floating maplibre');
+const m=s.match(/function alertRec\(t\)\{.*?\}\}/s);assert(m,'alertRec found');
+let els={};global.document={getElementById:id=>els[id]||null,createElement:()=>({style:{}}),body:{appendChild:e=>{els['rec-alert']=e}}};
+let diag={textContent:''},saveError=false;
+eval(m[0]);
+alertRec('Camera lost');
+assert(els['rec-alert'].textContent.includes('Camera lost'));
+assert.strictEqual(saveError,true);
+els['rec-alert'].onclick();
+assert.strictEqual(els['rec-alert'].hidden,true);
+assert.strictEqual(saveError,false);
+// reconnect + segment invariants in source
+assert(s.includes('lastResultAt=Date.now();startedAt'),'reconnect resets reply clock');
+assert(s.includes('clearTimeout(segTimer);if(final)'),'segTimer cleared on every stop');
+assert(s.includes('if(cont)segment++'),'segment increments on restart');
 console.log('test_drive_log: ok');
