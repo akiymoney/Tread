@@ -14,7 +14,7 @@ els['rec-alert'].onclick();
 assert.strictEqual(els['rec-alert'].hidden,true);
 assert.strictEqual(saveError,false);
 // reconnect + segment invariants in source
-assert(s.includes('lastResultAt=Date.now();startedAt'),'reconnect resets reply clock');
+assert(s.includes('wsOpenedAt=Date.now();lastResultAt=0'),'badge waits for result on current connection');assert(s.includes('Math.max(wsOpenedAt,lastResultAt)>15000'),'silent connection still reconnects');
 assert(s.includes('clearTimeout(segTimer);if(final)'),'segTimer cleared on every stop');
 assert(s.includes('if(cont)segment++'),'segment increments on restart');
 console.log('test_drive_log: ok');
