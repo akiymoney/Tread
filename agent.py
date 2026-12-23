@@ -186,7 +186,7 @@ def interpret(payload):
     user_text = "Scene update (JSON):\n" + json.dumps(
         {"reason": str(payload.get("trigger", "scene_change"))[:30], "situation": a["situation"],
          "what_changed": a["changes"], "recent_messages": clean_recent,
-         # PAST context only, separate from situation: current perception wins,
+         # journey_context is PAST only: never speak it as current. Current perception wins,
          # a remembered vehicle is never present.
          "journey_context": _ctx},
         separators=(",", ":"),
