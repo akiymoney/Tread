@@ -178,3 +178,4 @@ body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,en
 #nvtg{right:max(21px,env(safe-area-inset-right));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 68px)}
 #nvrc{right:calc(max(21px,env(safe-area-inset-right)) + 10.5px)}
 #nvstage .leaflet-top.leaflet-left{right:max(21px,env(safe-area-inset-right));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 136px)}
+#m-nav#m-nav>.hd{left:50%!important;right:auto!important;transform:translateX(-50%)!important;margin:0!important;width:max-content;max-width:calc(100% - 26px)}
