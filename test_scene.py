@@ -102,3 +102,10 @@ agent.urllib.request.urlopen = spy
 agent.interpret({"snapshot": dict(snap(hot, t=11.0), navigation=nav), "recent": [], "previous_scene": r1["scene"]})
 assert seen and "Holmes Road" in seen[0]
 print("scene + agent tests passed")
+
+# 9. Fast-growing side car caps at caution, center car is critical
+side = analyze(snap([obj("s1", "car", cx=0.95, g=GROW(2.0))]))
+assert side["level"] == "caution", side
+center = analyze(snap([obj("s2", "car", cx=0.5, g=GROW(2.0))]))
+assert center["level"] == "critical", center
+print("scene tests passed")
