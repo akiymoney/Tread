@@ -853,7 +853,7 @@ function aiSnap(n){
   return{
     clip:{source:src,frame:n,seconds:+(n/FPS).toFixed(1),playing:!!playing},
     path:{status:st,experimental_confidence:f.pc==null?null:+f.pc.toFixed(2),reason:f.pr||null,side:f.sd||null},
-    objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),center_x:isFinite(o.x+o.w)?+(o.x+o.w/2).toFixed(3):null,bottom_y:isFinite(o.y+o.h)?+(o.y+o.h).toFixed(3):null,path_side:o.ps||null,in_path:o.ip||'not_evaluated',in_path_reason:o.ipw||null,growth:gInfo(o,n)}}),
+    objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),center_x:isFinite(o.x+o.w)?+(o.x+o.w/2).toFixed(3):null,bottom_y:isFinite(o.y+o.h)?+(o.y+o.h).toFixed(3):null,path_side:o.path_side||null,in_path:o.in_path||'not_evaluated',in_path_reason:o.in_path_why||null,in_path_reason:o.ipw||null,growth:gInfo(o,n)}}),
     objects_total:f.b.length,in_path_count:inP,uncertain_count:unc,
     flagged_frames:flags.slice(0,20),
     navigation:(window.TreadNav&&window.TreadNav.facts)?window.TreadNav.facts():null,
@@ -861,6 +861,7 @@ function aiSnap(n){
   };
 }
 function aiTick(){
+  if(window.TreadLive&&TreadLive.active())return;
   trSync();   // lets a caution or critical indicator expire on time
   if(src==='simulated'){var nf=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();aiStatus(nf&&nf.active?'Guiding':'Waiting for detections');return}
   if(AI.inflight)return;
@@ -1359,7 +1360,7 @@ startNote();
    ws.onmessage=function(ev){
     var m;try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.error){setBadge('UNAVAILABLE','sim');diag.textContent=m.detail||'Live stream unavailable.';stop();return}
-    lastFrame=m;lastResultAt=Date.now();processed++;draw();if(window.__liveTrae)window.__liveTrae(m);if(rec)recSide.push({seq:m.seq,t_capture:m.t_capture,t_video_ms:recStart?m.t_capture-recStart:null,processing_ms:m.processing_ms,dropped:m.dropped,frame:m.frame});
+    lastFrame=m;lastResultAt=Date.now();processed++;draw();if(rec)recSide.push({seq:m.seq,t_capture:m.t_capture,t_video_ms:recStart?m.t_capture-recStart:null,processing_ms:m.processing_ms,dropped:m.dropped,frame:m.frame});
     var lat=Date.now()-m.t_capture,eff=processed/Math.max(1,(Date.now()-startedAt)/1000);
     diag.textContent='Server processing '+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
    };
@@ -1441,20 +1442,5 @@ window.TreadArrows=function(side,distM,stepIdx){
 };
 })();
 </script>
-<script>document.getElementById('dock-fab').onclick=function(){var d=document.getElementById('dock');d.classList.toggle('open');this.textContent=d.classList.contains('open')?'×':'+';this.setAttribute('aria-expanded',d.classList.contains('open'))};</script><script>
-window.__liveTrae=function(m){try{
- if(!m||!m.t_capture||Date.now()-m.t_capture>=3000)return;
- var now=Date.now();if(window.__ltAt&&now-window.__ltAt<5000)return;
- var f=m.frame||{};var boxes=(f.boxes||f.objects||[]);
- var snap={clip:{source:'live',frame:m.seq,seconds:0,playing:true},
-  path:{status:f.path_status||'path_supplied_with_data',experimental_confidence:null,reason:null,side:null},
-  objects:boxes.slice(0,12).map(function(o){return{id:(o.id==null?null:o.id),label:o.label||o.class||'object',unknown_obstacle:false,detection_confidence:o.conf==null?null:+o.conf,width_percent_of_frame:Math.round((o.w||0)*100),center_x:o.x==null?null:+(o.x+(o.w||0)/2),bottom_y:o.y==null?null:+(o.y+(o.h||0)),path_side:o.ps||null,in_path:o.ip||'not_evaluated',growth:{trend:'unavailable'}}}),
-  objects_total:boxes.length,in_path_count:boxes.filter(function(o){return o.ip==='inside'}).length,uncertain_count:0,flagged_frames:[],
-  navigation:(window.TreadNav&&window.TreadNav.facts)?window.TreadNav.facts():null};
- var sig=snap.path.status+'|'+snap.objects.map(function(o){return (o.id||o.label)+':'+o.in_path}).sort().join(',');
- if(sig===window.__ltSig)return;window.__ltSig=sig;window.__ltAt=now;
- fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({trigger:'scene_change',snapshot:snap,recent:[],previous_scene:window.__ltScene||null,journey_id:window.__journeyId||null})})
- .then(function(r){return r.json()}).then(function(j){if(j.scene)window.__ltScene=j.scene;if(j.speak&&j.text&&window.TreadAI)TreadAI.say(j.level||'info',j.text)}).catch(function(){});
-}catch(e){}};
-</script></body>
+<script>document.getElementById('dock-fab').onclick=function(){var d=document.getElementById('dock');d.classList.toggle('open');this.textContent=d.classList.contains('open')?'×':'+';this.setAttribute('aria-expanded',d.classList.contains('open'))};</script></body>
 </html>
