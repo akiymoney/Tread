@@ -263,7 +263,7 @@ details[open]>summary{margin-bottom:5px}
       <div class="turnzone r" aria-hidden="true"><span class="turnarrow" id="turn-r">➡</span></div>
       <button type="button" id="nv-rec" aria-label="Record" hidden>●</button>
       <span id="nv-live-badge" class="pill" data-s="off" hidden style="position:absolute;top:10px;left:10px;z-index:1200">CAMERA OFF</span>
-      <button type="button" class="nvtg" id="nvtg" aria-label="Switch to road view">LIVE VIEW</button>
+      <button type="button" class="nvtg" id="nvtg" aria-label="Switch to road view">LIVE</button>
       <button type="button" class="nvrc" id="nvrc" aria-label="Recenter the map on my location">RECENTER</button>
       <div class="nvpanel" id="nvpanel">
         <div class="nvr">
@@ -1274,7 +1274,7 @@ $('#nvgo').onclick=go;
 function applyMode(){
   var road=mode==='road';
   $('#nvmap').hidden=road;$('#nvroad').hidden=!road;$('#nvrc').hidden=road;$('#nvpanel').hidden=road;$('#nvattr').hidden=road;$('#nvstage').classList.toggle('road',road);
-  $('#nvtg').textContent=road?'MAP VIEW':'LIVE VIEW';
+  $('#nvtg').textContent=road?'MAP':'LIVE';
   $('#nvtg').setAttribute('aria-label',road?'Switch to map view':'Switch to road view');
   $('#nvnote').textContent=road?'Live View: real camera, ~1 fps analyzed on server. Overlay age is shown; amber = assumed/held path.':'Map view. Trae reads out your turns as you drive. Navigation does not steer the car.';if(window.TreadLive){if(road){TreadLive.attachNav();TreadLive.start()}else TreadLive.detachNav()}
   if(road){var p=$('#pro');if(p)rc.drawImage(p,0,0,W,H)}else if(map)setTimeout(function(){map.invalidateSize()},0);
