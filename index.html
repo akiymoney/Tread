@@ -861,8 +861,8 @@ function aiSnap(n){
   };
 }
 function aiTick(){
-  if(window.TreadLive&&TreadLive.active())return;
-  trSync();   // lets a caution or critical indicator expire on time
+  trSync();
+  if(window.TreadLive&&TreadLive.active())return;   // lets a caution or critical indicator expire on time
   if(src==='simulated'){var nf=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();aiStatus(nf&&nf.active?'Guiding':'Waiting for detections');return}
   if(AI.inflight)return;
   var now=Date.now();if(now<AI.failUntil||now-AI.lastSend<5000)return;
@@ -1455,7 +1455,7 @@ window.__liveTrae=function(m){try{
   navigation:(window.TreadNav&&window.TreadNav.facts)?window.TreadNav.facts():null};
  var sig=snap.path.status+'|'+snap.objects.map(function(o){return (o.id||o.label)+':'+o.in_path}).sort().join(',');
  if(sig===window.__ltSig||window.__ltBusy)return;window.__ltBusy=true;window.__ltAt=now;
- fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({trigger:'scene_change',snapshot:snap,recent:window.__ltRecent||[],previous_scene:window.__ltScene||null,journey_id:window.__journeyId||null})})
+ var ctl=new AbortController();setTimeout(function(){ctl.abort()},25000);fetch('/api/agent',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({trigger:'scene_change',snapshot:snap,recent:window.__ltRecent||[],previous_scene:window.__ltScene||null,journey_id:window.__journeyId||null})})
  .then(function(r){if(!r.ok)throw new Error('agent '+r.status);return r.json()}).then(function(j){window.__ltBusy=false;window.__ltSig=sig;if(j.scene)window.__ltScene=j.scene;if(j.speak&&j.text){window.__ltRecent=(window.__ltRecent||[]).concat([{level:j.level||'info',text:j.text}]).slice(-6);if(window.TreadAI)TreadAI.say(j.level||'info',j.text)}}).catch(function(){window.__ltBusy=false;window.__ltAt=Date.now()+10000});
 }catch(e){}};
 </script></body>
