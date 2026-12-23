@@ -39,30 +39,16 @@ def clamp(v: float) -> float:
 class PerceptionSession:
     """Per-stream state; the model is shared and warmed.
 
-    Track ids come from the shared model's tracker, so a new session resets
-    the tracker state to keep ids starting over per clip/stream, as clip mode
-    did when it built a fresh model per clip.
-
-    SINGLE ACTIVE STREAM ONLY: ultralytics keeps tracking state on the shared
-    model predictor, so sessions are not independently tracked. Inference is
-    serialized and the server admits one clip/stream at a time; concurrent
-    streams would need separate model instances or an external tracker.
+    IDs from a per-session IoU tracker over model.predict() so concurrent
+    streams keep independent IDs on one shared model.
+    WARNING: this IoU tracker is UNMEASURED vs ByteTrack on real footage;
+    equivalence is not claimed. Validate ID stability on clips before
+    trusting growth/TTC derived from these IDs.
     """
 
     def __init__(self, model=None):
         self.model = model if model is not None else get_model()
-        self._reset_tracks()
-
-    def _reset_tracks(self):
-        # Best-effort: ultralytics keeps tracker state on the model predictor.
-        try:
-            predictor = getattr(self.model, "predictor", None)
-            trackers = getattr(predictor, "trackers", None) if predictor else None
-            if trackers:
-                for t in trackers:
-                    t.reset()
-        except Exception:
-            pass
+        self._tracks=[];self._next_id=1
 
     def process_frame(self, img):
         """One BGR frame -> one v1 frame dict."""
@@ -71,9 +57,8 @@ class PerceptionSession:
         if w > 640:
             img = cv2.resize(img, (640, int(h * 640 / w)))
         with _infer_lock:
-            res = self.model.track(
-                img, persist=True, conf=0.25, classes=list(CLASSES),
-                tracker="bytetrack.yaml", verbose=False,
+            res = self.model.predict(
+                img, conf=0.25, classes=list(CLASSES), verbose=False,
             )[0]
         ih, iw = res.orig_shape
         boxes = []
@@ -86,7 +71,42 @@ class PerceptionSession:
                 "x": clamp(x1 / iw), "y": clamp(y1 / ih),
                 "w": clamp((x2 - x1) / iw), "h": clamp((y2 - y1) / ih),
             }
-            if b.id is not None:
-                box["id"] = "obj_%03d" % int(b.id[0])
             boxes.append(box)
+        boxes=self._assign_ids(boxes)
         return {"corridor": [], "projected": [], "path": {"source": "none", "conf": 0}, "boxes": boxes}
+
+
+def _iou(a,b):
+    x1,y1=max(a["x"],b["x"]),max(a["y"],b["y"])
+    x2,y2=min(a["x"]+a["w"],b["x"]+b["w"]),min(a["y"]+a["h"],b["y"]+b["h"])
+    inter=max(0,x2-x1)*max(0,y2-y1)
+    union=a["w"]*a["h"]+b["w"]*b["h"]-inter
+    return inter/union if union>0 else 0
+
+
+def _assign(self,boxes):
+    used=set()
+    for box in boxes:
+        best,best_iou=None,0.3
+        for t in self._tracks:
+            if t["id"] in used or t["kind"]!=box["kind"]:
+                continue
+            v=_iou(t["box"],box)
+            if v>best_iou:
+                best,best_iou=t,v
+        if best is None:
+            best={"id":self._next_id,"kind":box["kind"],"box":box,"missed":0}
+            self._next_id+=1;self._tracks.append(best)
+        best["box"]=box;best["missed"]=0;used.add(best["id"])
+        box["id"]="obj_%03d"%best["id"]
+    kept=[]
+    for t in self._tracks:
+        if t["id"] not in used:
+            t["missed"]+=1
+        if t["missed"]<=3:
+            kept.append(t)
+    self._tracks=kept
+    return boxes
+
+
+PerceptionSession._assign_ids=_assign
