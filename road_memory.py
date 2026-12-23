@@ -53,18 +53,51 @@ def merge_site(sites, obs):
             return s
     return None
 
+_shared_conn=None
+_schema_done=False
+_db_lock=threading.Lock()  # one reused connection, serialized writers
+
+def _get_conn():
+    global _shared_conn
+    if _shared_conn is None or _shared_conn.closed:
+        url=os.environ.get("DATABASE_URL","")
+        if not url: return None
+        import psycopg
+        _shared_conn=psycopg.connect(url, connect_timeout=5)
+    return _shared_conn
+
 def record(obs, conn=None):
-    """Record one observation. Returns site id or None. Never raises."""
+    """Record one observation. Returns site id or None. Never raises.
+    Shared connection reused under a lock; advisory xact lock per category
+    serializes merge-check+insert so concurrent saves can't duplicate a site."""
     if not valid(obs): return None
-    own = conn is None
+    if conn is None:
+        with _db_lock:
+            return _record_locked(obs)
+    return _record_with(obs, conn)
+
+def _record_locked(obs):
+    global _shared_conn, _schema_done
     try:
-        if own:
-            url=os.environ.get("DATABASE_URL","")
-            if not url: return None
-            import psycopg
-            conn=psycopg.connect(url, connect_timeout=5)
+        conn=_get_conn()
+        if conn is None: return None
+        return _record_with(obs, conn, shared=True)
+    except Exception:
+        try:
+            if _shared_conn is not None: _shared_conn.close()
+        except Exception: pass
+        _shared_conn=None; _schema_done=False
+        return None
+
+def _record_with(obs, conn, shared=False):
+    global _schema_done
+    try:
         with conn.cursor() as cur:
-            cur.execute(SCHEMA)
+            if not (shared and _schema_done):
+                cur.execute(SCHEMA)
+                if shared: _schema_done=True
+            # serialize same-category merge+insert across processes too
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("road_sites:"+obs["type"],))
             cur.execute("SELECT id,category,lat,lon,heading FROM road_sites WHERE category=%s", (obs["type"],))
             sites=[{"id":r[0],"category":r[1],"lat":r[2],"lon":r[3],"heading":r[4]} for r in cur.fetchall()]
             site=merge_site(sites, obs)
@@ -85,11 +118,10 @@ def record(obs, conn=None):
         return site_id
     except Exception as e:
         print(f"road_memory: record failed (ignored): {e}")
+        try: conn.rollback()
+        except Exception: pass
+        if shared: raise
         return None
-    finally:
-        if own and conn is not None:
-            try: conn.close()
-            except Exception: pass
 
 def record_async(obs):
     threading.Thread(target=record, args=(obs,), daemon=True).start()
