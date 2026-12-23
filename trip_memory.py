@@ -74,7 +74,6 @@ def start_journey(journey_id):
             return False
         with conn, conn.cursor() as cur:
             cur.execute(SCHEMA)
-            cur.execute("INSERT INTO trip_sessions (id) VALUES (%s) ON CONFLICT (id) DO NOTHING", (jid,))
             cur.execute("SELECT status FROM trip_sessions WHERE id=%s", (jid,))
             row = cur.fetchone()
             if not row or row[0] != "active":
@@ -149,6 +148,10 @@ def journey_context(journey_id):
             return None
         with conn, conn.cursor() as cur:
             cur.execute(SCHEMA)
+            cur.execute("SELECT status,last_seen_at FROM trip_sessions WHERE id=%s", (jid,))
+            srow = cur.fetchone()
+            if not srow or srow[0] != "active" or (srow[1] and datetime.now(timezone.utc) - srow[1] > IDLE_LIMIT):
+                return None  # expired trip: no context
             cur.execute("SELECT summary FROM trip_summaries WHERE session_id=%s", (jid,))
             row = cur.fetchone()
             cur.execute("SELECT category, description, created_at FROM trip_memory "

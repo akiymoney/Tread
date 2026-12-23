@@ -164,8 +164,10 @@ def interpret(payload):
         raise AgentError(503, "The scene module (scene.py) is not installed.")
 
     a = scene.analyze(snap, payload.get("previous_scene"))
+    _ctx = trip_memory.journey_context(payload.get("journey_id")) if (trip_memory is not None and payload.get("journey_id") and (snap.get("clip") or {}).get("source") == "live") else None
     journey_id = payload.get("journey_id")
-    if trip_memory is not None and journey_id and a["changes"]:
+    is_live = (snap.get("clip") or {}).get("source") == "live"
+    if trip_memory is not None and journey_id and a["changes"] and is_live:
         for change in a["changes"][:3]:  # structured facts, deduped in trip_memory
             trip_memory.record(journey_id, "event", str(change)[:500])
     if not a["changes"]:      # nothing new: a good copilot stays quiet, and we skip the model call entirely
@@ -184,10 +186,9 @@ def interpret(payload):
     user_text = "Scene update (JSON):\n" + json.dumps(
         {"reason": str(payload.get("trigger", "scene_change"))[:30], "situation": a["situation"],
          "what_changed": a["changes"], "recent_messages": clean_recent,
-         # PAST context only, separate from situation: current perception wins,
+         # journey_context is PAST only: never speak it as current. Current perception wins,
          # a remembered vehicle is never present.
-         "journey_context": (trip_memory.journey_context(journey_id)
-                             if trip_memory is not None and journey_id else None)},
+         "journey_context": _ctx},
         separators=(",", ":"),
     )
     # scene.py's older wording for an object beyond the path estimate's reach says "far ahead". That is a row in the image,
