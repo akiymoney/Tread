@@ -36,7 +36,7 @@ TARGET_FPS = 10     # analyzed frames per second of video
 # Login issues a signed, HttpOnly, Secure session cookie (no secret in URLs or local storage, which
 # also lets the future live WebSocket authenticate by cookie). This stops casual abuse of the
 # upload/agent endpoints; it is not multi-user auth and must be replaced before any public launch.
-# Without TREAD_PASSWORD the API is open, as before, for local development.
+# Protected endpoints fail closed without both. Map/GPS/navigation stay login-free.
 PASSWORD = os.environ.get("TREAD_PASSWORD", "")
 SECRET = os.environ.get("TREAD_SECRET", "")
 if PASSWORD and not SECRET:
@@ -62,8 +62,15 @@ def _valid(token: str) -> bool:
     return exp > time.time() and hmac.compare_digest(_sign(exp), token)
 
 
-def require_auth(request: Request):  # dormant: no route depends on this since the password gate was removed
-    if PASSWORD and not _valid(request.cookies.get("tread_session", "")):
+def _configured() -> bool:
+    return bool(PASSWORD and os.environ.get("TREAD_SECRET"))
+
+def require_auth(request: Request):
+    """Fail closed: protected endpoints need TREAD_PASSWORD+TREAD_SECRET set
+    and a valid session cookie (entered once on the phone, 30 days)."""
+    if not _configured():
+        raise HTTPException(503, "Locked: TREAD_PASSWORD and TREAD_SECRET must be set on the server")
+    if not _valid(request.cookies.get("tread_session", "")):
         raise HTTPException(401, "Login required")
 
 
@@ -173,13 +180,13 @@ def regressions():
 
 @app.get("/api/auth")
 def auth_status(request: Request):
-    return {"required": False, "authenticated": True}  # password gate removed by owner decision 2026-12-20
+    return {"required": True, "configured": _configured(), "authenticated": _configured() and _valid(request.cookies.get("tread_session", ""))}
 
 
 @app.post("/api/login")
 def login(request: Request, payload: dict = Body(...)):
-    if not PASSWORD:
-        return {"ok": True, "required": False}
+    if not _configured():
+        raise HTTPException(503, "Locked: TREAD_PASSWORD and TREAD_SECRET must be set on the server")
     ip = request.client.host if request.client else "?"
     now = time.time()
     for k in list(_login_hits):  # prune stale entries so the dict cannot grow without bound
@@ -247,14 +254,16 @@ async def upload(request: Request, bg: BackgroundTasks, file: UploadFile = File(
 
 
 @app.get("/api/jobs/{job_id}")
-def status(job_id: str):
+def status(request: Request, job_id: str):
+    require_auth(request)
     d = job_dir(job_id)
     p = d / "status.json"
     return json.loads(p.read_text()) if p.exists() else {"state": "queued", "progress": 0}
 
 
 @app.get("/api/jobs/{job_id}/result")
-def result(job_id: str):
+def result(request: Request, job_id: str):
+    require_auth(request)
     p = job_dir(job_id) / "result.json"
     if not p.exists():
         raise HTTPException(404, "Not finished yet")
@@ -262,12 +271,14 @@ def result(job_id: str):
 
 
 @app.get("/api/jobs/{job_id}/video")
-def video(job_id: str):
+def video(request: Request, job_id: str):
+    require_auth(request)
     return FileResponse(job_dir(job_id) / "video.mp4", media_type="video/mp4")
 
 
 @app.post("/api/journey/start")
-def journey_start(payload: dict = Body(...)):
+def journey_start(request: Request, payload: dict = Body(...)):
+    require_auth(request)
     """Idempotent journey start by client UUID; returns bounded PAST context for resume."""
     jid = payload.get("journey_id")
     trip_memory.start_journey(jid)
@@ -275,17 +286,20 @@ def journey_start(payload: dict = Body(...)):
 
 
 @app.post("/api/journey/heartbeat")
-def journey_heartbeat(payload: dict = Body(...)):
+def journey_heartbeat(request: Request, payload: dict = Body(...)):
+    require_auth(request)
     return {"ok": True, "journey_id": trip_memory.heartbeat(payload.get("journey_id"))}
 
 @app.post("/api/journey/end")
-def journey_end(payload: dict = Body(...)):
+def journey_end(request: Request, payload: dict = Body(...)):
+    require_auth(request)
     trip_memory.end_journey(payload.get("journey_id"))
     return {"ok": True, "summary": trip_memory.summarize_journey(payload.get("journey_id"))}
 
 
 @app.post("/api/agent")
-def agent_message(payload: dict = Body(...)):
+def agent_message(request: Request, payload: dict = Body(...)):
+    require_auth(request)
     """Tread AI: interpret one scene snapshot. The OpenAI key never leaves the server."""
     if agent is None:
         raise HTTPException(503, "The AI module (agent.py) is not installed.")
@@ -296,7 +310,7 @@ def agent_message(payload: dict = Body(...)):
 
 
 def _ws_authenticated(ws) -> bool:
-    return True  # password gate removed by owner decision 2026-12-20; rate/session caps remain
+    return _configured() and _valid(ws.cookies.get("tread_session", ""))
 
 
 app.websocket("/api/live")(make_live_endpoint(_ws_authenticated, PerceptionSession))
