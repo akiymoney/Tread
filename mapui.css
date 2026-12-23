@@ -144,3 +144,18 @@ body[data-route] #m-nav .nvsum{padding:8px;gap:5px}
 :root{--card:rgba(255,255,255,.55)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:rgba(16,34,56,.55)}}
 :root[data-theme="dark"]{--card:rgba(16,34,56,.55)}
+
+/* C: same center height as + (55px vs 34px = 10.5px lift); horizontal unchanged */
+#nvrc{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 10.5px)}
+
+/* LIVE/MAP VIEW: 55px circle, 13px above C, sharing its vertical center line */
+#nvtg{top:auto;left:auto;right:calc(max(21px,env(safe-area-inset-right)) - 10.5px);bottom:calc(max(21px,env(safe-area-inset-bottom)) + 57.5px);width:55px;height:55px;min-height:55px;padding:0 5px;border-radius:50%;white-space:normal;text-align:center;line-height:13px;font-size:13px;letter-spacing:0}
+#nvtg::before{display:none}
+
+/* top: 21px from the edge, like + at the bottom; search bar centered */
+#nvpanel{left:0;right:0;margin:0 auto;top:max(21px,env(safe-area-inset-top));width:min(377px,calc(100% - 110px))}
+#nvinfo{top:max(21px,env(safe-area-inset-top))}
+/* items that sit under the search bar move with it */
+#m-nav#m-nav>.hd{left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 26px);top:calc(max(21px,env(safe-area-inset-top)) + 55px)}
+#nvsheet{top:calc(max(21px,env(safe-area-inset-top)) + 47px)}
+body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,env(safe-area-inset-top)) + 110px)}
