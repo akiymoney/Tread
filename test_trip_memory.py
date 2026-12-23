@@ -19,9 +19,7 @@ def test_expiry_ordering():
     assert tm.EXPIRY["observation"] < tm.EXPIRY["event"] < tm.EXPIRY["summary"]
     assert tm.MAX_CONTEXT_EVENTS <= 5
 
-if __name__ == "__main__":
-    test_noop_without_url(); test_bad_inputs_rejected(); test_expiry_ordering()
-    print("test_trip_memory: all passed")
+
 
 def test_start_inserts_session():
     # Fake DB: asserts start_journey issues INSERT ... ON CONFLICT
@@ -46,3 +44,8 @@ def test_start_inserts_session():
 def test_idle_limit():
     from datetime import timedelta
     assert tm.IDLE_LIMIT == timedelta(minutes=15)
+
+if __name__ == "__main__":
+    for _n,_f in sorted(list(globals().items())):
+        if _n.startswith("test_"): _f(); print(_n,"ok")
+    print("test_trip_memory: all passed")
