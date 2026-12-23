@@ -68,3 +68,7 @@ jobs:
       - name: test_memory_db.py
         if: always()
         run: python test_memory_db.py
+
+      - name: test_trip_memory.py
+        if: always()
+        run: python test_trip_memory.py
