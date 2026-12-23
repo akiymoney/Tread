@@ -20,3 +20,6 @@ assert(s.includes('if(cont)segment++'),'segment increments on restart');
 console.log('test_drive_log: ok');
 
 assert(s.includes("o.k==='vehicle'"),"aiRel vehicle");
+assert(!s.includes("center-crop to 16:9"),'no crop');
+assert(s.includes("640/Math.max(vw,vh)"),'long side 640 whole frame');
+assert(s.includes("'image/jpeg',q")&&s.includes("})(0.8)"),'jpeg 0.8');
