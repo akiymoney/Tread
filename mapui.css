@@ -245,8 +245,9 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 #nvpanel.collapsed>*{opacity:0;pointer-events:none}
 #nv-search-btn{position:absolute;inset:0;width:55px;height:55px;border:0;background:transparent;color:var(--ink);display:none;place-items:center;cursor:pointer}
 #nvpanel.collapsed #nv-search-btn{display:grid;opacity:1;pointer-events:auto}
-#nv-search-btn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#nv-search-btn svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
 @media(prefers-reduced-motion:reduce){#nvpanel{transition:none}}
 #m-nav#m-nav:has(#nvstage.road)>.hd{top:max(5px,env(safe-area-inset-top))!important}
 #m-nav#m-nav:has(#nvstage.road) .pills{min-height:34px;align-items:stretch}
-#nvstage.road #bd{display:none}
+#m-nav.live-on #bd{display:none}
+#m-nav.live-on #nvst{border-left:0}

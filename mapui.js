@@ -35,5 +35,5 @@ sb.onclick=openSearch;
 inp.addEventListener('focus',function(){panel.classList.remove('collapsed')});
 inp.addEventListener('blur',function(e){if(e.relatedTarget&&panel.contains(e.relatedTarget))return;setTimeout(function(){if(!panel.contains(document.activeElement))panel.classList.add('collapsed')},150)});
 document.addEventListener('pointerdown',function(e){if(!panel.classList.contains('collapsed')&&!panel.contains(e.target)&&document.activeElement===inp)inp.blur()},true);}
-}catch(e){console.error('Tread map enhancement failed:',e)}
+setInterval(function(){var nav=document.getElementById('m-nav');if(nav)nav.classList.toggle('live-on',!!(stage.classList.contains('road')&&window.TreadLive&&TreadLive.active()))},500);}catch(e){console.error('Tread map enhancement failed:',e)}
 })();
