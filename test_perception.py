@@ -1,4 +1,4 @@
-"""PerceptionSession tests with a fake model: v1 frame shape, ids, lane failure isolation."""
+"""PerceptionSession tests with a fake model: v1 frame shape, ids, no lane recognition."""
 import numpy as np
 import perception
 
@@ -11,7 +11,7 @@ class FakeRes:
 class FakeModel:
     predictor=None
     def track(self, img, **kw):
-        assert kw["persist"] and kw["conf"]==0.25
+        assert kw["persist"] and kw["conf"]==0.25 and kw["classes"]==[0,2,5,7]
         return [FakeRes()]
 
 def test_frame_shape():
@@ -24,17 +24,13 @@ def test_frame_shape():
         assert car[k]==v, (k,car)
     assert person["kind"]=="person" and "id" not in person
 
-def test_lane_failure_degrades():
+def test_no_lane_recognition_and_classes():
+    assert set(perception.CLASSES)=={0,2,5,7}  # person, car, bus, truck only
     s=perception.PerceptionSession(model=FakeModel())
-    s.tracker.update=lambda img,boxes=(): (_ for _ in ()).throw(RuntimeError("boom"))
     f=s.process_frame(np.zeros((360,640,3),dtype=np.uint8))
-    assert f["corridor"]==[] and f["path"]["source"]=="fallback" and len(f["boxes"])==2
-
-def test_sessions_have_separate_trackers():
-    a=perception.PerceptionSession(model=FakeModel())
-    b=perception.PerceptionSession(model=FakeModel())
-    assert a.tracker is not b.tracker
+    assert f["corridor"]==[] and f["projected"]==[] and f["path"]=={"source":"none","conf":0}
+    assert len(f["boxes"])==2 and all("in_path" not in b for b in f["boxes"])
 
 if __name__=="__main__":
-    test_frame_shape(); test_lane_failure_degrades(); test_sessions_have_separate_trackers()
+    test_frame_shape(); test_no_lane_recognition_and_classes()
     print("test_perception: all passed")

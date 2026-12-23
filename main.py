@@ -95,10 +95,7 @@ def set_status(d: Path, **fields):
 
 
 def _run_config() -> dict:
-    import lanes
-    return {"target_fps": TARGET_FPS, "max_seconds": MAX_SECONDS, "model": MODEL_NAME,
-            "lanes": {k: getattr(lanes, k) for k in
-                      ("MIN_CONF", "HOLD_FRAMES", "STABILITY_WINDOW", "DETECT_YELLOW")}}
+    return {"target_fps": TARGET_FPS, "max_seconds": MAX_SECONDS, "model": MODEL_NAME}
 
 
 def process(d: Path):

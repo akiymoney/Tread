@@ -1,58 +1,35 @@
 """Scene understanding for Trae: one evolving picture of the road, built from Tread Lab's snapshots.
 
-Pure functions, standard library only, no network. It sits between perception (YOLO, lanes,
-occupancy, growth) and the language model, so the model never has to rebuild the situation
-from raw numbers. It does three jobs:
+Pure functions, standard library only, no network. It sits between perception
+(YOLO detections and growth) and the language model. Positions are camera-view
+only (where a box appears in the image); lane/path recognition was removed in
+the detection reset, so nothing here places objects relative to a lane or path.
 
-  1. GROUP    ten uncertain cars become "a few vehicles beside the path"; only what matters is itemized.
-  2. REMEMBER compare this look with the previous one (the client sends it back) to find what CHANGED.
-  3. GATE     no change means no message. Silence is the default.
-
-Nothing here measures anything or controls anything. Absence of evidence is never reported as
-safety: when the path estimate is not trustworthy, objects are "relation unknown", not "clear".
+Nothing here measures anything or controls anything. Absence of evidence is
+never reported as safety.
 """
 import re
 
-TRUST_CONF = 0.7      # same bar occupancy.py uses before it makes an inside/outside call
 QUICK_TTC = 3.0       # experimental time-to-contact (s) at or under which "getting closer" is "quickly"
 MAX_CHANGES = 5       # the model hears about the most important few, not everything
 MAX_OBJECTS = 20
 
 PEOPLE = {"person"}
 ANIMALS = {"dog", "cat", "horse", "cow", "sheep", "bird", "bear", "elephant", "zebra", "giraffe"}
-BIKES = {"bicycle", "motorcycle"}
 VEHICLES = {"car", "truck", "bus", "train", "van", "suv", "taxi"}
 
-PATH_NOTES = {
-    "lane_path_fresh": "lane path is fresh but its confidence is low",
-    "lane_path_held_through_a_gap": "lane lines were briefly lost and the last path is being held",
-    "one_lane_line_other_side_assumed": "only one lane line is visible and the other side is assumed",
-    "fallback_straight_ahead_estimate": "lane lines are too unsteady, so the path is a straight-ahead fallback",
-    "straight_ahead_estimate_not_lane_detection": "the path is a straight-ahead estimate, not lane detection",
-    "path_supplied_with_data": "the path came with the data file, not from lane detection",
-}
-
-WHERE = {
-    "on_path": "on our estimated path",
-    "edge": "at the edge of our estimated path",
-    "beside": "beside our estimated path",
-    "far": "far ahead, beyond where the path estimate reaches",
-    "unplaced": "ahead, with its relation to our path unknown",
-}
 
 
 # --- where things are -------------------------------------------------------------------------
-# Observation only: positions, never movement, never distance. An object is placed one of two ways:
-#   "estimated path"  relative to the lane corridor, ONLY when the path is reliable (same bar as occupancy.py)
-#   "camera view"     where it appears in the image; makes no claim about the road or our lane
+# Observation only: positions, never movement, never distance. An object is placed by
+# camera view only: where it appears in the image; makes no claim about the road or our lane.
 # "upper" / "lower" part of the image is a plain image position (the row of the box's bottom edge).
 # It is NOT near / far and is never reported as distance.
 REGION_LEFT = 0.38     # box centre-x (share of frame width) below this: left of the view
 REGION_RIGHT = 0.62    # above this: right of the view
 UPPER_BELOW = 0.56     # box bottom edge above this row (smaller y): upper part of the image
 HYST = 0.04            # an object keeps its previous region/band until it is this far past the boundary
-GROUP_ORDER = {"person": 0, "vehicle": 1, "bike": 2, "other": 3}   # unknown objects and animals stay individually itemized
-PATH_SIDE_WHERE = {"left": "to the left of our estimated path", "right": "to the right of our estimated path"}
+GROUP_ORDER = {"person": 0, "vehicle": 1, "other": 2}   # unknown objects and animals stay individually itemized
 
 
 def _clean(s, default="object"):
@@ -68,8 +45,6 @@ def _group(o):
         return "person"
     if lab in ANIMALS:
         return "animal"
-    if lab in BIKES:
-        return "bike"
     if lab in VEHICLES:
         return "vehicle"
     return "other"
@@ -83,57 +58,27 @@ def _what(o, g):
     return _clean(o.get("label"))
 
 
-def _path(snap):
-    p = snap.get("path") if isinstance(snap.get("path"), dict) else {}
-    status = str(p.get("status") or "")
-    conf = p.get("experimental_confidence")
-    conf = conf if isinstance(conf, (int, float)) else 0.0
-    reliable = status == "lane_path_fresh" and conf >= TRUST_CONF
-    return reliable, PATH_NOTES.get(status, "the path estimate is unavailable")
-
-
-def _zone(o, reliable):
-    if not reliable:
-        return "unplaced"
-    ip = o.get("in_path")
-    if ip == "inside":
-        return "on_path"
-    if ip == "outside":
-        return "beside"
-    if ip == "uncertain":
-        why = str(o.get("in_path_reason") or "")
-        if "straddle" in why:
-            return "edge"
-        if "farther" in why:
-            return "far"
-    return "unplaced"
-
-
-def _alert(o, zone):
-    """0 none, 1 getting closer steadily, 2 getting closer quickly. Only growth we trust, only where it matters.
-    Things beside the path grow in view simply because we are driving toward them, so they never alert."""
+def _alert(o):
+    """0 none, 1 getting closer steadily, 2 getting closer quickly. Only growth we trust."""
     g = o.get("growth") if isinstance(o.get("growth"), dict) else {}
     ttc = g.get("time_to_contact_s_experimental")
     if g.get("trend") != "growing" or g.get("growth_confidence") != "high" or not isinstance(ttc, (int, float)):
         return 0
-    if zone == "beside":
-        return 0
-    quick = ttc <= QUICK_TTC
-    if zone == "far" and not quick:
-        return 0
-    return 2 if quick else 1
+    return 2 if ttc <= QUICK_TTC else 1
 
 
 def _items(snap):
-    reliable, note = _path(snap)
     items = []
     for o in (snap.get("objects") or [])[:MAX_OBJECTS]:
         if not isinstance(o, dict):
             continue
         g = _group(o)
-        z = _zone(o, reliable)
-        items.append({"id": o.get("id"), "group": g, "zone": z, "alert": _alert(o, z), "what": _what(o, g)})
-    return reliable, note, items
+        a = _alert(o)
+        cx = _frac(o.get("center_x"))
+        if a == 2 and not (cx is not None and REGION_LEFT <= cx <= REGION_RIGHT):
+            a = 1  # critical only for middle of view; side/unknown caps at caution
+        items.append({"id": o.get("id"), "group": g, "alert": a, "what": _what(o, g)})
+    return items
 
 
 def _words(n):
@@ -141,12 +86,12 @@ def _words(n):
 
 
 def _plural(g):
-    return {"vehicle": "vehicles", "person": "people", "bike": "bikes", "animal": "animals",
+    return {"vehicle": "vehicles", "person": "people", "animal": "animals",
             "unknown": "unknown objects", "other": "other objects"}[g]
 
 
 def _itemize(it):
-    return it["zone"] in ("on_path", "edge") or it["alert"] > 0 or it["group"] in ("person", "animal", "unknown")
+    return it["alert"] > 0 or it["group"] in ("person", "animal", "unknown")
 
 
 def _frac(v):
@@ -188,28 +133,21 @@ def _view_phrase(region, band):
             "right": "on the right side of our view"}[region]
 
 
-def _placed(snap, reliable, prev_pos=None):
-    """Where each object is. A path-relative phrase needs a reliable path AND the occupancy module's own call;
-    everything else falls back to the camera view, which never mentions our lane or path."""
+def _placed(snap, prev_pos=None):
+    """Where each object appears in the camera view. Never a lane/path claim."""
     prev_pos = prev_pos if isinstance(prev_pos, dict) else {}
     out = []
     for o in (snap.get("objects") or [])[:MAX_OBJECTS]:
         if not isinstance(o, dict):
             continue
-        g, z = _group(o), _zone(o, reliable)
+        g = _group(o)
         oid = str(o.get("id"))[:40] if o.get("id") else None
         pr = prev_pos.get(oid) if oid else None
         pr = pr if isinstance(pr, list) and len(pr) == 2 else [None, None]
         region = _region(_frac(o.get("center_x")), pr[0])
         band = _vband(_frac(o.get("bottom_y")), pr[1])
-        side = o.get("path_side") if o.get("path_side") in ("left", "right") else None
-        if reliable and z in ("on_path", "edge"):
-            basis, where = "estimated path", WHERE[z]
-        elif reliable and z == "beside" and side:
-            basis, where = "estimated path", PATH_SIDE_WHERE[side]
-        else:
-            basis, where = "camera view", _view_phrase(region, band)
-        out.append({"id": oid, "group": g, "zone": z, "basis": basis, "where": where, "pos": [region, band]})
+        out.append({"id": oid, "group": g, "basis": "camera view",
+                    "where": _view_phrase(region, band), "pos": [region, band]})
     return out
 
 
@@ -225,7 +163,7 @@ def _count_word(g, n):
 
 
 def _noun(g, n):
-    one = {"person": "pedestrian", "vehicle": "vehicle", "bike": "bike", "other": "object"}[g]
+    one = {"person": "pedestrian", "vehicle": "vehicle", "other": "object"}[g]
     return one if n == 1 else one + "s"
 
 
@@ -240,14 +178,13 @@ def _tally(placed):
 
 def _detections(placed):
     """Counts and positions for the model. These are DETECTIONS in the current look, not confirmed individuals."""
-    rows = sorted(_tally(placed).items(), key=lambda kv: (GROUP_ORDER[kv[0][0]], kv[0][2] != "estimated path", kv[0][1]))
+    rows = sorted(_tally(placed).items(), key=lambda kv: (GROUP_ORDER[kv[0][0]], kv[0][1]))
     return [{"detected": _noun(g, n), "count": _count_word(g, n), "where": w, "basis": b} for (g, w, b), n in rows]
 
 
 def _group_counts(placed):
-    """Groups whose changes we track. On-path and edge objects are left out (diff() already reports those), and so are
-    objects whose position we do not know: a group message with no position says nothing diff() has not already said."""
-    skip = (WHERE["on_path"], WHERE["edge"], UNKNOWN_VIEW)
+    """Groups whose changes we track. Objects whose position we do not know are left out."""
+    skip = (UNKNOWN_VIEW,)
     return {"%s|%s" % (g, w): n for (g, w, b), n in _tally(placed).items() if w not in skip}
 
 
@@ -276,49 +213,50 @@ def diff_groups(prev_g, cur_g):
     return out
 
 
-def describe(reliable, note, items, snap, placed=None):
+def describe(items, snap, placed=None):
     listed, others = [], {}
+    where_by_id = {p["id"]: p["where"] for p in (placed or []) if p["id"]}
     for it in items:
+        where = where_by_id.get(str(it["id"])[:40]) if it["id"] else None
         if _itemize(it):
-            d = {"what": it["what"], "where": WHERE[it["zone"]]}
+            d = {"what": it["what"], "where": where or UNKNOWN_VIEW}
             if it["alert"]:
                 d["getting_closer"] = "quickly" if it["alert"] == 2 else "steadily"
             listed.append(d)
         else:
-            others.setdefault(it["zone"], {}).setdefault(it["group"], 0)
-            others[it["zone"]][it["group"]] += 1
-    summary = {WHERE[z]: {_plural(g): _words(n) for g, n in gs.items()} for z, gs in others.items()}
+            key = where or UNKNOWN_VIEW
+            others.setdefault(key, {}).setdefault(it["group"], 0)
+            others[key][it["group"]] += 1
+    summary = {w: {_plural(g): _words(n) for g, n in gs.items()} for w, gs in others.items()}
     total = snap.get("objects_total")
     extra = total - len(snap.get("objects") or []) if isinstance(total, int) else 0
     if extra > 0:
         summary["more objects not itemized"] = _words(extra)
-    sit = {"path": "reliable" if reliable else "unreliable",
-           "path_note": note,
-           "nothing_on_estimated_path": reliable and not any(i["zone"] == "on_path" for i in items),
-           "itemized": listed,
-           "everything_else": summary}
+    sit = {"itemized": listed, "everything_else": summary}
     if placed is not None:
         sit["detections_by_position"] = _detections(placed)
         sit["detections_are_minimums"] = extra > 0 or len(snap.get("objects") or []) > MAX_OBJECTS
     return sit
 
 
-def level_of(reliable, items):
-    if reliable and any(i["zone"] == "on_path" and i["alert"] == 2 for i in items):
+def level_of(items):
+    if any(i["alert"] == 2 for i in items):
         return "critical"
-    if (not reliable) or any(i["zone"] in ("on_path", "edge") or i["alert"] for i in items):
+    if any(i["alert"] for i in items):
         return "caution"
     return "info"
 
 
-def state_of(snap, reliable, note, items, placed=None):
-    objs = {str(i["id"])[:40]: [i["group"], i["zone"], i["alert"], i["what"]] for i in items if i["id"]}
+def state_of(snap, items, placed=None):
+    where_by_id = {p["id"]: p["where"] for p in (placed or []) if p["id"]}
+    objs = {str(i["id"])[:40]: [i["group"], where_by_id.get(str(i["id"])[:40], UNKNOWN_VIEW), i["alert"], i["what"]]
+            for i in items if i["id"]}
     total = snap.get("objects_total")
     trunc = isinstance(total, int) and total > len(snap.get("objects") or [])
     clip = snap.get("clip") if isinstance(snap.get("clip"), dict) else {}
     t = clip.get("seconds") if isinstance(clip.get("seconds"), (int, float)) else 0.0
-    st = {"t": t, "reliable": reliable, "objs": objs, "truncated": bool(trunc)}
-    if placed is not None:     # additive: older clients that send back a state without these keys still work
+    st = {"t": t, "objs": objs, "truncated": bool(trunc)}
+    if placed is not None:
         st["pos"] = {p["id"]: p["pos"] for p in placed if p["id"] and p["pos"] != [None, None]}
         st["grp"] = _group_counts(placed)
     return st
@@ -328,8 +266,8 @@ def _valid_prev(p):
     if not isinstance(p, dict) or not isinstance(p.get("objs"), dict) or not isinstance(p.get("t"), (int, float)):
         return None
     for v in p["objs"].values():
-        if not (isinstance(v, list) and len(v) == 4 and v[0] in ("vehicle", "person", "bike", "animal", "unknown", "other")
-                and v[1] in WHERE and v[2] in (0, 1, 2)):
+        if not (isinstance(v, list) and len(v) == 4 and v[0] in ("vehicle", "person", "animal", "unknown", "other")
+                and isinstance(v[1], str) and v[2] in (0, 1, 2)):
             return None
     return p
 
@@ -337,31 +275,18 @@ def _valid_prev(p):
 def _diff_all(prev, cur):
     """Every change since the previous look as (priority, text), unsorted."""
     out = []
-    if prev["reliable"] and not cur["reliable"]:
-        out.append((1, "the path estimate just became unreliable, so objects can no longer be placed relative to our lane"))
-    elif cur["reliable"] and not prev["reliable"]:
-        out.append((2, "the path estimate is reliable again"))
-    path_flip = prev["reliable"] != cur["reliable"]
-    for oid, (g, z, a, what) in cur["objs"].items():
+    for oid, (g, where, a, what) in cur["objs"].items():
         old = prev["objs"].get(oid)
         if old is None:
-            if g in ("person", "animal", "unknown") or z in ("on_path", "edge"):
-                out.append((0 if z == "on_path" else 1 if z == "edge" or g == "person" else 3,
-                            "new %s %s" % (what, WHERE[z])))
+            if g in ("person", "animal", "unknown"):
+                out.append((1 if g == "person" else 3, "new %s %s" % (what, where)))
             continue
-        og, oz, oa, _ = old
-        if oz != z and not (path_flip and "unplaced" in (oz, z)):
-            if z == "on_path":
-                out.append((0, "%s moved onto our estimated path" % what))
-            elif z == "edge":
-                out.append((1, "%s is now at the edge of our estimated path" % what))
-            elif oz in ("on_path", "edge") and z in ("beside", "far"):
-                out.append((4, "%s is no longer on our estimated path" % what))
+        oa = old[2]
         if a > oa:
-            out.append((0 if a == 2 else 2, "%s %s is getting closer, %s" % (what, WHERE[z], "quickly" if a == 2 else "steadily")))
+            out.append((0 if a == 2 else 2, "%s %s is getting closer, %s" % (what, where, "quickly" if a == 2 else "steadily")))
     if not cur["truncated"]:
-        for oid, (g, z, a, what) in prev["objs"].items():
-            if oid not in cur["objs"] and (z in ("on_path", "edge") or a or g in ("person", "animal", "unknown")):
+        for oid, (g, where, a, what) in prev["objs"].items():
+            if oid not in cur["objs"] and (a or g in ("person", "animal", "unknown")):
                 out.append((5, "%s is no longer detected (it may have left view or been missed, which is not the same as safe)" % what))
     return out
 
@@ -404,10 +329,10 @@ def _nav(snap):
 
 def analyze(snap, previous=None):
     """Return {"state", "situation", "changes", "level"}. changes is [] when nothing worth saying happened."""
-    reliable, note, items = _items(snap)
+    items = _items(snap)
     prev = _valid_prev(previous)
-    placed = _placed(snap, reliable, prev.get("pos") if prev else None)
-    cur = state_of(snap, reliable, note, items, placed)
+    placed = _placed(snap, prev.get("pos") if prev else None)
+    cur = state_of(snap, items, placed)
     if prev is None or cur["t"] < prev["t"]:      # first look, or the clip was rewound or looped
         changes = ["first look at this moment: give a short opening status of the scene"]
     else:
@@ -415,8 +340,8 @@ def analyze(snap, previous=None):
         if _valid_groups(prev.get("grp")):         # a state from before this feature has no groups: nothing to compare yet
             found += diff_groups(prev["grp"], cur["grp"])
         changes = _finish(found)
-    sit = describe(reliable, note, items, snap, placed)
+    sit = describe(items, snap, placed)
     nav = _nav(snap)
     if nav:
         sit["navigation"] = nav
-    return {"state": cur, "situation": sit, "changes": changes, "level": level_of(reliable, items)}
+    return {"state": cur, "situation": sit, "changes": changes, "level": level_of(items)}
