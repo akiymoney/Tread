@@ -74,7 +74,6 @@ def start_journey(journey_id):
             return False
         with conn, conn.cursor() as cur:
             cur.execute(SCHEMA)
-            cur.execute("INSERT INTO trip_sessions (id) VALUES (%s) ON CONFLICT (id) DO NOTHING", (jid,))
             cur.execute("SELECT status FROM trip_sessions WHERE id=%s", (jid,))
             row = cur.fetchone()
             if not row or row[0] != "active":
