@@ -1316,7 +1316,7 @@ startNote();
   start:function(){camWanted=true;camSource='nav';if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(function(){});if(!stream)bStart.onclick()},
   stop:stop,active:function(){return !!stream},
   toolsClosed:function(){if(camSource==='tools')stop()},
-  attachNav:function(){var nv=document.getElementById('nv-live-v'),nc=document.getElementById('nv-live-c'),nb=document.getElementById('nv-live-badge'),nr=document.getElementById('nv-rec');if(nv){nv.hidden=false;nc.hidden=false;nb.hidden=false;if(nr)nr.hidden=false;var nrt=document.getElementById('nv-rot');if(nrt)nrt.hidden=false;if(stream&&nv.srcObject!==stream){nv.srcObject=stream;nv.play().catch(function(){})}}},
+  attachNav:function(){var nv=document.getElementById('nv-live-v'),nc=document.getElementById('nv-live-c'),nb=document.getElementById('nv-live-badge'),nr=document.getElementById('nv-rec');if(nv){nv.hidden=false;nc.hidden=false;nb.hidden=false;if(nr)nr.hidden=false;if(stream&&nv.srcObject!==stream){nv.srcObject=stream;nv.play().catch(function(){})}}},
   detachNav:function(){['nv-live-v','nv-live-c','nv-live-badge','nv-rec','nv-rot'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});if(camSource==='nav')stop()}};
  bStop.onclick=stop;
  window.addEventListener('beforeunload',function(e){if(rec){e.preventDefault();e.returnValue='Recording in progress'}});document.addEventListener('visibilitychange',function(){
