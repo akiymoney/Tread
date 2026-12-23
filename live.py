@@ -1,17 +1,18 @@
-"""Phase 2: synthetic live streaming endpoint. No camera UI yet.
+"""Live streaming endpoint, many drivers at once.
 
-Protocol (WS /api/live, cookie-authenticated like the other experimental endpoints):
+Protocol (WS /api/live):
   client -> text JSON header {"seq": n, "t_capture": <client ms>}, then one binary JPEG
-  server -> text JSON {"seq", "t_capture" (echoed unchanged), "processing_ms",
-                       "dropped", "frame": {corridor, projected, path, boxes}}
+  server -> text JSON {"seq", "t_capture" (echoed), "processing_ms", "dropped", "frame"}
 
-Latest-frame-wins: a separate receive task fills a single replaceable pending
-slot while inference runs; a newer frame replaces a pending one and the discard
-is counted. Latency is bounded by construction; stale frames are dropped,
-never queued. Frames are processed in memory only: never stored, never logged.
-One active stream per worker (shared ultralytics tracker state).
+Small cap (4) instead of one-stream lock: each connection has its own
+session/tracker and a newest-frame-only pending slot. One shared detector
+model is fed by a fair round-robin scheduler (one frame per connection per
+round), so a busy server delays everyone equally instead of locking anyone
+out. Frames are processed in memory only: never stored, never logged.
+Box age honesty is the client's job, measured from t_capture.
 """
 import asyncio
+import itertools
 import json
 import time
 
@@ -19,9 +20,122 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 MAX_FRAME_BYTES = 256 * 1024
 MAX_SESSION_S = 30 * 60
+MAX_CONNECTIONS = 4
 IDLE_TIMEOUT_S = 30
 
-_live_lock = asyncio.Lock()
+_ids = itertools.count(1)
+
+
+class _Conn:
+    def __init__(self, ws, session):
+        self.id = next(_ids)
+        self.ws = ws
+        self.session = session
+        self.pending = None
+        self.outbox = None  # newest unsent result only
+        self.dropped = 0
+        self.alive = True
+        self._send_wake = None
+        self._send_task = None
+
+
+class Scheduler:
+    """Fair round-robin over connections with a pending frame."""
+
+    def __init__(self, process):
+        self.process = process
+        self.conns = []
+        self._wake = asyncio.Event()
+        self._task = None
+        self._last = None  # last served conn; stable cursor anchor
+
+    @property
+    def full(self):
+        return len(self.conns) >= MAX_CONNECTIONS
+
+    def add(self, conn):
+        self.conns.append(conn)
+        conn._send_wake = asyncio.Event()
+        conn._send_task = asyncio.create_task(self._sender(conn))
+        if self._task is None or self._task.done():
+            self._task = asyncio.create_task(self._run())
+        self._wake.set()
+
+    def remove(self, conn):
+        conn.alive = False
+        if conn in self.conns:
+            self.conns.remove(conn)
+        if conn._send_wake is not None:
+            conn._send_wake.set()  # let sender exit
+
+    def submit(self, conn, item):
+        if conn.pending is not None:
+            conn.dropped += 1  # newest wins, counted not queued
+        conn.pending = item
+        self._wake.set()
+
+    async def _sender(self, conn):
+        # Per-connection: a slow/backed-up socket stalls only itself.
+        while conn.alive:
+            if conn.outbox is None:
+                conn._send_wake.clear()
+                await conn._send_wake.wait()
+                continue
+            msg, conn.outbox = conn.outbox, None
+            try:
+                await conn.ws.send_json(msg)
+            except Exception:
+                self.remove(conn)
+                return
+
+    def _pick(self):
+        # Stable cursor: scan self.conns starting after last served.
+        n = len(self.conns)
+        if not n:
+            return None
+        start = 0
+        if self._last in self.conns:
+            start = self.conns.index(self._last) + 1
+        for k in range(n):
+            conn = self.conns[(start + k) % n]
+            if conn.pending is not None:
+                self._last = conn
+                return conn
+        return None
+
+    async def _run(self):
+        while self.conns:
+            conn = self._pick()
+            if conn is None:
+                self._wake.clear()
+                try:
+                    await asyncio.wait_for(self._wake.wait(), timeout=5)
+                except asyncio.TimeoutError:
+                    pass
+                continue
+            item, conn.pending = conn.pending, None
+            header, data = item
+            t0 = time.monotonic()
+            try:
+                frame = await asyncio.to_thread(self.process, conn.session, data)
+            except Exception:
+                frame = {"corridor": [], "projected": [],
+                         "path": {"source": "none", "conf": 0}, "boxes": []}
+            if conn.alive:
+                conn.outbox = {  # newest result wins; sender task delivers
+                    "seq": header.get("seq"),
+                    "t_capture": header.get("t_capture"),
+                    "processing_ms": round((time.monotonic() - t0) * 1000),
+                    "dropped": conn.dropped,
+                    "frame": frame,
+                }
+                if conn._send_wake is not None:
+                    conn._send_wake.set()
+        self._task = None
+        self._last = None  # last served conn; stable cursor anchor
+
+
+_scheduler = Scheduler(lambda session, data: _process(session, data))
 
 
 def make_live_endpoint(is_authenticated, session_factory):
@@ -29,67 +143,37 @@ def make_live_endpoint(is_authenticated, session_factory):
         if not is_authenticated(ws):
             await ws.close(code=4401)
             return
-        if _live_lock.locked():
+        if _scheduler.full:
             await ws.accept()
-            await ws.send_json({"error": "busy", "detail": "Another live stream is active."})
+            await ws.send_json({"error": "busy", "detail": "Live slots are full."})
             await ws.close(code=4409)
             return
-        async with _live_lock:
+        conn = _Conn(ws, session_factory())
+        _scheduler.add(conn)  # reserve slot before first await
+        try:
             await ws.accept()
-            session = session_factory()
-            pending = {"item": None}
-            dropped = {"n": 0}
-            wake = asyncio.Event()
-            started = time.monotonic()
-
-            async def receiver():
-                header = None
-                while True:
-                    msg = await asyncio.wait_for(ws.receive(), timeout=IDLE_TIMEOUT_S)
-                    if msg["type"] == "websocket.disconnect":
-                        raise WebSocketDisconnect()
-                    if msg.get("text") is not None:
-                        try:
-                            header = json.loads(msg["text"])
-                        except ValueError:
-                            header = None
-                    elif msg.get("bytes") is not None and header is not None:
-                        data = msg["bytes"]
-                        if len(data) <= MAX_FRAME_BYTES:
-                            if pending["item"] is not None:
-                                dropped["n"] += 1  # replaced before processing: counted, not queued
-                            pending["item"] = (header, data)
-                            wake.set()
+        except Exception:
+            _scheduler.remove(conn); raise
+        started = time.monotonic()
+        header = None
+        try:
+            while time.monotonic() - started < MAX_SESSION_S:
+                msg = await asyncio.wait_for(ws.receive(), timeout=IDLE_TIMEOUT_S)
+                if msg["type"] == "websocket.disconnect":
+                    break
+                if msg.get("text") is not None:
+                    try:
+                        header = json.loads(msg["text"])
+                    except ValueError:
                         header = None
-
-            recv = asyncio.create_task(receiver())
-            try:
-                while time.monotonic() - started < MAX_SESSION_S:
-                    if recv.done():
-                        break  # client gone or idle: release the single-stream lock
-                    if pending["item"] is None:
-                        try:
-                            await asyncio.wait_for(wake.wait(), timeout=1)
-                        except asyncio.TimeoutError:
-                            continue
-                    item, pending["item"] = pending["item"], None
-                    wake.clear()
-                    if item is None:
-                        continue
-                    header, data = item
-                    t0 = time.monotonic()
-                    frame = await asyncio.to_thread(_process, session, data)
-                    await ws.send_json({
-                        "seq": header.get("seq"),
-                        "t_capture": header.get("t_capture"),  # echoed; client computes latency on its own clock
-                        "processing_ms": round((time.monotonic() - t0) * 1000),
-                        "dropped": dropped["n"],
-                        "frame": frame,
-                    })
-            except (WebSocketDisconnect, asyncio.TimeoutError):
-                pass
-            finally:
-                recv.cancel()
+                elif msg.get("bytes") is not None and header is not None:
+                    if len(msg["bytes"]) <= MAX_FRAME_BYTES:
+                        _scheduler.submit(conn, (header, msg["bytes"]))
+                    header = None
+        except (WebSocketDisconnect, asyncio.TimeoutError):
+            pass
+        finally:
+            _scheduler.remove(conn)
     return live
 
 

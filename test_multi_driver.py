@@ -1,0 +1,87 @@
+import asyncio, sys, types
+# stub fastapi/cv2-free import of live scheduler
+fa=types.ModuleType("fastapi")
+class WS: pass
+class WSD(Exception): pass
+fa.WebSocket=WS; fa.WebSocketDisconnect=WSD
+sys.modules["fastapi"]=fa
+from live import Scheduler, _Conn
+from perception import PerceptionSession
+
+class FakeWS:
+    def __init__(self): self.sent=[]
+    async def send_json(self,m): self.sent.append(m)
+
+async def main():
+    delivered={}
+    def process(session,data):
+        delivered.setdefault(session,[]).append(data)
+        return {"boxes":[],"session":session}
+    sch=Scheduler(process)
+    conns=[]
+    for i in range(10):
+        c=_Conn(FakeWS(), i); sch.add(c); conns.append(c)
+        for seq in range(5):
+            sch.submit(c,({"seq":seq,"t_capture":seq},bytes([i])))
+    await asyncio.sleep(1)
+    counts=[len(c.ws.sent) for c in conns]
+    assert all(n>=1 for n in counts), counts  # fairness: nobody starved
+    assert max(counts)-min(counts)<=1, counts
+    # no mixing: each conn only got its own session frames
+    for i,c in enumerate(conns):
+        assert all(m["frame"]["session"]==i for m in c.ws.sent)
+    for c in conns: sch.remove(c)
+    print("multi-driver fairness ok",counts)
+
+asyncio.run(main())
+
+# tracker independence + grace
+class FakeModel:
+    def predict(self,img,**k):
+        raise AssertionError
+for sess in range(2):
+    s=PerceptionSession.__new__(PerceptionSession); s._tracks=[]; s._next_id=1
+    b=[{"kind":"vehicle","x":.1,"y":.1,"w":.2,"h":.2}]
+    s._assign_ids(b); first=b[0]["id"]
+    for _ in range(2):
+        s._assign_ids([])  # missed frames
+    b=[{"kind":"vehicle","x":.11,"y":.1,"w":.2,"h":.2}]
+    s._assign_ids(b)
+    assert b[0]["id"]==first, "ID survives missed frames"
+print("tracker grace ok")
+
+async def fairness_and_slow():
+    # empty-turn: conn1 empty one round must not be skipped forever
+    order=[]
+    def proc(session,data):
+        order.append(session); return {"boxes":[],"session":session}
+    sch=Scheduler(proc); cs=[_Conn(FakeWS(),i) for i in range(3)]
+    for c in cs: sch.add(c)
+    for round_ in range(6):
+        for i,c in enumerate(cs):
+            if round_==0 and i==1: continue  # empty turn
+            sch.submit(c,({"seq":round_},b"x"))
+        await asyncio.sleep(0.2)
+    counts=[len(c.ws.sent) for c in cs]
+    assert counts[1]>=4, counts  # not starved after empty turn
+    for c in cs: sch.remove(c)
+    print("empty-turn fairness ok",counts)
+    # slow phone: its send blocks, others still delivered
+    class SlowWS(FakeWS):
+        async def send_json(self,m): await asyncio.sleep(5)
+    sch=Scheduler(proc); slow=_Conn(SlowWS(),99); fast=_Conn(FakeWS(),100)
+    sch.add(slow); sch.add(fast)
+    sch.submit(slow,({"seq":0},b"x")); await asyncio.sleep(0.1)
+    sch.submit(fast,({"seq":0},b"x")); await asyncio.sleep(0.5)
+    assert len(fast.ws.sent)==1, fast.ws.sent
+    sch.remove(slow); sch.remove(fast)
+    print("slow phone isolation ok")
+    # cap
+    from live import MAX_CONNECTIONS
+    assert MAX_CONNECTIONS==4
+    sch=Scheduler(proc); cs=[_Conn(FakeWS(),i) for i in range(4)]
+    for c in cs: sch.add(c)
+    assert sch.full
+    for c in cs: sch.remove(c)
+    print("cap 4 ok")
+asyncio.run(fairness_and_slow())
