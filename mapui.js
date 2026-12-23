@@ -29,11 +29,13 @@ var m=$('#nvman');if(m&&window.MutationObserver)new MutationObserver(sync).obser
 sync();window.addEventListener('resize',place);
 /* collapsing search */
 var panel=$('#nvpanel');
-if(panel&&inp){panel.classList.add('collapsed');var sb=document.createElement('button');sb.type='button';sb.id='nv-search-btn';sb.setAttribute('aria-label','Search destination');sb.innerHTML='<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';panel.appendChild(sb);
+if(panel&&inp){panel.classList.add('collapsed');var sb=document.createElement('button');sb.type='button';sb.id='nv-search-btn';sb.setAttribute('aria-label','Search destination');sb.innerHTML='<svg viewBox="0.5 0.5 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';panel.appendChild(sb);
+var navLock=false;
+document.addEventListener('tread:nav',function(e){navLock=e.detail.on;if(navLock){panel.classList.remove('collapsed');inp.blur();return}if(panel.contains(document.activeElement))document.activeElement.blur();panel.classList.add('collapsed')});
 function openSearch(){panel.classList.remove('collapsed');inp.focus()}
 sb.onclick=openSearch;
 inp.addEventListener('focus',function(){panel.classList.remove('collapsed')});
-inp.addEventListener('blur',function(e){if(e.relatedTarget&&panel.contains(e.relatedTarget))return;setTimeout(function(){if(!panel.contains(document.activeElement))panel.classList.add('collapsed')},150)});
+inp.addEventListener('blur',function(e){if(e.relatedTarget&&panel.contains(e.relatedTarget))return;setTimeout(function(){if(!navLock&&!panel.contains(document.activeElement))panel.classList.add('collapsed')},150)});
 document.addEventListener('pointerdown',function(e){if(!panel.classList.contains('collapsed')&&!panel.contains(e.target)&&document.activeElement===inp)inp.blur()},true);}
 setInterval(function(){var nav=document.getElementById('m-nav');if(nav)nav.classList.toggle('live-on',!!(stage.classList.contains('road')&&window.TreadLive&&TreadLive.active()))},500);}catch(e){console.error('Tread map enhancement failed:',e)}
 })();
