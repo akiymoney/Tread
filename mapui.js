@@ -9,7 +9,7 @@ var b=document.createElement('button');b.type='button';b.className='nvinfo';b.id
 b.setAttribute('aria-label','About this map');b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','nvsheet');
 b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>';
 var s=document.createElement('section');s.className='nvsheet';s.id='nvsheet';s.hidden=true;s.setAttribute('role','dialog');s.setAttribute('aria-label','About this map');
-s.innerHTML='<h2>About this map</h2><p><b>NAVIGATION</b>Trae reads out your turns as you drive. Navigation does not steer the car.</p><p><b>MAP SOURCES</b>Map data © OpenStreetMap contributors. Search by Photon, routes by OSRM.</p><p><b>ROAD VIEW</b>Road view shows the loaded clip with detections, not a live camera. The route is not projected onto it yet.</p>';
+s.innerHTML='<h2>About this map</h2><p><b>NAVIGATION</b>Trae reads out your turns as you drive. Navigation does not steer the car.</p><p><b>MAP SOURCES</b>Map data © OpenStreetMap contributors. Search by Photon, routes by OSRM.</p><p><b>ROAD VIEW</b>Live view shows the real camera with detections. Trae does not watch the camera yet.</p>';
 stage.appendChild(b);stage.appendChild(s);
 function sheet(on){s.hidden=!on;b.setAttribute('aria-expanded',String(on))}
 b.onclick=function(){sheet(s.hidden)};
