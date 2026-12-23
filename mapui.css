@@ -79,3 +79,17 @@ body[data-route] #nvmsg{top:var(--nvmsg-top,calc(max(8px,env(safe-area-inset-top
 #dock-fab[aria-expanded="true"]{box-shadow:0 0 0 3px var(--glow)}
 html{-webkit-tap-highlight-color:transparent}
 #dock-fab:active{transform:scale(.94)}
+/* + button in the bottom-left corner, 21px from each edge */
+#dock{left:max(21px,env(safe-area-inset-left));bottom:max(21px,env(safe-area-inset-bottom));transform:none;width:55px;height:55px;padding:0}
+#dock .dk{left:0;bottom:0;transform:scale(.5)}
+#dock.open #dk-play{transform:translate(0,-131px)}
+#dock.open #dk-trae{transform:translate(66px,-114px)}
+#dock.open #dk-perc{transform:translate(114px,-66px)}
+#dock.open #dk-tools{transform:translate(131px,0)}
+#dock .dk span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#dock .dk svg{width:21px;height:21px}
+#m-nav .nvsum>.tile:last-child{left:220px;transform:none;bottom:max(21px,env(safe-area-inset-bottom));width:min(377px,calc(100% - 241px))}
+@media(max-width:609px){
+#m-nav .nvsum>.tile:last-child{left:89px;width:calc(100% - 110px)}
+#m-nav:has(#dock.open) .nvsum>.tile:last-child{visibility:hidden}
+}
