@@ -159,6 +159,12 @@ def home():
     return HTMLResponse(html)
 
 
+@app.get("/api/version")
+def version():
+    """Deployed commit for recording sidecars (Render sets RENDER_GIT_COMMIT)."""
+    return {"git_sha": os.environ.get("RENDER_GIT_COMMIT") or "unknown"}
+
+
 @app.get("/api/regressions")
 def regressions():
     """Engineering memory: baseline (dc70824) vs latest run per labeled clip."""

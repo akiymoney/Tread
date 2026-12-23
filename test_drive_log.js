@@ -20,3 +20,14 @@ assert(s.includes('if(cont)segment++'),'segment increments on restart');
 console.log('test_drive_log: ok');
 
 assert(s.includes("o.k==='vehicle'"),"aiRel vehicle");
+assert(!s.includes("center-crop to 16:9"),'no crop');
+assert(s.includes("640/Math.max(vw,vh)"),'long side 640 whole frame');
+assert(s.includes("'image/jpeg',q")&&s.includes("})(0.8)"),'jpeg 0.8');
+assert(s.includes("box_space:'full_frame'"),'sidecar box_space');
+assert(s.includes('sent_w:sm.sw'),'sidecar sent w/h');
+assert(s.includes('/api/version')&&!s.includes("detectorCommit='ff27471'"),'commit from server');
+assert(!s.includes('amber = assumed'),'stale road note gone');
+assert(s.includes('function setDims'),'clip viewer dims');
+assert(s.includes('aspectBad'),'aspect mismatch not drawn');
+
+assert(s.includes('autoRotation')&&s.includes('devicemotion'),'auto rotation from gravity');assert(s.includes('object-fit:contain'),'contain preview');assert(s.includes('nv-rot'),'fullscreen rotate fallback');
