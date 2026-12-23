@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS trip_sessions (
     status TEXT NOT NULL DEFAULT 'active',
     conditions_summary JSONB NOT NULL DEFAULT '{}'::jsonb
 );
+ALTER TABLE trip_sessions ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now();
 CREATE TABLE IF NOT EXISTS trip_memory (
     id BIGSERIAL PRIMARY KEY,
     session_id UUID NOT NULL REFERENCES trip_sessions(id),
@@ -44,6 +45,7 @@ EXPIRY = {"observation": timedelta(hours=1), "event": timedelta(days=7),
           "uncertainty": timedelta(hours=1), "summary": timedelta(days=30)}
 DEDUPE_WINDOW = timedelta(minutes=5)
 MAX_CONTEXT_EVENTS = 5
+IDLE_LIMIT = timedelta(minutes=15)  # activity-based trip end
 
 
 def _connect():
@@ -201,3 +203,35 @@ def summarize_journey(journey_id):
     except Exception as e:
         print(f"trip_memory: summarize_journey failed (ignored): {e}")
         return None
+
+
+def heartbeat(journey_id, now=None):
+    """Activity-based trip: returns current journey_id. Idle > IDLE_LIMIT
+    ends+summarizes old trip and starts a new one. Ended never reopen."""
+    jid = _valid_uuid(journey_id)
+    if not jid:
+        return None
+    now = now or datetime.now(timezone.utc)
+    try:
+        conn = _connect()
+        if conn is None:
+            return jid
+        with conn, conn.cursor() as cur:
+            cur.execute(SCHEMA)
+            cur.execute("INSERT INTO trip_sessions (id,last_seen_at) VALUES (%s,%s) ON CONFLICT (id) DO NOTHING", (jid, now))
+            cur.execute("SELECT status,last_seen_at FROM trip_sessions WHERE id=%s", (jid,))
+            row = cur.fetchone()
+            if row and row[0] == "active" and row[1] and now - row[1] <= IDLE_LIMIT:
+                cur.execute("UPDATE trip_sessions SET last_seen_at=%s WHERE id=%s", (now, jid))
+                return jid
+            # expired or ended: close old, start new
+            cur.execute("UPDATE trip_sessions SET status='ended', ended_at=COALESCE(ended_at,%s) WHERE id=%s", (now, jid))
+        summarize_journey(jid)
+        new_id = str(uuid.uuid4())
+        conn2 = _connect()
+        with conn2, conn2.cursor() as cur:
+            cur.execute("INSERT INTO trip_sessions (id,last_seen_at) VALUES (%s,%s)", (new_id, now))
+        return new_id
+    except Exception as e:
+        print(f"trip_memory: heartbeat failed (ignored): {e}")
+        return jid

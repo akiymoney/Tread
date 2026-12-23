@@ -268,6 +268,10 @@ def journey_start(payload: dict = Body(...)):
     return {"ok": True, "journey_context": trip_memory.journey_context(jid)}
 
 
+@app.post("/api/journey/heartbeat")
+def journey_heartbeat(payload: dict = Body(...)):
+    return {"ok": True, "journey_id": trip_memory.heartbeat(payload.get("journey_id"))}
+
 @app.post("/api/journey/end")
 def journey_end(payload: dict = Body(...)):
     trip_memory.end_journey(payload.get("journey_id"))
