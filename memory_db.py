@@ -6,7 +6,7 @@ it measured. They are never read back into perception or Trae as evidence.
 
 Optional by design: without DATABASE_URL every function is a no-op and the app
 behaves exactly as before. Database errors are logged, never raised into the
-perception path.
+perception.
 """
 import hashlib
 import json
@@ -52,7 +52,7 @@ def fingerprint(path: Path) -> str:
 
 def summarize(frames):
     counts = Counter(f.get("path", {}).get("source", "unknown") for f in frames)
-    # method split: which specialist supplied two-edge lanes
+    # historical method split from pre-reset runs; new frames report source "none"
     for f in frames:
         m = f.get("path", {}).get("method")
         if m:

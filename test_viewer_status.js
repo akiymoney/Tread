@@ -18,7 +18,7 @@ function make(fetchOk){
   }}).window;
 }
 async function load(w){   // a detection file makes Trae start monitoring (or fail, with fetch down)
-  const f=new w.File(['x'],'r.json'),t=JSON.stringify({version:1,source:'render',fps:10,frames:[{corridor:[],path:{source:'fallback',conf:0},boxes:[]}]});
+  const f=new w.File(['x'],'r.json'),t=JSON.stringify({version:1,source:'render',fps:10,frames:[{corridor:[],path:{source:'none',conf:0},boxes:[]}]});
   f.text=()=>Promise.resolve(t);Object.defineProperty(w.document.querySelector('#fj'),'files',{value:[f],configurable:true});
   w.document.querySelector('#fj').dispatchEvent(new w.Event('change'));await sleep(1500);
 }

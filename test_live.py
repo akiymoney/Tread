@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 class FakeSession:
     def process_frame(self, img):
         time.sleep(0.05)
-        return {"corridor": [], "path": {"source": "fallback", "conf": 0.0}, "boxes": []}
+        return {"corridor": [], "path": {"source": "none", "conf": 0}, "boxes": []}
 main.PerceptionSession = FakeSession
 # rewire endpoint with the fake factory
 from live import make_live_endpoint
@@ -46,7 +46,7 @@ def test_drops_under_load_deterministic():
     class BlockingSession:
         def process_frame(self, img):
             entered.set(); gate.wait(5)
-            return {"corridor": [], "projected": [], "path": {"source": "fallback", "conf": 0.0}, "boxes": []}
+            return {"corridor": [], "projected": [], "path": {"source": "none", "conf": 0}, "boxes": []}
     class FakeWS:
         cookies = {}
         def __init__(self):

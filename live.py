@@ -3,7 +3,7 @@
 Protocol (WS /api/live, cookie-authenticated like the other experimental endpoints):
   client -> text JSON header {"seq": n, "t_capture": <client ms>}, then one binary JPEG
   server -> text JSON {"seq", "t_capture" (echoed unchanged), "processing_ms",
-                       "dropped", "frame": {corridor, path, boxes}}
+                       "dropped", "frame": {corridor, projected, path, boxes}}
 
 Latest-frame-wins: a separate receive task fills a single replaceable pending
 slot while inference runs; a newer frame replaces a pending one and the discard
@@ -101,5 +101,5 @@ def _process(session, jpeg_bytes):
     except Exception:
         img = None
     if img is None:
-        return {"corridor": [], "path": {"source": "fallback", "conf": 0.0}, "boxes": []}
+        return {"corridor": [], "projected": [], "path": {"source": "none", "conf": 0}, "boxes": []}
     return session.process_frame(img)

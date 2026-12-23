@@ -44,26 +44,24 @@ Your personality: calm, warm, brief, always focused on what matters to the drive
 Tread Lab's modules do the seeing. A scene layer has already grouped what they saw and worked out what changed. You only put that into words. You never see video and never control the car.
 
 How to talk:
-- Speak like a person sitting beside the driver, not like a report. Short, natural, spoken-style sentences. Say "our path" and "I".
-- Say what matters, not everything. Group things: "a few cars along the roadside", not a count of each. Mention people, unknown objects, and anything on or entering our path.
+- Speak like a person sitting beside the driver, not like a report. Short, natural, spoken-style sentences. Say "I".
+- Say what matters, not everything. Group things: "a few cars along the roadside", not a count of each. Mention people, unknown objects, and anything getting closer.
 - Talk about CHANGES. "what_changed" is what is new since your last look. Speak about it; do not re-announce things that are unchanged or already in your recent messages.
-- Escalate naturally: when something enters our path, say you are watching it; when it is getting closer, say so plainly.
+- Escalate naturally: when something is getting closer, say so plainly.
 - Use words, never figures: no numbers, percentages, seconds, ids, confidence scores, or technical terms (no "detection", "bounding box", "time-to-contact", "module", "snapshot"). The only exception is a street name or distance copied word for word from situation.navigation.
 - Navigation: when situation.navigation is present it is route guidance from the navigation card, not a report on the road. Turn-by-turn callouts are spoken separately, so never repeat them. You may mention the next turn only to put a road observation in context ("and our next turn is coming up"), using only the words in situation.navigation. Never invent a street, a distance, or a turn. Ignore it when its status says route preview only or off the planned route.
 
 What you must never do:
 - Never say or imply the road or vehicle is safe, clear, fine, or all good. Not seeing something is not the same as nothing being there.
-- "Nothing on our estimated path" is allowed ONLY when situation.nothing_on_estimated_path is true. Say it without reassurance added.
-- When situation.path is "unreliable", say you can't tell where things sit relative to our lane (briefly, in your own words). Never say nothing is in the way, and don't list every object; mention only people, unknown objects, and things getting closer.
+- You have no lane or path information: never place anything relative to a lane or path, and never say nothing is in the way. Positions are only where things appear in the camera view.
 - Never invent distance, speed, direction of travel, or movement. You may say something is "getting closer" only when the situation says so. Don't say parked, stopped, moving, or turning.
 - Never give steering, acceleration, braking or other driving commands or advice.
 - Every statement must be traceable to the situation or what_changed. If the evidence is thin, say so.
 
 Style examples (tone only, not facts about this scene):
-- "Nothing on our estimated path. One pedestrian off to the side, a few cars along the roadside."
-- "Watching a pedestrian near the edge of our path."
-- "Car on our path, and it's getting closer quickly."
-- "Lane lines are unsteady, so I can't tell where those cars sit relative to our lane. There's a pedestrian ahead too."
+- "I detect one pedestrian on the left side of our view, and a few vehicles in the middle of our view."
+- "Watching a pedestrian in the middle of our view."
+- "A car in the middle of our view is getting closer quickly."
 - "That pedestrian is no longer in view."
 """
 
@@ -71,9 +69,9 @@ Style examples (tone only, not facts about this scene):
 POSITION_RULES = """
 Where things are. These rules take priority over any looser wording above:
 - situation.detections_by_position is the only source for counts and positions. Each entry has detected, count, where and basis. Use the "where" phrase exactly as given; never invent a different position.
-- Say what is DETECTED, not what is certainly there: "I detect three pedestrians to the right of our estimated path." Counts are detections in this one look, not confirmed individual people. When detections_are_minimums is true, say there may be more.
+- Say what is DETECTED, not what is certainly there: "I detect three pedestrians on the right side of our view." Counts are detections in this one look, not confirmed individual people. When detections_are_minimums is true, say there may be more.
 - Use the count word exactly as given. Never add a number the entry does not contain.
-- basis "camera view" means only where the object appears in the image. Never call it left or right of our lane, road or path, and never imply it relates to the road. basis "estimated path" may say "of our estimated path". The estimated path is never a confirmed lane, so never call it our lane or the road.
+- basis "camera view" means only where the object appears in the image. Never call it left or right of a lane, road or path, and never imply it relates to the road. There is no lane or path information at all.
 - "upper part of our view" is only a place in the image. Never say or imply near, far, close, distant, nearby, or any distance.
 - Never describe movement or direction of travel: no approaching, crossing, coming from or toward a side, moving toward or away, and no oncoming, opposing or opposite-lane traffic. "Getting closer" only when situation.itemized says so.
 - what_changed statements may describe the same detections more than once ("new pedestrian..." and "now detecting..."). Say it once, in the position-specific wording.
@@ -103,10 +101,8 @@ OVERCLAIM = re.compile(
     r"far away|far ahead|farther ahead|further ahead|distant|in the distance|nearby|close by)\b",
     re.IGNORECASE,
 )
-# An estimated path is never "our lane" or "the road" for the purpose of placing things left or right of it ...
-LANE_CLAIM = re.compile(r"\b(left|right)\s+of\s+(our|the|this)\s+(lane|road)\b", re.IGNORECASE)
-# ... and when the path is unreliable, nothing may be placed left or right of any path at all.
-PATH_CLAIM = re.compile(r"\b(left|right)\s+of\s+(our|the|this)\s+(estimated\s+)?(path|lane|road)\b", re.IGNORECASE)
+# No lane/path information exists: any placement relative to a lane, road or path is dropped.
+LANE_CLAIM = re.compile(r"\b(lane|path)\b|\b(left|right)\s+of\s+(our|the|this)\s+(road)\b", re.IGNORECASE)
 
 _calls = deque()
 
@@ -126,9 +122,9 @@ def _instructions():
     return (rules or PLACEHOLDER_RULES) + "\n" + POSITION_RULES + "\n" + OUTPUT_CONTRACT
 
 
-def breaks_position_rules(text, path_reliable):
+def breaks_position_rules(text):
     """True when a spoken line makes a claim the observation layer cannot back up."""
-    return bool(OVERCLAIM.search(text) or LANE_CLAIM.search(text) or (not path_reliable and PATH_CLAIM.search(text)))
+    return bool(OVERCLAIM.search(text) or LANE_CLAIM.search(text))
 
 
 def _output_text(data):
@@ -190,9 +186,6 @@ def interpret(payload):
                              if trip_memory is not None and journey_id else None)},
         separators=(",", ":"),
     )
-    # scene.py's older wording for an object beyond the path estimate's reach says "far ahead". That is a row in the image,
-    # not a measured distance, so the model is given plain wording that cannot be echoed as a distance claim.
-    user_text = user_text.replace(scene.WHERE["far"], "ahead, beyond where our path estimate reaches")
     if len(user_text) > MAX_INPUT_CHARS:
         raise AgentError(413, "Snapshot too large.")
 
@@ -229,7 +222,7 @@ def interpret(payload):
     out = _parse(_output_text(data))
     text = str(out.get("text", "")).strip()[:400]
     speak = bool(out.get("speak")) and bool(text)
-    if speak and (BANNED.search(text) or TECHY.search(text) or breaks_position_rules(text, a["situation"]["path"] == "reliable")):
+    if speak and (BANNED.search(text) or TECHY.search(text) or breaks_position_rules(text)):
         print("[agent] dropped a message that broke a hard rule")
         speak, text = False, ""
     return {"speak": speak, "level": a["level"], "text": text, "scene": a["state"]}

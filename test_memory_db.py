@@ -18,9 +18,9 @@ def test_fingerprint_stable_and_content_sensitive():
         assert memory_db.fingerprint(a) != memory_db.fingerprint(b)
 
 def test_summarize_keeps_source_counts_separate():
-    frames = [{"path": {"source": s}} for s in ("one-line", "one-line", "lanes", "fallback")]
+    frames = [{"path": {"source": s}} for s in ("none", "none", "none", "none")]
     counts, pct = memory_db.summarize(frames)
-    assert counts == {"one-line": 2, "lanes": 1, "fallback": 1} and pct == 25.0
+    assert counts == {"none": 4} and pct == 0.0
 
 if __name__ == "__main__":
     test_noop_without_url(); test_fingerprint_stable_and_content_sensitive()
