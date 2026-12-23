@@ -102,3 +102,24 @@ html{-webkit-tap-highlight-color:transparent}
 #nvrc::after{content:"C";font-size:21px;font-weight:800;line-height:1}
 #m-nav .nvsum>.tile:last-child{width:min(377px,calc(100% - 309px))}
 @media(max-width:609px){#m-nav .nvsum>.tile:last-child{width:calc(100% - 178px)}}
+
+/* C: the hidden "RECENTER" text was taking half the button */
+#nvrc::after{position:absolute;inset:0;display:grid;place-items:center}
+
+/* one card, bottom center: turn, then trip, then two equal buttons */
+body[data-route] #m-nav .nvsum{display:grid;grid-template-columns:1fr;gap:8px;position:absolute;z-index:6;left:0;right:0;bottom:max(21px,env(safe-area-inset-bottom));margin:0 auto;width:min(377px,calc(100% - 440px));padding:13px;border-radius:21px;background:var(--card);color:var(--ink);border:1px solid var(--edge);box-shadow:0 8px 34px -13px var(--sh),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
+#m-nav#m-nav .nvsum>.tile{position:static;transform:none;width:auto;padding:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;cursor:default}
+#m-nav#m-nav .nvsum>.tile:first-child{padding-bottom:8px;border-bottom:1px solid var(--edge)}
+#m-nav#m-nav .nvsum>.tile:last-child{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#m-nav#m-nav .nvsum>.tile:last-child>*{grid-column:1/-1;margin:0}
+#m-nav#m-nav .nvsum>.tile>small{display:none}
+#m-nav#m-nav .nvsum>.tile>.nvsay,#m-nav#m-nav .nvsum>.tile>.nvexpand{display:block;grid-column:auto;width:100%;min-height:34px;margin:0}
+#m-nav#m-nav .nvsum>.tile>.nvsay[hidden]+.nvexpand{grid-column:1/-1}
+/* messages stay at the top now that the turn card has moved */
+body[data-route] #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 89px)}
+
+/* narrower screens: card sits above the corner buttons, hides while the arc is open */
+@media(max-width:779px){
+body[data-route] #m-nav .nvsum{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 68px);width:min(377px,calc(100% - 26px))}
+body[data-route] #m-nav:has(#dock.open) .nvsum{visibility:hidden}
+}
