@@ -93,3 +93,12 @@ html{-webkit-tap-highlight-color:transparent}
 #m-nav .nvsum>.tile:last-child{left:89px;width:calc(100% - 110px)}
 #m-nav:has(#dock.open) .nvsum>.tile:last-child{visibility:hidden}
 }
+#nvstage .turnzone{filter:drop-shadow(0 0 13px var(--color-1))}
+#nvstage .turnarrow{display:block;width:89px;height:89px;font-size:0;line-height:0;text-shadow:none;background:var(--color-1);clip-path:polygon(0 50%,45% 10%,45% 30%,100% 30%,100% 70%,45% 70%,45% 90%)}
+#nvstage #turn-r{transform:scaleX(-1)}
+#nvstage .turnarrow.blink{animation:turnblink 1s ease-in-out 3,turnout .5s linear 8s forwards}
+@keyframes turnout{from{opacity:.55}to{opacity:0}}
+#nvrc{top:auto;left:auto;right:max(21px,env(safe-area-inset-right));bottom:max(21px,env(safe-area-inset-bottom));width:55px;height:55px;min-height:55px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:0;background:rgba(148,215,195,.55);color:#0a1726;border:0}
+#nvrc::after{content:"C";font-size:21px;font-weight:800;line-height:1}
+#m-nav .nvsum>.tile:last-child{width:min(377px,calc(100% - 309px))}
+@media(max-width:609px){#m-nav .nvsum>.tile:last-child{width:calc(100% - 178px)}}
