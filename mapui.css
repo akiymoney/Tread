@@ -251,3 +251,16 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 #m-nav#m-nav:has(#nvstage.road) .pills{min-height:34px;align-items:stretch}
 #m-nav.live-on #bd{display:none}
 #m-nav.live-on #nvst{border-left:0}
+#nv-search-btn{width:100%;height:100%;min-height:0;padding:0;place-content:center}
+#nv-search-btn svg{display:block}
+#nvpanel{height:55px}
+#nvpanel .nvr,#nvpanel .nvac{height:100%}
+#nvpanel .nvin{height:100%;min-height:0;padding-top:0;padding-bottom:0}
+@media(max-width:609px){
+ #m-nav#m-nav #nvpanel{left:0;right:0;margin:0 auto;width:min(377px,calc(100% - 74px))}
+ #nvpanel .nvlist{left:-5px;right:-5px}
+ #m-nav#m-nav:has(#nvpanel:not(.collapsed)):not(:has(#nvstage.road))>.hd{top:calc(max(13px,env(safe-area-inset-top)) + 63px)!important}
+ body #m-nav#m-nav:has(#nvpanel:not(.collapsed)) #nvmsg{top:calc(max(13px,env(safe-area-inset-top)) + 138px)}
+}
+#nvgo{display:grid;place-items:center;flex:none}
+#nvgo svg{display:block}
