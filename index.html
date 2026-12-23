@@ -608,7 +608,7 @@ var SIM=F;
 function bdSet(t,st){var e=$('#bd');e.textContent=t;e.dataset.s=st}   // detection source segment: text plus its status dot (sim = hollow ring, ok = real detections)
 function loadJSON(d){
   if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
-  F=d.frames.map(function(fr){return{b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,x:o.x,y:o.y,w:o.w,h:o.h}})}});
+  F=d.frames.map(function(fr){return{b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',state:o.state||null,label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,x:o.x,y:o.y,w:o.w,h:o.h}})}});
   N=F.length;FPS=d.fps||10;src=d.source||'unknown';
   $('#sl').max=N-1;bdSet('From '+src,'ok');$('#hp').textContent='Real detections';aiReset();setPlay(false);go(0);
 }
@@ -741,11 +741,11 @@ function gInfo(o,n){
   if(g.g>DZ)r.time_to_contact_s_experimental=+(1/g.g).toFixed(1);
   return r;
 }
-function aiRel(o){return o.k==='person'||o.k==='vehicle'||o.unk}
+function aiRel(o){return (o.k==='person'||o.k==='vehicle'||o.unk)&&o.state!=='detected'&&o.state!=='provisional'}/* speech/downstream: confirmed only; legacy no-state passes */
 function aiSnap(n){
   var f=F[n];
   function rk(o){return (o.k==='person'||o.unk)?2:0}
-  var all=f.b.slice().sort(function(a,b){return (rk(b)-rk(a))||(b.w-a.w)});
+  var all=f.b.filter(aiRel).slice().sort(function(a,b){return (rk(b)-rk(a))||(b.w-a.w)});
   return{
     clip:{source:src,frame:n,seconds:+(n/FPS).toFixed(1),playing:!!playing},
     objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),center_x:isFinite(o.x+o.w)?+(o.x+o.w/2).toFixed(3):null,bottom_y:isFinite(o.y+o.h)?+(o.y+o.h).toFixed(3):null,growth:gInfo(o,n)}}),
