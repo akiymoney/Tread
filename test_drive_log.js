@@ -18,3 +18,5 @@ assert(s.includes('wsOpenedAt=Date.now();lastResultAt=0'),'badge waits for resul
 assert(s.includes('clearTimeout(segTimer);if(final)'),'segTimer cleared on every stop');
 assert(s.includes('if(cont)segment++'),'segment increments on restart');
 console.log('test_drive_log: ok');
+
+assert(s.includes("o.k==='vehicle'"),"aiRel vehicle");
