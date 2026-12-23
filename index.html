@@ -1433,7 +1433,7 @@ startNote();
 (function(){var lastKey=null;
 window.TreadArrows=function(side,distM,stepIdx){
  var l=document.getElementById('turn-l'),r=document.getElementById('turn-r');if(!l||!r)return;
- var show=side&&distM!=null&&distM<=400;
+ var show=side&&distM!=null&&distM<=115;
  var key=show?side+':'+stepIdx:null;
  if(key===lastKey&&show)return; /* same maneuver: don't interrupt blink */
  [l,r].forEach(function(e){e.classList.remove('on','blink')});
