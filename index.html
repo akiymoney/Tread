@@ -1347,7 +1347,7 @@ startNote();
     var lat=Date.now()-m.t_capture,eff=processed/Math.max(1,(Date.now()-startedAt)/1000);
     if(!saveError)diag.textContent='Server processing '+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
    };
-   ws.onclose=function(){if(ws!==myWs)return;lastFrame=null;lastResultAt=0;draw();if(stream&&camWanted){setBadge('UNAVAILABLE','sim');if(!saveError)diag.textContent='Live connection closed — recording continues, retrying.';scheduleWs()}};
+   ws.onclose=function(ev){if(ws!==myWs)return;if(ev&&ev.code===4401&&window.__treadShowLogin)window.__treadShowLogin();lastFrame=null;lastResultAt=0;draw();if(stream&&camWanted){setBadge('UNAVAILABLE','sim');if(ev&&ev.code===4401){diag.textContent='Locked — enter the secret once to use live detection.'}else{if(!saveError)diag.textContent='Live connection closed — recording continues, retrying.';scheduleWs()}}};
    ws.onerror=function(){if(stream){setBadge('UNAVAILABLE','sim')}};
    ws.onopen=function(){
     wsRetry=0;wsOpenedAt=Date.now();lastResultAt=0;lastFrame=null;draw();startedAt=Date.now();processed=0;if(timer)clearInterval(timer);bStop.disabled=false;var rb=document.getElementById('lv-rec');if(rb)rb.disabled=false;setBadge('LIVE · waiting','wait');
@@ -1398,9 +1398,10 @@ startNote();
    .catch(function(){m.textContent='Could not reach the server.'})};
  }
  var origFetch=window.fetch;
+ window.__treadShowLogin=showLogin;
  window.fetch=function(url,opts){
   return origFetch(url,opts).then(function(r){
-   if(r.status===401&&typeof url==='string'&&/^\/api\/(upload|agent|jobs)/.test(url))showLogin();
+   if(r.status===401&&typeof url==='string'&&/^\/api\/(upload|agent|jobs|journey)/.test(url))showLogin();
    return r;
   });
  };
