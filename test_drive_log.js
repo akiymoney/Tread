@@ -29,3 +29,5 @@ assert(s.includes('/api/version')&&!s.includes("detectorCommit='ff27471'"),'comm
 assert(!s.includes('amber = assumed'),'stale road note gone');
 assert(s.includes('function setDims'),'clip viewer dims');
 assert(s.includes('aspectBad'),'aspect mismatch not drawn');
+
+assert(s.includes('autoRotation')&&s.includes('devicemotion'),'auto rotation from gravity');assert(s.includes('object-fit:contain'),'contain preview');assert(s.includes('nv-rot'),'fullscreen rotate fallback');
