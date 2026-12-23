@@ -63,3 +63,13 @@ body[data-route] #nvmsg{top:var(--nvmsg-top,calc(max(8px,env(safe-area-inset-top
 
 .nvexpand{min-height:34px;padding:3px 13px;font-size:13px;margin-top:5px}
 @media(orientation:landscape){.nvsum>.tile:last-child{left:max(8px,env(safe-area-inset-left));transform:none;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 89px);width:min(377px,42vw)}}
+/* Dock: just the + button, no bar behind it. Each instrument gets its own glass tile when opened. */
+#dock{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
+#dock-fab{pointer-events:auto}
+#dock .dk{width:68px;border-radius:21px;background:var(--pnl);border:1px solid var(--edge);box-shadow:0 8px 21px -8px var(--sh);font-size:11px}
+#dock .dk[aria-expanded="true"]{border-color:var(--teal)}
+/* spread the tiles so they don't overlap */
+#dock.open #dk-play{transform:translate(calc(-50% - 110px),-55px)}
+#dock.open #dk-trae{transform:translate(calc(-50% - 36px),-89px)}
+#dock.open #dk-perc{transform:translate(calc(-50% + 36px),-89px)}
+#dock.open #dk-tools{transform:translate(calc(-50% + 110px),-55px)}
