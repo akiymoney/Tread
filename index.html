@@ -853,7 +853,7 @@ function aiSnap(n){
   return{
     clip:{source:src,frame:n,seconds:+(n/FPS).toFixed(1),playing:!!playing},
     path:{status:st,experimental_confidence:f.pc==null?null:+f.pc.toFixed(2),reason:f.pr||null,side:f.sd||null},
-    objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),center_x:isFinite(o.x+o.w)?+(o.x+o.w/2).toFixed(3):null,bottom_y:isFinite(o.y+o.h)?+(o.y+o.h).toFixed(3):null,path_side:o.ps||null,in_path:o.ip||'not_evaluated',in_path_reason:o.ipw||null,growth:gInfo(o,n)}}),
+    objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),center_x:isFinite(o.x+o.w)?+(o.x+o.w/2).toFixed(3):null,bottom_y:isFinite(o.y+o.h)?+(o.y+o.h).toFixed(3):null,path_side:o.path_side||null,in_path:o.in_path||'not_evaluated',in_path_reason:o.in_path_why||null,in_path_reason:o.ipw||null,growth:gInfo(o,n)}}),
     objects_total:f.b.length,in_path_count:inP,uncertain_count:unc,
     flagged_frames:flags.slice(0,20),
     navigation:(window.TreadNav&&window.TreadNav.facts)?window.TreadNav.facts():null,
@@ -861,6 +861,7 @@ function aiSnap(n){
   };
 }
 function aiTick(){
+  if(window.TreadLive&&TreadLive.active())return;
   trSync();   // lets a caution or critical indicator expire on time
   if(src==='simulated'){var nf=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();aiStatus(nf&&nf.active?'Guiding':'Waiting for detections');return}
   if(AI.inflight)return;

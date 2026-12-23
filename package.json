@@ -4,7 +4,7 @@
   "private": true,
   "description": "Dev tooling for Tread Lab. The app is index.html plus the Python backend; this file only declares the viewer status test and its dependency.",
   "scripts": {
-    "test": "node test_viewer_status.js",
+    "test": "node test_viewer_status.js && node test_live_adapter.js",
     "test:viewer-status": "node test_viewer_status.js"
   },
   "devDependencies": {

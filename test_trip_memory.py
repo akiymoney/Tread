@@ -21,7 +21,7 @@ def test_expiry_ordering():
 
 
 
-def test_start_inserts_session():
+def test_start_does_not_insert():
     # Fake DB: asserts start_journey issues INSERT ... ON CONFLICT
     import uuid as _u
     calls=[]
@@ -39,7 +39,7 @@ def test_start_inserts_session():
         assert tm.start_journey(str(_u.uuid4())) is True
     finally:
         tm._connect=orig
-    assert any("INSERT INTO trip_sessions" in q and "ON CONFLICT" in q for q in calls), calls
+    assert not any("INSERT INTO trip_sessions" in q for q in calls), calls  # only heartbeat creates
 
 def test_idle_limit():
     from datetime import timedelta
