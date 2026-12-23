@@ -375,7 +375,7 @@ details[open]>summary{margin-bottom:5px}
           </div>
           <p class="note" id="lv-hint" hidden></p>
           <img id="lv-debug" alt="Exact frame sent to server" hidden style="max-width:100%;display:block;margin-top:8px">
-          <p class="note" id="lv-diag">About 1 frame per second is analyzed on the server. The overlay shows the latest result and its age; it is not continuous.</p>
+          <p class="note" id="lv-diag">About 1 frame per second is analyzed on the server. Road data and location are collected to build a shared road memory (traffic lights and stop signs only; no video, names, or faces are stored).</p>
           <div id="lv-recs" class="note"></div>
           <p class="note">Frames leave this device for analysis on Tread's server and are not stored there. Recording, when you tap Record, saves raw video (no audio) plus perception data locally on this phone only. Observational only: no vehicle control.</p>
         </section>
@@ -1262,7 +1262,7 @@ startNote();
   if(nc){var r=nc.getBoundingClientRect(),dpr=window.devicePixelRatio||1;if(r.width){nc.width=Math.round(r.width*dpr);nc.height=Math.round(r.height*dpr)}}
   var meta=lastFrame?sentMeta[lastFrame.seq]:null;
   var aspectBad=meta&&v.videoWidth&&Math.abs(meta.vw/meta.vh-v.videoWidth/v.videoHeight)>0.02;
-  if(!lastFrame||!meta||aspectBad||(lastResultAt&&Date.now()-lastResultAt>3000)){c.clearRect(0,0,cv.width,cv.height);if(nc)nc.getContext('2d').clearRect(0,0,nc.width,nc.height);return}
+  if(!lastFrame||!meta||aspectBad||(lastFrame&&lastFrame.t_capture&&Date.now()-lastFrame.t_capture>5000)){c.clearRect(0,0,cv.width,cv.height);if(nc)nc.getContext('2d').clearRect(0,0,nc.width,nc.height);return}
   var f=lastFrame.frame;
   if(cv.width!==meta.sw||cv.height!==meta.sh){cv.width=meta.sw;cv.height=meta.sh;cv.style.aspectRatio=meta.sw+'/'+meta.sh}
   c.clearRect(0,0,cv.width,cv.height);
@@ -1278,9 +1278,9 @@ startNote();
  window.addEventListener('resize',draw);
  setInterval(function(){  // frame-age truth, updated even when nothing arrives
   if(!stream)return;
-  var age=lastResultAt?(Date.now()-lastResultAt)/1000:null;if(age>=3)draw();
+  var age=lastFrame&&lastFrame.t_capture?(Date.now()-lastFrame.t_capture)/1000:null;if(age>=5)draw();
   if(!ws||ws.readyState!==1)setBadge('UNAVAILABLE','sim');else if(age===null)setBadge('LIVE · waiting','wait');
-  else if(age<3)setBadge('LIVE · '+age.toFixed(1)+'s old','live');
+  else if(age<5)setBadge('LIVE · '+age.toFixed(1)+'s old','live');
   else setBadge('STALE · '+age.toFixed(0)+'s old','sim');
  },250);
  function stop(){camWanted=false;camSource=null;startToken++;stopRec();clearTimeout(wsRetryTimer);wsRetryTimer=null;
@@ -1364,7 +1364,7 @@ startNote();
       if(!blob||!ws||ws.readyState!==1)return;
       if(blob.size>256*1024&&q>0.45){send(q-0.2);return}
       if(debugOn){var im=document.getElementById('lv-debug');if(im){if(im.src)URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(blob);im.hidden=false}}
-      ws.send(JSON.stringify({seq:mySeq,t_capture:Date.now()}));seq++;
+      var _g=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;if(!window._treadDriveId)window._treadDriveId='d-'+Math.random().toString(36).slice(2,12);ws.send(JSON.stringify({seq:mySeq,t_capture:Date.now(),drive_id:window._treadDriveId,app_version:detectorCommit,gps:_g&&_g.pos&&Date.now()-_g.ts<3000?{lat:_g.pos[0],lon:_g.pos[1],acc_m:_g.acc,heading:_g.heading,speed_mps:_g.speed}:null}));seq++;
       blob.arrayBuffer().then(function(buf){if(ws&&ws.readyState===1)ws.send(buf)});
      },'image/jpeg',q)})(0.8);
     },1000);
