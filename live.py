@@ -145,12 +145,15 @@ def make_live_endpoint(is_authenticated, session_factory):
             return
         if _scheduler.full:
             await ws.accept()
-            await ws.send_json({"error": "busy", "detail": "Another live stream is active."})
+            await ws.send_json({"error": "busy", "detail": "Live slots are full."})
             await ws.close(code=4409)
             return
-        await ws.accept()
         conn = _Conn(ws, session_factory())
-        _scheduler.add(conn)
+        _scheduler.add(conn)  # reserve slot before first await
+        try:
+            await ws.accept()
+        except Exception:
+            _scheduler.remove(conn); raise
         started = time.monotonic()
         header = None
         try:
