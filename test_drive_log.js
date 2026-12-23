@@ -31,3 +31,5 @@ assert(s.includes('function setDims'),'clip viewer dims');
 assert(s.includes('aspectBad'),'aspect mismatch not drawn');
 
 assert(s.includes('autoRotation')&&s.includes('devicemotion'),'auto rotation from gravity');assert(s.includes('object-fit:contain'),'contain preview');assert(s.includes('nv-rot'),'fullscreen rotate fallback');
+
+assert(s.includes('camSource===\'nav\')stop()'),'MAP stops camera');assert(s.includes('toolsClosed'),'Tools close stops');assert(s.includes('camera-cancelled'),'pending start cancelled');assert(s.includes('resumeSource'),'background resume');
