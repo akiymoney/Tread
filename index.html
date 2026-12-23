@@ -240,7 +240,7 @@ details[open]>summary{margin-bottom:5px}
  #m-nav .pills{display:grid;grid-template-columns:auto 1fr;width:100%;border-radius:13px}
  #m-nav .pills .pill+.trs{grid-column:1/-1;border-left:0;border-top:1px solid var(--edge)}
 }
-.mepin{width:48px;height:45px;color:#94D7C3;pointer-events:none}
+.mepin{width:34px;height:34px;color:#94D7C3;pointer-events:none}
 .mepin svg{display:block;filter:drop-shadow(0 0 2px #0a1726) drop-shadow(0 0 5px #0a1726)}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><link href="https://unpkg.com/maplibre-gl@4/dist/maplibre-gl.css" rel="stylesheet">
@@ -1035,7 +1035,7 @@ function startGps(){
   startNote();return true;
 }
 function stopGps(){if(G.watch!=null)navigator.geolocation.clearWatch(G.watch);G.watch=null;G.pos=null}
-var PIN='<svg viewBox="0 0 24 22.5" width="48" height="45" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 13.4H4.7L1 20.8h9.3M13.7 20.8H23l-3.7-7.4h-5.1M12 20.8h.01"/><path fill="#0a1726" d="M12 17L7.5 8.2a5 5 0 1 1 9 0z"/><circle cx="12" cy="6" r="2.7"/></svg>';
+var PIN='<svg viewBox="0 0 34 34" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 29.6A13 5 0 1 1 22 29.6M17 30h.01"/><path fill="#0a1726" d="M17 25L10.7 16.9a8 8 0 1 1 12.6 0z"/><circle cx="17" cy="12" r="3"/></svg>';
 function pinEl(){var e=document.createElement('div');e.className='mepin';e.innerHTML=PIN;return e}
 
 function onPos(p){
@@ -1043,8 +1043,8 @@ function onPos(p){
   setSt('GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m');
   if(map){
     var first=!me;
-    if(map._gl){if(!me){me=new maplibregl.Marker({element:pinEl(),anchor:'top',offset:[0,-34]}).setLngLat([G.pos[1],G.pos[0]]).addTo(map._gl)}else me.setLngLat([G.pos[1],G.pos[0]])}
-    else if(!me){acc=L.circle(G.pos,{radius:G.acc,color:'#19c8ef',weight:1,opacity:.6,fillColor:'#19c8ef',fillOpacity:.1}).addTo(map);halo=L.circleMarker(G.pos,{radius:14,stroke:false,fillColor:'#19c8ef',fillOpacity:.2,interactive:false}).addTo(map);me=L.marker(G.pos,{interactive:false,icon:L.divIcon({className:'mepin',html:PIN,iconSize:[48,45],iconAnchor:[24,34]})}).addTo(map)}
+    if(map._gl){if(!me){me=new maplibregl.Marker({element:pinEl(),anchor:'center',offset:[0,-8]}).setLngLat([G.pos[1],G.pos[0]]).addTo(map._gl)}else me.setLngLat([G.pos[1],G.pos[0]])}
+    else if(!me){acc=L.circle(G.pos,{radius:G.acc,color:'#19c8ef',weight:1,opacity:.6,fillColor:'#19c8ef',fillOpacity:.1}).addTo(map);halo=L.circleMarker(G.pos,{radius:14,stroke:false,fillColor:'#19c8ef',fillOpacity:.2,interactive:false}).addTo(map);me=L.marker(G.pos,{interactive:false,icon:L.divIcon({className:'mepin',html:PIN,iconSize:[34,34],iconAnchor:[17,25]})}).addTo(map)}
     else{me.setLatLng(G.pos);halo.setLatLng(G.pos);acc.setLatLng(G.pos);acc.setRadius(G.acc)}
     if(first||(follow&&ROUTE))map.setView(G.pos,first?15:map.getZoom(),{animate:!first});
     $('#nvrc').hidden=mode==='road';
@@ -1096,7 +1096,7 @@ function treadMap(){
 }
 /* ---- map ---- */
 var map=null,me=null,halo=null,acc=null,follow=true,ROUTE=null,layers=[];
-map=treadMap();
+map=treadMap();if(map&&map._gl){var north=function(){$('#nvrc').style.setProperty('--north',(-map._gl.getBearing())+'deg')};map._gl.on('rotate',north);north();}
 if(map){map.on('dragstart',function(){follow=false});var at=$('#nvattr');if(at)at.textContent='MapLibre | © OpenStreetMap contributors | OpenFreeMap'}
 else if(window.L){
   map=L.map('nvmap',{zoomControl:true,attributionControl:false}).setView([39.5,-98.35],4);
