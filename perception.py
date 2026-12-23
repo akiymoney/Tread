@@ -68,8 +68,13 @@ class PerceptionSession:
                 if iou>best_iou: best,best_iou=tid,iou
             if best is None:
                 best=self._next_id; self._next_id+=1
-            used.add(best); b["id"]="obj_%03d"%best; self._tracks[best]=dict(b)
-        self._tracks={k:v for k,v in self._tracks.items() if k in used}
+            used.add(best); b["id"]="obj_%03d"%best; nb=dict(b); nb["_missed"]=0; self._tracks[best]=nb
+        # coast: keep ID through a few missed frames (detector flicker / dropped frame)
+        kept={}
+        for k,v in self._tracks.items():
+            if k in used: kept[k]=v
+            elif v.get("_missed",0)<3: v["_missed"]=v.get("_missed",0)+1; kept[k]=v
+        self._tracks=kept
         return boxes
 
     def process_frame(self, img):
