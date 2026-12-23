@@ -239,3 +239,14 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
  #m-nav#m-nav:not(:has(#nvstage.road)) .pills .pill{padding:1px 5px}
  body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 71px)}
 }
+/* ===== SEARCH COLLAPSE + LIVE PILL ===== */
+#nvpanel{transition:width .2s ease}
+#nvpanel.collapsed{width:55px!important;height:55px;padding:0;border-radius:50%;overflow:hidden}
+#nvpanel.collapsed>*{opacity:0;pointer-events:none}
+#nv-search-btn{position:absolute;inset:0;width:55px;height:55px;border:0;background:transparent;color:var(--ink);display:none;place-items:center;cursor:pointer}
+#nvpanel.collapsed #nv-search-btn{display:grid;opacity:1;pointer-events:auto}
+#nv-search-btn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media(prefers-reduced-motion:reduce){#nvpanel{transition:none}}
+#m-nav#m-nav:has(#nvstage.road)>.hd{top:max(5px,env(safe-area-inset-top))!important}
+#m-nav#m-nav:has(#nvstage.road) .pills{min-height:34px;align-items:stretch}
+#nvstage.road #bd{display:none}

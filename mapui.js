@@ -27,5 +27,13 @@ function place(){var man=document.querySelector('.nvsum>.tile:first-child');
 function sync(){var f=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();if(f&&f.active)document.body.dataset.route='1';else delete document.body.dataset.route;place()}
 var m=$('#nvman');if(m&&window.MutationObserver)new MutationObserver(sync).observe(m,{childList:true,characterData:true,subtree:true});
 sync();window.addEventListener('resize',place);
+/* collapsing search */
+var panel=$('#nvpanel');
+if(panel&&inp){panel.classList.add('collapsed');var sb=document.createElement('button');sb.type='button';sb.id='nv-search-btn';sb.setAttribute('aria-label','Search destination');sb.innerHTML='<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';panel.appendChild(sb);
+function openSearch(){panel.classList.remove('collapsed');inp.focus()}
+sb.onclick=openSearch;
+inp.addEventListener('focus',function(){panel.classList.remove('collapsed')});
+inp.addEventListener('blur',function(e){if(e.relatedTarget&&panel.contains(e.relatedTarget))return;setTimeout(function(){if(!panel.contains(document.activeElement))panel.classList.add('collapsed')},150)});
+document.addEventListener('pointerdown',function(e){if(!panel.classList.contains('collapsed')&&!panel.contains(e.target)&&document.activeElement===inp)inp.blur()},true);}
 }catch(e){console.error('Tread map enhancement failed:',e)}
 })();
