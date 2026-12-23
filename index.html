@@ -1422,8 +1422,9 @@ startNote();
   var id=localStorage.getItem('tread_journey_id');
   if(!id){id=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c=='x'?r:(r&0x3|0x8)).toString(16)}));localStorage.setItem('tread_journey_id',id)}
   window.__journeyId=id;
-  fetch('/api/journey/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({journey_id:id})})
-    .then(function(r){return r.json()}).then(function(d){window.__journeyContext=d.journey_context||null}).catch(function(){});
+  function beat(){fetch('/api/journey/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({journey_id:window.__journeyId})})
+    .then(function(r){return r.json()}).then(function(d){if(d.journey_id&&d.journey_id!==window.__journeyId){window.__journeyId=d.journey_id;localStorage.setItem('tread_journey_id',d.journey_id);window.__journeyContext=null}}).catch(function(){})}
+  setInterval(function(){var cam=document.getElementById('nv-live-badge');var live=cam&&!cam.hidden&&cam.textContent.indexOf('LIVE')===0;if(live)beat()},60000);
 }catch(e){}})();
 </script>
 <script>
