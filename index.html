@@ -1249,7 +1249,7 @@ startNote();
  var hint=document.getElementById('lv-hint');
  function syncHint(){if(!hint)return;var vw=v.videoWidth,vh=v.videoHeight;if(vw&&vh>vw){hint.hidden=false;hint.textContent='Portrait stream ('+vw+'×'+vh+') — sent whole; auto-rotation '+(autoRot?autoRot+'°':'off')+'. Rotate button overrides.'}else hint.hidden=true}
  window.addEventListener('devicemotion',function(e){var g=e.accelerationIncludingGravity;if(g&&g.x!=null)grav={x:g.x,y:g.y}});
- function autoRotation(vw,vh){if(!grav)return 0;var physLand=Math.abs(grav.x)>Math.abs(grav.y)*1.4,physPort=Math.abs(grav.y)>Math.abs(grav.x)*1.4;if(!physLand&&!physPort)return autoRot;var streamLand=vw>vh;if(physLand===streamLand)return 0;return grav.x<0?270:90}
+ function autoRotation(vw,vh){if(!grav)return 0;var physLand=Math.abs(grav.x)>Math.abs(grav.y)*1.4,physPort=Math.abs(grav.y)>Math.abs(grav.x)*1.4;if(!physLand&&!physPort)return autoRot;var streamLand=vw>vh;if(physLand===streamLand)return 0;var ios=/iPhone|iPad|iPod/.test(navigator.userAgent);return (ios?grav.x<0:grav.x>0)?270:90}
  var rl=document.getElementById('lv-rot-l'),rr=document.getElementById('lv-rot-r'),dt=document.getElementById('lv-debug-t');
  function rotSeg(){if(rec){stopRec(false);startRec(true)}}
  if(rl)rl.onclick=function(){manualRot=(manualRot+270)%360;rotSeg();draw()};
@@ -1319,7 +1319,7 @@ startNote();
   wsOpenedAt=Date.now();lastResultAt=0;setBadge('LIVE · waiting','wait');v.play().catch(function(){})});
  var connectWs=null;
  function scheduleWs(){if(wsRetryTimer||!stream)return;wsRetry=Math.min(wsRetry+1,5);wsRetryTimer=setTimeout(function(){wsRetryTimer=null;if(stream&&connectWs)connectWs()},Math.min(30000,1000*Math.pow(2,wsRetry)))}
- bStart.onclick=function(){
+ bStart.onclick=function(){if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(function(){});
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setBadge('UNAVAILABLE','sim');diag.textContent='This browser does not support camera access.';return}
   bStart.disabled=true;setBadge('STARTING','wait');
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(s){
