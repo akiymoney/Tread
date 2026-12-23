@@ -77,7 +77,7 @@ def start_journey(journey_id):
             cur.execute("SELECT status FROM trip_sessions WHERE id=%s", (jid,))
             row = cur.fetchone()
             if not row or row[0] != "active":
-                return False
+                return False  # ended journey: never reopen it
         return True
     except Exception as e:
         print(f"trip_memory: start_journey failed (ignored): {e}")
@@ -148,10 +148,6 @@ def journey_context(journey_id):
             return None
         with conn, conn.cursor() as cur:
             cur.execute(SCHEMA)
-            cur.execute("SELECT status,last_seen_at FROM trip_sessions WHERE id=%s", (jid,))
-            srow = cur.fetchone()
-            if not srow or srow[0] != "active" or (srow[1] and datetime.now(timezone.utc) - srow[1] > IDLE_LIMIT):
-                return None  # expired trip: no context
             cur.execute("SELECT summary FROM trip_summaries WHERE session_id=%s", (jid,))
             row = cur.fetchone()
             cur.execute("SELECT category, description, created_at FROM trip_memory "
