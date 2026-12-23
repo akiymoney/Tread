@@ -11,7 +11,7 @@ class FakeRes:
 class FakeModel:
     predictor=None
     def predict(self, img, **kw):
-        assert kw["persist"] and kw["conf"]==0.25 and kw["classes"]==[0,2,5,7]
+        assert "persist" not in kw and kw["conf"]==0.25 and kw["classes"]==[0,2,5,7]
         return [FakeRes()]
 
 def test_frame_shape():
@@ -20,9 +20,9 @@ def test_frame_shape():
     assert set(f)=={"corridor","projected","path","boxes"}, f.keys()
     car,person=f["boxes"]
     for k,v in {"kind":"vehicle","label":"Car","conf":0.912,"unknown":False,
-                "x":0.1,"y":0.5,"w":0.2,"h":0.25,"id":"obj_007"}.items():
+                "x":0.1,"y":0.5,"w":0.2,"h":0.25,"id":"obj_001"}.items():
         assert car[k]==v, (k,car)
-    assert person["kind"]=="person" and "id" not in person
+    assert person["kind"]=="person" and person["id"]=="obj_002"  # tracker always assigns
 
 def test_no_lane_recognition_and_classes():
     assert set(perception.CLASSES)=={0,2,5,7}  # person, car, bus, truck only
