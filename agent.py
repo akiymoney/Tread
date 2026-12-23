@@ -165,7 +165,7 @@ def interpret(payload):
 
     a = scene.analyze(snap, payload.get("previous_scene"))
     journey_id = payload.get("journey_id")
-    if trip_memory is not None and journey_id and a["changes"] and (snap.get("clip") or {}).get("source") == "live":
+    if trip_memory is not None and journey_id and a["changes"]:
         for change in a["changes"][:3]:  # structured facts, deduped in trip_memory
             trip_memory.record(journey_id, "event", str(change)[:500])
     if not a["changes"]:      # nothing new: a good copilot stays quiet, and we skip the model call entirely
@@ -187,7 +187,7 @@ def interpret(payload):
          # PAST context only, separate from situation: current perception wins,
          # a remembered vehicle is never present.
          "journey_context": (trip_memory.journey_context(journey_id)
-                             if trip_memory is not None and journey_id else None)},
+                             if trip_memory is not None and journey_id and (snap.get("clip") or {}).get("source") == "live" else None)},
         separators=(",", ":"),
     )
     # scene.py's older wording for an object beyond the path estimate's reach says "far ahead". That is a row in the image,
