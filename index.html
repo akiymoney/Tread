@@ -735,7 +735,7 @@ function gInfo(o,n){
   if(g.g>DZ)r.time_to_contact_s_experimental=+(1/g.g).toFixed(1);
   return r;
 }
-function aiRel(o){return o.k==='person'||o.unk}
+function aiRel(o){return o.k==='person'||o.k==='car'||o.k==='bus'||o.k==='truck'||o.unk}
 function aiSnap(n){
   var f=F[n];
   function rk(o){return (o.k==='person'||o.unk)?2:0}
