@@ -10,7 +10,7 @@ class FakeRes:
     boxes=[FakeBox(2,(64,180,192,270),0.9123,7), FakeBox(0,(320,200,352,300),0.5,None)]
 class FakeModel:
     predictor=None
-    def track(self, img, **kw):
+    def predict(self, img, **kw):
         assert kw["persist"] and kw["conf"]==0.25 and kw["classes"]==[0,2,5,7]
         return [FakeRes()]
 
@@ -33,7 +33,7 @@ def test_no_lane_recognition_and_classes():
 
 class PortraitModel:
     predictor=None
-    def track(self, img, **kw):
+    def predict(self, img, **kw):
         h, w = img.shape[:2]
         assert (h, w) == (640, 360), img.shape  # portrait sent frame, untouched
         r = FakeRes(); r.orig_shape = (h, w)
