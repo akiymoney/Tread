@@ -1424,7 +1424,7 @@ startNote();
   window.__journeyId=id;
   function beat(){fetch('/api/journey/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({journey_id:window.__journeyId})})
     .then(function(r){return r.json()}).then(function(d){if(d.journey_id&&d.journey_id!==window.__journeyId){window.__journeyId=d.journey_id;localStorage.setItem('tread_journey_id',d.journey_id);window.__journeyContext=null}}).catch(function(){})}
-  setInterval(function(){var cam=document.getElementById('nv-live-badge');var live=cam&&!cam.hidden&&cam.textContent.indexOf('LIVE')===0;if(live)beat()},60000);
+  var wasLive=false;setInterval(function(){var live=window.TreadLive&&TreadLive.active();if(live&&!wasLive)beat();wasLive=!!live},5000);setInterval(function(){if(window.TreadLive&&TreadLive.active())beat()},60000);
 }catch(e){}})();
 </script>
 <script>

@@ -118,11 +118,10 @@ def record(journey_id, category, description, confidence=None):
         now = datetime.now(timezone.utc)
         with conn, conn.cursor() as cur:
             cur.execute(SCHEMA)
-            cur.execute("INSERT INTO trip_sessions (id) VALUES (%s) ON CONFLICT (id) DO NOTHING", (jid,))
-            cur.execute("SELECT status FROM trip_sessions WHERE id=%s", (jid,))
+            cur.execute("SELECT status,last_seen_at FROM trip_sessions WHERE id=%s", (jid,))
             row = cur.fetchone()
-            if not row or row[0] != "active":
-                return False  # ended journey: never reopen it
+            if not row or row[0] != "active" or (row[1] and now - row[1] > IDLE_LIMIT):
+                return False  # only heartbeat creates trips; expired rejects events
             cur.execute("SELECT 1 FROM trip_memory WHERE session_id=%s AND category=%s AND description=%s "
                         "AND created_at > %s LIMIT 1",
                         (jid, category, str(description)[:500], now - DEDUPE_WINDOW))
