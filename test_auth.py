@@ -19,10 +19,16 @@ def test_tampered_token_rejected():
 def test_endpoints():
     from fastapi.testclient import TestClient
     c = TestClient(main.app, base_url="https://test")
-    assert c.get("/api/auth").json() == {"required": False, "authenticated": True}  # password gate removed by owner decision 2026-12-20
-    assert c.post("/api/upload").status_code != 401  # gate removed: reaches handler validation
-    assert c.post("/api/agent", json={}).status_code != 401
-    assert c.get("/api/jobs/" + "0" * 32).status_code == 404
+    assert c.get("/api/auth").json() == {"required": True, "configured": True, "authenticated": False}
+    assert c.post("/api/agent", json={}).status_code == 401
+    assert c.post("/api/journey/heartbeat", json={}).status_code == 401
+    assert c.post("/api/journey/start", json={}).status_code == 401
+    assert c.get("/api/jobs/" + "0" * 32).status_code == 401
+    try:
+        with c.websocket_connect("/api/live"):
+            raise AssertionError("live ws should reject unauthenticated")
+    except Exception as e:
+        assert getattr(e, "code", None) == 4401, e
     assert c.post("/api/login", json={"password": "wrong"}).status_code == 401
     r = c.post("/api/login", json={"password": os.environ["TREAD_PASSWORD"]})
     assert r.status_code == 200
