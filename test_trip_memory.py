@@ -42,3 +42,7 @@ def test_start_inserts_session():
     finally:
         tm._connect=orig
     assert any("INSERT INTO trip_sessions" in q and "ON CONFLICT" in q for q in calls), calls
+
+def test_idle_limit():
+    from datetime import timedelta
+    assert tm.IDLE_LIMIT == timedelta(minutes=15)
