@@ -17,7 +17,6 @@ import road_memory
 MAX_FRAME_BYTES = 256 * 1024
 MAX_SESSION_S = 30 * 60
 IDLE_TIMEOUT_S = 30
-MAX_CONNECTIONS = 50
 
 class FairScheduler:
     """Round-robin over connections; newest frame per connection only."""
@@ -83,8 +82,6 @@ def _get_scheduler(session_factory):
 
 def make_live_endpoint(is_authenticated, session_factory):
     async def live(ws: WebSocket):
-        if len(_sessions) >= MAX_CONNECTIONS:
-            await ws.accept(); await ws.send_json({"error":"full","detail":"Server full, try again shortly."}); await ws.close(code=4409); return
         await ws.accept()
         conn_id = uuid.uuid4().hex[:12]
         scheduler = _get_scheduler(session_factory)
