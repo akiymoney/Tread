@@ -49,3 +49,39 @@ for sess in range(2):
     s._assign_ids(b)
     assert b[0]["id"]==first, "ID survives missed frames"
 print("tracker grace ok")
+
+async def fairness_and_slow():
+    # empty-turn: conn1 empty one round must not be skipped forever
+    order=[]
+    def proc(session,data):
+        order.append(session); return {"boxes":[],"session":session}
+    sch=Scheduler(proc); cs=[_Conn(FakeWS(),i) for i in range(3)]
+    for c in cs: sch.add(c)
+    for round_ in range(6):
+        for i,c in enumerate(cs):
+            if round_==0 and i==1: continue  # empty turn
+            sch.submit(c,({"seq":round_},b"x"))
+        await asyncio.sleep(0.2)
+    counts=[len(c.ws.sent) for c in cs]
+    assert counts[1]>=4, counts  # not starved after empty turn
+    for c in cs: sch.remove(c)
+    print("empty-turn fairness ok",counts)
+    # slow phone: its send blocks, others still delivered
+    class SlowWS(FakeWS):
+        async def send_json(self,m): await asyncio.sleep(5)
+    sch=Scheduler(proc); slow=_Conn(SlowWS(),99); fast=_Conn(FakeWS(),100)
+    sch.add(slow); sch.add(fast)
+    sch.submit(slow,({"seq":0},b"x")); await asyncio.sleep(0.1)
+    sch.submit(fast,({"seq":0},b"x")); await asyncio.sleep(0.5)
+    assert len(fast.ws.sent)==1, fast.ws.sent
+    sch.remove(slow); sch.remove(fast)
+    print("slow phone isolation ok")
+    # cap
+    from live import MAX_CONNECTIONS
+    assert MAX_CONNECTIONS==4
+    sch=Scheduler(proc); cs=[_Conn(FakeWS(),i) for i in range(4)]
+    for c in cs: sch.add(c)
+    assert sch.full
+    for c in cs: sch.remove(c)
+    print("cap 4 ok")
+asyncio.run(fairness_and_slow())
