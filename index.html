@@ -273,7 +273,7 @@ details[open]>summary{margin-bottom:5px}
       <div class="nvpanel" id="nvpanel">
         <div class="nvr">
           <div class="nvac"><label class="sr" for="nvto">Destination</label><input class="nvin" id="nvto" type="text" placeholder="Enter destination address" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nvtl"><div class="nvlist" id="nvtl" role="listbox" hidden></div></div>
-          <button type="button" class="nvgo" id="nvgo">GO</button>
+          <button type="button" class="nvgo" id="nvgo" aria-label="Start navigation"></button>
         </div>
       </div>
       <div class="nvattr" id="nvattr">Leaflet | © OpenStreetMap contributors</div>
@@ -835,7 +835,7 @@ document.addEventListener('pointerdown',function(){
 if(VOICE.ok){pickVoice();if('onvoiceschanged' in speechSynthesis)speechSynthesis.onvoiceschanged=pickVoice}
 vLabel();
 
-window.TreadAI={say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
+window.TreadAI={hush:function(){VOICE.q=[];VOICE.busy=false;try{speechSynthesis.cancel()}catch(x){}},say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
 function gInfo(o,n){
   var g=o.id?growth(track(o.id,n)):null;if(!g)return{trend:'unavailable'};
   var r={trend:g.g>DZ?'growing':g.g<-DZ?'shrinking':'stable',relative_growth_per_s:+g.g.toFixed(2),growth_confidence:(o.unk||g.res>=.05)?'low':'high'};
@@ -1030,8 +1030,14 @@ function stopGps(){if(window.TreadLive&&TreadLive.recording&&TreadLive.recording
 var PIN='<svg viewBox="0 0 34 55" width="34" height="55" style="overflow:visible" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 51.6A13 5 0 1 1 22 51.6M17 52h.01"/><path fill="#0a1726" d="M17 47L5 18A13 13 0 1 1 29 18Z"/><circle cx="17" cy="13" r="5"/></svg>';
 var NAVSVG='<svg viewBox="0 0 34 34" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="#0a1726" stroke="none" d="M17 2l12 30-12-6-12 6z"/><path d="M8 24.5L5 32l12-6 12 6L17 2l-3 7.5M11 17h.01"/></svg>';
 var meNav=null;
+function icon(d){return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round">'+d+'</svg>'}
+var PLAY=icon('<path d="M8 5l11 7-11 7z"/>'),STOP=icon('<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>');
+function navOn(){return !!(ROUTE&&!ROUTE.arrived)}
+function syncGo(){if(typeof busy!=='undefined'&&busy)return;var b=$('#nvgo');if(!b)return;var on=navOn(),want=on?'stop':'play';if(b.dataset.icon===want)return;b.dataset.icon=want;b.innerHTML=on?STOP:PLAY;b.setAttribute('aria-label',on?'Stop navigation':'Start navigation');document.dispatchEvent(new CustomEvent('tread:nav',{detail:{on:on}}))}
+function stopNav(){clearRoute();ROUTE=null;NAVF={active:false};follow=true;if(window.TreadAI&&TreadAI.hush)TreadAI.hush();if(window.TreadArrows)TreadArrows(null,null,null);$('#nvman').textContent='Enter a destination and tap play.';$('#nvdist').textContent='';$('#nvdest').textContent='';$('#nvtot').textContent='—';$('#nvsay').hidden=true;msg('');delete document.body.dataset.route;syncMe();syncGo()}
+
 function meEl(svg,cls){var e=document.createElement('div');e.className=cls;e.innerHTML=svg;return e}
-function syncMe(){
+function syncMe(){syncGo();
   if(!map||!G.pos)return;
   var nav=!!(ROUTE&&!ROUTE.arrived),turn=0;
   if(me&&meNav!==nav){if(map._gl)me.remove();else map.removeLayer(me);me=null}
@@ -1067,7 +1073,7 @@ function onPos(p){
   startNote();
 }
 function onErr(e){
-  if(e.code===1){stopGps();setSt('Location blocked');msg('Your current location is unavailable because location is blocked for this site. Allow it in your browser’s site settings, then tap GO again.')}
+  if(e.code===1){stopGps();setSt('Location blocked');msg('Your current location is unavailable because location is blocked for this site. Allow it in your browser’s site settings, then tap play again.')}
   else if(e.code===2){setSt('GPS unavailable');msg('Your current location is unavailable. Your device can’t get a GPS position right now.')}
   else setSt('GPS is slow…');
   startNote();
@@ -1234,9 +1240,9 @@ function update(){
   if(!ROUTE)return;var rt=ROUTE.rt,along=0,live=ROUTE.mode==='gps'&&fresh();
   if(live){
     var loc=locate(rt,G.pos,ROUTE.hint);ROUTE.hint=loc.i;
-    if(loc.d>Math.max(50,G.acc||0)){$('#nvman').textContent='Off route. Tap search, then GO to reroute.';$('#nvdist').textContent='';$('#nvtot').textContent='—';
+    if(loc.d>Math.max(50,G.acc||0)){$('#nvman').textContent='Off route. Tap stop, then play to reroute.';$('#nvdist').textContent='';$('#nvtot').textContent='—';
       NAVF={active:true,live:true,off_route:true};if(window.TreadArrows)TreadArrows(null,null,null);
-      if(!ROUTE.off&&Date.now()-(ROUTE.offAt||0)>20000){ROUTE.offAt=Date.now();tell('You are off the route. Tap search, then GO to reroute.')}
+      if(!ROUTE.off&&Date.now()-(ROUTE.offAt||0)>20000){ROUTE.offAt=Date.now();tell('You are off the route. Tap stop, then play to reroute.')}
       ROUTE.off=true;return}
     ROUTE.off=false;
     along=loc.along;
@@ -1293,7 +1299,7 @@ function go(){
   if(busy)return;msg('');
   var toTxt=$('#nvto').value.trim();
   if(!toTxt){msg('Enter a destination first.');$('#nvto').focus();return}
-  busy=true;$('#nvgo').disabled=true;$('#nvgo').textContent='…';
+  busy=true;$('#nvgo').disabled=true;delete $('#nvgo').dataset.icon;$('#nvgo').textContent='…';
   
   var startP=(startGps()?(fresh()?Promise.resolve(true):(setSt('Locating…'),waitFix(12000))):Promise.resolve(false)).then(function(ok){
     if(!ok)throw new Error('nogps');return{lat:G.pos[0],lon:G.pos[1],gps:true}});
@@ -1307,14 +1313,14 @@ function go(){
     });
   }).catch(function(e){
     var m=String(e&&e.message||'');
-    if(m==='nogps')msg(G.watch==null?'Your current location is unavailable. Allow location access for this site, then tap GO again.':'Your current location is unavailable right now. Tread is still waiting for a GPS position. Try again in a moment.');
+    if(m==='nogps')msg(G.watch==null?'Your current location is unavailable. Allow location access for this site, then tap play again.':'Your current location is unavailable right now. Tread is still waiting for a GPS position. Try again in a moment.');
     else if(m.indexOf('nofind:')===0)msg('I couldn’t find that '+m.slice(7)+' address. Try adding the city.');
     else if(m==='there')msg('Those two places are almost the same spot.');
     else if(m==='noroute')msg('No driving route found between those places.');
     else msg('Routing is unavailable right now. Try again in a moment.');
-  }).then(function(){busy=false;$('#nvgo').disabled=false;$('#nvgo').textContent='GO'});
+  }).then(function(){busy=false;$('#nvgo').disabled=false;syncGo()});
 }
-$('#nvgo').onclick=go;
+$('#nvgo').onclick=function(){navOn()?stopNav():go()};syncGo();
 
 
 function applyMode(){
