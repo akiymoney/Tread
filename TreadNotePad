@@ -6,3 +6,156 @@ https://github.com/akiymoney/Tread
 
 Github mcp
 https://api.githubcopilot.com/mcp
+
+
+-----_----_-------_
+
+You're right. We should build the basic road-observation collector before your cousin starts driving Tread. Otherwise, we're watching valuable real-world data pass through the camera and throwing most of it away.
+
+And there's no reason to wait for a sophisticated mapping system. We can start with a small, useful foundation.
+
+The important distinction: Tread already has a live perception pipeline and Neon persistence, but the Neon system we've built so far records detector-test results. It does not yet turn live camera detections into a reusable geographic road database. That's the missing piece.
+
+### What I'd build before Christmas
+
+Call it Tread Road Memory.
+
+Start with five observation categories:
+
+![SignaRoute — Signalisation Routière à Farnham | Chantier, Permanente, Marquage](https://images.openai.com/static-rsc-4/SISJHumcXPQ9mZxwmJne4ovHMZ9btdyj4LoVNJm-E2dvUNUbN0o0-NgTOwszamF5n1kYMWOndt_fhTKC6BLIlWrdrAGtodDg0ZjwHHk2z6E7pL0lnXq4Gy52KHVOAl8IBVu6j4OPvSJIFZSzZbjaaNbPJ7AUzl0Ici_hVr9FrzS_4re_Q-yhslRzmW-lExO-?purpose=fullsize)
+
+1\. Road construction
+
+Location, construction signs, lane closures, cones, apparent work zone. Temporary record with an expiration date.
+
+![Texas - Interstate 30 Eastbound | Cross Country Roads](https://images.openai.com/static-rsc-4/iTt-A0frydzWKLODXHEzddIEmII-88LlFKDs2D16oPA6PFtNy0cdmoq0j1WfSZay7OgeovU4kRlYFq0BEuypNR02d869C1AU2E4XXmGw4Xi1Lxq8etGNadmDU8YfVTgu1sxsVpzwob-JYgnJGibT6EiMzDdCJMGP6sf6jX5Vz14o3YWhTbseTVPHVJXBh7Ix?purpose=fullsize)
+
+2\. Freeway exits
+
+Exit number, destination, sign location, direction of travel.
+
+![‎Freeway – Song by Them in Uniform – Apple Music](https://images.openai.com/static-rsc-4/6x7uq2IOcthk_sNxJV00600YSeuwi_36o3xePu8CMmXWonB9SMK0eRyBVmBTw8GevCceD6UW7IG-bHXPBHL0-XxJ7E4JA-aJHx1Q7VULMgVjsdl3uh2gY78fLH1DxQOiRJcZy52VtTwH5E9j2rtZD7stFlTQqowXF_xhzL6c76kgkeUYbaYSJmAeUej7US_C?purpose=fullsize)
+
+3\. On-ramps and merges
+
+Merge signs, ramp approaches, lane reduction warnings.
+
+![Community Meeting for Seminary Road Complete Streets Project - May 30](https://images.openai.com/static-rsc-4/mXBESdNIkyjgq24RDC-cKRCiHOXYYIfSKh1ZlAyB7tO3btkQ7sSmimwuDL0atVtGLB6DSuN9gZfW39WjJzQQgMSk2hlBZPzZ6di1g_V8zi6x1Yeq6N6P6qyfFlyHrD6fhdM_aSMakIFSdUM-AQ0eH_W99Bm2WM-DCpcdml-fmkTD05ZznOAJywYM5B7dEIVz?purpose=fullsize)
+
+4\. Traffic lights
+
+Intersection location, signal presence, approach direction. Record the fixed signal location, not just its current red/green state.
+
+![SWARCO:s digitala skyltar och deras fördelar | SWARCO](https://images.openai.com/static-rsc-4/bNGhSESsd__rmbVhqml-mhxD4hppBsSW_4NLfy-4U5_hMa92xLUSD31OaQMwEfJkqejIxlu_g2c-sqgIeJfOX5RS-vype9Biw8yZ-d37cJn_TLzF5BjW4cvJTJVhPfDhfeaNHpUSV9bzzFnPFPTnxKTorOdQCKuHqi4Id9a5TIkL8c9zvadlG0bCh4wNR1v8?purpose=fullsize)
+
+5\. Other road signs
+
+Speed limits, curves, warnings, lane instructions, road conditions.
+
+### How the collection should work
+
+Every detection becomes a candidate observation containing:
+
+* GPS coordinates and GPS accuracy.
+
+* Timestamp and direction of travel.
+
+* Detection category and recognized text, if available.
+
+* Confidence score.
+
+* Tread version and detection source.
+
+* Whether it has been independently observed again.
+
+I'd use your 50% threshold, with one important adjustment:
+
+Confidence determines what gets recorded, not what Trae is allowed to claim.
+
+50–69%
+
+Candidate
+
+Save for review or future corroboration.
+
+70–89%
+
+Stronger candidate
+
+Retain, but don't treat as independently verified.
+
+90–100%
+
+High confidence
+
+Strong observation, still awaiting independent confirmation.
+
+Why? A confidence score from one camera frame is not the same thing as truth. A misread sign at 100% is still a misread sign.
+
+Repeated observations from separate trips, especially from different times and approaches, can increase the reliability of a location record.
+
+### Then Trae gets something powerful
+
+Imagine your cousin drives the same freeway several times.
+
+* Tread recognizes an exit sign and records its location.
+
+* Another trip sees the same sign from a different approach.
+
+* Tread matches the observations and builds confidence in that location.
+
+* On a future trip, GPS places the vehicle on the approach to that exit.
+
+* Trae can announce it before the sign enters the camera's view.
+
+For example:
+
+> "The exit for Westheimer is coming up ahead. Stay in the right lanes."
+
+That would be based on stored geographic knowledge, not a claim that the camera currently sees the sign.
+
+We should distinguish predicted information from current visual detection in Trae's language.
+
+### The architecture I'd choose
+
+Live camera + GPS
+
+Existing perception pipeline
+
+Signs, signals, construction, road features
+
+Road observation collector
+
+Confidence filter, GPS association, deduplication
+
+Neon: Tread Road Memory
+
+Persistent geographic observations and verification history
+
+Trae
+
+Retrieves relevant, reliable observations ahead of the vehicle
+
+One design rule matters enormously: temporary construction records must expire; permanent features such as traffic signals should persist but still be periodically reconfirmed.
+
+### My recommendation
+
+I'd make this a small, isolated addition to Tread before Christmas:
+
+* Create the road-observation database tables.
+
+* Connect the existing live perception output to an observation collector.
+
+* Record qualifying detections with GPS, timestamps, confidence and provenance.
+
+* Add deduplication and observation history.
+
+* Start collecting immediately, but keep Trae's advance warnings disabled until retrieval and location accuracy are tested.
+
+Don't build a new detector, don't redesign the camera pipeline, and don't change the existing recording system.
+
+The Christmas drive becomes our first real-world road-memory collection session.
+
+And one more thing: don't upload or retain raw camera footage by default just to build this database. Structured observations are enough to get started.
+
+I would send Muse a focused implementation assignment now, with the explicit goal of having collection working before your cousin's first drive.
