@@ -48,7 +48,7 @@ class PerceptionSession:
 
     def __init__(self, model=None):
         self.model = model if model is not None else get_model()
-        self._tracks=[];self._next_id=1
+        self._tracks=[];self._next_id=1;self._lost=[]
 
     def process_frame(self, img):
         """One BGR frame -> one v1 frame dict."""
@@ -73,7 +73,7 @@ class PerceptionSession:
             }
             boxes.append(box)
         boxes=self._assign_ids(boxes)
-        return {"corridor": [], "projected": [], "path": {"source": "none", "conf": 0}, "boxes": boxes}
+        return {"corridor": [], "projected": [], "path": {"source": "none", "conf": 0}, "boxes": boxes, "lost": self._lost}
 
 
 def _iou(a,b):
@@ -84,28 +84,57 @@ def _iou(a,b):
     return inter/union if union>0 else 0
 
 
+def _disp(a,b):
+    # center displacement normalized by mean box size (1fps: boxes may not overlap)
+    import math
+    d=math.hypot((a["x"]+a["w"]/2)-(b["x"]+b["w"]/2),(a["y"]+a["h"]/2)-(b["y"]+b["h"]/2))
+    size=max((a["w"]+a["h"]+b["w"]+b["h"])/4,1e-6)
+    return d/size
+
+
 def _assign(self,boxes):
-    used=set()
-    for box in boxes:
-        best,best_iou=None,0.3
+    # Detection preservation is independent of tracking: every raw box is
+    # emitted immediately; association only adds id/state. Vehicle family
+    # (car/bus/truck, kind="vehicle") may associate across class flicker;
+    # person never associates with vehicle. Frame label/conf/box immutable;
+    # track_label is the track's latest class, a separate field.
+    pairs=[]
+    for bi,box in enumerate(boxes):
         for t in self._tracks:
-            if t["id"] in used or t["kind"]!=box["kind"]:
+            if t["kind"]!=box["kind"]:
                 continue
-            v=_iou(t["box"],box)
-            if v>best_iou:
-                best,best_iou=t,v
-        if best is None:
-            best={"id":self._next_id,"kind":box["kind"],"box":box,"missed":0}
-            self._next_id+=1;self._tracks.append(best)
-        best["box"]=box;best["missed"]=0;used.add(best["id"])
-        box["id"]="obj_%03d"%best["id"]
-    kept=[]
+            iou=_iou(t["box"],box); disp=_disp(t["box"],box)
+            if iou>0.3 or disp<=2.0:
+                pairs.append((-(iou-0.1*disp),bi,t["id"]))
+    pairs.sort(); used_b=set(); used_t=set(); match={}
+    for _,bi,tid in pairs:
+        if bi in used_b or tid in used_t:
+            continue
+        used_b.add(bi); used_t.add(tid); match[bi]=tid
+    by_id={t["id"]:t for t in self._tracks}
+    for bi,box in enumerate(boxes):
+        t=by_id.get(match.get(bi))
+        if t is None:
+            t={"id":self._next_id,"kind":box["kind"],"box":box,"missed":0,
+               "hits":0,"hist":[],"label":box.get("label"),"_new":True}
+            self._next_id+=1; self._tracks.append(t)  # ids never reused
+        t["box"]=box; t["missed"]=0; t["hits"]+=1; t["label"]=box.get("label")
+        box["id"]="obj_%03d"%t["id"]; box["track_label"]=t["label"]
+        box["_track"]=t
+    kept=[]; self._lost=[]
     for t in self._tracks:
-        if t["id"] not in used:
+        hit=t["id"] in used_t or t.pop("_new",False)
+        if not hit:
             t["missed"]+=1
-        if t["missed"]<=3:
+        t["hist"]=(t["hist"]+[bool(hit)])[-3:]
+        if t["missed"]>3:
+            self._lost.append({"id":"obj_%03d"%t["id"],"state":"lost","label":t["label"]})
+        else:
             kept.append(t)
     self._tracks=kept
+    for box in boxes:
+        t=box.pop("_track")
+        box["state"]="confirmed" if sum(t["hist"])>=2 else ("detected" if t["hits"]==1 else "provisional")
     return boxes
 
 
