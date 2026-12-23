@@ -77,3 +77,5 @@ body[data-route] #nvmsg{top:var(--nvmsg-top,calc(max(8px,env(safe-area-inset-top
 #dock.open #dk-tools{transform:translate(calc(-50% + 89px),-49px)}
 #dock-fab:hover{box-shadow:none}
 #dock-fab[aria-expanded="true"]{box-shadow:0 0 0 3px var(--glow)}
+html{-webkit-tap-highlight-color:transparent}
+#dock-fab:active{transform:scale(.94)}
