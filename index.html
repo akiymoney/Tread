@@ -242,6 +242,8 @@ details[open]>summary{margin-bottom:5px}
 }
 .mepin{width:34px;height:55px;color:#94D7C3;pointer-events:none}
 .mepin svg{display:block;filter:drop-shadow(0 0 2px #0a1726) drop-shadow(0 0 5px #0a1726)}
+.menav{width:34px;height:34px;color:#94D7C3;pointer-events:none}
+.menav svg{display:block;filter:drop-shadow(0 0 2px #0a1726) drop-shadow(0 0 5px #0a1726)}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><link href="https://unpkg.com/maplibre-gl@4/dist/maplibre-gl.css" rel="stylesheet">
 </head>
@@ -1036,20 +1038,42 @@ function startGps(){
 }
 function stopGps(){if(G.watch!=null)navigator.geolocation.clearWatch(G.watch);G.watch=null;G.pos=null}
 var PIN='<svg viewBox="0 0 34 55" width="34" height="55" style="overflow:visible" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 51.6A13 5 0 1 1 22 51.6M17 52h.01"/><path fill="#0a1726" d="M17 47L5 18A13 13 0 1 1 29 18Z"/><circle cx="17" cy="13" r="5"/></svg>';
-function pinEl(){var e=document.createElement('div');e.className='mepin';e.innerHTML=PIN;return e}
+var NAVSVG='<svg viewBox="0 0 34 34" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="#0a1726" stroke="none" d="M17 2l12 30-12-6-12 6z"/><path d="M8 24.5L5 32l12-6 12 6L17 2l-3 7.5M11 17h.01"/></svg>';
+var meNav=null;
+function meEl(svg,cls){var e=document.createElement('div');e.className=cls;e.innerHTML=svg;return e}
+function syncMe(){
+  if(!map||!G.pos)return;
+  var nav=!!(ROUTE&&!ROUTE.arrived),turn=0;
+  if(me&&meNav!==nav){if(map._gl)me.remove();else map.removeLayer(me);me=null}
+  if(nav){var j=Math.min(ROUTE.hint||0,ROUTE.rt.pts.length-2),a=ROUTE.rt.pts[j],b=ROUTE.rt.pts[j+1];
+    turn=(G.speed>1&&G.heading!=null)?G.heading:Math.atan2((b[1]-a[1])*Math.cos(a[0]*RAD),b[0]-a[0])/RAD}
+  if(map._gl){
+    var ll=[G.pos[1],G.pos[0]];
+    if(!me)me=new maplibregl.Marker(nav?{element:meEl(NAVSVG,'menav'),anchor:'center',rotationAlignment:'map'}:{element:meEl(PIN,'mepin'),anchor:'bottom',offset:[0,8]}).setLngLat(ll).addTo(map._gl);
+    else me.setLngLat(ll);
+    me.setRotation(turn);
+  }else{
+    if(!me)me=L.marker(G.pos,{interactive:false,icon:L.divIcon(nav?{className:'menav',html:NAVSVG,iconSize:[34,34],iconAnchor:[17,17]}:{className:'mepin',html:PIN,iconSize:[34,55],iconAnchor:[17,47]})}).addTo(map);
+    else me.setLatLng(G.pos);
+    var s=me.getElement()&&me.getElement().firstChild;if(s)s.style.transform='rotate('+turn+'deg)';
+  }
+  meNav=nav;
+}
 
 function onPos(p){
-  G.pos=[p.coords.latitude,p.coords.longitude];G.acc=p.coords.accuracy||0;G.ts=Date.now();
+  G.pos=[p.coords.latitude,p.coords.longitude];G.acc=p.coords.accuracy||0;G.heading=p.coords.heading;G.speed=p.coords.speed||0;G.ts=Date.now();
   setSt('GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m');
   if(map){
     var first=!me;
-    if(map._gl){if(!me){me=new maplibregl.Marker({element:pinEl(),anchor:'bottom',offset:[0,8]}).setLngLat([G.pos[1],G.pos[0]]).addTo(map._gl)}else me.setLngLat([G.pos[1],G.pos[0]])}
-    else if(!me){acc=L.circle(G.pos,{radius:G.acc,color:'#19c8ef',weight:1,opacity:.6,fillColor:'#19c8ef',fillOpacity:.1}).addTo(map);halo=L.circleMarker(G.pos,{radius:14,stroke:false,fillColor:'#19c8ef',fillOpacity:.2,interactive:false}).addTo(map);me=L.marker(G.pos,{interactive:false,icon:L.divIcon({className:'mepin',html:PIN,iconSize:[34,55],iconAnchor:[17,47]})}).addTo(map)}
-    else{me.setLatLng(G.pos);halo.setLatLng(G.pos);acc.setLatLng(G.pos);acc.setRadius(G.acc)}
+    if(!map._gl){
+      if(!acc){acc=L.circle(G.pos,{radius:G.acc,color:'#19c8ef',weight:1,opacity:.6,fillColor:'#19c8ef',fillOpacity:.1}).addTo(map);halo=L.circleMarker(G.pos,{radius:14,stroke:false,fillColor:'#19c8ef',fillOpacity:.2,interactive:false}).addTo(map)}
+      else{halo.setLatLng(G.pos);acc.setLatLng(G.pos);acc.setRadius(G.acc)}
+    }
+    syncMe();
     if(first||(follow&&ROUTE))map.setView(G.pos,first?15:map.getZoom(),{animate:!first});
     $('#nvrc').hidden=mode==='road';
   }
-  if(ROUTE&&ROUTE.mode==='gps')update();
+  if(ROUTE&&ROUTE.mode==='gps')update();syncMe();
   startNote();
 }
 function onErr(e){
@@ -1201,7 +1225,7 @@ function update(){
     along=loc.along;
     if(follow&&map)map.panTo(G.pos,{animate:true});
   }
-  var k=nextStep(rt,along),st=rt.steps[k],rem=Math.max(0,rt.total-along);
+  var k=nextStep(rt,along),st=rt.steps[k],rem=Math.max(0,rt.total-along);if(live&&rem<34)ROUTE.arrived=true;
   $('#nvman').textContent=st?mtxt(st.s):'Follow the route';
   $('#nvdist').textContent=st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'';
   var eta=etaText(rt.dur*(rt.total?rem/rt.total:0));
@@ -1261,7 +1285,7 @@ function go(){
       if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
       return fetchRoute(a,b).then(function(r){
         var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label};NAVF={active:false};
-        follow=true;drawRoute(rt,a,b,a.gps);update();tell(tripLine(a.gps?'Route ready. ':'Route preview, not live. '));setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
+        follow=true;drawRoute(rt,a,b,a.gps);update();syncMe();tell(tripLine(a.gps?'Route ready. ':'Route preview, not live. '));setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
     });
   }).catch(function(e){

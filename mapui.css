@@ -200,3 +200,25 @@ body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,en
  #nvstage.road #nv-live-badge{width:89px;font-size:8px;padding-left:5px;padding-right:5px}
  #m-nav#m-nav:has(#nvstage.road)>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 97px)!important}
 }
+/* ===== CORNERS: i button, live badge, map status box ===== */
+#nvinfo{width:21px;height:21px;min-height:21px}
+#nvinfo svg{width:13px;height:13px}
+#nvinfo::after{content:"";position:absolute;inset:-8px;border-radius:50%}
+#nvstage.road #nv-live-badge{width:233px;height:34px;font-size:21px;gap:8px;padding:0 13px}
+#m-nav#m-nav:has(#nvstage.road)>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 241px)!important;right:calc(max(5px,env(safe-area-inset-right)) + 29px)!important}
+#m-nav#m-nav:not(:has(#nvstage.road))>.hd{display:flex!important;left:max(8px,env(safe-area-inset-left))!important;top:max(8px,env(safe-area-inset-top))!important;right:auto!important;transform:none!important;width:144px!important;max-width:none!important;margin:0!important}
+#m-nav#m-nav:not(:has(#nvstage.road)) .pills{display:flex;flex-direction:column;flex-wrap:nowrap;justify-content:center;width:100%;min-height:144px;margin:0;border-radius:13px}
+#m-nav#m-nav:not(:has(#nvstage.road)) .pills .pill{display:flex;flex-wrap:nowrap;flex:none;justify-content:flex-start;gap:5px;padding:8px;border-left:0;font-size:13px;white-space:normal;min-width:0}
+#m-nav#m-nav:not(:has(#nvstage.road)) .pills .pill.trs{flex-wrap:wrap}
+#m-nav#m-nav #nvpanel{width:min(377px,calc(100% - 320px))}
+body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 160px)}
+@media(max-width:609px){
+ #nvstage.road #nv-live-badge{width:144px;height:21px;font-size:13px;gap:5px;padding:0 8px}
+ #m-nav#m-nav:has(#nvstage.road)>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 152px)!important}
+ #m-nav#m-nav:not(:has(#nvstage.road))>.hd{width:89px!important}
+ #m-nav#m-nav:not(:has(#nvstage.road)) .pills{min-height:89px}
+ #m-nav#m-nav:not(:has(#nvstage.road)) .pills .pill{font-size:8px;padding:3px 5px;gap:3px}
+ #m-nav#m-nav #nvpanel{left:calc(max(8px,env(safe-area-inset-left)) + 97px);right:calc(max(8px,env(safe-area-inset-right)) + 29px);width:auto;margin:0}
+ #nvpanel .nvlist{left:-102px;right:-39px}
+ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 105px)}
+}
