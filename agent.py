@@ -102,7 +102,8 @@ OVERCLAIM = re.compile(
     re.IGNORECASE,
 )
 # No lane/path information exists: any placement relative to a lane, road or path is dropped.
-LANE_CLAIM = re.compile(r"\b(lane|path)\b|\b(left|right)\s+of\s+(our|the|this)\s+(road)\b", re.IGNORECASE)
+LANE_CLAIM = re.compile(r"\b(lanes?|path)\b|\b(left|right)\s+of\s+(our|the|this)\s+(road)\b", re.IGNORECASE)
+STREET_LANE = re.compile(r"\b(?:[A-Z][a-z]+ )+(?:Lane|Path)\b")
 
 _calls = deque()
 
@@ -124,7 +125,8 @@ def _instructions():
 
 def breaks_position_rules(text):
     """True when a spoken line makes a claim the observation layer cannot back up."""
-    return bool(OVERCLAIM.search(text) or LANE_CLAIM.search(text))
+    clean = STREET_LANE.sub('', text)
+    return bool(OVERCLAIM.search(clean) or LANE_CLAIM.search(clean))
 
 
 def _output_text(data):
