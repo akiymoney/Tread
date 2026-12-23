@@ -182,3 +182,21 @@ body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,en
 #nvrc::after{content:"";position:absolute;inset:0;background:currentColor;transform:rotate(var(--north,0deg));
  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='17' cy='17' r='13'/%3E%3Cpath d='M17 4v2M17 28v2M4 17h2M28 17h2M12.5 19.1L11 23l6-3 6 3-6-15-1.5 3.7M14 15.4h.01'/%3E%3C/svg%3E") center/34px 34px no-repeat;
  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='17' cy='17' r='13'/%3E%3Cpath d='M17 4v2M17 28v2M4 17h2M28 17h2M12.5 19.1L11 23l6-3 6 3-6-15-1.5 3.7M14 15.4h.01'/%3E%3C/svg%3E") center/34px 34px no-repeat}
+#nvgo{width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border-radius:50%}
+/* ===== LIVE VIEW HEADER ===== */
+#nvstage.road #nv-live-badge{width:144px;justify-content:center;gap:5px;padding-left:8px;padding-right:8px;white-space:nowrap;overflow:hidden}
+#m-nav#m-nav:has(#nvstage.road)>.hd{display:flex!important;container-type:inline-size;top:max(8px,env(safe-area-inset-top))!important;left:calc(max(5px,env(safe-area-inset-left)) + 152px)!important;right:calc(max(5px,env(safe-area-inset-right)) + 42px)!important;width:auto!important;max-width:none!important;margin:0!important;transform:none!important;justify-content:center;pointer-events:none}
+#m-nav#m-nav:has(#nvstage.road) .pills{display:flex;flex-wrap:nowrap;width:auto;max-width:100%;margin:0 auto;border-radius:13px}
+#m-nav#m-nav:has(#nvstage.road) .pills .pill{flex:0 1 auto;min-width:0;justify-content:center;gap:5px;padding:5px 8px;font-size:13px;white-space:normal;text-align:center}
+@container (max-width:377px){
+ #m-nav#m-nav:has(#nvstage.road) .pills{flex-wrap:wrap;justify-content:center}
+ #m-nav#m-nav:has(#nvstage.road) .pills .pill{font-size:8px;padding:5px}
+}
+@container (max-width:233px){
+ #m-nav#m-nav:has(#nvstage.road) .pills{flex-direction:column}
+ #m-nav#m-nav:has(#nvstage.road) .pills .pill{border-left:0;padding:2px 5px}
+}
+@media(max-width:609px){
+ #nvstage.road #nv-live-badge{width:89px;font-size:8px;padding-left:5px;padding-right:5px}
+ #m-nav#m-nav:has(#nvstage.road)>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 97px)!important}
+}
