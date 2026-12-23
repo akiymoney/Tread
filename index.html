@@ -800,6 +800,7 @@ function pnClose(restore){
   var p=document.getElementById(id),b=pnBtn(id);
   p.hidden=true;if(b)b.setAttribute('aria-expanded','false');
   PN.open=null;
+  if(id==='pn-tools'&&window.TreadLive&&TreadLive.toolsClosed)TreadLive.toolsClosed();
   if(restore&&b){try{b.focus({preventScroll:true})}catch(e){}}
 }
 function pnOpen(id){
@@ -1242,7 +1243,7 @@ startNote();
  var v=document.getElementById('lv-v'),cv=document.getElementById('lv-c'),badge=document.getElementById('lv-badge'),
      diag=document.getElementById('lv-diag'),bStart=document.getElementById('lv-start'),bStop=document.getElementById('lv-stop');
  if(!v)return;
- var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,manualRot=0,autoRot=0,grav=null,debugOn=false,sentMeta={},recOrient=null;
+ var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,manualRot=0,autoRot=0,grav=null,debugOn=false,sentMeta={},recOrient=null,camWanted=false,camSource=null,startToken=0,resumeSource=null;
  fetch('/api/version').then(function(r){return r.json()}).then(function(d){if(d&&d.git_sha)detectorCommit=d.git_sha}).catch(function(){});
  function setBadge(txt,s){badge.textContent=txt;badge.dataset.s=s;var nb=document.getElementById('nv-live-badge');if(nb){nb.textContent=txt;nb.dataset.s=s}}
  function invRot(u,v,r){return r===90?[v,1-u]:r===180?[1-u,1-v]:r===270?[1-v,u]:[u,v]}
@@ -1282,11 +1283,11 @@ startNote();
   else if(age<3)setBadge('LIVE · '+age.toFixed(1)+'s old','live');
   else setBadge('STALE · '+age.toFixed(0)+'s old','sim');
  },250);
- function stop(){stopRec();clearTimeout(wsRetryTimer);wsRetryTimer=null;
+ function stop(){camWanted=false;camSource=null;startToken++;stopRec();clearTimeout(wsRetryTimer);wsRetryTimer=null;
   if(timer)clearInterval(timer);timer=null;
   if(ws){try{ws.close()}catch(e){}ws=null}
   if(stream){stream.getTracks().forEach(function(tr){tr.stop()});stream=null}
-  v.srcObject=null;lastFrame=null;lastResultAt=0;draw();
+  v.srcObject=null;var _nv=document.getElementById('nv-live-v');if(_nv)_nv.srcObject=null;lastFrame=null;lastResultAt=0;draw();
   setBadge('CAMERA OFF','off');bStart.disabled=false;bStop.disabled=true;
   diag.textContent='Camera off. About 1 frame per second is analyzed on the server when live.';var rb=document.getElementById('lv-rec');if(rb)rb.disabled=true;
  }
@@ -1311,19 +1312,30 @@ startNote();
   var t=document.getElementById('lv-rec-t');if(t){t.hidden=false;recTimer=setInterval(function(){var _g2=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;t.textContent='REC '+Math.floor((Date.now()-driveStart)/1000)+'s · seg '+(segsSaved+1)+' · '+(_g2&&_g2.pos&&Date.now()-_g2.ts<30000?'GPS OK':'GPS —');if(Date.now()-lastChunkAt>10000){alertRec('No video data for 10s — camera may have died');stopRec(false);setTimeout(function(){if(stream&&!rec&&driveId)startRec(true)},1000)}var _g=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;if(_g&&_g.pos&&_g.ts&&_g.ts!==lastGpsTs){lastGpsTs=_g.ts;recGps.push({t_video_ms:_g.ts-recStart,lat:_g.pos[0],lon:_g.pos[1],acc_m:_g.acc!=null?_g.acc:null,heading:_g.heading!=null?_g.heading:null,speed_mps:_g.speed!=null?_g.speed:null,fix_time:new Date(_g.ts).toISOString()})}},500)}}
  var rb=document.getElementById('lv-rec');if(rb)rb.onclick=function(){rec?stopRec():startRec()};var nr=document.getElementById('nv-rec');if(nr)nr.onclick=function(){rec?stopRec():startRec()};
  listRecs();
- window.TreadLive={recording:function(){return !!rec},start:function(){if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(function(){});if(!stream)bStart.onclick()},stop:stop,active:function(){return !!stream},attachNav:function(){var nv=document.getElementById('nv-live-v'),nc=document.getElementById('nv-live-c'),nb=document.getElementById('nv-live-badge'),nr=document.getElementById('nv-rec');if(nv){nv.hidden=false;nc.hidden=false;nb.hidden=false;if(nr)nr.hidden=false;var nrt=document.getElementById('nv-rot');if(nrt)nrt.hidden=false;if(stream&&nv.srcObject!==stream){nv.srcObject=stream;nv.play().catch(function(){})}}},detachNav:function(){['nv-live-v','nv-live-c','nv-live-badge','nv-rec','nv-rot'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true})}};
+ window.TreadLive={recording:function(){return !!rec},
+  start:function(){camWanted=true;camSource='nav';if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(function(){});if(!stream)bStart.onclick()},
+  stop:stop,active:function(){return !!stream},
+  toolsClosed:function(){if(camSource==='tools')stop()},
+  attachNav:function(){var nv=document.getElementById('nv-live-v'),nc=document.getElementById('nv-live-c'),nb=document.getElementById('nv-live-badge'),nr=document.getElementById('nv-rec');if(nv){nv.hidden=false;nc.hidden=false;nb.hidden=false;if(nr)nr.hidden=false;var nrt=document.getElementById('nv-rot');if(nrt)nrt.hidden=false;if(stream&&nv.srcObject!==stream){nv.srcObject=stream;nv.play().catch(function(){})}}},
+  detachNav:function(){['nv-live-v','nv-live-c','nv-live-badge','nv-rec','nv-rot'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});if(camSource==='nav')stop()}};
  bStop.onclick=stop;
- window.addEventListener('beforeunload',function(e){if(rec){e.preventDefault();e.returnValue='Recording in progress'}});document.addEventListener('visibilitychange',function(){if(rec&&document.hidden){stopRec(false);setTimeout(function(){if(stream&&!rec&&driveId&&stream.getVideoTracks()[0]&&stream.getVideoTracks()[0].readyState==='live')startRec(true)},500)}if(rec&&!document.hidden)acquireWake();if(!stream)return;if(document.hidden){setBadge('STALE · page hidden','sim');return}
-  var tr=stream.getVideoTracks()[0];
-  if(!tr||tr.readyState!=='live'||tr.muted){setBadge('UNAVAILABLE','sim');diag.textContent='Camera did not recover after backgrounding — tap Stop, then Start.';return}
-  wsOpenedAt=Date.now();lastResultAt=0;setBadge('LIVE · waiting','wait');v.play().catch(function(){})});
+ window.addEventListener('beforeunload',function(e){if(rec){e.preventDefault();e.returnValue='Recording in progress'}});document.addEventListener('visibilitychange',function(){
+  if(document.hidden){if(camWanted||stream){resumeSource=camSource;stop()}return}
+  if(resumeSource){var src=resumeSource;resumeSource=null;
+   var toolsOpen=!document.getElementById('pn-tools').hidden;
+   var navLive=!document.getElementById('nv-live-v').hidden;
+   if(src==='tools'&&toolsOpen){camWanted=true;camSource='tools';bStart.onclick()}
+   else if(src==='nav'&&navLive){camWanted=true;camSource='nav';bStart.onclick()}}
+ });
+ window.addEventListener('pagehide',function(){if(camWanted||stream){resumeSource=camSource;stop()}});
  var connectWs=null;
- function scheduleWs(){if(wsRetryTimer||!stream)return;wsRetry=Math.min(wsRetry+1,5);wsRetryTimer=setTimeout(function(){wsRetryTimer=null;if(stream&&connectWs)connectWs()},Math.min(30000,1000*Math.pow(2,wsRetry)))}
- bStart.onclick=function(){if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(function(){});
+ function scheduleWs(){if(wsRetryTimer||!stream||!camWanted)return;wsRetry=Math.min(wsRetry+1,5);wsRetryTimer=setTimeout(function(){wsRetryTimer=null;if(stream&&camWanted&&connectWs)connectWs()},Math.min(30000,1000*Math.pow(2,wsRetry)))}
+ bStart.onclick=function(){if(!camWanted){camWanted=true;camSource='tools'}var myToken=++startToken;if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(function(){});
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setBadge('UNAVAILABLE','sim');diag.textContent='This browser does not support camera access.';return}
   bStart.disabled=true;setBadge('STARTING','wait');
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(s){
-   stream=s;bStop.disabled=false;var _rb=document.getElementById('lv-rec');if(_rb)_rb.disabled=false;var _tr=s.getVideoTracks()[0];if(_tr){_tr.onended=function(){var wasRec=!!rec;if(rec){alertRec('Camera lost — saving, trying to restart');stopRec(false)}stream=null;setTimeout(function(){bStart.disabled=false;bStart.onclick();if(wasRec){var iv=setInterval(function(){if(stream){clearInterval(iv);if(!rec&&driveId)startRec(true)}},500);setTimeout(function(){clearInterval(iv)},15000)}},1000)};_tr.onmute=function(){if(rec)alertRec('Camera muted — check recording')}}v.srcObject=s;var nv=document.getElementById('nv-live-v');if(nv&&!nv.hidden){nv.srcObject=s;nv.play().catch(function(){})}return v.play();
+   if(myToken!==startToken||!camWanted||document.hidden){s.getTracks().forEach(function(tr){tr.stop()});throw new Error('camera-cancelled')}
+   stream=s;bStop.disabled=false;var _rb=document.getElementById('lv-rec');if(_rb)_rb.disabled=false;var _tr=s.getVideoTracks()[0];if(_tr){_tr.onended=function(){if(!camWanted)return;var wasRec=!!rec;if(rec){alertRec('Camera lost — saving, trying to restart');stopRec(false)}stream=null;setTimeout(function(){bStart.disabled=false;bStart.onclick();if(wasRec){var iv=setInterval(function(){if(stream){clearInterval(iv);if(!rec&&driveId)startRec(true)}},500);setTimeout(function(){clearInterval(iv)},15000)}},1000)};_tr.onmute=function(){if(rec)alertRec('Camera muted — check recording')}}v.srcObject=s;var nv=document.getElementById('nv-live-v');if(nv&&!nv.hidden){nv.srcObject=s;nv.play().catch(function(){})}return v.play();
   }).then(function(){
    connectWs=function(){
    var proto=location.protocol==='https:'?'wss:':'ws:';
@@ -1335,13 +1347,13 @@ startNote();
     var lat=Date.now()-m.t_capture,eff=processed/Math.max(1,(Date.now()-startedAt)/1000);
     if(!saveError)diag.textContent='Server processing '+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
    };
-   ws.onclose=function(){if(ws!==myWs)return;lastFrame=null;lastResultAt=0;draw();if(stream){setBadge('UNAVAILABLE','sim');if(!saveError)diag.textContent='Live connection closed — recording continues, retrying.';scheduleWs()}};
+   ws.onclose=function(){if(ws!==myWs)return;lastFrame=null;lastResultAt=0;draw();if(stream&&camWanted){setBadge('UNAVAILABLE','sim');if(!saveError)diag.textContent='Live connection closed — recording continues, retrying.';scheduleWs()}};
    ws.onerror=function(){if(stream){setBadge('UNAVAILABLE','sim')}};
    ws.onopen=function(){
     wsRetry=0;wsOpenedAt=Date.now();lastResultAt=0;lastFrame=null;draw();startedAt=Date.now();processed=0;if(timer)clearInterval(timer);bStop.disabled=false;var rb=document.getElementById('lv-rec');if(rb)rb.disabled=false;setBadge('LIVE · waiting','wait');
     var cap=document.createElement('canvas');
     timer=setInterval(function(){
-     if(!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
+     if(!camWanted||!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
      syncHint();
      var vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return;
      var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc);autoRot=autoRotation(vw,vh);var r=rot=(autoRot+manualRot)%360;
@@ -1360,6 +1372,7 @@ startNote();
    };
    connectWs();
   }).catch(function(e){
+   if(e&&e.message==='camera-cancelled'){setBadge('CAMERA OFF','off');bStart.disabled=false;return}
    setBadge('UNAVAILABLE','sim');bStart.disabled=false;
    diag.textContent='Camera unavailable: '+(e&&e.name==='NotAllowedError'?'permission denied.':(e&&e.message)||e);
    if(stream)stop();
