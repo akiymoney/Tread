@@ -89,13 +89,13 @@ class Wording(unittest.TestCase):
         bad = ["Three pedestrians approaching from the right.", "A vehicle is in the oncoming lane.",
                "Someone is crossing ahead.", "There is a car far ahead.", "A car is nearby.",
                "Pedestrians to the left of our lane.", "A car on our path.",
-               "Nothing on our estimated path.", "Lane lines are unsteady."]
+               "Nothing on our estimated path.", "Lane lines are unsteady.", "Cars across several lanes"]
         for t in bad: self.assertTrue(agent.breaks_position_rules(t), t)
     def test_allowed_claims(self):
         ok = ["Several vehicles on the left side of our view.",
               "A pedestrian in the upper right part of our view.",
               "That car is getting closer quickly.",
-              "I detect three pedestrians on the right side of our view."]
+              "I detect three pedestrians on the right side of our view.", "Our next turn is onto Park Lane"]
         for t in ok: self.assertFalse(agent.breaks_position_rules(t), t)
     def test_rules_survive_a_custom_rulebook(self):
         with tempfile.TemporaryDirectory() as d:
