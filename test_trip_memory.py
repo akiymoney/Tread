@@ -22,3 +22,23 @@ def test_expiry_ordering():
 if __name__ == "__main__":
     test_noop_without_url(); test_bad_inputs_rejected(); test_expiry_ordering()
     print("test_trip_memory: all passed")
+
+def test_start_inserts_session():
+    # Fake DB: asserts start_journey issues INSERT ... ON CONFLICT
+    import uuid as _u
+    calls=[]
+    class Cur:
+        def __enter__(self): return self
+        def __exit__(self,*a): return False
+        def execute(self,q,params=None): calls.append(q)
+        def fetchone(self): return ("active",)
+    class Conn:
+        def __enter__(self): return self
+        def __exit__(self,*a): return False
+        def cursor(self): return Cur()
+    orig=tm._connect; tm._connect=lambda: Conn()
+    try:
+        assert tm.start_journey(str(_u.uuid4())) is True
+    finally:
+        tm._connect=orig
+    assert any("INSERT INTO trip_sessions" in q and "ON CONFLICT" in q for q in calls), calls
