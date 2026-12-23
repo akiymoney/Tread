@@ -5,6 +5,7 @@
 <title>Tread Lab</title>
 <meta name="claude:search" content="Tread Lab, a viewer for road perception experiments. It shows the processed video with toggleable overlays as a road view inside the navigation card for the road corridor, object boxes and unknown obstacles, plus a frame slider, stat tiles and a flag-frame list. Includes an object growth and approach card with tracking ids, a map navigation card and a voice assistant log. Light silver-white glass look with electric cyan accents, like a futuristic car instrument panel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>(function(){var h=new Date().getHours();document.documentElement.dataset.theme=(h<7||h>=19)?'dark':'light'})()</script>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ===== Tread design language: silver-white glass, electric cyan, deep blue. UI only. ===== */
@@ -1061,7 +1062,7 @@ function syncMe(){
 }
 
 function onPos(p){
-  G.pos=[p.coords.latitude,p.coords.longitude];G.acc=p.coords.accuracy||0;G.heading=p.coords.heading;G.speed=p.coords.speed||0;G.ts=Date.now();
+  G.pos=[p.coords.latitude,p.coords.longitude];G.acc=p.coords.accuracy||0;G.heading=p.coords.heading;G.speed=p.coords.speed||0;G.ts=Date.now();applyTheme();
   setSt('GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m');
   if(map){
     var first=!me;
@@ -1120,7 +1121,34 @@ function treadMap(){
 }
 /* ---- map ---- */
 var map=null,me=null,halo=null,acc=null,follow=true,ROUTE=null,layers=[];
-map=treadMap();if(map&&map._gl){var north=function(){$('#nvrc').style.setProperty('--north',(-map._gl.getBearing())+'deg')};map._gl.on('rotate',north);north();}
+var PAL={
+ day:{bg:'#eef2f6',water:'#b9d7ee',park:'#cde5d3',building:'#dbe2ea',minor:'#b3bfce',major:'#8597ae',motorway:'#5b728e',place:'#0e2236',road:'#33485f',halo:'#ffffff',route:'#0589ab',casing:'#ffffff'},
+ night:{bg:'#0a1726',water:'#10283d',park:'#14332a',building:'#16283c',minor:'#33475e',major:'#5b7694',motorway:'#8ea9c1',place:'#e8f3fb',road:'#b9cbdd',halo:'#0a1726',route:'#94D7C3',casing:'#0a1726'}};
+var THEME=null;
+function sunUp(lat,lon,ms){var r=Math.PI/180,d=ms/864e5-10957.5,g=(357.529+.98560028*d)*r,L=(280.459+.98564736*d+1.915*Math.sin(g)+.02*Math.sin(2*g))*r,e=(23.439-36e-8*d)*r,ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),dec=Math.asin(Math.sin(e)*Math.sin(L)),H=((18.697374558+24.06570982441908*d)%24)*15*r+lon*r-ra;return Math.asin(Math.sin(lat*r)*Math.sin(dec)+Math.cos(lat*r)*Math.cos(dec)*Math.cos(H))>-.833*r}
+function isNight(){
+  var q=/[?&]theme=(day|night)/.exec(location.search);if(q)return q[1]==='night';
+  if(G.pos)return !sunUp(G.pos[0],G.pos[1],Date.now());
+  var h=new Date().getHours();return h<7||h>=19;
+}
+function applyTheme(){
+  var t=isNight()?'night':'day';if(t===THEME)return;THEME=t;
+  document.documentElement.dataset.theme=t==='night'?'dark':'light';
+  if(!map||!map._gl)return;
+  var m=map._gl,c=PAL[t];
+  window.__treadGL.when(function(){
+    function set(id,prop,v){if(m.getLayer(id))m.setPaintProperty(id,prop,v)}
+    set('bg','background-color',c.bg);
+    ['water','park','building'].forEach(function(id){set(id,'fill-color',c[id])});
+    set('road-minor','line-color',c.minor);set('road-major','line-color',c.major);set('road-motorway','line-color',c.motorway);
+    set('label-place','text-color',c.place);set('label-road','text-color',c.road);
+    set('label-place','text-halo-color',c.halo);set('label-road','text-halo-color',c.halo);
+    layers.forEach(function(l){if(l._id)set(l._id,'line-color',/-case$/.test(l._id)?c.casing:c.route)});
+  });
+}
+setInterval(applyTheme,55000);
+document.addEventListener('visibilitychange',applyTheme);
+map=treadMap();applyTheme();if(map&&map._gl){var north=function(){$('#nvrc').style.setProperty('--north',(-map._gl.getBearing())+'deg')};map._gl.on('rotate',north);north();}
 if(map){map.on('dragstart',function(){follow=false});var at=$('#nvattr');if(at)at.textContent='MapLibre | © OpenStreetMap contributors | OpenFreeMap'}
 else if(window.L){
   map=L.map('nvmap',{zoomControl:true,attributionControl:false}).setView([39.5,-98.35],4);
@@ -1190,8 +1218,8 @@ function drawRoute(rt,a,b,startIsGps){
   if(!map)return;clearRoute();
   if(map._gl){var G2=window.__treadGL,m=map._gl,id=G2.uid();
     G2.when(function(){m.addSource(id,{type:'geojson',data:G2.gj({type:'LineString',coordinates:rt.pts.map(function(p){return[p[1],p[0]]})})});
-     m.addLayer({id:id+'-case',type:'line',source:id,paint:{'line-color':'#0a1726','line-width':9,'line-opacity':.55},layout:{'line-cap':'round','line-join':'round'}});
-     m.addLayer({id:id, type:'line',source:id,paint:{'line-color':'#94D7C3','line-width':5},layout:{'line-cap':'round','line-join':'round'}});});
+     m.addLayer({id:id+'-case',type:'line',source:id,paint:{'line-color':PAL[THEME].casing,'line-width':9,'line-opacity':.55},layout:{'line-cap':'round','line-join':'round'}});
+     m.addLayer({id:id, type:'line',source:id,paint:{'line-color':PAL[THEME].route,'line-width':5},layout:{'line-cap':'round','line-join':'round'}});});
     layers.push({_id:id+'-case'},{_id:id});
     layers.push({_marker:new maplibregl.Marker({color:'#D7A194'}).setLngLat([b.lon,b.lat]).addTo(m)});
     var lats=rt.pts.map(function(p){return p[0]}),lons=rt.pts.map(function(p){return p[1]});
