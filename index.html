@@ -262,11 +262,11 @@ details[open]>summary{margin-bottom:5px}
     <div class="nvstage" id="nvstage">
       <div id="nvmap"></div>
       <canvas id="nvroad" width="640" height="360" aria-label="Road view: the processed video" hidden></canvas>
-      <video id="nv-live-v" playsinline muted hidden style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
+      <video id="nv-live-v" playsinline muted hidden style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000"></video>
       <canvas id="nv-live-c" width="640" height="360" hidden style="position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;box-shadow:none"></canvas>
       <div class="turnzone l" aria-hidden="true"><span class="turnarrow" id="turn-l">⬅</span></div>
       <div class="turnzone r" aria-hidden="true"><span class="turnarrow" id="turn-r">➡</span></div>
-      <button type="button" id="nv-rec" aria-label="Record" hidden>●</button>
+      <button type="button" id="nv-rec" aria-label="Record" hidden>●</button><button type="button" id="nv-rot" aria-label="Rotate frame" hidden style="position:absolute;right:13px;bottom:81px;z-index:1200;width:55px;height:55px;border-radius:50%;background:rgba(8,18,30,.55);color:#fff;border:1px solid rgba(148,215,195,.6);font-size:21px">↻</button>
       <span id="nv-live-badge" class="pill" data-s="off" hidden style="position:absolute;top:10px;left:10px;z-index:1200">CAMERA OFF</span>
       <button type="button" class="nvtg" id="nvtg" aria-label="Switch to road view">LIVE</button>
       <button type="button" class="nvrc" id="nvrc" aria-label="Recenter the map on my location">RECENTER</button>
@@ -1242,16 +1242,18 @@ startNote();
  var v=document.getElementById('lv-v'),cv=document.getElementById('lv-c'),badge=document.getElementById('lv-badge'),
      diag=document.getElementById('lv-diag'),bStart=document.getElementById('lv-start'),bStop=document.getElementById('lv-stop');
  if(!v)return;
- var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,debugOn=false,sentMeta={},recOrient=null;
+ var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,manualRot=0,autoRot=0,grav=null,debugOn=false,sentMeta={},recOrient=null;
  fetch('/api/version').then(function(r){return r.json()}).then(function(d){if(d&&d.git_sha)detectorCommit=d.git_sha}).catch(function(){});
  function setBadge(txt,s){badge.textContent=txt;badge.dataset.s=s;var nb=document.getElementById('nv-live-badge');if(nb){nb.textContent=txt;nb.dataset.s=s}}
  function invRot(u,v,r){return r===90?[v,1-u]:r===180?[1-u,1-v]:r===270?[1-v,u]:[u,v]}
  var hint=document.getElementById('lv-hint');
- function syncHint(){if(!hint)return;var vw=v.videoWidth,vh=v.videoHeight;if(vw&&vh>vw){hint.hidden=false;hint.textContent='Portrait stream ('+vw+'×'+vh+') — sent whole, as-is. If the scene itself is sideways, use Rotate.'}else hint.hidden=true}
+ function syncHint(){if(!hint)return;var vw=v.videoWidth,vh=v.videoHeight;if(vw&&vh>vw){hint.hidden=false;hint.textContent='Portrait stream ('+vw+'×'+vh+') — sent whole; auto-rotation '+(autoRot?autoRot+'°':'off')+'. Rotate button overrides.'}else hint.hidden=true}
+ window.addEventListener('devicemotion',function(e){var g=e.accelerationIncludingGravity;if(g&&g.x!=null)grav={x:g.x,y:g.y}});
+ function autoRotation(vw,vh){if(!grav)return 0;var physLand=Math.abs(grav.x)>Math.abs(grav.y)*1.4,physPort=Math.abs(grav.y)>Math.abs(grav.x)*1.4;if(!physLand&&!physPort)return autoRot;var streamLand=vw>vh;if(physLand===streamLand)return 0;return grav.x<0?270:90}
  var rl=document.getElementById('lv-rot-l'),rr=document.getElementById('lv-rot-r'),dt=document.getElementById('lv-debug-t');
  function rotSeg(){if(rec){stopRec(false);startRec(true)}}
- if(rl)rl.onclick=function(){rot=(rot+270)%360;rotSeg();draw()};
- if(rr)rr.onclick=function(){rot=(rot+90)%360;rotSeg();draw()};
+ if(rl)rl.onclick=function(){manualRot=(manualRot+270)%360;rotSeg();draw()};
+ if(rr)rr.onclick=function(){manualRot=(manualRot+90)%360;rotSeg();draw()};var nrot=document.getElementById('nv-rot');if(nrot)nrot.onclick=function(){manualRot=(manualRot+90)%360;rotSeg();draw()};
  if(dt)dt.onclick=function(){debugOn=!debugOn;dt.setAttribute('aria-pressed',String(debugOn));var im=document.getElementById('lv-debug');if(im)im.hidden=!debugOn};
  function draw(){
   var nc=document.getElementById('nv-live-c');
@@ -1269,7 +1271,7 @@ startNote();
   // lab canvas: sent-frame coordinates directly
   render(c,function(u,vv){return[u*cv.width,vv*cv.height]});
   if(nc&&!nc.hidden){var nctx=nc.getContext('2d');nctx.clearRect(0,0,nc.width,nc.height);
-   var vw=meta.vw,vh=meta.vh,sc=Math.max(nc.width/vw,nc.height/vh),ox=(nc.width-vw*sc)/2,oy=(nc.height-vh*sc)/2;
+   var vw=meta.vw,vh=meta.vh,sc=Math.min(nc.width/vw,nc.height/vh),ox=(nc.width-vw*sc)/2,oy=(nc.height-vh*sc)/2;
    render(nctx,function(u,vv){var o=invRot(u,vv,meta.rot);return[ox+o[0]*vw*sc,oy+o[1]*vh*sc]})}
  }
  window.addEventListener('resize',draw);
@@ -1309,7 +1311,7 @@ startNote();
   var t=document.getElementById('lv-rec-t');if(t){t.hidden=false;recTimer=setInterval(function(){var _g2=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;t.textContent='REC '+Math.floor((Date.now()-driveStart)/1000)+'s · seg '+(segsSaved+1)+' · '+(_g2&&_g2.pos&&Date.now()-_g2.ts<30000?'GPS OK':'GPS —');if(Date.now()-lastChunkAt>10000){alertRec('No video data for 10s — camera may have died');stopRec(false);setTimeout(function(){if(stream&&!rec&&driveId)startRec(true)},1000)}var _g=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;if(_g&&_g.pos&&_g.ts&&_g.ts!==lastGpsTs){lastGpsTs=_g.ts;recGps.push({t_video_ms:_g.ts-recStart,lat:_g.pos[0],lon:_g.pos[1],acc_m:_g.acc!=null?_g.acc:null,heading:_g.heading!=null?_g.heading:null,speed_mps:_g.speed!=null?_g.speed:null,fix_time:new Date(_g.ts).toISOString()})}},500)}}
  var rb=document.getElementById('lv-rec');if(rb)rb.onclick=function(){rec?stopRec():startRec()};var nr=document.getElementById('nv-rec');if(nr)nr.onclick=function(){rec?stopRec():startRec()};
  listRecs();
- window.TreadLive={recording:function(){return !!rec},start:function(){if(!stream)bStart.onclick()},stop:stop,active:function(){return !!stream},attachNav:function(){var nv=document.getElementById('nv-live-v'),nc=document.getElementById('nv-live-c'),nb=document.getElementById('nv-live-badge'),nr=document.getElementById('nv-rec');if(nv){nv.hidden=false;nc.hidden=false;nb.hidden=false;if(nr)nr.hidden=false;if(stream&&nv.srcObject!==stream){nv.srcObject=stream;nv.play().catch(function(){})}}},detachNav:function(){['nv-live-v','nv-live-c','nv-live-badge','nv-rec'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true})}};
+ window.TreadLive={recording:function(){return !!rec},start:function(){if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(function(){});if(!stream)bStart.onclick()},stop:stop,active:function(){return !!stream},attachNav:function(){var nv=document.getElementById('nv-live-v'),nc=document.getElementById('nv-live-c'),nb=document.getElementById('nv-live-badge'),nr=document.getElementById('nv-rec');if(nv){nv.hidden=false;nc.hidden=false;nb.hidden=false;if(nr)nr.hidden=false;var nrt=document.getElementById('nv-rot');if(nrt)nrt.hidden=false;if(stream&&nv.srcObject!==stream){nv.srcObject=stream;nv.play().catch(function(){})}}},detachNav:function(){['nv-live-v','nv-live-c','nv-live-badge','nv-rec','nv-rot'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true})}};
  bStop.onclick=stop;
  window.addEventListener('beforeunload',function(e){if(rec){e.preventDefault();e.returnValue='Recording in progress'}});document.addEventListener('visibilitychange',function(){if(rec&&document.hidden){stopRec(false);setTimeout(function(){if(stream&&!rec&&driveId&&stream.getVideoTracks()[0]&&stream.getVideoTracks()[0].readyState==='live')startRec(true)},500)}if(rec&&!document.hidden)acquireWake();if(!stream)return;if(document.hidden){setBadge('STALE · page hidden','sim');return}
   var tr=stream.getVideoTracks()[0];
@@ -1342,7 +1344,7 @@ startNote();
      if(!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
      syncHint();
      var vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return;
-     var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc),r=rot;
+     var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc);autoRot=autoRotation(vw,vh);var r=rot=(autoRot+manualRot)%360;
      cap.width=(r===90||r===270)?sh:sw;cap.height=(r===90||r===270)?sw:sh;
      var c=cap.getContext('2d');c.save();c.translate(cap.width/2,cap.height/2);c.rotate(r*Math.PI/180);c.drawImage(v,-sw/2,-sh/2,sw,sh);c.restore();
      var mySeq=seq;sentMeta[mySeq]={rot:r,vw:vw,vh:vh,sw:cap.width,sh:cap.height};if(rec&&recOrient!=null&&(vw>vh)!==recOrient){recOrient=vw>vh;stopRec(false);startRec(true)}Object.keys(sentMeta).forEach(function(k){if(mySeq-k>10)delete sentMeta[k]});
