@@ -204,8 +204,11 @@ def logout():
 
 
 @app.post("/api/upload")
-async def upload(bg: BackgroundTasks, file: UploadFile = File(...),
+async def upload(request: Request, bg: BackgroundTasks, file: UploadFile = File(...),
                  label: str = Form(""), conditions: str = Form("")):
+    if not PASSWORD or not os.environ.get("TREAD_SECRET"):
+        raise HTTPException(503, "Upload disabled: TREAD_PASSWORD and TREAD_SECRET must be set")
+    require_auth(request)
     cleanup_jobs()
     if sum(1 for _ in JOBS.iterdir()) >= 10:
         raise HTTPException(429, "Too many stored jobs; try again later")
