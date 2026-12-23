@@ -31,6 +31,21 @@ def test_no_lane_recognition_and_classes():
     assert f["corridor"]==[] and f["projected"]==[] and f["path"]=={"source":"none","conf":0}
     assert len(f["boxes"])==2 and all("in_path" not in b for b in f["boxes"])
 
+class PortraitModel:
+    predictor=None
+    def track(self, img, **kw):
+        h, w = img.shape[:2]
+        assert (h, w) == (640, 360), img.shape  # portrait sent frame, untouched
+        r = FakeRes(); r.orig_shape = (h, w)
+        r.boxes = [FakeBox(2, (36, 320, 180, 480), 0.9, 3)]
+        return [r]
+
+def test_portrait_frame():
+    s = perception.PerceptionSession(model=PortraitModel())
+    f = s.process_frame(np.zeros((640, 360, 3), dtype=np.uint8))
+    (car,) = f["boxes"]
+    assert (car["x"], car["y"], car["w"], car["h"]) == (0.1, 0.5, 0.4, 0.25), car
+
 if __name__=="__main__":
-    test_frame_shape(); test_no_lane_recognition_and_classes()
+    test_frame_shape(); test_no_lane_recognition_and_classes(); test_portrait_frame()
     print("test_perception: all passed")
