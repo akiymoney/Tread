@@ -161,3 +161,20 @@ body[data-route] #m-nav .nvsum{padding:8px;gap:5px}
 body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,env(safe-area-inset-top)) + 110px)}
 #nvinfo{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
 #nvpanel{top:max(13px,env(safe-area-inset-top))}
+
+/* ===== Live view corners + fixed view toggle (keep last in file) ===== */
+#nvstage.road #nv-live-badge{top:max(5px,env(safe-area-inset-top))!important;left:max(5px,env(safe-area-inset-left))!important}
+#nvstage.road #nvinfo{top:max(5px,env(safe-area-inset-top));right:max(5px,env(safe-area-inset-right))}
+#m-nav#m-nav:has(#nvstage.road)>.hd{top:max(13px,env(safe-area-inset-top))}
+@media(min-width:780px){#m-nav#m-nav:has(#nvstage.road)>.hd{max-width:calc(100% - 372px)}}
+@media(max-width:779px){#m-nav#m-nav:has(#nvstage.road)>.hd{top:calc(max(5px,env(safe-area-inset-top)) + 42px)}}
+/* record: twin of the + button */
+#nv-rec{right:max(21px,env(safe-area-inset-right));bottom:max(21px,env(safe-area-inset-bottom));padding:0;border:0;background:rgba(148,215,195,.55);color:#0a1726;font-weight:800;box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}
+#nv-rec:hover{box-shadow:none}
+#nv-rec:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+#nv-rec:active{transform:scale(.94)}
+#nv-rec.recording{background:#b8403c;color:#fff}
+/* view toggle: same spot in every view; C and zoom move to suit it */
+#nvtg{right:max(21px,env(safe-area-inset-right));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 68px)}
+#nvrc{right:calc(max(21px,env(safe-area-inset-right)) + 10.5px)}
+#nvstage .leaflet-top.leaflet-left{right:max(21px,env(safe-area-inset-right));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 136px)}
