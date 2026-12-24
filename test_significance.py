@@ -53,13 +53,13 @@ def test_unconfirmed_never_narrates():
         assert events(frames([box(state=st, w=0.5, h=0.5)])) == []
 
 
-def test_zone_occupancy_once_and_rearm_4s():
+def test_zone_occupancy_once_and_rearm_3s():
     car = lambda oid="a": box(oid=oid)
     fs = frames([car()], [car()], [car("b")], [], [car()], [car()],
-                [], [], [], [], [car()])
+                [], [], [], [car()])
     # t=0 announce; stays/new ID silent; empty at 3s, back at 4s (1s
-    # empty) suppressed; empty 6-9s, back at 10s (4s empty) announces
-    assert [e["frame_index"] for e in events(fs)] == [0, 10]
+    # empty) suppressed; empty 6-8s, back at 9s (3s empty) announces
+    assert [e["frame_index"] for e in events(fs)] == [0, 9]
 
 
 def test_edge_flicker_hysteresis():

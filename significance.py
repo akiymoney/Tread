@@ -4,7 +4,7 @@ Mirrors live Trae narration v2 (index.html liveNarrate): confirmed only,
 box area % of frame (w*h*100, the label value) above a per-class
 threshold, placed by bottom-center in a 3x3 grid with the top row
 silent. A zone-kind announces once when it becomes occupied and can
-announce again only after 4 s empty. Drop thresholds and 4%-past-the-
+announce again only after 3 s empty. Drop thresholds and 4%-past-the-
 line zone switching stop edge flicker, as live.
 
 Pure functions, standard library only. Growth and persistence are still
@@ -23,7 +23,7 @@ AREA_THRESHOLDS = {
     "person": (0.5, 0.4),
 }
 ZONE_EDGE = 0.04          # fraction of frame past a grid line to switch zones
-REARM_EMPTY_MS = 4000     # zone empty this long before it can re-announce
+REARM_EMPTY_MS = 3000     # zone empty this long before it can re-announce
 GROWTH_RATIO = 2.0        # measurement only (recorded, not a gate)
 GROWTH_SUSTAIN = 1.5
 GROWTH_AREA_MIN = 0.25
@@ -217,7 +217,7 @@ def evaluate(frames):
                 if cur is None or area > cur["area_percent"]:
                     occupied_now[key] = d
         # zone occupancy transitions, as live: announce on empty->occupied
-        # only if it had been empty >= 4 s (or never occupied).
+        # only if it had been empty >= 3 s (or never occupied).
         for key, d in occupied_now.items():
             z = zones.setdefault(key, {"occupied": False, "empty_since": None})
             if not z["occupied"]:

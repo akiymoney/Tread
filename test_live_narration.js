@@ -1,6 +1,6 @@
 // Live Trae narration v2: fixed phrases on the phone, no /api/agent for live
 // frames. Grid zones by bottom-center, size thresholds with hysteresis,
-// zone-occupancy announcements (once, re-arm after 4s empty), priority,
+// zone-occupancy announcements (once, re-arm after 3s empty), priority,
 // bad-data silence, source-switch reset, clip-leak guard.
 const fs = require('fs'), assert = require('assert');
 const html = fs.readFileSync('index.html', 'utf8');
@@ -44,12 +44,12 @@ assert.strictEqual(say(st, [car(0.5, 0.9)], 0).length, 1);
 assert.deepStrictEqual(say(st, [car(0.5, 0.9)], 1000), [], 'still there, silent');
 assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.2, 'obj_2')], 2000), [], 'new ID, same zone, silent');
 assert.deepStrictEqual(say(st, [], 3000), []);
-assert.deepStrictEqual(say(st, [car(0.5, 0.9)], 5000), [], 'back before 4s empty, silent');
+assert.deepStrictEqual(say(st, [car(0.5, 0.9)], 5000), [], 'back before 3s empty, silent');
 assert.deepStrictEqual(say(st, [car(0.5, 0.9)], 9000), [], 'still occupied after suppressed return');
 assert.deepStrictEqual(say(st, [], 10000), []);
-assert.deepStrictEqual(say(st, [car(0.5, 0.9)], 13999), [], '3.999s empty: not yet');
+assert.deepStrictEqual(say(st, [car(0.5, 0.9)], 12999), [], '2.999s empty: not yet');
 assert.deepStrictEqual(say(st, [], 14000), []);
-assert.strictEqual(say(st, [car(0.5, 0.9)], 18000).length, 1, 'announced again after 4s empty');
+assert.strictEqual(say(st, [car(0.5, 0.9)], 17000).length, 1, 'announced again after 3s empty');
 
 st = liveNarrState();
 assert.deepStrictEqual(say(st, [car(0.32, 0.9)], 0), ["There's a car on your left."]);
