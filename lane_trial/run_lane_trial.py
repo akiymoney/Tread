@@ -10,7 +10,8 @@ selection. Frames where a model finds one lane line or none are kept.
 
 Per model, under <out>/<model>/:
   raw/     every frame with the raw lane output drawn on it
-  guide/   second copy: same drawing + guide trapezoid (comparison only;
+  guide/   second copy: same drawing + Rule-of-Thirds Guide triangle
+           (comparison only; see RULE_OF_THIRDS_GUIDE.md;
            the guide never influences model output)
   frames.jsonl  one JSON object per frame (raw data + inference ms)
   summary.json  median/slowest inference time, machine, weights source
@@ -31,14 +32,15 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, ".cache")
 
-# Guide trapezoid, fractions of frame (x, y). Comparison only.
-# Change here or via --guide-* flags.
-GUIDE = {
-    "bottom_left_x": 0.33,
-    "bottom_right_x": 0.67,
-    "bottom_y": 1.0,
-    "tip_x": 0.5,
-    "tip_y": 0.6,
+# Tread's Rule-of-Thirds Guide: a triangle in normalized video-frame
+# coordinates (3x3 grid, origin top-left), same for any resolution and
+# for portrait or landscape. No pixel constants. Visual reference only:
+# it must never filter, hide, move or score a detection or lane point.
+# For y in [1/2, 1]: x = 1/2 +/- (y - 1/2)/3. See RULE_OF_THIRDS_GUIDE.md.
+RULE_OF_THIRDS_GUIDE = {
+    "base_left": (1 / 3, 1.0),
+    "base_right": (2 / 3, 1.0),
+    "tip": (1 / 2, 1 / 2),
 }
 
 TWIN_REPO = "https://github.com/chequanghuy/TwinLiteNet"
@@ -58,16 +60,13 @@ def ensure_clone(url, name):
     return path
 
 
-def guide_points(w, h, guide):
-    """Trapezoid outline: bottom-left -> tip -> bottom-right (open at bottom)."""
-    return [
-        (guide["bottom_left_x"] * w, guide["bottom_y"] * h),
-        (guide["tip_x"] * w, guide["tip_y"] * h),
-        (guide["bottom_right_x"] * w, guide["bottom_y"] * h),
-    ]
+def guide_points(w, h, guide=RULE_OF_THIRDS_GUIDE):
+    """Guide triangle outline: base-left -> tip -> base-right."""
+    return [(guide[k][0] * w, guide[k][1] * h)
+            for k in ("base_left", "tip", "base_right")]
 
 
-def draw_guide(img, guide):
+def draw_guide(img, guide=RULE_OF_THIRDS_GUIDE):
     import cv2
     import numpy as np
 
@@ -179,6 +178,35 @@ class TwinLiteRunner:
         return drawn, data
 
 
+def _stub_training_only_deps():
+    """UFLDv2 utils.common imports DALI/tensorboard (training only) at
+    module load; inference never calls them. Stub if absent."""
+    import types as _t
+    for name in ("nvidia", "nvidia.dali", "nvidia.dali.pipeline",
+                 "nvidia.dali.types", "nvidia.dali.fn",
+                 "nvidia.dali.plugin", "nvidia.dali.plugin.pytorch",
+                 "tensorboard", "tensorboardX"):
+        if name not in sys.modules:
+            try:
+                __import__(name)
+            except Exception:
+                sys.modules[name] = _t.ModuleType(name)
+    dali = sys.modules.get("nvidia.dali.pipeline")
+    if dali is not None and not hasattr(dali, "Pipeline"):
+        dali.Pipeline = object
+    try:
+        __import__("torch.utils.tensorboard")
+    except Exception:
+        tb = _t.ModuleType("torch.utils.tensorboard")
+        tb.SummaryWriter = object
+        sys.modules["torch.utils.tensorboard"] = tb
+    plug = sys.modules.get("nvidia.dali.plugin.pytorch")
+    if plug is not None:
+        for attr in ("DALIGenericIterator", "LastBatchPolicy"):
+            if not hasattr(plug, attr):
+                setattr(plug, attr, object)
+
+
 class UFLDv2Runner:
     """UFLDv2 CULane ResNet18: hybrid row/col anchor classification.
 
@@ -202,6 +230,7 @@ class UFLDv2Runner:
     def __init__(self, device, weights_path=None):
         import torch
 
+        _stub_training_only_deps()
         repo = ensure_clone(UFLD_REPO, "Ultra-Fast-Lane-Detection-v2")
         sys.path.insert(0, repo)
         from model.model_culane import parsingNet
@@ -220,7 +249,12 @@ class UFLDv2Runner:
         state = load_weights(weights)
         if isinstance(state, dict) and "model" in state:
             state = state["model"]
-        self.model.load_state_dict(strip_module_prefix(state), strict=False)
+        result = self.model.load_state_dict(
+            strip_module_prefix(state), strict=False)
+        print(f"UFLDv2 missing_keys: {result.missing_keys}")
+        print(f"UFLDv2 unexpected_keys: {result.unexpected_keys}")
+        if result.missing_keys or result.unexpected_keys:
+            raise SystemExit("UFLDv2 weights did not fully load; stopping.")
         self.model.eval()
         self.torch = torch
         import numpy as np
@@ -328,7 +362,7 @@ class UFLDv2Runner:
         return drawn, data
 
 
-def run_model(runner, frame_paths, out_root, guide):
+def run_model(runner, frame_paths, out_root):
     import cv2
 
     out_dir = os.path.join(out_root, runner.name)
@@ -348,7 +382,7 @@ def run_model(runner, frame_paths, out_root, guide):
                 "width": int(img.shape[1]), "height": int(img.shape[0]), **data}
         stem = os.path.splitext(os.path.basename(path))[0] + ".jpg"
         cv2.imwrite(os.path.join(raw_dir, stem), drawn)
-        cv2.imwrite(os.path.join(guide_dir, stem), draw_guide(drawn.copy(), guide))
+        cv2.imwrite(os.path.join(guide_dir, stem), draw_guide(drawn.copy()))
         rows.append(data)
         times.append(data["inference_ms"])
     with open(os.path.join(out_dir, "frames.jsonl"), "w") as f:
@@ -361,7 +395,7 @@ def run_model(runner, frame_paths, out_root, guide):
         "frames_with_lane_output": sum(1 for r in rows if r.get("has_lane_output")),
         "inference_ms_median": round(statistics.median(times), 3) if times else None,
         "inference_ms_slowest": round(max(times), 3) if times else None,
-        "guide_trapezoid_frac": guide,
+        "rule_of_thirds_guide_frac": RULE_OF_THIRDS_GUIDE,
         "machine": machine_info(runner.device),
         "notes": "Raw per-frame output. No smoothing, no cross-frame "
                  "filtering, no ego-lane selection. Guide is comparison only.",
@@ -382,11 +416,7 @@ def main():
     ap.add_argument("--device", default=None, help="cpu or cuda (default: auto)")
     ap.add_argument("--ufld-weights", default=None,
                     help="path to manually downloaded culane_res18 checkpoint")
-    for key in GUIDE:
-        ap.add_argument(f"--guide-{key.replace('_', '-')}", type=float,
-                        default=GUIDE[key])
     args = ap.parse_args()
-    guide = {k: getattr(args, f"guide_{k}") for k in GUIDE}
 
     frame_paths = sorted(
         os.path.join(args.frames, n) for n in os.listdir(args.frames)
@@ -398,11 +428,23 @@ def main():
     import torch
 
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
-    if args.model in ("both", "twinlite"):
-        run_model(TwinLiteRunner(device), frame_paths, args.out, guide)
-    if args.model in ("both", "ufldv2"):
+    if args.model == "both":
+        # Each upstream repo ships top-level model/utils packages that
+        # clash in one process; run TwinLiteNet first, then UFLDv2,
+        # each in its own subprocess with identical settings.
+        for model in ("twinlite", "ufldv2"):
+            cmd = [sys.executable, os.path.abspath(__file__),
+                   "--frames", args.frames, "--out", args.out,
+                   "--model", model, "--device", device]
+            if args.ufld_weights:
+                cmd += ["--ufld-weights", args.ufld_weights]
+            subprocess.run(cmd, check=True)
+        return
+    if args.model == "twinlite":
+        run_model(TwinLiteRunner(device), frame_paths, args.out)
+    if args.model == "ufldv2":
         run_model(UFLDv2Runner(device, args.ufld_weights),
-                  frame_paths, args.out, guide)
+                  frame_paths, args.out)
 
 
 if __name__ == "__main__":
