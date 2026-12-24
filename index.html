@@ -827,10 +827,40 @@ function livePhrase(a,shape){   // 3 sentence shapes per type; caller cycles sha
       return[n==='person'?'Person '+side+'.':"There's a "+n+' '+side+'.','Heads up, '+n+' to your '+z+'.','On your '+z+', a '+n+'.'][shape];
   }
 }
-function liveNarrState(){return{occ:{},emptySince:{},vcOcc:{},vcEmptySince:{},shape:0,tracks:{}}}
+var LIVE_TAGS=["It's a party over there.",'Just saying hello.','Popular spot, apparently.','They brought friends.','Small world.'];   // light tags: no speed, movement, lane or safety claims
+function liveJokeEligible(a){   // ordinary side vehicle warnings only: never people, ahead, or very close
+  return !!a&&a.kind==='vehicle'&&a.tier!=='very_close'&&(a.zone==='left'||a.zone==='right'||a.zone==='both');
+}
+var LIVE_QUIET_OPEN=['Smooth, quiet drive so far.','Nice and quiet out there.','Quiet stretch of road.'];
+var LIVE_QUIET_MID=['No crazy traffic.','Not much happening around us.','Traffic is behaving itself.'];
+var LIVE_QUIET_END=['Good job.','Keep it up.','Nice driving.'];   // never safe / clear / all good: silence is not a safety claim
+function liveNarrState(){return{occ:{},emptySince:{},vcOcc:{},vcEmptySince:{},shape:0,tracks:{},sideCount:0,tagIdx:0,
+  quiet:{since:null,lastAt:null,saw:false,lastLineAt:null,combo:0}}}
+function liveQuietReset(state){   // bad data or a warning restarts the quiet clock; the 10-minute cap and wording cycle survive
+  if(!state)return;if(!state.quiet)state.quiet={since:null,lastAt:null,saw:false,lastLineAt:null,combo:0};
+  state.quiet.since=null;state.quiet.lastAt=null;state.quiet.saw=false;
+}
+function liveQuietFrame(state,now,o){   // one healthy live frame; returns a lowest-priority announcement or null
+  o=o||{};if(!state.quiet)liveQuietReset(state);var q=state.quiet;
+  if(o.warned){liveQuietReset(state);q.since=now;q.lastAt=now;return null}   // 3 quiet minutes restart after any road warning
+  if(q.since==null||q.lastAt==null||now-q.lastAt>3000){q.since=now;q.saw=false}   // first healthy frame, or a gap over 3s: not one healthy stretch
+  q.lastAt=now;
+  if(o.confirmed)q.saw=true;   // at least one confirmed detection of any size, so a blocked/dark camera never counts as quiet
+  if(now-q.since<180000||!q.saw||!o.moving||!o.voiceFree)return null;
+  if(q.lastLineAt!=null&&now-q.lastLineAt<600000)return null;   // at most once every 10 minutes
+  var c=q.combo;q.combo=(q.combo+1)%27;q.lastLineAt=now;q.since=now;q.saw=false;
+  return{type:'quiet',tier:'quiet',zone:'quiet',kind:'none',label:'quiet',count:0,rank:9,level:'info',box:{w:0,h:0},
+    text:LIVE_QUIET_OPEN[c%3]+' '+LIVE_QUIET_MID[Math.floor(c/3)%3]+' '+LIVE_QUIET_END[Math.floor(c/9)%3]};
+}
 function liveMarkSpoken(state,a){   // assign the next shape at speak time; skipped/expired sentences never consume one
   if(!state||!a||!a.type)return a;
-  a.shape=state.shape;a.text=livePhrase(a,a.shape);state.shape=(state.shape+1)%3;return a;
+  if(a.type==='quiet')return a;   // quiet line text is final when generated; it is only generated when it will speak
+  a.shape=state.shape;a.text=livePhrase(a,a.shape);state.shape=(state.shape+1)%3;
+  if(liveJokeEligible(a)){   // serious first, funny sometimes: a light tag after about 1 in 5, counted only when spoken
+    state.sideCount=(state.sideCount||0)+1;
+    if(state.sideCount%5===0){a.text+=' '+LIVE_TAGS[state.tagIdx%LIVE_TAGS.length];state.tagIdx=(state.tagIdx+1)%LIVE_TAGS.length}
+  }
+  return a;
 }
 function liveEntryRank(e){return e&&e.rank!=null?e.rank:9}   // road speech with no rank counts as lowest priority
 function liveRank(a){   // very close ahead, very close sides, then the existing order
@@ -888,7 +918,10 @@ function liveNarrate(state,boxes,now){   // returns new announcements in priorit
 }
 function aiSourceReset(){   // on every source switch: forget scene/recent/signature, live zones and queued road narration (turn callouts stay)
   AI.scene=null;AI.recent=[];AI.lastSig=null;
-  if(typeof LIVE!=='undefined'&&LIVE){var _sh=LIVE.narr?LIVE.narr.shape:0;LIVE.narr=liveNarrState();LIVE.narr.shape=_sh||0;LIVE.pending=null}
+  if(typeof LIVE!=='undefined'&&LIVE){var _old=LIVE.narr||{};LIVE.narr=liveNarrState();
+    LIVE.narr.shape=_old.shape||0;LIVE.narr.sideCount=_old.sideCount||0;LIVE.narr.tagIdx=_old.tagIdx||0;
+    if(_old.quiet){LIVE.narr.quiet.lastLineAt=_old.quiet.lastLineAt;LIVE.narr.quiet.combo=_old.quiet.combo||0}
+    LIVE.pending=null}
   if(typeof VOICE!=='undefined'&&VOICE){VOICE.q=VOICE.q.filter(function(e){return!e.road});
     if(VOICE.curRoad){VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;try{speechSynthesis.cancel()}catch(x){}}}
 }
@@ -939,7 +972,7 @@ function liveSpeak(a,tCap){   // one sentence at a time; turn callouts finish fi
 function liveTick(){   // stale status + pending-ahead retry; narration itself runs on each live frame
   if(!LIVE.on)return;
   var now=Date.now(),gate=liveGate({on:LIVE.on,connected:LIVE.connected,error:LIVE.error,tCapture:LIVE.tCapture},now);
-  if(gate){aiStatus('Not watching camera');LIVE.pending=null;return}
+  if(gate){aiStatus('Not watching camera');LIVE.pending=null;if(LIVE.narr)liveQuietReset(LIVE.narr);return}
   var p=LIVE.pending;
   if(p){
     if(p.gen!==LIVE.gen||now>p.expires){liveTrace(p.a,false,p.gen!==LIVE.gen?'camera_stopped_or_restarted':'voice_busy',p.tCap);LIVE.pending=null}
@@ -947,15 +980,25 @@ function liveTick(){   // stale status + pending-ahead retry; narration itself r
     else if(!VOICE.ok||!VOICE.on){liveTrace(p.a,false,'voice_off',p.tCap);LIVE.pending=null}
   }
 }
+function liveMoving(){   // GPS shows the car is moving: fresh fix with real speed
+  var g=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;
+  return !!(g&&g.pos&&g.ts&&Date.now()-g.ts<30000&&(g.speed||0)>1);
+}
 function liveNarrateFrame(){   // fixed phrases on the phone; live mode never calls the agent
   var now=Date.now(),gate=liveGate({on:LIVE.on,connected:LIVE.connected,error:LIVE.error,tCapture:LIVE.tCapture},now);
-  if(gate){if(gate!=='camera_off')aiStatus('Not watching camera');return}   // silence never means clear; zone state freezes on bad data
+  if(gate){if(gate!=='camera_off')aiStatus('Not watching camera');if(LIVE.narr)liveQuietReset(LIVE.narr);return}   // silence never means clear; zone state freezes on bad data
   aiStatus('Monitoring');
   if(!LIVE.narr)LIVE.narr=liveNarrState();
-  var fresh=liveNarrate(LIVE.narr,(LIVE.frame&&LIVE.frame.boxes)||[],LIVE.tCapture);
-  if(!fresh.length)return;
-  liveSpeak(fresh[0],LIVE.tCapture);   // highest priority speaks
-  fresh.slice(1).forEach(function(a){liveTrace(a,false,'lower_priority',LIVE.tCapture)});
+  var boxes=(LIVE.frame&&LIVE.frame.boxes)||[];
+  var fresh=liveNarrate(LIVE.narr,boxes,LIVE.tCapture);
+  var quiet=liveQuietFrame(LIVE.narr,LIVE.tCapture,{warned:!!fresh.length,
+    confirmed:boxes.some(function(o){return o&&o.state==='confirmed'}),
+    moving:liveMoving(),
+    voiceFree:VOICE.ok&&VOICE.on&&!VOICE.busy&&!VOICE.q.length&&!LIVE.pending});   // lowest priority: only into a free voice
+  if(fresh.length){
+    liveSpeak(fresh[0],LIVE.tCapture);   // highest priority speaks
+    fresh.slice(1).forEach(function(a){liveTrace(a,false,'lower_priority',LIVE.tCapture)});
+  }else if(quiet)liveSpeak(quiet,LIVE.tCapture);
 }
 function aiTick(){
   trSync();   // lets a caution or critical indicator expire on time
@@ -993,11 +1036,11 @@ window.TreadAI.liveCamera=function(on){   // called by the live script on camera
   aiSourceReset();
   aiStatus(on?'Not watching camera':(src==='simulated'?'Waiting for detections':'Initializing'));
 };
-window.TreadAI.liveConn=function(connected){LIVE.connected=!!connected;if(!connected&&LIVE.on)aiStatus('Not watching camera')};
+window.TreadAI.liveConn=function(connected){LIVE.connected=!!connected;if(!connected){if(LIVE.narr)liveQuietReset(LIVE.narr);if(LIVE.on)aiStatus('Not watching camera')}};
 window.TreadAI.liveFrame=function(m,detError){   // newest live result; must not delay box drawing/recording (store only)
   if(!LIVE.on||!m)return;
   LIVE.connected=true;LIVE.error=!!detError;LIVE.tCapture=m.t_capture||Date.now();LIVE.seq=(m.seq==null?null:m.seq);LIVE.frame=detError?null:m.frame;
-  if(detError)aiStatus('Not watching camera');
+  if(detError){aiStatus('Not watching camera');if(LIVE.narr)liveQuietReset(LIVE.narr)}
   else liveNarrateFrame();
 };
 var PN={open:null};
@@ -1410,11 +1453,19 @@ function update(){
 }
 
 
-function tripLine(lead){
-  var L=ROUTE&&ROUTE.left;if(!L)return'';
-  return(lead||'')+'Heading to '+ROUTE.dest+'. '+(L.live?'':'If you left now, ')+fmtDur(L.sec)+', '+fmtDist(L.m,IMP)+(L.live?' to go':'')+'. You will arrive '+etaText(L.sec,true)+'.';
+// trip-announcement-begin: heading, arrival, distance to go. Nothing else; 3 wordings each, never the last one used again.
+var TRIP_LAST=[-1,-1,-1];
+function tripPick(part,options){var i=Math.floor(Math.random()*options.length);if(i===TRIP_LAST[part])i=(i+1)%options.length;TRIP_LAST[part]=i;return options[i]}
+function tripLine(){
+  var L=ROUTE&&ROUTE.left;if(!L||!ROUTE.dest)return'';
+  var eta=etaText(L.sec,true),dist=fmtDist(L.m,IMP);
+  return(L.live?'':'Route preview, not live. ')
+    +tripPick(0,['Heading to '+ROUTE.dest+'.',"We're headed to "+ROUTE.dest+'.','On our way to '+ROUTE.dest+'.'])+' '
+    +tripPick(1,['You will arrive '+eta+'.','Arrival '+eta+'.','We should get there '+eta+'.'])+' '
+    +tripPick(2,[dist+' to go.',dist+' left to go.',"That's "+dist+' to go.']);
 }
-$('#nvsay').onclick=function(){if(!ROUTE)return;update();if(ROUTE.off)return;var t=tripLine('');if(t)tell(t,{urgent:true})};
+// trip-announcement-end
+$('#nvsay').onclick=function(){if(!ROUTE)return;update();if(ROUTE.off)return;var t=tripLine();if(t)tell(t,{urgent:true})};
 
 
 var STAGES=[100,300,800];   // metres before a maneuver at which Trae speaks up
@@ -1458,7 +1509,7 @@ function go(){
       if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
       return fetchRoute(a,b).then(function(r){
         var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label};NAVF={active:false};
-        follow=true;drawRoute(rt,a,b,a.gps);update();syncMe();tell(tripLine(a.gps?'Route ready. ':'Route preview, not live. '));setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
+        follow=true;drawRoute(rt,a,b,a.gps);update();syncMe();tell(tripLine());setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
     });
   }).catch(function(e){

@@ -395,4 +395,107 @@ assert.deepStrictEqual(spokenTexts,
   'waited sentence spoken next with a different shape, never the same twice in a row');
 assert.strictEqual(st.shape, 2, 'both spoken sentences advanced the shape once each');
 
+
+// --- personality: light tag after about 1 in 5 ordinary side vehicle warnings, spoken only
+st = liveNarrState(); const sideTexts = [];
+for (let t = 0; t < 10; t++) {   // alternate sides; each warning actually spoken via say()
+  sideTexts.push(say(st, [car(t % 2 ? 0.83 : 0.16, 0.9, 0.2, 'j' + t)], t * 10000)[0]);
+  say(st, [], t * 10000 + 1000);
+}
+const tagged = sideTexts.map((x, i) => LIVE_TAGS.some(tag => x.endsWith(' ' + tag)) ? i : -1).filter(i => i >= 0);
+assert.deepStrictEqual(tagged, [4, 9], 'tag on the 5th and 10th side vehicle warnings only: ' + sideTexts);
+const tagsUsed = tagged.map(i => LIVE_TAGS.find(tag => sideTexts[i].endsWith(tag)));
+assert.notStrictEqual(tagsUsed[0], tagsUsed[1], 'never the same tag twice in a row');
+assert.ok(LIVE_TAGS.length >= 3, 'several tags');
+LIVE_TAGS.forEach(tag => assert.ok(!/speed|fast|slow|lane|safe|clear|moving|passing/i.test(tag), 'tag claims nothing: ' + tag));
+assert.strictEqual(liveJokeEligible({kind: 'vehicle', tier: 'normal', zone: 'left'}), true);
+assert.strictEqual(liveJokeEligible({kind: 'vehicle', tier: 'normal', zone: 'both'}), true);
+assert.strictEqual(liveJokeEligible({kind: 'person', tier: 'normal', zone: 'left'}), false, 'no jokes about people');
+assert.strictEqual(liveJokeEligible({kind: 'vehicle', tier: 'normal', zone: 'ahead'}), false, 'no jokes ahead');
+assert.strictEqual(liveJokeEligible({kind: 'vehicle', tier: 'very_close', zone: 'left'}), false, 'no jokes very close');
+st = liveNarrState();   // people/ahead/very-close warnings do not advance the 1-in-5 count
+for (let t = 0; t < 4; t++) { say(st, [car(0.16, 0.9, 0.2, 's' + t)], t * 10000); say(st, [], t * 10000 + 1000); }
+say(st, [person(0.16, 0.9, 0.1, 'pp')], 40000); say(st, [], 41000);
+say(st, [car(0.5, 0.9, 0.2, 'aa')], 50000); say(st, [], 51000);
+const vcText = say(st, [car(0.83, 0.9, 0.7, 'vv')], 60000)[0]; say(st, [], 61000);
+assert.ok(!LIVE_TAGS.some(tag => vcText.endsWith(tag)), 'very close warning untagged');
+const fifth = say(st, [car(0.16, 0.9, 0.2, 's4')], 70000)[0];
+assert.ok(LIVE_TAGS.some(tag => fifth.endsWith(' ' + tag)), '5th eligible side warning tagged: ' + fifth);
+assert.ok(livePhrase({type: 'very_close', zone: 'ahead', kind: 'vehicle', label: 'truck', vcLabel: 'truck', count: 1, nouns: {truck: 1}}, 2)
+  === "Careful, you're right up on that truck.", 'kept wording');
+
+// --- quiet drive line: 3 healthy quiet minutes, confirmed seen, moving, voice free, 10-min cap
+const qOpts = (over) => Object.assign({warned: false, confirmed: true, moving: true, voiceFree: true}, over || {});
+function quietRun(st, from, to, step, over) {   // healthy frames every step ms; returns announcements
+  const out = [];
+  for (let t = from; t <= to; t += step) { const a = liveQuietFrame(st, t, qOpts(over)); if (a) out.push([t, a]); }
+  return out;
+}
+st = liveNarrState();
+assert.deepStrictEqual(quietRun(st, 0, 179000, 1000), [], 'silent before 3 minutes');
+let qOut = quietRun(st, 180000, 180000, 1000);
+assert.strictEqual(qOut.length, 1, 'quiet line at 3 minutes');
+assert.strictEqual(qOut[0][1].text, 'Smooth, quiet drive so far. No crazy traffic. Good job.');
+assert.strictEqual(qOut[0][1].rank, 9, 'lowest priority');
+assert.deepStrictEqual(quietRun(st, 181000, 779000, 1000), [], 'at most once every 10 minutes');
+qOut = quietRun(st, 780000, 780000, 1000);
+assert.strictEqual(qOut.length, 1, 'again after 10 minutes');
+assert.notStrictEqual(qOut[0][1].text, 'Smooth, quiet drive so far. No crazy traffic. Good job.', 'wording varies');
+assert.ok(!/\bsafe\b|\bclear\b|all good/i.test(qOut[0][1].text), 'never safe/clear/all good');
+st = liveNarrState();   // no confirmed detection in the window: blocked/dark camera is not quiet
+assert.deepStrictEqual(quietRun(st, 0, 300000, 1000, {confirmed: false}), [], 'no confirmed detection, no quiet line');
+assert.strictEqual(quietRun(st, 301000, 301000, 1000, {confirmed: true}).length, 1, 'one confirmed detection unlocks it');
+st = liveNarrState();   // not moving / voice busy: held, not consumed
+quietRun(st, 0, 180000, 1000, {moving: false});
+assert.deepStrictEqual(quietRun(st, 181000, 181000, 1000, {moving: false}), [], 'parked: silent');
+assert.deepStrictEqual(quietRun(st, 182000, 182000, 1000, {voiceFree: false}), [], 'voice busy: silent');
+assert.strictEqual(quietRun(st, 183000, 183000, 1000).length, 1, 'speaks once moving with a free voice');
+st = liveNarrState();   // a road warning resets the 3 minutes
+quietRun(st, 0, 170000, 1000);
+liveQuietFrame(st, 171000, qOpts({warned: true}));
+assert.deepStrictEqual(quietRun(st, 172000, 350000, 1000), [], 'warning restarted the clock');
+assert.strictEqual(quietRun(st, 351000, 351000, 1000).length, 1, '3 minutes after the warning');
+st = liveNarrState();   // bad data resets; a frame gap over 3s is not one healthy stretch
+quietRun(st, 0, 170000, 1000);
+liveQuietReset(st);
+assert.deepStrictEqual(quietRun(st, 171000, 350000, 1000), [], 'bad data restarted the clock');
+assert.strictEqual(quietRun(st, 351000, 351000, 1000).length, 1);
+st = liveNarrState();
+quietRun(st, 0, 170000, 1000);
+assert.deepStrictEqual(quietRun(st, 174000, 353000, 1000), [], 'gap over 3s restarted the clock');
+assert.strictEqual(quietRun(st, 354000, 354000, 1000).length, 1);
+assert.ok(/liveQuietReset\(LIVE\.narr\)/.test(html), 'bad data resets the quiet clock in the app');
+assert.ok(/voiceFree:VOICE\.ok&&VOICE\.on&&!VOICE\.busy&&!VOICE\.q\.length&&!LIVE\.pending/.test(html),
+  'quiet line only into a free voice');
+assert.ok(/moving:liveMoving\(\)/.test(html) && /g\.speed\|\|0\)>1/.test(html), 'quiet line needs GPS movement');
+
+// --- trip announcement: heading, arrival, distance to go; nothing else; wordings vary
+assert.ok(!/Route ready/.test(html), 'no Route ready');
+const tripBlock = html.match(/\/\/ trip-announcement-begin[\s\S]*?\/\/ trip-announcement-end/);
+assert.ok(tripBlock, 'trip announcement block present');
+assert.ok(!/fmtDur/.test(tripBlock[0]), 'duration dropped from the announcement');
+var ROUTE = {dest: 'Houston', left: {sec: 3600, m: 16093, live: true}};
+var IMP = true;
+var fmtDist = (m, imp) => imp ? (m / 1609.344).toFixed(1) + ' mi' : Math.round(m / 1000) + ' km';
+var etaText = (sec, sp) => sp ? 'at 4:05 PM' : '4:05 PM';
+eval(tripBlock[0]);
+let trip = tripLine();
+assert.ok(/^(Heading to|We're headed to|On our way to) Houston\. /.test(trip), 'heading first: ' + trip);
+assert.ok(/(You will arrive|Arrival|We should get there) at 4:05 PM\. /.test(trip), 'arrival second: ' + trip);
+assert.ok(/(10\.0 mi to go|10\.0 mi left to go|That's 10\.0 mi to go)\.$/.test(trip), 'distance last: ' + trip);
+assert.ok(!/min|hr|Route ready|If you left now/.test(trip), 'only the three facts: ' + trip);
+const tripParts = [];
+for (let i = 0; i < 12; i++) tripParts.push(tripLine().split('. ').map(x => x.replace(/\.$/, '')));
+for (let part = 0; part < 3; part++)
+  for (let i = 1; i < tripParts.length; i++)
+    assert.notStrictEqual(tripParts[i][part].replace(/Houston|at 4:05 PM|10\.0 mi/g, ''),
+      tripParts[i - 1][part].replace(/Houston|at 4:05 PM|10\.0 mi/g, ''),
+      'part ' + part + ' never repeats the last wording');
+ROUTE.left.live = false;
+trip = tripLine();
+assert.ok(trip.startsWith('Route preview, not live. '), 'preview notice first: ' + trip);
+assert.ok(!/If you left now/.test(trip), 'preview still only the three facts');
+ROUTE = null;
+assert.strictEqual(tripLine(), '', 'no route, no announcement');
+
 console.log('test_live_narration: ok');
