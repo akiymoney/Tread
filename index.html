@@ -759,18 +759,24 @@ function liveZoneRaw(o){   // bottom-center in the upright 3x3 grid; top row sil
 function liveNoun(o){var l=String(o.label||'').toLowerCase();return o.kind==='person'?'person':(l==='truck'||l==='bus'?l:'car')}
 function liveSize(o){return Math.round(o.w*o.h*100*10000)/10000}   // box area % of frame, same value as the label (areaPct)
 var LIVE_AREA={car:[3,2.5],truck:[5,4.5],bus:[5,4.5],person:[0.5,0.4]};   // [speak above, drop below] area %
+var LIVE_VC_AREA={car:[13,11],truck:[21,18],bus:[21,18],person:[3,2.5]};   // very-close tier [above, drop below] area %
 function liveQualifies(o,stay){
   if(!liveRel(o)||(o.kind!=='person'&&o.kind!=='vehicle'))return false;
   var t=LIVE_AREA[liveNoun(o)],a=liveSize(o);
   return a>t[0]||(!!stay&&a>=t[1]);
 }
-var LIVE_ZONE_KEYS=['person-ahead','vehicle-ahead','person-left','person-right','vehicle-left','vehicle-right'];   // priority order
-function liveOccupied(boxes,state){   // zone-kind -> biggest qualifying box; per-track zone/size hysteresis stops edge flicker
+function liveVeryClose(o,stay){
+  if(!liveRel(o)||(o.kind!=='person'&&o.kind!=='vehicle'))return false;
+  var t=LIVE_VC_AREA[liveNoun(o)],a=liveSize(o);
+  return a>t[0]||(!!stay&&a>=t[1]);
+}
+var LIVE_ZONE_KEYS=['person-ahead','vehicle-ahead','person-left','person-right','vehicle-left','vehicle-right'];   // generation order; priority rank applied later
+function liveOccupied(boxes,state){   // zone-kind -> count + biggest qualifying box + biggest very-close box; per-track hysteresis stops flicker
   var occ={},tracks={};
   (boxes||[]).forEach(function(o){
     if(!liveRel(o)||(o.kind!=='person'&&o.kind!=='vehicle'))return;
     var prev=o.id?state.tracks[o.id]:null;
-    var qual=liveQualifies(o,!!(prev&&prev.qual));
+    var qual=liveQualifies(o,!!(prev&&prev.qual)),vc=qual&&liveVeryClose(o,!!(prev&&prev.vc));
     var cx=o.x+o.w/2,by=o.y+o.h,raw=liveZoneRaw(o),zone=raw;
     if(prev&&prev.zone){   // switch zones only 4% of the frame past a grid line; top row only 4% past its line
       if(by<1/3-.04)zone=null;
@@ -779,57 +785,99 @@ function liveOccupied(boxes,state){   // zone-kind -> biggest qualifying box; pe
       else if(prev.zone==='ahead'&&cx>=1/3-.04&&cx<2/3+.04)zone='ahead';
       if(zone&&by<1/3&&prev.zone)zone=prev.zone;
     }
-    if(o.id)tracks[o.id]={zone:qual?zone:null,qual:qual};
+    if(o.id)tracks[o.id]={zone:qual?zone:null,qual:qual,vc:vc&&!!zone};
     if(!qual||!zone)return;
-    var key=o.kind+'-'+zone,cur=occ[key];
-    if(!cur||liveSize(o)>liveSize(cur.box))occ[key]={zone:zone,kind:o.kind,label:liveNoun(o),box:o,size:liveSize(o)};
+    var key=o.kind+'-'+zone,cur=occ[key],noun=liveNoun(o);
+    if(!cur)cur=occ[key]={zone:zone,kind:o.kind,label:noun,box:o,size:liveSize(o),count:0,nouns:{},vc:null,vcCount:0};
+    cur.count++;cur.nouns[noun]=true;
+    if(liveSize(o)>cur.size){cur.box=o;cur.size=liveSize(o);cur.label=noun}
+    if(vc){cur.vcCount++;if(!cur.vc||liveSize(o)>cur.vc.size)cur.vc={box:o,size:liveSize(o),label:noun}}
   });
   state.tracks=tracks;
   return occ;
 }
-function livePhrase(kind,zone,noun,variant){
-  var v=[
-    {ahead:'Watch out for the '+noun+' ahead.',left:"There's a "+noun+' on your left.',right:"There's a "+noun+' on your right.'},
-    {ahead:noun[0].toUpperCase()+noun.slice(1)+' ahead, watch out.',left:noun[0].toUpperCase()+noun.slice(1)+' on your left.',right:noun[0].toUpperCase()+noun.slice(1)+' on your right.'},
-    {ahead:'Watch the '+noun+' ahead.',left:"You've got a "+noun+' on your left.',right:"You've got a "+noun+' on your right.'}
-  ];
-  if(kind==='person'&&variant%3===0)return zone==='ahead'?'Watch out, person ahead.':'Person on your '+zone+'.';
-  return v[variant%3][zone];
+function liveCap(s){return s[0].toUpperCase()+s.slice(1)}
+function livePlural(noun){return noun==='person'?'people':noun==='bus'?'buses':noun+'s'}
+function liveCountWord(n){return n===2?'two':n===3?'three':'several'}   // four or more
+function liveGroupLabel(a){   // mixed cars/trucks/buses are vehicles; people stay separate (own zone-kind)
+  if(a.kind==='person')return'people';
+  var ns=Object.keys(a.nouns||{});
+  return ns.length===1?livePlural(ns[0]):'vehicles';
 }
-function liveNarrState(){return{occ:{},emptySince:{},variant:{},tracks:{}}}
-function liveNarrate(state,boxes,now){   // returns new announcements in priority order; zone occupancy, never per-frame/per-ID
+function livePhrase(a,shape){   // 3 sentence shapes per type; caller cycles shape so no shape repeats back-to-back
+  var z=a.zone,n=a.label,g=a.groupLabel||liveGroupLabel(a),c=liveCountWord(a.count||1),v=a.vcLabel||n;
+  var rem=(a.count||1)-1,remWord=rem===1?'one':liveCountWord(rem),remNoun=rem===1?(a.kind==='person'?'person':'vehicle'):g;
+  var side='on your '+z;
+  switch(a.type){
+    case 'group':
+      if(z==='ahead')return[liveCap(c)+' '+g+' ahead.','Watch '+(c==='several'?'several':'the '+c)+' '+g+' in front.','Up ahead, '+c+' '+g+'.'][shape];
+      return[liveCap(c)+' '+g+' '+side+'.','Pay attention to '+(c==='several'?'several':'the '+c)+' '+g+' to your '+z+'.','On your '+z+', '+c+' '+g+'.'][shape];
+    case 'very_close':
+      if(z==='ahead')return['Watch out, that '+v+' ahead is very close.','Very close '+v+' in front.',"Careful, you're right up on that "+v+'.'][shape];
+      return['That '+v+' '+side+' is very close.','Careful, '+v+' very close '+side+'.','Very close '+side+', a '+v+'.'][shape];
+    case 'group_very_close':
+      if(z==='ahead')return[liveCap(c)+' '+g+' ahead, especially that '+v+', very close.','Watch ahead: '+c+' '+g+', and the '+v+' is very close.','That '+v+' ahead is very close, with '+remWord+' more '+remNoun+' there.'][shape];
+      return[liveCap(c)+' '+g+' '+side+', especially that '+v+', very close.','Watch your '+z+': '+c+' '+g+', and the '+v+' is very close.','That '+v+' '+side+' is very close, with '+remWord+' more '+remNoun+' there.'][shape];
+    case 'both':
+      return[liveCap(g)+' on both sides.',"You've got "+g+' left and right.','Watch both sides, '+g+' there.'][shape];
+    case 'both_very_close':
+      return[liveCap(g)+' very close on both sides.','Careful, '+g+' very close left and right.','Very close on both sides, '+g+'.'][shape];
+    default:   // single
+      if(z==='ahead')return[n==='person'?'Watch out, person ahead.':'Watch out for the '+n+' ahead.',liveCap(n)+' up ahead, stay alert.','Eyes on that '+n+' in front.'][shape];
+      return[n==='person'?'Person '+side+'.':"There's a "+n+' '+side+'.','Heads up, '+n+' to your '+z+'.','On your '+z+', a '+n+'.'][shape];
+  }
+}
+function liveNarrState(){return{occ:{},emptySince:{},vcOcc:{},vcEmptySince:{},shape:0,tracks:{}}}
+function liveRank(a){   // very close ahead, very close sides, then the existing order
+  if(a.tier==='very_close')return a.zone==='ahead'?0:1;
+  return a.zone==='ahead'?(a.kind==='person'?2:3):a.kind==='person'?4:5;
+}
+function liveAnnounce(info,tier){
+  var a={zone:info.zone,kind:info.kind,count:info.count,nouns:info.nouns,tier:tier,
+    groupLabel:liveGroupLabel(info)};
+  if(tier==='very_close'&&info.vc){a.box=info.vc.box;a.size=info.vc.size;a.label=info.vc.label;a.vcLabel=info.vc.label}
+  else{a.box=info.box;a.size=info.size;a.label=info.label}
+  a.type=tier==='very_close'?(info.count>1?'group_very_close':'very_close'):(info.count>1?'group':'single');
+  return a;
+}
+function liveNarrate(state,boxes,now){   // returns new announcements in priority order; zone occupancy + very-close escalation, never per-frame/per-ID/count-change
   var occ=liveOccupied(boxes,state),fresh=[];
   LIVE_ZONE_KEYS.forEach(function(key){
-    if(occ[key]){
-      if(!state.occ[key]){
-        var since=state.emptySince[key];
-        if(since==null||now-since>=3000)fresh.push(occ[key]);   // reoccupied before 3s empty: stays silent this occupancy
-      }
+    var info=occ[key];
+    if(info){
+      var normalFresh=!state.occ[key]&&(state.emptySince[key]==null||now-state.emptySince[key]>=3000);
+      var vcFresh=!!info.vc&&!state.vcOcc[key]&&(state.vcEmptySince[key]==null||now-state.vcEmptySince[key]>=3000);
+      if(vcFresh)fresh.push(liveAnnounce(info,'very_close'));   // escalation speaks even if the zone was already announced
+      else if(normalFresh)fresh.push(liveAnnounce(info,'normal'));
       state.occ[key]=true;delete state.emptySince[key];
-    }else if(state.occ[key]){state.occ[key]=false;state.emptySince[key]=now}
+      if(info.vc){state.vcOcc[key]=true;delete state.vcEmptySince[key]}
+      else if(state.vcOcc[key]){state.vcOcc[key]=false;state.vcEmptySince[key]=now}
+    }else{
+      if(state.occ[key]){state.occ[key]=false;state.emptySince[key]=now}
+      if(state.vcOcc[key]){state.vcOcc[key]=false;state.vcEmptySince[key]=now}
+    }
   });
-  // Cars (or people) newly on both sides, with nothing ahead, become one sentence.
+  // Same kind newly on both sides, same tier, nothing ahead: one sentence.
   ['vehicle','person'].forEach(function(kind){
     var l=fresh.filter(function(a){return a.kind===kind&&a.zone==='left'})[0],
         r=fresh.filter(function(a){return a.kind===kind&&a.zone==='right'})[0],
         ahead=fresh.some(function(a){return a.zone==='ahead'});
-    if(l&&r&&!ahead){
+    if(l&&r&&!ahead&&l.tier===r.tier){
       fresh=fresh.filter(function(a){return a!==l&&a!==r});
-      var noun=l.label===r.label?l.label+'s':(kind==='person'?'people':'vehicles');
-      fresh.push({zone:'both',kind:kind,label:noun,box:l.box,size:Math.max(l.size,r.size),
-        text:noun[0].toUpperCase()+noun.slice(1)+' on both sides.'});
+      var nouns={};[l,r].forEach(function(a){Object.keys(a.nouns||{}).forEach(function(n){nouns[n]=true})});
+      var both={zone:'both',kind:kind,tier:l.tier,count:l.count+r.count,nouns:nouns,
+        box:l.size>=r.size?l.box:r.box,size:Math.max(l.size,r.size),
+        type:l.tier==='very_close'?'both_very_close':'both'};
+      both.groupLabel=liveGroupLabel(both);both.label=both.groupLabel;
+      fresh.push(both);
     }
   });
-  fresh.sort(function(a,b){
-    function rank(x){return x.zone==='ahead'?(x.kind==='person'?0:1):x.kind==='person'?2:3}
-    return rank(a)-rank(b);
-  });
+  fresh.sort(function(a,b){return liveRank(a)-liveRank(b)});   // stable: person before vehicle within a rank
   fresh.forEach(function(a){
-    if(!a.text){
-      var key=a.kind+'-'+a.zone,v=state.variant[key]||0;state.variant[key]=v+1;
-      a.text=livePhrase(a.kind,a.zone,a.label,v);
-    }
-    a.level=a.zone==='ahead'?'caution':'info';
+    a.shape=state.shape;state.shape=(state.shape+1)%3;   // never the same sentence shape twice in a row, across zones/types
+    a.text=livePhrase(a,a.shape);
+    a.level=(a.zone==='ahead'||a.tier==='very_close')?'caution':'info';
+    a.rank=liveRank(a);
   });
   return fresh;
 }
@@ -842,15 +890,31 @@ function aiSourceReset(){   // on every source switch: forget scene/recent/signa
 // live-narration-end
 function liveTrace(a,spoken,reason,tCap){
   var sink=(window.TreadLive&&TreadLive.traceSink)?TreadLive.traceSink():null;
-  if(sink)try{sink({text:a.text,spoken:!!spoken,discarded_reason:reason||null,t_capture:tCap,zone:a.zone,kind:a.kind,label:a.label,
+  if(sink)try{sink({text:a.text,spoken:!!spoken,discarded_reason:reason||null,t_capture:tCap,zone:a.zone,kind:a.kind,label:a.label,tier:a.tier||'normal',count:a.count||1,
     box_width_percent:Math.round((a.box.w||0)*100),box_height_percent:Math.round((a.box.h||0)*100),box_area_percent:+((a.box.w||0)*(a.box.h||0)*100).toFixed(2)})}catch(x){}
 }
-function liveSpeak(a,tCap){   // one sentence at a time; turn callouts finish first
+function liveSpeak(a,tCap){   // one sentence at a time; turn callouts finish first; very close cuts ordinary road speech
   aiAdd(a.level,a.text,null);
   if(!VOICE.ok||!VOICE.on){liveTrace(a,false,'voice_off',tCap);return}
   if(VOICE.busy||VOICE.q.length){
-    if(a.zone==='ahead'&&!LIVE.pending)LIVE.pending={a:a,tCap:tCap,gen:LIVE.gen,expires:Date.now()+2000};   // ahead may wait up to 2s
-    else liveTrace(a,false,'voice_busy',tCap);   // side sentences are dropped, never queued stale
+    var turnActive=(VOICE.busy&&!VOICE.curRoad)||VOICE.q.some(function(e){return!e.road});
+    if(a.tier==='very_close'&&!turnActive){   // only ordinary road speech in the way: cut it, speak now
+      VOICE.q=[];VOICE.busy=false;VOICE.curRoad=false;try{speechSynthesis.cancel()}catch(x){}
+      vSay(a.text,{road:true});liveTrace(a,true,null,tCap);return;
+    }
+    if(a.tier==='very_close'||a.zone==='ahead'){   // may wait up to 2s behind a turn callout (ahead as before)
+      if(a.tier==='very_close'){
+        VOICE.q=VOICE.q.filter(function(e){return!e.road});   // queued road speech yields; the turn callout stays
+        if(VOICE.busy&&VOICE.curRoad){VOICE.busy=false;VOICE.curRoad=false;try{speechSynthesis.cancel()}catch(x){}vNext()}   // cut current road speech so the turn starts
+      }
+      if(!LIVE.pending)LIVE.pending={a:a,tCap:tCap,gen:LIVE.gen,expires:Date.now()+2000};
+      else if((a.rank==null?9:a.rank)<(LIVE.pending.a.rank==null?9:LIVE.pending.a.rank)){
+        liveTrace(LIVE.pending.a,false,'superseded_by_very_close',LIVE.pending.tCap);
+        LIVE.pending={a:a,tCap:tCap,gen:LIVE.gen,expires:Date.now()+2000};
+      }
+      else liveTrace(a,false,'voice_busy',tCap);
+    }
+    else liveTrace(a,false,'voice_busy',tCap);   // ordinary side sentences are dropped, never queued stale
     return;
   }
   vSay(a.text,{road:true});liveTrace(a,true,null,tCap);

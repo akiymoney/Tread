@@ -1,6 +1,6 @@
 """Pure-function tests for significance.evaluate (live v2 parity).
 Run: python3 test_significance.py"""
-from significance import evaluate, events, AREA_THRESHOLDS
+from significance import evaluate, events, AREA_THRESHOLDS, VERY_CLOSE_THRESHOLDS
 
 
 def box(oid="obj_001", label="Car", kind="vehicle", state="confirmed",
@@ -96,7 +96,98 @@ def test_thresholds_recorded():
     assert th["truck"]["speak_above"] == 5.0
     assert th["person"] == {"speak_above": 0.5, "drop_below": 0.4}
     assert AREA_THRESHOLDS["bus"] == (5.0, 4.5)
+    vc = d["thresholds"]["very_close_thresholds_percent"]
+    assert vc["car"] == {"speak_above": 13.0, "drop_below": 11.0}
+    assert vc["person"] == {"speak_above": 3.0, "drop_below": 2.5}
+    assert d["tier"] == "normal" and d["count"] == 1
     assert d["area_percent"] == 4.0 and d["zone"] == "ahead"
+
+
+def test_very_close_thresholds_per_class():
+    # car >13 (h=0.2 => area=w*20); truck/bus >21; person >3 (w=0.1)
+    ev = events(frames([box(w=0.65)]))
+    assert len(ev) == 1 and ev[0]["tier"] == "normal"        # exactly 13%
+    ev = events(frames([box(w=0.66)]))
+    assert len(ev) == 1 and ev[0]["tier"] == "very_close"    # 13.2%
+    assert ev[0]["reason"] == "car_ahead_very_close"
+    ev = events(frames([box(label="Truck", w=1.05)]))
+    assert ev[0]["tier"] == "normal"                         # exactly 21%
+    ev = events(frames([box(label="Bus", w=1.06)]))
+    assert ev[0]["tier"] == "very_close"
+    p = lambda h: box(label="Person", kind="person", w=0.1, h=h)
+    assert events(frames([p(0.3)]))[0]["tier"] == "normal"   # exactly 3%
+    assert events(frames([p(0.31)]))[0]["tier"] == "very_close"
+    assert VERY_CLOSE_THRESHOLDS == {"car": (13.0, 11.0),
+                                     "truck": (21.0, 18.0),
+                                     "bus": (21.0, 18.0),
+                                     "person": (3.0, 2.5)}
+
+
+def test_very_close_escalation_once_and_rearm():
+    car = lambda w: box(w=w)
+    fs = frames([car(0.2)], [car(0.7)], [car(0.7)], [car(0.56)],
+                [car(0.54)], [car(0.6)], [car(0.7)], [car(0.2)],
+                [car(0.7)], [car(0.2)], [car(0.7)])
+    # 0 normal announce; 1 escalation (14%); once; 11.2 stays VC;
+    # 10.8 drops VC; 12 cannot re-enter; 14 back before 3s w/o VC
+    # suppressed; VC gone at 7; back at 8 (1s) suppressed; gone at 9;
+    # back at 10 is only 1s after last VC-present frame... see below
+    ev = events(fs)
+    assert [(e["frame_index"], e["tier"]) for e in ev] == \
+        [(0, "normal"), (1, "very_close")]
+
+
+def test_very_close_rearm_after_3s_without():
+    car = lambda w: box(w=w)
+    fs = frames([car(0.7)], [car(0.2)], [car(0.2)], [car(0.2)],
+                [car(0.7)])
+    # VC at 0, gone at 1, back at 4: 3s without very close
+    assert [(e["frame_index"], e["tier"]) for e in events(fs)] == \
+        [(0, "very_close"), (4, "very_close")]
+    fs = frames([car(0.7)], [car(0.2)], [car(0.2)], [car(0.7)])
+    assert [e["frame_index"] for e in events(fs)] == [0]  # 2s: suppressed
+
+
+def test_very_close_drop_hysteresis():
+    d = evaluate(frames([box(w=0.66)], [box(w=0.56)], [box(w=0.54)],
+                        [box(w=0.6)]))
+    # 13.2 VC, 11.2 stays (>=11), 10.8 drops, 12 cannot re-enter
+    assert [x["very_close"] for x in d] == [True, True, False, False]
+    p = lambda h: box(label="Person", kind="person", w=0.1, h=h)
+    d = evaluate(frames([p(0.31)], [p(0.26)], [p(0.24)], [p(0.28)]))
+    assert [x["very_close"] for x in d] == [True, True, False, False]
+    t = lambda w: box(label="Truck", w=w)
+    d = evaluate(frames([t(1.06)], [t(0.91)], [t(0.89)], [t(1.0)]))
+    assert [x["very_close"] for x in d] == [True, True, False, False]
+
+
+def test_count_recorded_count_change_silent():
+    two = [box(oid="a", cx=0.46), box(oid="b", cx=0.56)]
+    three = two + [box(oid="c", cx=0.5)]
+    ev = events(frames(two, three, [box(oid="a", cx=0.46)]))
+    assert len(ev) == 1 and ev[0]["count"] == 2 and ev[0]["tier"] == "normal"
+    # mixed vehicles count together; people separate
+    mixed = [box(oid="a", cx=0.44), box(oid="b", label="Truck", w=0.3, cx=0.58),
+             box(oid="p", label="Person", kind="person", w=0.1, h=0.1, cx=0.5)]
+    ev = events(frames(mixed))
+    assert sorted((e["kind"], e["count"]) for e in ev) == \
+        [("person", 1), ("vehicle", 2)]
+    # unconfirmed not counted
+    ev = events(frames([box(oid="a"), box(oid="b", state="detected", cx=0.56)]))
+    assert len(ev) == 1 and ev[0]["count"] == 1
+
+
+def test_group_very_close_largest_named():
+    ev = events(frames([box(oid="a", cx=0.44),
+                        box(oid="b", cx=0.56),
+                        box(oid="c", label="Truck", w=1.06, cx=0.5)]))
+    assert len(ev) == 1
+    assert ev[0]["object_id"] == "c" and ev[0]["tier"] == "very_close"
+    assert ev[0]["count"] == 3 and ev[0]["reason"] == "truck_ahead_very_close"
+    # several very close: largest wins
+    ev = events(frames([box(oid="a", w=0.7, cx=0.44),
+                        box(oid="b", label="Truck", w=1.1, cx=0.56)]))
+    assert len(ev) == 1 and ev[0]["object_id"] == "b" and ev[0]["count"] == 2
 
 
 if __name__ == "__main__":

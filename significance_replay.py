@@ -21,7 +21,7 @@ def main(paths):
               f"{len(ev)} narration events")
         for d in ev:
             print(f"  f{d['frame_index']} seq={d['seq']} {d['object_id']} {d['class']} "
-                  f"zone={d['zone']} "
+                  f"zone={d['zone']} tier={d.get('tier')} count={d.get('count')} "
                   f"area={d['area_percent']}% growth={d['growth_ratio']} "
                   f"persist={d['persistence_frames']} reason={d['reason']}")
         triggered = {d["object_id"] for d in ev}
