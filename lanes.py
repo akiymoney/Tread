@@ -19,6 +19,7 @@ endpoints are emitted with fit="raw" instead of being suppressed.
 The Rule-of-Thirds guide is a visual reference on the phone only; it never
 filters, hides, moves or scores anything here.
 """
+import logging
 import os
 import time
 
@@ -32,6 +33,38 @@ DETECT_YELLOW = True   # yellow on, independent of white
 # Rule-of-Thirds Guide (visual reference only, drawn on the phone):
 # triangle base (1/3, 1)-(2/3, 1), tip (1/2, 1/2). Never used in detection.
 RULE_OF_THIRDS_GUIDE = ((1 / 3, 1.0), (2 / 3, 1.0), (0.5, 0.5))
+
+# Road search area: paint outside this polygon is never line evidence.
+# Separate from the guide above (which filters nothing). Configurable via
+# this constant or LANES_SEARCH_AREA="0,0.82;0.40,0.58;0.60,0.58;1,0.82".
+ROAD_SEARCH_AREA = ((0.0, 0.82), (0.40, 0.58), (0.60, 0.58), (1.0, 0.82))
+# Joined-dash extent (fraction of frame width) a cluster must span. Tuned on
+# the search-masked highway frames: hillside/shoulder fragments span less,
+# real dashed lines joined collinearly span more.
+MIN_JOINED_EXTENT = 0.09
+
+log = logging.getLogger(__name__)
+
+
+def road_search_area():
+    raw = os.environ.get("LANES_SEARCH_AREA", "").strip()
+    if raw:
+        try:
+            pts = tuple(tuple(float(v) for v in pair.split(",")) for pair in raw.split(";"))
+            if len(pts) >= 3 and all(len(pt) == 2 for pt in pts):
+                return pts
+        except ValueError:
+            log.warning("bad LANES_SEARCH_AREA %r, using default", raw)
+    return ROAD_SEARCH_AREA
+
+
+def _inside_search(x, y, area=None):
+    """Normalized point inside the (convex) search polygon, edges included."""
+    area = area or road_search_area()
+    signs = []
+    for (ax, ay), (bx, by) in zip(area, area[1:] + area[:1]):
+        signs.append((bx - ax) * (y - ay) - (by - ay) * (x - ax))
+    return all(v >= -1e-9 for v in signs) or all(v <= 1e-9 for v in signs)
 
 
 def lanes_enabled():
@@ -58,6 +91,10 @@ def _segments(img, boxes, color):
         a, b = int(bx1 * w) - 4, int(by1 * h) - y0 - 4
         c, d = int(bx2 * w) + 4, int(by2 * h) - y0 + 4
         mask[max(0, b):max(0, d), max(0, a):max(0, c)] = 0
+    search = np.zeros_like(mask)
+    poly = np.array([[x * w, y * h - y0] for x, y in road_search_area()], np.int32)
+    cv2.fillPoly(search, [poly], 255)
+    mask = cv2.bitwise_and(mask, search)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     edges = cv2.Canny(mask, 50, 150)
     lines = cv2.HoughLinesP(edges, 1, np.pi / 180, 18,
@@ -95,9 +132,14 @@ def _side_line(segs, w, h, side):
         cands.append((xb, slope, float(np.hypot(x2 - x1, dy)), (x1, y1, x2, y2)))
     cands.sort(key=lambda c: -c[0] if side == "left" else c[0])
     for xb0, s0, _, _ in cands:
+        # Join collinear dash segments into one line BEFORE the length test:
+        # a dashed line is several short segments on the same line (same
+        # bottom crossing and slope), so test the joined extent they span,
+        # not each dash alone.
         group = [c for c in cands if abs(c[0] - xb0) < 0.05 and abs(c[1] - s0) < 0.6]
-        length = sum(c[2] for c in group)
-        if length < w * 0.12:
+        y_span = max(max(c[3][1], c[3][3]) for c in group) - min(min(c[3][1], c[3][3]) for c in group)
+        length = float(np.hypot(y_span, s0 * y_span))
+        if length < w * MIN_JOINED_EXTENT:
             continue
         pts = np.array([p for c in group for p in ((c[3][0], c[3][1]), (c[3][2], c[3][3]))])
         ys, xs = pts[:, 1] / h, pts[:, 0] / w
@@ -141,12 +183,54 @@ def detect_lanes(img, boxes=()):
                 ys = np.linspace(found["y_min"], found["y_max"], 9)
                 points = [[round(float(c[0] + c[1] * y + c[2] * y * y), 4), round(float(y), 4)]
                           for y in ys]
-                points = [p for p in points if 0.0 <= p[0] <= 1.0]
+                points = [p for p in points if _inside_search(p[0], p[1])]
                 fit = "curve"
                 if len(points) < 2:  # fit left the frame: keep raw evidence
                     points, fit = found["raw"], "raw"
             else:
-                points, fit = found["raw"], "raw"
+                points = [p for p in found["raw"] if _inside_search(p[0], p[1])]
+                fit = "raw"
+                if len(points) < 2:
+                    continue
             lanes.append({"side": side, "color": color, "points": points,
                           "fit": fit, "support": round(found["len"] / w, 3)})
-    return {"lanes": lanes, "lane_ms": round((time.monotonic() - t0) * 1000, 1)}
+    lanes, dropped = _drop_crossing(lanes)
+    out = {"lanes": lanes, "lane_ms": round((time.monotonic() - t0) * 1000, 1)}
+    if dropped:
+        out["dropped"] = dropped
+    return out
+
+
+def _x_at(points, y):
+    pts = sorted(points, key=lambda p: p[1])
+    if y < pts[0][1] or y > pts[-1][1]:
+        return None
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        if y1 <= y <= y2:
+            return x1 if y2 == y1 else x1 + (x2 - x1) * (y - y1) / (y2 - y1)
+    return pts[-1][0]
+
+
+def _drop_crossing(lanes):
+    """Left and right lines must not cross inside the search area. If they
+    do, keep the one with more paint support and log the dropped line."""
+    dropped, keep = [], [True] * len(lanes)
+    ys = np.linspace(0.58, 0.82, 25)
+    for i, a in enumerate(lanes):
+        for j, b in enumerate(lanes):
+            if j <= i or not (keep[i] and keep[j]) or a["side"] == b["side"]:
+                continue
+            left, right = (a, b) if a["side"] == "left" else (b, a)
+            crossed = any(
+                (xl := _x_at(left["points"], y)) is not None
+                and (xr := _x_at(right["points"], y)) is not None
+                and xl >= xr and _inside_search(xl, y) and _inside_search(xr, y)
+                for y in ys)
+            if crossed:
+                loser = i if a["support"] <= b["support"] else j
+                keep[loser] = False
+                entry = {"side": lanes[loser]["side"], "color": lanes[loser]["color"],
+                         "support": lanes[loser]["support"], "reason": "crossing"}
+                dropped.append(entry)
+                log.info("lane dropped (crossing inside search area): %s", entry)
+    return [l for l, k in zip(lanes, keep) if k], dropped
