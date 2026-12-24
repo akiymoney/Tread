@@ -842,7 +842,8 @@ function liveQuietReset(state){   // bad data or a warning restarts the quiet cl
 }
 function liveQuietFrame(state,now,o){   // one healthy live frame; returns a lowest-priority announcement or null
   o=o||{};if(!state.quiet)liveQuietReset(state);var q=state.quiet;
-  if(o.warned){liveQuietReset(state);q.since=now;q.lastAt=now;return null}   // 3 quiet minutes restart after any road warning
+  var occupied=Object.keys(state.occ||{}).some(function(k){return state.occ[k]});   // confirmed above threshold in left/ahead/right (liveNarrate ran first); smaller/top-row never occupy
+  if(o.warned||occupied){liveQuietReset(state);q.since=now;q.lastAt=now;return null}   // 3 quiet minutes restart after any road warning, and on every frame a warning zone stays filled
   if(q.since==null||q.lastAt==null||now-q.lastAt>3000){q.since=now;q.saw=false}   // first healthy frame, or a gap over 3s: not one healthy stretch
   q.lastAt=now;
   if(o.confirmed)q.saw=true;   // at least one confirmed detection of any size, so a blocked/dark camera never counts as quiet
