@@ -1266,6 +1266,7 @@ startNote();
  var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,manualRot=0,autoRot=0,debugOn=false,sentMeta={},recOrient=null,camWanted=false,camSource=null,startToken=0,resumeSource=null,dispRot=0,recRot=null,detError=false;
  fetch('/api/version').then(function(r){return r.json()}).then(function(d){if(d&&d.git_sha)detectorCommit=d.git_sha}).catch(function(){});
  function setBadge(txt,s){if(badge){badge.textContent=txt;badge.dataset.s=s}}
+ function recBanner(){if(!ws||ws.readyState!==1)return 'NOT CONNECTED';if(detError)return 'DETECTION UNAVAILABLE';var age=lastResultAt?(Date.now()-lastResultAt)/1000:null;if(age!==null&&age>=5)return 'DETECTION STALE';return null}  // same thresholds/priority as badge; fresh result or reconnect clears it
  function syncCam(){if(!bCam)return;var on=camWanted||!!stream;bCam.textContent=on?'stop':'start';bCam.setAttribute('aria-label',on?'Stop camera':'Start camera');bCam.setAttribute('aria-pressed',String(!!on))}
  function invRot(u,v,r){return r===90?[v,1-u]:r===180?[1-u,1-v]:r===270?[1-v,u]:[u,v]}
  // Display rotation: sent frames are rotated by rot for the detector, but the
@@ -1371,7 +1372,7 @@ startNote();
     if(cv.width&&cv.height&&v.videoWidth&&v.videoHeight){var k=Math.min(cv.width/v.videoWidth,cv.height/v.videoHeight),ow=v.videoWidth*k,oh=v.videoHeight*k;
      cctx.drawImage(cv,(cv.width-ow)/2,(cv.height-oh)/2,ow,oh,dx,dy,dw2,dh2)}
     cctx.restore()}catch(e){}}
-   if(detError){var bh=Math.max(34,Math.round(comp.height*0.055));cctx.fillStyle='rgba(184,64,60,0.92)';cctx.fillRect(0,0,comp.width,bh);cctx.fillStyle='#fff';cctx.font='800 '+Math.round(bh*0.52)+'px system-ui,sans-serif';cctx.textAlign='center';cctx.textBaseline='middle';cctx.fillText('DETECTION UNAVAILABLE',comp.width/2,bh/2)}}
+   var btxt=recBanner();if(btxt){var bh=Math.max(34,Math.round(comp.height*0.055));cctx.fillStyle='rgba(184,64,60,0.92)';cctx.fillRect(0,0,comp.width,bh);cctx.fillStyle='#fff';cctx.font='800 '+Math.round(bh*0.52)+'px system-ui,sans-serif';cctx.textAlign='center';cctx.textBaseline='middle';cctx.fillText(btxt,comp.width/2,bh/2)}}
   paintComp();
   var compStream=comp.captureStream(30),mime='';
   if(MediaRecorder.isTypeSupported){['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].forEach(function(m){if(!mime&&MediaRecorder.isTypeSupported(m))mime=m})}
