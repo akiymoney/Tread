@@ -1,7 +1,7 @@
 # Offline lane-model trial
 
 Question: can a pretrained lane model find the road boundaries in real
-Tread frames well enough for trapezoid geometry (centered / drifting /
+Tread frames well enough for Rule-of-Thirds Guide geometry (centered / drifting /
 lane change) to work?
 
 This folder is **offline only**. It does not change the live app:
@@ -61,11 +61,11 @@ Per model under `out/<model>/`:
 - `raw/` — every frame with the raw lane output drawn on it
   (TwinLiteNet: lane mask green, drivable area tinted blue;
   UFLDv2: one colour per lane index, anchor points as dots).
-- `guide/` — a second copy of each drawn frame with the guide trapezoid
-  overlaid, for visual comparison only. The guide never influences model
-  output. Starting shape, as fractions of the frame: bottom corners
-  x 0.33 / 0.67 at y 1.0, tip x 0.5 at y 0.6. Change in `GUIDE` in
-  `run_lane_trial.py` or with `--guide-bottom-left-x` etc.
+- `guide/` — a second copy of each drawn frame with Tread's
+  Rule-of-Thirds Guide triangle overlaid (base (1/3, 1)–(2/3, 1), tip
+  (1/2, 1/2); see `RULE_OF_THIRDS_GUIDE.md`), for visual comparison
+  only. It never filters, hides, moves or scores a detection or lane
+  point, and never influences model output.
 - `frames.jsonl` — per-frame raw data (TwinLiteNet mask stats; UFLDv2
   lane points as frame fractions) plus inference ms.
 - `summary.json` — frame counts, median and slowest inference time,
