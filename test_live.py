@@ -88,6 +88,39 @@ def test_drops_under_load_deterministic():
     assert [m["seq"] for m in sent] == [0, 5], sent
     assert sent[-1]["dropped"] == 4, sent
 
+def test_detector_crash_is_flagged_not_empty_road():
+    _reset_scheduler()
+    import live
+    class CrashSession:
+        def process_frame(self, img): raise RuntimeError("detector boom")
+    # endpoint closure uses live._scheduler global; swap factory via new route is
+    # messy, so drive the scheduler process path the endpoint uses directly.
+    import asyncio
+    class FakeWS:
+        cookies = {}
+        def __init__(self): self.sent = []
+        async def send_json(self, obj): self.sent.append(obj)
+    async def run():
+        sched = live.Scheduler(lambda session, data: live._process(session, data))
+        conn = live._Conn(FakeWS(), CrashSession())
+        sched.add(conn)
+        sched.submit(conn, ({"seq": 7, "t_capture": 42}, JPEG))
+        for _ in range(100):
+            if conn.ws.sent: break
+            await asyncio.sleep(0.02)
+        sched.remove(conn)
+        return conn.ws.sent
+    sent = asyncio.run(run())
+    assert sent and sent[0]["detection_error"] is True, sent
+    assert sent[0]["frame"]["error"] == "detection_failed", sent
+    assert sent[0]["frame"]["boxes"] == [], sent
+
+def test_undecodable_frame_is_flagged():
+    import live
+    frame = live._process(FakeSession(), b"not a jpeg")
+    assert frame["error"] == "detection_failed" and frame["boxes"] == [], frame
+
 if __name__ == "__main__":
     test_open_without_password(); test_echo_and_drops(); test_drops_under_load_deterministic()
+    test_detector_crash_is_flagged_not_empty_road(); test_undecodable_frame_is_flagged()
     print("test_live: all passed")

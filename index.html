@@ -1263,7 +1263,7 @@ startNote();
  var v=document.getElementById('nv-live-v'),cv=document.getElementById('nv-live-c'),badge=document.getElementById('nv-live-badge'),
      diag=document.getElementById('lv-diag'),bCam=document.getElementById('nv-cam');
  if(!v)return;
- var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,manualRot=0,autoRot=0,debugOn=false,sentMeta={},recOrient=null,camWanted=false,camSource=null,startToken=0,resumeSource=null,dispRot=0,recRot=null;
+ var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,manualRot=0,autoRot=0,debugOn=false,sentMeta={},recOrient=null,camWanted=false,camSource=null,startToken=0,resumeSource=null,dispRot=0,recRot=null,detError=false;
  fetch('/api/version').then(function(r){return r.json()}).then(function(d){if(d&&d.git_sha)detectorCommit=d.git_sha}).catch(function(){});
  function setBadge(txt,s){if(badge){badge.textContent=txt;badge.dataset.s=s}}
  function syncCam(){if(!bCam)return;var on=camWanted||!!stream;bCam.textContent=on?'stop':'start';bCam.setAttribute('aria-label',on?'Stop camera':'Start camera');bCam.setAttribute('aria-pressed',String(!!on))}
@@ -1335,7 +1335,7 @@ startNote();
  setInterval(function(){  // frame-age truth, updated even when nothing arrives
   if(!stream)return;
   var age=lastResultAt?(Date.now()-lastResultAt)/1000:null;if(age>=5)draw();
-  if(!ws||ws.readyState!==1)setBadge('UNAVAILABLE','sim');else if(age===null)setBadge('LIVE · waiting','wait');
+  if(!ws||ws.readyState!==1)setBadge('UNAVAILABLE','sim');else if(detError)setBadge('DETECTION UNAVAILABLE','sim');else if(age===null)setBadge('LIVE · waiting','wait');
   else if(age<5)setBadge('LIVE · '+age.toFixed(1)+'s old','live');
   else setBadge('STALE · '+age.toFixed(0)+'s old','sim');
  },250);
@@ -1343,7 +1343,7 @@ startNote();
   if(timer)clearInterval(timer);timer=null;
   if(ws){try{ws.close()}catch(e){}ws=null}
   if(stream){stream.getTracks().forEach(function(tr){tr.stop()});stream=null}
-  v.srcObject=null;applyDispRot(0);lastFrame=null;lastResultAt=0;draw();
+  v.srcObject=null;applyDispRot(0);lastFrame=null;lastResultAt=0;detError=false;draw();
   setBadge('CAMERA OFF','off');syncCam();
   diag.textContent='Camera off. About 1 frame per second is analyzed on the server when live.';var rb=document.getElementById('lv-rec');if(rb)rb.disabled=true;
  }
@@ -1417,14 +1417,14 @@ startNote();
    var myWs=ws;ws.onmessage=function(ev){if(ws!==myWs)return;
     var m;try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.error){setBadge('UNAVAILABLE','sim');diag.textContent=m.detail||'Live stream unavailable — recording continues.';try{ws.close()}catch(e){}return}
-    lastFrame=m;lastResultAt=m.t_capture||Date.now();processed++;draw();if(rec){var sm=sentMeta[m.seq]||{};recSide.push({seq:m.seq,t_capture:m.t_capture,t_video_ms:recStart?m.t_capture-recStart:null,processing_ms:m.processing_ms,dropped:m.dropped,sent_w:sm.sw||null,sent_h:sm.sh||null,rotation:sm.rot||0,orient_debug:sm.dbg||null,box_space:'full_frame',frame:m.frame})}
+    detError=!!(m.detection_error||(m.frame&&m.frame.error));lastFrame=detError?null:m;lastResultAt=m.t_capture||Date.now();processed++;draw();if(detError)setBadge('DETECTION UNAVAILABLE','sim');if(rec){var sm=sentMeta[m.seq]||{};recSide.push({seq:m.seq,t_capture:m.t_capture,t_video_ms:recStart?m.t_capture-recStart:null,processing_ms:m.processing_ms,dropped:m.dropped,error:detError?'detection_failed':null,sent_w:sm.sw||null,sent_h:sm.sh||null,rotation:sm.rot||0,orient_debug:sm.dbg||null,box_space:'full_frame',frame:m.frame})}
     var lat=Date.now()-m.t_capture,eff=processed/Math.max(1,(Date.now()-startedAt)/1000);
-    if(!saveError)diag.textContent='Server processing '+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
+    if(detError){if(!saveError)diag.textContent='Detection unavailable — server failed on this frame; not an empty road. Recording continues.'}else if(!saveError)diag.textContent='Server processing '+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
    };
-   ws.onclose=function(){if(ws!==myWs)return;lastFrame=null;lastResultAt=0;draw();if(stream&&camWanted){setBadge('UNAVAILABLE','sim');if(!saveError)diag.textContent='Live connection closed — recording continues, retrying.';scheduleWs()}};
+   ws.onclose=function(){if(ws!==myWs)return;lastFrame=null;lastResultAt=0;detError=false;draw();if(stream&&camWanted){setBadge('UNAVAILABLE','sim');if(!saveError)diag.textContent='Live connection closed — recording continues, retrying.';scheduleWs()}};
    ws.onerror=function(){if(stream){setBadge('UNAVAILABLE','sim')}};
    ws.onopen=function(){
-    wsRetry=0;wsOpenedAt=Date.now();lastResultAt=0;lastFrame=null;draw();startedAt=Date.now();processed=0;if(timer)clearInterval(timer);var rb=document.getElementById('lv-rec');if(rb)rb.disabled=false;setBadge('LIVE · waiting','wait');
+    wsRetry=0;wsOpenedAt=Date.now();lastResultAt=0;lastFrame=null;detError=false;draw();startedAt=Date.now();processed=0;if(timer)clearInterval(timer);var rb=document.getElementById('lv-rec');if(rb)rb.disabled=false;setBadge('LIVE · waiting','wait');
     var cap=document.createElement('canvas');
     timer=setInterval(function(){
      if(!camWanted||!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
