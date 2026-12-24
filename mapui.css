@@ -290,3 +290,10 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 #nv-cam{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 204px)}
 #nv-cam[hidden],
 #nv-cam-ph[hidden]{display:none}
+
+/* Live stage: true full-screen surface in portrait AND landscape.
+   Overrides the square base .nvstage; video/overlay/lab fill stage, contain. */
+#nvstage.road{position:fixed;inset:0;width:100dvw;height:100dvh;aspect-ratio:auto}
+#nvstage.road #nv-live-v,#nvstage.road #nv-live-c,#nvstage.road #nvroad{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+@media(orientation:landscape){#nvstage.road{width:100dvw;height:100dvh}}
+@media(orientation:portrait){#nvstage.road{width:100dvw;height:100dvh}}
