@@ -24,10 +24,34 @@ VEHICLE_HUGE_AREA = 10.0      # % of frame: confirmed alone is enough
 PERSON_LONG_AXIS = 15.0       # % of frame long axis (unvalidated)
 GROWTH_RATIO = 2.0            # recent median area / baseline median area
 GROWTH_SUSTAIN = 1.5          # both recent areas >= this x baseline (jitter guard)
-GROWTH_AREA_MIN = 0.5         # % of frame: growth below this is noise
+GROWTH_AREA_MIN = 0.25        # % of frame: growth below this is noise.
+                              # Evidence (2026-12-23 replays): smallest genuine
+                              # approaching-car growth trigger was 0.33% area
+                              # (highway obj_029, fired 2 frames late at the old
+                              # 0.5 floor); largest bogus regrowth was 0.17%
+                              # (downtown obj_006, ID jumped truck->car). 0.25
+                              # sits in that gap; counts unchanged 4/1/6.
 PERSISTENCE_MIN = 3           # observations in current segment
 GAP_RESET_FRAMES = 5          # absence longer than this starts a new segment
 REARM_CLEAR_OBS = 3           # consecutive non-eligible obs before re-emitting
+REARM_ABSENT_FRAMES = 3       # consecutive absent frames before re-emitting
+
+
+def _thresholds():
+    """Threshold values in force, recorded on every decision for replay."""
+    return {
+        "vehicle_area_floor_percent": VEHICLE_AREA_FLOOR,
+        "vehicle_prominent_area_percent": VEHICLE_PROMINENT_AREA,
+        "vehicle_huge_area_percent": VEHICLE_HUGE_AREA,
+        "person_long_axis_percent": PERSON_LONG_AXIS,
+        "growth_ratio": GROWTH_RATIO,
+        "growth_sustain": GROWTH_SUSTAIN,
+        "growth_area_min_percent": GROWTH_AREA_MIN,
+        "persistence_min": PERSISTENCE_MIN,
+        "gap_reset_frames": GAP_RESET_FRAMES,
+        "rearm_clear_obs": REARM_CLEAR_OBS,
+        "rearm_absent_frames": REARM_ABSENT_FRAMES,
+    }
 
 
 def _boxes(frame):
@@ -71,11 +95,13 @@ def evaluate(frames):
 
     narration_eligible is the raw per-observation verdict;
     narration_event is the deduped emit (once per object until it clears
-    for REARM_CLEAR_OBS consecutive observations or vanishes).
+    for REARM_CLEAR_OBS consecutive non-eligible observations, or vanishes
+    for REARM_ABSENT_FRAMES consecutive absent frames).
     """
     tracks = {}   # id -> {areas, last_frame, clear, armed}
     decisions = []
     for fi, frame in enumerate(frames):
+        seen = set()
         seq = frame.get("seq") if isinstance(frame, dict) else None
         for b in _boxes(frame):
             if not isinstance(b, dict):
@@ -85,6 +111,7 @@ def evaluate(frames):
             except (KeyError, TypeError, ValueError):
                 continue
             oid = b.get("id")
+            seen.add(oid)
             label = b.get("track_label") or b.get("label") or "object"
             kind = b.get("kind") or ("person" if label == "Person" else "vehicle")
             area = w * h * 100.0
@@ -92,9 +119,18 @@ def evaluate(frames):
             cx, cy = x + w / 2.0, y + h / 2.0
 
             t = tracks.get(oid)
+            absent_before = 0
             if t is None or fi - t["last_frame"] > GAP_RESET_FRAMES:
                 t = tracks[oid] = {"areas": [], "last_frame": fi,
-                                   "clear": 0, "armed": True}
+                                   "clear": 0, "armed": True, "absent": 0}
+            else:
+                absent_before = fi - t["last_frame"] - 1
+                if absent_before >= REARM_ABSENT_FRAMES:
+                    # Vanished long enough: rearm explicitly, even though
+                    # no ineligible observation was ever recorded.
+                    t["armed"] = True
+                    t["clear"] = 0
+            t["absent"] = 0
             t["areas"].append(area)
             t["last_frame"] = fi
             persistence = len(t["areas"])
@@ -119,9 +155,12 @@ def evaluate(frames):
                 "confirmed_track": confirmed,
                 "persistent": persistent,
                 "center_position": center,
+                "near_center_position": near_center,
                 "area_floor": area_floor,
                 "prominent_area": prominent,
+                "huge_area": huge,
                 "rapid_growth": rapid,
+                "growth_sustained": sustained,
             }
             eligible = bool(confirmed and (
                 (huge)
@@ -173,11 +212,19 @@ def evaluate(frames):
                 "long_axis_percent": round(long_axis, 3),
                 "growth_ratio": round(ratio, 3) if ratio is not None else None,
                 "persistence_frames": persistence,
+                "absent_frames_before": absent_before,
                 "triggers": triggers,
+                "thresholds": _thresholds(),
                 "narration_eligible": eligible,
                 "narration_event": event,
                 "reason": reason if eligible else None,
             })
+        for oid, t in tracks.items():
+            if oid not in seen:
+                t["absent"] = t.get("absent", 0) + 1
+                if t["absent"] >= REARM_ABSENT_FRAMES:
+                    t["armed"] = True
+                    t["clear"] = 0
     return decisions
 
 
