@@ -17,7 +17,17 @@ main.app.websocket("/api/live")(make_live_endpoint(main._ws_authenticated, FakeS
 import cv2 as _cv2, numpy as _np
 JPEG = _cv2.imencode(".jpg", _np.full((36, 64, 3), 90, _np.uint8))[1].tobytes()  # decodable, so process_frame actually runs
 
+def _reset_scheduler():
+    # Each test runs on a fresh event loop (TestClient portal / asyncio.run),
+    # but live._scheduler is module-global: its runner task and wake Event stay
+    # bound to the first test's loop, which is closed by the second test, so
+    # no runner ever starts there and receive_text() hangs until CI timeout.
+    # A fresh Scheduler per test binds to that test's loop.
+    import live
+    live._scheduler = live.Scheduler(lambda session, data: live._process(session, data))
+
 def test_open_without_password():
+    _reset_scheduler()
     # password gate removed by owner decision 2026-12-20
     c = TestClient(main.app)
     with c.websocket_connect("/api/live") as ws:
@@ -26,6 +36,7 @@ def test_open_without_password():
         assert json.loads(ws.receive_text())["seq"] == 0
 
 def test_echo_and_drops():
+    _reset_scheduler()
     c = TestClient(main.app)
     r = c.post("/api/login", json={"password": "test"})
     cookie = r.headers["set-cookie"].split(";")[0]
@@ -40,6 +51,7 @@ def test_echo_and_drops():
 
 def test_drops_under_load_deterministic():
     """Block processing explicitly, flood, release: newest wins, drops counted."""
+    _reset_scheduler()
     import asyncio, threading
     from live import make_live_endpoint
     gate = threading.Event(); entered = threading.Event()
