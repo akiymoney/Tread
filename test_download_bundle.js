@@ -1,4 +1,4 @@
-// Behavioral test of zipStore + downloadLatest bundle extracted from index.html.
+// Behavioral test of zipStore + downloadRec bundle extracted from index.html.
 const fs=require('fs'),assert=require('assert');
 const html=fs.readFileSync('index.html','utf8');
 function extract(name){const m=html.match(new RegExp(' function '+name+'\\([\\s\\S]*?\\n'));assert(m,name+' present');return eval('('+m[0].trim().replace(new RegExp('^function '+name),'function')+')')}
@@ -19,7 +19,7 @@ function unzip(buf){const entries=[];let off=0;while(buf.readUInt32LE(off)===0x0
  assert.deepStrictEqual(JSON.parse(entries[2].data.toString()),doc);
  assert(html.includes("a.download=r.name+'.zip'"),'single zip name');
  assert(html.includes("alertRec('Download bundle failed: '"),'zip failure visible');
- const dl=html.match(/ function downloadLatest\(\)\{[\s\S]*?\n/)[0];
+ const dl=html.match(/ function downloadRec\(r\)\{[\s\S]*?\n/)[0];
  assert.strictEqual((dl.match(/a\.click\(\)/g)||[]).length,1,'exactly one download');
  console.log('test_download_bundle: all passed');
 })().catch(e=>{console.error(e);process.exit(1)});

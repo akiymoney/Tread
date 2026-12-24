@@ -300,7 +300,7 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
    not the screen, so the portrait arrangement is identical at every U.
    U=0: no transform, sheet = screen, layout unchanged. */
 #driver{position:absolute;inset:0;z-index:10;pointer-events:none;container-type:size;container-name:driver}
-#driver button,#driver input,#driver select,#driver textarea,#driver a,#driver .fp,#driver .nvsheet,#driver #nvpanel,#driver .nvsum,#driver #rec-alert,#driver #login-sheet{pointer-events:auto}
+#driver button,#driver input,#driver select,#driver textarea,#driver a,#driver .fp,#driver .nvsheet,#driver #nvpanel,#driver .nvsum,#driver #rec-alert,#driver #rec-pick,#driver #login-sheet{pointer-events:auto}
 #driver .dk{pointer-events:none}
 #driver #dock.open .dk{pointer-events:auto}
 html[data-up="180"] #driver{transform:rotate(180deg)}
