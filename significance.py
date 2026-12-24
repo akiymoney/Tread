@@ -1,61 +1,51 @@
-"""Offline significance engine: which detections deserve Trae's voice, and why.
+"""Offline significance engine: replay recordings against the live rules.
 
-Pure functions, standard library only. No camera, network, voice, or UI.
-Input is ordered sidecar frames; output is one explainable decision per
-observation. Measurements stay independent (position, area, growth,
-persistence, track state) and every decision carries its triggers and
-reason, so any narration is reproducible from the sidecar alone.
+Mirrors live Trae narration v2 (index.html liveNarrate): confirmed only,
+box area % of frame (w*h*100, the label value) above a per-class
+threshold, placed by bottom-center in a 3x3 grid with the top row
+silent. A zone-kind announces once when it becomes occupied and can
+announce again only after 4 s empty. Drop thresholds and 4%-past-the-
+line zone switching stop edge flicker, as live.
 
-This decides visual significance only. It is not a collision prediction,
-never claims distance or lane, and never suppresses a detection: boxes
-render immediately regardless; only narration is gated here.
-
-Thresholds are preliminary, tuned mechanically against the three
-2026-12-23 TV-test recordings (two highway, one downtown Houston).
-Person thresholds are unvalidated: no genuine pedestrian has been
-recorded yet.
+Pure functions, standard library only. Growth and persistence are still
+measured and recorded on every decision, but no longer gate narration:
+live v2 has no "getting closer" yet. This is not a collision
+prediction, never claims distance or lane (center column is a screen
+heuristic), and never suppresses a detection: boxes render regardless.
 """
 import statistics
 
-# --- preliminary thresholds (see module docstring) -------------------------
-VEHICLE_AREA_FLOOR = 1.0      # % of frame: center vehicle worth mentioning
-VEHICLE_PROMINENT_AREA = 5.0  # % of frame: prominent anywhere in view
-VEHICLE_HUGE_AREA = 10.0      # % of frame: confirmed alone is enough
-PERSON_LONG_AXIS = 15.0       # % of frame long axis (unvalidated)
-GROWTH_RATIO = 2.0            # recent median area / baseline median area
-GROWTH_SUSTAIN = 1.5          # both recent areas >= this x baseline (jitter guard)
-GROWTH_AREA_MIN = 0.25        # % of frame: growth below this is noise.
-                              # Evidence (2026-12-23 replays): smallest genuine
-                              # approaching-car growth trigger was 0.33% area
-                              # (highway obj_029, fired 2 frames late at the old
-                              # 0.5 floor); largest bogus regrowth was 0.17%
-                              # (downtown obj_006, ID jumped truck->car). 0.25
-                              # sits in that gap; counts unchanged 4/1/6.
-PERSISTENCE_MIN = 3           # observations in current segment
-GAP_RESET_FRAMES = 5          # absence longer than this starts a new segment
-REARM_CLEAR_OBS = 3           # consecutive non-eligible obs before re-emitting
-REARM_ABSENT_FRAMES = 3       # consecutive absent frames before re-emitting
+# --- live v2 thresholds: [speak above, drop below] area % ------------------
+AREA_THRESHOLDS = {
+    "car": (3.0, 2.5),
+    "truck": (5.0, 4.5),
+    "bus": (5.0, 4.5),
+    "person": (0.5, 0.4),
+}
+ZONE_EDGE = 0.04          # fraction of frame past a grid line to switch zones
+REARM_EMPTY_MS = 4000     # zone empty this long before it can re-announce
+GROWTH_RATIO = 2.0        # measurement only (recorded, not a gate)
+GROWTH_SUSTAIN = 1.5
+GROWTH_AREA_MIN = 0.25
+PERSISTENCE_MIN = 3
+GAP_RESET_FRAMES = 5
 
 
 def _thresholds():
-    """Threshold values in force, recorded on every decision for replay."""
     return {
-        "vehicle_area_floor_percent": VEHICLE_AREA_FLOOR,
-        "vehicle_prominent_area_percent": VEHICLE_PROMINENT_AREA,
-        "vehicle_huge_area_percent": VEHICLE_HUGE_AREA,
-        "person_long_axis_percent": PERSON_LONG_AXIS,
+        "area_thresholds_percent": {k: {"speak_above": v[0], "drop_below": v[1]}
+                                    for k, v in AREA_THRESHOLDS.items()},
+        "zone_edge_fraction": ZONE_EDGE,
+        "rearm_empty_ms": REARM_EMPTY_MS,
         "growth_ratio": GROWTH_RATIO,
         "growth_sustain": GROWTH_SUSTAIN,
         "growth_area_min_percent": GROWTH_AREA_MIN,
         "persistence_min": PERSISTENCE_MIN,
         "gap_reset_frames": GAP_RESET_FRAMES,
-        "rearm_clear_obs": REARM_CLEAR_OBS,
-        "rearm_absent_frames": REARM_ABSENT_FRAMES,
     }
 
 
 def _failed(frame):
-    """Detection failed on this frame: no evidence about objects at all."""
     if not isinstance(frame, dict):
         return False
     if frame.get("error") or frame.get("detection_error"):
@@ -75,20 +65,37 @@ def _boxes(frame):
     return []
 
 
-def _third(v, names):
-    if v < 1.0 / 3.0:
-        return names[0]
-    if v > 2.0 / 3.0:
-        return names[2]
-    return names[1]
+def _noun(kind, label):
+    l = str(label or "").lower()
+    if kind == "person":
+        return "person"
+    return l if l in ("truck", "bus") else "car"
+
+
+def _zone_raw(cx, by):
+    if by < 1.0 / 3.0:
+        return None
+    return "left" if cx < 1.0 / 3.0 else "ahead" if cx < 2.0 / 3.0 else "right"
+
+
+def _zone(prev_zone, cx, by):
+    """Bottom-center zone with 4%-past-the-line switching (live parity)."""
+    zone = _zone_raw(cx, by)
+    if prev_zone:
+        if by < 1.0 / 3.0 - ZONE_EDGE:
+            zone = None
+        elif prev_zone == "left" and cx < 1.0 / 3.0 + ZONE_EDGE:
+            zone = "left"
+        elif prev_zone == "right" and cx >= 2.0 / 3.0 - ZONE_EDGE:
+            zone = "right"
+        elif prev_zone == "ahead" and 1.0 / 3.0 - ZONE_EDGE <= cx < 2.0 / 3.0 + ZONE_EDGE:
+            zone = "ahead"
+        if zone and by < 1.0 / 3.0:
+            zone = prev_zone
+    return zone
 
 
 def _growth(areas):
-    """(ratio, sustained) from median of last two vs median of prior (<=3).
-
-    Two elevated observations are required, so a single-frame box spike
-    (common downtown) cannot read as rapid growth.
-    """
     if len(areas) < 3:
         return None, False
     baseline = statistics.median(areas[-5:-2])
@@ -96,30 +103,40 @@ def _growth(areas):
     if baseline <= 0:
         return None, False
     ratio = statistics.median(recent) / baseline
-    sustained = min(recent) >= GROWTH_SUSTAIN * baseline
-    return ratio, sustained
+    return ratio, min(recent) >= GROWTH_SUSTAIN * baseline
+
+
+def _frame_time_ms(frame, lf):
+    if isinstance(frame, dict):
+        for k in ("t_capture", "t_video_ms"):
+            v = frame.get(k)
+            if isinstance(v, (int, float)):
+                return float(v)
+    return lf * 1000.0  # no timestamp: assume ~1 fps live cadence
 
 
 def evaluate(frames):
-    """Ordered sidecar frames -> list of decision dicts, one per observation.
+    """Ordered sidecar frames -> one decision dict per observation.
 
-    narration_eligible is the raw per-observation verdict;
-    narration_event is the deduped emit (once per object until it clears
-    for REARM_CLEAR_OBS consecutive non-eligible observations, or vanishes
-    for REARM_ABSENT_FRAMES consecutive absent frames).
+    narration_eligible: confirmed, in a speaking zone, area above the
+    class threshold (or above its drop value if already qualifying).
+    narration_event: this observation is the announcement for its
+    zone-kind becoming occupied (biggest box wins), re-armed only
+    after the zone-kind sat empty >= REARM_EMPTY_MS.
+    Failed frames are no evidence: they neither empty zones nor reset.
     """
-    tracks = {}   # id -> {areas, last_frame, clear, armed}
+    tracks = {}    # id -> {areas,last_frame,zone,qual}
+    zones = {}     # "kind-zone" -> {occupied, empty_since}
     decisions = []
-    lf = -1  # logical frame: counts only frames detection actually ran on
+    lf = -1
     for fi, frame in enumerate(frames):
         if _failed(frame):
-            # Not an empty road and not objects vanishing: no absence,
-            # no rearm, no segment reset. The next good frame resumes
-            # exactly where the last good one left off.
             continue
         lf += 1
-        seen = set()
+        now = _frame_time_ms(frame, lf)
         seq = frame.get("seq") if isinstance(frame, dict) else None
+        frame_decisions = []
+        occupied_now = {}
         for b in _boxes(frame):
             if not isinstance(b, dict):
                 continue
@@ -128,120 +145,97 @@ def evaluate(frames):
             except (KeyError, TypeError, ValueError):
                 continue
             oid = b.get("id")
-            seen.add(oid)
             label = b.get("track_label") or b.get("label") or "object"
             kind = b.get("kind") or ("person" if label == "Person" else "vehicle")
-            area = w * h * 100.0
-            long_axis = max(w, h) * 100.0
-            cx, cy = x + w / 2.0, y + h / 2.0
+            noun = _noun(kind, label)
+            area = round(w * h * 100.0, 4)
+            cx, by = x + w / 2.0, y + h
 
             t = tracks.get(oid)
-            absent_before = 0
             if t is None or lf - t["last_frame"] > GAP_RESET_FRAMES:
                 t = tracks[oid] = {"areas": [], "last_frame": lf,
-                                   "clear": 0, "armed": True, "absent": 0}
+                                   "zone": None, "qual": False}
+                absent_before = 0
             else:
                 absent_before = lf - t["last_frame"] - 1
-                if absent_before >= REARM_ABSENT_FRAMES:
-                    # Vanished long enough: rearm explicitly, even though
-                    # no ineligible observation was ever recorded.
-                    t["armed"] = True
-                    t["clear"] = 0
-            t["absent"] = 0
             t["areas"].append(area)
             t["last_frame"] = lf
             persistence = len(t["areas"])
             ratio, sustained = _growth(t["areas"])
 
             confirmed = b.get("state") == "confirmed"
-            center = 1.0 / 3.0 <= cx <= 2.0 / 3.0
-            near_center = 0.25 <= cx <= 0.75
-            if kind == "person":
-                area_floor = long_axis >= PERSON_LONG_AXIS
-                prominent = area_floor
-                huge = False
-            else:
-                area_floor = area >= VEHICLE_AREA_FLOOR
-                prominent = area >= VEHICLE_PROMINENT_AREA
-                huge = area >= VEHICLE_HUGE_AREA
+            speak, drop = AREA_THRESHOLDS[noun]
+            qual = bool(confirmed and kind in ("person", "vehicle")
+                        and (area > speak or (t["qual"] and area >= drop)))
+            zone = _zone(t["zone"] if t["qual"] else None, cx, by)
+            t["zone"] = zone if qual else None
+            t["qual"] = qual
+            eligible = bool(qual and zone)
             rapid = bool(ratio is not None and ratio >= GROWTH_RATIO
                          and sustained and area >= GROWTH_AREA_MIN)
-            persistent = persistence >= PERSISTENCE_MIN
 
-            triggers = {
-                "confirmed_track": confirmed,
-                "persistent": persistent,
-                "center_position": center,
-                "near_center_position": near_center,
-                "area_floor": area_floor,
-                "prominent_area": prominent,
-                "huge_area": huge,
-                "rapid_growth": rapid,
-                "growth_sustained": sustained,
-            }
-            eligible = bool(confirmed and (
-                (huge)
-                or (persistent and prominent)
-                or (persistent and center and area_floor)
-                or (persistent and near_center and rapid)
-            ))
-            if not eligible:
-                reason = None
-            elif huge and not persistent:
-                reason = "huge_confirmed"
-            elif rapid and near_center and not (center and area_floor):
-                reason = "rapid_growth_near_center"
-            elif prominent and not center:
-                reason = "prominent_area"
-            elif center and area_floor:
-                reason = "center_prominent"
-            else:
-                reason = "prominent_area"
-
-            event = bool(eligible and t["armed"])
-            if event:
-                t["armed"] = False
-                t["clear"] = 0
-            elif eligible:
-                t["clear"] = 0
-            else:
-                t["clear"] += 1
-                if t["clear"] >= REARM_CLEAR_OBS:
-                    t["armed"] = True
-
-            decisions.append({
+            d = {
                 "frame_index": fi,
                 "seq": seq,
                 "object_id": oid,
                 "class": label,
                 "kind": kind,
+                "noun": noun,
                 "state": b.get("state"),
                 "confidence": b.get("conf"),
+                "zone": zone if eligible else None,
                 "position": {
-                    "horizontal": _third(cx, ("left", "center", "right")),
-                    "vertical": _third(cy, ("upper", "middle", "lower")),
-                    "center_x": round(cx, 4),
-                    "center_y": round(cy, 4),
+                    "horizontal": "left" if cx < 1/3 else "center" if cx < 2/3 else "right",
+                    "vertical": "upper" if by < 1/3 else "middle" if by < 2/3 else "lower",
+                    "bottom_center_x": round(cx, 4),
+                    "bottom_y": round(by, 4),
                 },
-                "area_percent": round(area, 4),
+                "area_percent": area,
                 "width_percent": round(w * 100.0, 3),
                 "height_percent": round(h * 100.0, 3),
-                "long_axis_percent": round(long_axis, 3),
                 "growth_ratio": round(ratio, 3) if ratio is not None else None,
                 "persistence_frames": persistence,
                 "absent_frames_before": absent_before,
-                "triggers": triggers,
+                "triggers": {
+                    "confirmed_track": confirmed,
+                    "area_above_threshold": area > speak,
+                    "area_above_drop": area >= drop,
+                    "speaking_zone": zone is not None,
+                    "persistent": persistence >= PERSISTENCE_MIN,
+                    "rapid_growth": rapid,
+                    "growth_sustained": sustained,
+                },
                 "thresholds": _thresholds(),
                 "narration_eligible": eligible,
-                "narration_event": event,
-                "reason": reason if eligible else None,
-            })
+                "narration_event": False,
+                "reason": None,
+            }
+            frame_decisions.append(d)
+            if eligible:
+                key = f"{kind}-{zone}"
+                cur = occupied_now.get(key)
+                if cur is None or area > cur["area_percent"]:
+                    occupied_now[key] = d
+        # zone occupancy transitions, as live: announce on empty->occupied
+        # only if it had been empty >= 4 s (or never occupied).
+        for key, d in occupied_now.items():
+            z = zones.setdefault(key, {"occupied": False, "empty_since": None})
+            if not z["occupied"]:
+                if z["empty_since"] is None or now - z["empty_since"] >= REARM_EMPTY_MS:
+                    d["narration_event"] = True
+                    d["reason"] = f"{d['noun']}_{d['zone']}"
+            z["occupied"] = True
+            z["empty_since"] = None
+        for key, z in zones.items():
+            if key not in occupied_now and z["occupied"]:
+                z["occupied"] = False
+                z["empty_since"] = now
+        seen = {d["object_id"] for d in frame_decisions}
         for oid, t in tracks.items():
-            if oid not in seen:
-                t["absent"] = t.get("absent", 0) + 1
-                if t["absent"] >= REARM_ABSENT_FRAMES:
-                    t["armed"] = True
-                    t["clear"] = 0
+            if oid not in seen:  # live keeps hysteresis only for present tracks
+                t["qual"] = False
+                t["zone"] = None
+        decisions.extend(frame_decisions)
     return decisions
 
 
