@@ -1,6 +1,7 @@
-// Live Trae narration v2: fixed phrases on the phone, no /api/agent for live
+// Live Trae narration: fixed phrases on the phone, no /api/agent for live
 // frames. Grid zones by bottom-center, size thresholds with hysteresis,
-// zone-occupancy announcements (once, re-arm after 3s empty), priority,
+// zone-occupancy announcements (once, re-arm after 3s empty), grouping
+// counts, very-close tier escalation, sentence-shape variety, priority,
 // bad-data silence, source-switch reset, clip-leak guard.
 const fs = require('fs'), assert = require('assert');
 const html = fs.readFileSync('index.html', 'utf8');
@@ -55,7 +56,7 @@ st = liveNarrState();
 assert.deepStrictEqual(say(st, [car(0.32, 0.9)], 0), ["There's a car on your left."]);
 assert.deepStrictEqual(say(st, [car(0.35, 0.9)], 1000), [], '2% past line: still left');
 assert.deepStrictEqual(say(st, [car(0.32, 0.9)], 2000), [], 'flicker back: silent');
-assert.deepStrictEqual(say(st, [car(0.38, 0.9)], 3000), ['Watch out for the car ahead.'], '4%+ past line: ahead');
+assert.deepStrictEqual(say(st, [car(0.38, 0.9)], 3000), ['Car up ahead, stay alert.'], '4%+ past line: ahead, next shape');
 
 st = liveNarrState();
 assert.strictEqual(say(st, [car(0.5, 0.9, 0.16)], 0).length, 1, 'car 3.2% enters');
@@ -86,6 +87,140 @@ for (let t = 0; t < 3; t++) { texts.push(say(st, [car(0.5, 0.9)], t * 10000)[0])
 assert.strictEqual(new Set(texts).size, 3, 'three wordings rotate: ' + texts);
 texts.forEach(x => assert.ok(!/view|frame|third|detect|\d/i.test(x), x));
 
+// --- grouping: count confirmed above threshold per zone-kind; count change alone is silent
+st = liveNarrState();
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.2, 'b')], 0),
+  ['Two cars on your left.'], 'two cars grouped');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.2, 'b'), car(0.12, 0.9, 0.2, 'c')], 1000),
+  [], 'count 2->3 alone silent');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a')], 2000), [], 'count drop alone silent');
+assert.deepStrictEqual(say(liveNarrState(),
+  [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.3, 'b', 'Truck'), car(0.12, 0.9, 0.3, 'c', 'Bus')], 0),
+  ['Three vehicles on your left.'], 'mixed car/truck/bus are vehicles');
+assert.deepStrictEqual(say(liveNarrState(),
+  [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.2, 'b'), car(0.12, 0.9, 0.2, 'c'), car(0.24, 0.9, 0.2, 'd')], 0),
+  ['Several cars on your left.'], 'four or more is several');
+assert.deepStrictEqual(say(liveNarrState(), [person(0.5, 0.9, 0.1, 'a'), person(0.56, 0.9, 0.1, 'b')], 0),
+  ['Two people ahead.'], 'people grouped separately');
+fresh = liveNarrate(liveNarrState(), [car(0.5, 0.9, 0.2, 'a'), person(0.56, 0.9, 0.1, 'b')], 0);
+assert.deepStrictEqual(fresh.map(a => a.kind + ':' + a.count), ['person:1', 'vehicle:1'],
+  'person and vehicle in one zone count separately');
+assert.strictEqual(liveNarrate(liveNarrState(),
+  [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.2, 'b', 'Car', 'detected')], 0)[0].count, 1,
+  'unconfirmed not counted');
+
+// --- very-close tier: area person >3, car >13, truck/bus >21 (h=0.2 => area = w*20)
+assert.deepStrictEqual(say(liveNarrState(), [car(0.5, 0.9, 0.65)], 0),
+  ['Watch out for the car ahead.'], 'car exactly 13% is normal tier');
+assert.deepStrictEqual(say(liveNarrState(), [car(0.5, 0.9, 0.66)], 0),
+  ['Watch out, that car ahead is very close.'], 'car 13.2% very close');
+assert.deepStrictEqual(say(liveNarrState(), [car(0.16, 0.9, 1.05, 'o', 'Truck')], 0),
+  ["There's a truck on your left."], 'truck exactly 21% normal');
+assert.deepStrictEqual(say(liveNarrState(), [car(0.16, 0.9, 1.06, 'o', 'Truck')], 0),
+  ['That truck on your left is very close.'], 'truck 21.2% very close');
+assert.deepStrictEqual(say(liveNarrState(), [person(0.5, 0.9, 0.3)], 0),
+  ['Watch out, person ahead.'], 'person exactly 3% normal');
+assert.deepStrictEqual(say(liveNarrState(), [person(0.5, 0.9, 0.31)], 0),
+  ['Watch out, that person ahead is very close.'], 'person 3.1% very close');
+
+st = liveNarrState();   // escalation inside an already-announced zone, once
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a')], 0), ["There's a car on your left."]);
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.7, 'a')], 1000),
+  ['Careful, car very close on your left.'], 'very-close escalation speaks');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.7, 'a')], 2000), [], 'very close said once');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.56, 'a')], 3000), [],
+  'car 11.2% (>=11 drop): still very close, silent');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.54, 'a')], 4000), [],
+  'car 10.8% (<11): very-close tier dropped, zone still occupied');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.6, 'a')], 5000), [],
+  'car 12% cannot re-enter very close');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.7, 'a')], 6000), [],
+  'back very close before 3s without: silent');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a')], 7000), [], 'very close gone at 7s');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.7, 'a')], 9999), [], '2.999s without very close: not yet');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a')], 11000), []);
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.7, 'a')], 14000),
+  ['Very close on your left, a car.'], 'very close re-armed after 3s without (shape 2)');
+st = liveNarrState();   // person / truck drop hysteresis
+assert.strictEqual(say(st, [person(0.5, 0.9, 0.31, 'p')], 0).length, 1);
+assert.deepStrictEqual(say(st, [person(0.5, 0.9, 0.26, 'p')], 1000), [], 'person 2.6% stays very close');
+assert.deepStrictEqual(say(st, [person(0.5, 0.9, 0.24, 'p')], 2000), [], 'person 2.4% drops very close');
+assert.deepStrictEqual(say(st, [person(0.5, 0.9, 0.28, 'p')], 3000), [], 'person 2.8% cannot re-enter');
+st = liveNarrState();
+assert.strictEqual(say(st, [car(0.83, 0.9, 1.06, 't', 'Truck')], 0).length, 1);
+assert.deepStrictEqual(say(st, [car(0.83, 0.9, 0.91, 't', 'Truck')], 1000), [], 'truck 18.2% stays very close');
+assert.deepStrictEqual(say(st, [car(0.83, 0.9, 0.89, 't', 'Truck')], 2000), [], 'truck 17.8% drops very close');
+
+// group with one very close: largest named, others not called far
+fresh = liveNarrate(liveNarrState(),
+  [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.2, 'b'), car(0.12, 0.9, 1.06, 'c', 'Truck')], 0);
+assert.deepStrictEqual(fresh.map(a => a.text),
+  ['Three vehicles on your left, especially that truck, very close.']);
+assert.strictEqual(fresh[0].tier, 'very_close'); assert.strictEqual(fresh[0].count, 3);
+assert.strictEqual(fresh[0].label, 'truck');
+// several very close: largest named
+fresh = liveNarrate(liveNarrState(),
+  [car(0.16, 0.9, 0.7, 'a'), car(0.2, 0.9, 1.1, 'b', 'Truck')], 0);
+assert.deepStrictEqual(fresh.map(a => a.text),
+  ['Two vehicles on your left, especially that truck, very close.']);
+
+// priority: very close ahead > very close sides > person ahead > vehicle ahead > sides
+fresh = liveNarrate(liveNarrState(), [
+  car(0.16, 0.9, 0.2, 'a'),                 // vehicle left normal
+  person(0.5, 0.9, 0.1, 'b'),               // person ahead normal
+  car(0.83, 0.9, 0.7, 'c'),                 // vehicle right very close
+  car(0.5, 0.9, 0.7, 'd'),                  // vehicle ahead very close
+  person(0.16, 0.9, 0.1, 'e')], 0);         // person left normal
+assert.deepStrictEqual(fresh.map(a => a.tier + ':' + a.kind + '-' + a.zone),
+  ['very_close:vehicle-ahead', 'very_close:vehicle-right', 'normal:person-ahead',
+   'normal:person-left', 'normal:vehicle-left'], 'very-close priority order');
+assert.deepStrictEqual(fresh.map(a => a.shape), [0, 1, 2, 0, 1], 'shapes cycle, never repeat in a row');
+
+// --- variety: >=3 shapes per type, never same shape twice in a row across zones/types
+const phraseCases = [
+  [{type: 'single', zone: 'left', kind: 'vehicle', label: 'car', count: 1, nouns: {car: 1}},
+   ["There's a car on your left.", 'Heads up, car to your left.', 'On your left, a car.']],
+  [{type: 'single', zone: 'ahead', kind: 'vehicle', label: 'car', count: 1, nouns: {car: 1}},
+   ['Watch out for the car ahead.', 'Car up ahead, stay alert.', 'Eyes on that car in front.']],
+  [{type: 'single', zone: 'right', kind: 'person', label: 'person', count: 1, nouns: {person: 1}},
+   ['Person on your right.', 'Heads up, person to your right.', 'On your right, a person.']],
+  [{type: 'group', zone: 'left', kind: 'vehicle', label: 'car', count: 3, nouns: {car: 1}},
+   ['Three cars on your left.', 'Pay attention to the three cars to your left.', 'On your left, three cars.']],
+  [{type: 'group', zone: 'ahead', kind: 'vehicle', label: 'car', count: 3, nouns: {car: 1}},
+   ['Three cars ahead.', 'Watch the three cars in front.', 'Up ahead, three cars.']],
+  [{type: 'very_close', zone: 'left', kind: 'vehicle', label: 'truck', vcLabel: 'truck', count: 1, nouns: {truck: 1}},
+   ['That truck on your left is very close.', 'Careful, truck very close on your left.', 'Very close on your left, a truck.']],
+  [{type: 'very_close', zone: 'ahead', kind: 'vehicle', label: 'truck', vcLabel: 'truck', count: 1, nouns: {truck: 1}},
+   ['Watch out, that truck ahead is very close.', 'Very close truck in front.', "Careful, you're right up on that truck."]],
+  [{type: 'group_very_close', zone: 'left', kind: 'vehicle', label: 'truck', vcLabel: 'truck', count: 3, nouns: {car: 1, truck: 1}},
+   ['Three vehicles on your left, especially that truck, very close.',
+    'Watch your left: three vehicles, and the truck is very close.',
+    'That truck on your left is very close, with two more vehicles there.']],
+  [{type: 'group_very_close', zone: 'ahead', kind: 'person', label: 'person', vcLabel: 'person', count: 2, nouns: {person: 1}},
+   ['Two people ahead, especially that person, very close.',
+    'Watch ahead: two people, and the person is very close.',
+    'That person ahead is very close, with one more person there.']],
+  [{type: 'both', zone: 'both', kind: 'vehicle', label: 'cars', groupLabel: 'cars', count: 2, nouns: {car: 1}},
+   ['Cars on both sides.', "You've got cars left and right.", 'Watch both sides, cars there.']],
+  [{type: 'both_very_close', zone: 'both', kind: 'person', label: 'people', groupLabel: 'people', count: 2, nouns: {person: 1}},
+   ['People very close on both sides.', 'Careful, people very close left and right.', 'Very close on both sides, people.']],
+];
+for (const [a, expected] of phraseCases) {
+  a.groupLabel = a.groupLabel || liveGroupLabel(a);
+  assert.deepStrictEqual([0, 1, 2].map(sh => livePhrase(a, sh)), expected, a.type + '/' + a.zone);
+  expected.forEach(x => assert.ok(!/view|frame|third|detect|\d/i.test(x), x));
+}
+st = liveNarrState(); const shapes = [];
+for (let t = 0; t < 6; t++) {   // alternate zones; shape must still never repeat
+  const a = liveNarrate(st, [car(t % 2 ? 0.83 : 0.16, 0.9, 0.2, 'x' + t)], t * 10000);
+  shapes.push(a[0].shape); say(st, [], t * 10000 + 1000);
+}
+assert.deepStrictEqual(shapes, [0, 1, 2, 0, 1, 2], 'shape cycle across zones');
+assert.deepStrictEqual(
+  say(liveNarrState(), [car(0.16, 0.9, 0.7, 'a'), car(0.83, 0.9, 0.7, 'b')], 0),
+  ['Cars very close on both sides.'], 'very close both sides, one sentence');
+
+
 const base = {on: true, connected: true, error: false, tCapture: 100000};
 assert.strictEqual(liveGate(base, 102000), null);
 assert.strictEqual(liveGate({...base, on: false}, 102000), 'camera_off');
@@ -112,7 +247,68 @@ assert.ok(/TreadAI\.liveFrame\(m,detError\)/.test(html), 'ws result bridged to T
 assert.ok(html.indexOf('draw();if(detError)') < html.indexOf('TreadAI.liveFrame(m,detError)'), 'bridge after box drawing');
 assert.ok(/liveNarrateFrame\(\)/.test(html), 'narration runs on live frame arrival');
 assert.ok(/zone:a\.zone/.test(html) && /box_width_percent/.test(html) && /box_height_percent/.test(html) && /box_area_percent/.test(html));
+assert.ok(/tier:a\.tier\|\|'normal'/.test(html) && /count:a\.count\|\|1/.test(html), 'sidecar trace logs tier and count');
 assert.ok(/trae:mySegCtx\.trae/.test(html), 'sidecar carries trae trace');
 assert.ok(/expires:Date\.now\(\)\+2000/.test(html), 'ahead may wait up to 2s behind a turn callout');
 assert.ok(/voice_busy/.test(html) && /Not watching camera/.test(html));
+
+// --- voice: very close cuts ordinary road speech, never a turn callout
+const traces = [], spokenTexts = [];
+var window = {TreadLive: {traceSink: () => e => traces.push(e)}};
+var TreadLive = window.TreadLive;   // browser: window.TreadLive is the global
+var aiAdd = () => {};
+var vSay = t => spokenTexts.push(t);
+var vNext = () => { vNext.called = (vNext.called || 0) + 1; };
+eval(html.match(/function liveTrace[\s\S]*?(?=\nfunction liveNarrateFrame)/)[0]);
+const ann = (zone, tier, rank) => ({text: tier + ' ' + zone, level: 'caution', zone, tier, rank,
+  kind: 'vehicle', label: 'car', count: 2, box: {w: 0.7, h: 0.2}});
+function voiceSetup(busy, curRoad, q) {
+  VOICE.ok = true; VOICE.on = true; VOICE.busy = busy; VOICE.curRoad = curRoad; VOICE.q = q;
+  LIVE.on = true; LIVE.connected = true; LIVE.error = false; LIVE.gen = 1;
+  LIVE.tCapture = Date.now(); LIVE.pending = null;
+  traces.length = 0; spokenTexts.length = 0; speechSynthesis.cancelled = false; vNext.called = 0;
+}
+voiceSetup(true, true, [{t: 'old road', road: true}]);   // road speech speaking+queued
+liveSpeak(ann('left', 'very_close', 1), 123);
+assert.strictEqual(speechSynthesis.cancelled, true, 'very close cuts road speech');
+assert.deepStrictEqual(spokenTexts, ['very_close left']);
+assert.deepStrictEqual(VOICE.q, [], 'queued road speech dropped');
+assert.strictEqual(traces[0].spoken, true);
+assert.strictEqual(traces[0].tier, 'very_close'); assert.strictEqual(traces[0].count, 2);
+
+voiceSetup(true, false, []);   // turn callout speaking
+liveSpeak(ann('left', 'very_close', 1), 123);
+assert.strictEqual(speechSynthesis.cancelled, false, 'turn callout never cut');
+assert.deepStrictEqual(spokenTexts, [], 'very close waits behind turn');
+assert.ok(LIVE.pending && LIVE.pending.expires - Date.now() <= 2000, 'waits up to 2s');
+VOICE.busy = false; LIVE.tCapture = Date.now(); liveTick();   // turn finished
+assert.deepStrictEqual(spokenTexts, ['very_close left'], 'spoken after turn callout');
+assert.strictEqual(LIVE.pending, null);
+
+voiceSetup(true, false, []);   // pending expires behind a long turn
+liveSpeak(ann('right', 'very_close', 1), 123);
+LIVE.pending.expires = Date.now() - 1; LIVE.tCapture = Date.now(); liveTick();
+assert.deepStrictEqual(spokenTexts, [], 'expired very close not spoken late');
+assert.strictEqual(traces[traces.length - 1].discarded_reason, 'voice_busy');
+
+voiceSetup(true, true, [{t: 'turn left', road: false}]);   // road speaking, turn queued
+liveSpeak(ann('ahead', 'very_close', 0), 123);
+assert.strictEqual(speechSynthesis.cancelled, true, 'road speech cut so turn can start');
+assert.strictEqual(vNext.called, 1, 'turn callout started');
+assert.deepStrictEqual(VOICE.q, [{t: 'turn left', road: false}], 'turn kept, very close pending');
+assert.ok(LIVE.pending, 'very close waits behind queued turn');
+
+voiceSetup(true, false, []);   // very close supersedes a pending ordinary ahead
+liveSpeak(ann('ahead', 'normal', 3), 100);
+assert.ok(LIVE.pending && LIVE.pending.a.tier === 'normal');
+liveSpeak(ann('left', 'very_close', 1), 101);
+assert.strictEqual(LIVE.pending.a.tier, 'very_close', 'very close takes the pending slot');
+assert.ok(traces.some(e => e.discarded_reason === 'superseded_by_very_close'));
+
+voiceSetup(true, false, []);   // ordinary side still dropped while busy
+liveSpeak(ann('left', 'normal', 5), 123);
+assert.strictEqual(LIVE.pending, null);
+assert.strictEqual(traces[0].discarded_reason, 'voice_busy');
+assert.strictEqual(traces[0].tier, 'normal'); assert.strictEqual(traces[0].count, 2);
+
 console.log('test_live_narration: ok');

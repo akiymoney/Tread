@@ -1,11 +1,15 @@
 """Offline significance engine: replay recordings against the live rules.
 
-Mirrors live Trae narration v2 (index.html liveNarrate): confirmed only,
+Mirrors live Trae narration (index.html liveNarrate): confirmed only,
 box area % of frame (w*h*100, the label value) above a per-class
 threshold, placed by bottom-center in a 3x3 grid with the top row
 silent. A zone-kind announces once when it becomes occupied and can
-announce again only after 3 s empty. Drop thresholds and 4%-past-the-
-line zone switching stop edge flicker, as live.
+announce again only after 3 s empty; a count change alone never
+announces, but the event records the zone-kind count. The very-close
+tier (higher per-class area thresholds) announces when a zone-kind
+first has a very-close object, even if already announced, once, and
+re-arms after 3 s with no very-close object. Drop thresholds and
+4%-past-the-line zone switching stop edge flicker, as live.
 
 Pure functions, standard library only. Growth and persistence are still
 measured and recorded on every decision, but no longer gate narration:
@@ -22,6 +26,12 @@ AREA_THRESHOLDS = {
     "bus": (5.0, 4.5),
     "person": (0.5, 0.4),
 }
+VERY_CLOSE_THRESHOLDS = {   # [above, drop below] area %, as live
+    "car": (13.0, 11.0),
+    "truck": (21.0, 18.0),
+    "bus": (21.0, 18.0),
+    "person": (3.0, 2.5),
+}
 ZONE_EDGE = 0.04          # fraction of frame past a grid line to switch zones
 REARM_EMPTY_MS = 3000     # zone empty this long before it can re-announce
 GROWTH_RATIO = 2.0        # measurement only (recorded, not a gate)
@@ -35,6 +45,9 @@ def _thresholds():
     return {
         "area_thresholds_percent": {k: {"speak_above": v[0], "drop_below": v[1]}
                                     for k, v in AREA_THRESHOLDS.items()},
+        "very_close_thresholds_percent": {
+            k: {"speak_above": v[0], "drop_below": v[1]}
+            for k, v in VERY_CLOSE_THRESHOLDS.items()},
         "zone_edge_fraction": ZONE_EDGE,
         "rearm_empty_ms": REARM_EMPTY_MS,
         "growth_ratio": GROWTH_RATIO,
@@ -122,11 +135,15 @@ def evaluate(frames):
     class threshold (or above its drop value if already qualifying).
     narration_event: this observation is the announcement for its
     zone-kind becoming occupied (biggest box wins), re-armed only
-    after the zone-kind sat empty >= REARM_EMPTY_MS.
+    after the zone-kind sat empty >= REARM_EMPTY_MS; or for its
+    zone-kind first having a very-close object (largest very-close
+    box wins, tier "very_close"), re-armed after >= REARM_EMPTY_MS
+    with no very-close object. Event decisions carry tier and the
+    zone-kind count; a count change alone is never an event.
     Failed frames are no evidence: they neither empty zones nor reset.
     """
     tracks = {}    # id -> {areas,last_frame,zone,qual}
-    zones = {}     # "kind-zone" -> {occupied, empty_since}
+    zones = {}     # "kind-zone" -> {occupied, empty_since, vc_occupied, vc_empty_since}
     decisions = []
     lf = -1
     for fi, frame in enumerate(frames):
@@ -154,7 +171,7 @@ def evaluate(frames):
             t = tracks.get(oid)
             if t is None or lf - t["last_frame"] > GAP_RESET_FRAMES:
                 t = tracks[oid] = {"areas": [], "last_frame": lf,
-                                   "zone": None, "qual": False}
+                                   "zone": None, "qual": False, "vc": False}
                 absent_before = 0
             else:
                 absent_before = lf - t["last_frame"] - 1
@@ -165,12 +182,17 @@ def evaluate(frames):
 
             confirmed = b.get("state") == "confirmed"
             speak, drop = AREA_THRESHOLDS[noun]
+            vc_speak, vc_drop = VERY_CLOSE_THRESHOLDS[noun]
             qual = bool(confirmed and kind in ("person", "vehicle")
                         and (area > speak or (t["qual"] and area >= drop)))
+            vc = bool(qual and (area > vc_speak
+                                or (t.get("vc") and area >= vc_drop)))
             zone = _zone(t["zone"] if t["qual"] else None, cx, by)
             t["zone"] = zone if qual else None
             t["qual"] = qual
+            t["vc"] = vc and bool(zone)
             eligible = bool(qual and zone)
+            very_close = bool(vc and zone)
             rapid = bool(ratio is not None and ratio >= GROWTH_RATIO
                          and sustained and area >= GROWTH_AREA_MIN)
 
@@ -200,6 +222,8 @@ def evaluate(frames):
                     "confirmed_track": confirmed,
                     "area_above_threshold": area > speak,
                     "area_above_drop": area >= drop,
+                    "very_close_above_threshold": area > vc_speak,
+                    "very_close_above_drop": area >= vc_drop,
                     "speaking_zone": zone is not None,
                     "persistent": persistence >= PERSISTENCE_MIN,
                     "rapid_growth": rapid,
@@ -207,6 +231,10 @@ def evaluate(frames):
                 },
                 "thresholds": _thresholds(),
                 "narration_eligible": eligible,
+                "very_close": very_close,
+                "tier": ("very_close" if very_close
+                         else "normal" if eligible else None),
+                "count": 0,
                 "narration_event": False,
                 "reason": None,
             }
@@ -214,26 +242,65 @@ def evaluate(frames):
             if eligible:
                 key = f"{kind}-{zone}"
                 cur = occupied_now.get(key)
-                if cur is None or area > cur["area_percent"]:
-                    occupied_now[key] = d
+                if cur is None:
+                    cur = occupied_now[key] = {"count": 0, "biggest": d,
+                                               "vc_biggest": None}
+                cur["count"] += 1
+                if area > cur["biggest"]["area_percent"]:
+                    cur["biggest"] = d
+                if very_close and (cur["vc_biggest"] is None
+                                   or area > cur["vc_biggest"]["area_percent"]):
+                    cur["vc_biggest"] = d
+        for d in frame_decisions:
+            if d["narration_eligible"]:
+                d["count"] = occupied_now[f"{d['kind']}-{d['zone']}"]["count"]
         # zone occupancy transitions, as live: announce on empty->occupied
-        # only if it had been empty >= 3 s (or never occupied).
-        for key, d in occupied_now.items():
-            z = zones.setdefault(key, {"occupied": False, "empty_since": None})
-            if not z["occupied"]:
-                if z["empty_since"] is None or now - z["empty_since"] >= REARM_EMPTY_MS:
-                    d["narration_event"] = True
-                    d["reason"] = f"{d['noun']}_{d['zone']}"
+        # only if it had been empty >= 3 s (or never occupied); very-close
+        # escalation announces even in an already-announced zone, once,
+        # re-armed after 3 s with no very-close object.
+        for key, info in occupied_now.items():
+            z = zones.setdefault(key, {"occupied": False, "empty_since": None,
+                                       "vc_occupied": False,
+                                       "vc_empty_since": None})
+            normal_fresh = (not z["occupied"] and (z["empty_since"] is None
+                            or now - z["empty_since"] >= REARM_EMPTY_MS))
+            vc_fresh = (info["vc_biggest"] is not None
+                        and not z["vc_occupied"]
+                        and (z["vc_empty_since"] is None
+                             or now - z["vc_empty_since"] >= REARM_EMPTY_MS))
+            if vc_fresh:
+                d = info["vc_biggest"]
+                d["narration_event"] = True
+                d["tier"] = "very_close"
+                d["count"] = info["count"]
+                d["reason"] = f"{d['noun']}_{d['zone']}_very_close"
+            elif normal_fresh:
+                d = info["biggest"]
+                d["narration_event"] = True
+                d["tier"] = "normal"
+                d["count"] = info["count"]
+                d["reason"] = f"{d['noun']}_{d['zone']}"
             z["occupied"] = True
             z["empty_since"] = None
+            if info["vc_biggest"] is not None:
+                z["vc_occupied"] = True
+                z["vc_empty_since"] = None
+            elif z["vc_occupied"]:
+                z["vc_occupied"] = False
+                z["vc_empty_since"] = now
         for key, z in zones.items():
-            if key not in occupied_now and z["occupied"]:
-                z["occupied"] = False
-                z["empty_since"] = now
+            if key not in occupied_now:
+                if z["occupied"]:
+                    z["occupied"] = False
+                    z["empty_since"] = now
+                if z["vc_occupied"]:
+                    z["vc_occupied"] = False
+                    z["vc_empty_since"] = now
         seen = {d["object_id"] for d in frame_decisions}
         for oid, t in tracks.items():
             if oid not in seen:  # live keeps hysteresis only for present tracks
                 t["qual"] = False
+                t["vc"] = False
                 t["zone"] = None
         decisions.extend(frame_decisions)
     return decisions
