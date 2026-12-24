@@ -1226,11 +1226,18 @@ startNote();
  var v=document.getElementById('nv-live-v'),cv=document.getElementById('nv-live-c'),badge=document.getElementById('nv-live-badge'),
      diag=document.getElementById('lv-diag'),bCam=document.getElementById('nv-cam');
  if(!v)return;
- var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,manualRot=0,autoRot=0,grav=null,debugOn=false,sentMeta={},recOrient=null,camWanted=false,camSource=null,startToken=0,resumeSource=null;
+ var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,manualRot=0,autoRot=0,grav=null,debugOn=false,sentMeta={},recOrient=null,camWanted=false,camSource=null,startToken=0,resumeSource=null,dispRot=0,recRot=null;
  fetch('/api/version').then(function(r){return r.json()}).then(function(d){if(d&&d.git_sha)detectorCommit=d.git_sha}).catch(function(){});
  function setBadge(txt,s){if(badge){badge.textContent=txt;badge.dataset.s=s}}
  function syncCam(){if(!bCam)return;var on=camWanted||!!stream;bCam.textContent=on?'stop':'start';bCam.setAttribute('aria-label',on?'Stop camera':'Start camera');bCam.setAttribute('aria-pressed',String(!!on))}
  function invRot(u,v,r){return r===90?[v,1-u]:r===180?[1-u,1-v]:r===270?[1-v,u]:[u,v]}
+ // Display rotation: sent frames are rotated by rot for the detector; rotate the
+ // displayed video by the same amount so road, boxes and labels share one upright
+ // frame. Overlay canvas stays unrotated and draws in display (detector) coords,
+ // so label text is upright relative to the viewer. No double rotation.
+ function applyDispRot(r){dispRot=r;var st=v.parentElement;if(!st)return;
+  if(r===90||r===270){var b=st.getBoundingClientRect();v.style.width=b.height+'px';v.style.height=b.width+'px';v.style.left='50%';v.style.top='50%';v.style.right='auto';v.style.bottom='auto';v.style.transform='translate(-50%,-50%) rotate('+r+'deg)'}
+  else{v.style.width='100%';v.style.height='100%';v.style.left='0';v.style.top='0';v.style.right='0';v.style.bottom='0';v.style.transform=r===180?'rotate(180deg)':''}}
  var hint=document.getElementById('lv-hint');
  function syncHint(){if(!hint)return;var vw=v.videoWidth,vh=v.videoHeight;if(vw&&vh>vw){hint.hidden=false;hint.textContent='Portrait stream ('+vw+'×'+vh+') — sent whole; auto-rotation '+(autoRot?autoRot+'°':'off')+'. Rotate button overrides.'}else hint.hidden=true}
  window.addEventListener('devicemotion',function(e){var g=e.accelerationIncludingGravity;if(g&&g.x!=null)grav={x:g.x,y:g.y}});
@@ -1242,7 +1249,7 @@ startNote();
  if(dt)dt.onclick=function(){debugOn=!debugOn;dt.setAttribute('aria-pressed',String(debugOn));var im=document.getElementById('lv-debug');if(im)im.hidden=!debugOn};
  function draw(){
   var nc=cv;if(!nc)return;
-  var r=nc.getBoundingClientRect(),dpr=window.devicePixelRatio||1;if(r.width){nc.width=Math.round(r.width*dpr);nc.height=Math.round(r.height*dpr)}
+  var dpr=window.devicePixelRatio||1;if(nc.clientWidth){nc.width=Math.round(nc.clientWidth*dpr);nc.height=Math.round(nc.clientHeight*dpr)}
   var meta=lastFrame?sentMeta[lastFrame.seq]:null;
   var aspectBad=meta&&v.videoWidth&&Math.abs(meta.vw/meta.vh-v.videoWidth/v.videoHeight)>0.02;
   if(!lastFrame||!meta||aspectBad||(lastResultAt&&Date.now()-lastResultAt>5000)){nc.getContext('2d').clearRect(0,0,nc.width,nc.height);return}
@@ -1278,10 +1285,10 @@ startNote();
    });
   }
   if(!nc.hidden){var nctx=nc.getContext('2d');nctx.clearRect(0,0,nc.width,nc.height);
-   var vw=meta.vw,vh=meta.vh,sc=Math.min(nc.width/vw,nc.height/vh),ox=(nc.width-vw*sc)/2,oy=(nc.height-vh*sc)/2;
-   render(nctx,function(u,vv){var o=invRot(u,vv,meta.rot);return[ox+o[0]*vw*sc,oy+o[1]*vh*sc]})}
+   var dw=(meta.rot===90||meta.rot===270)?meta.vh:meta.vw,dh=(meta.rot===90||meta.rot===270)?meta.vw:meta.vh,sc=Math.min(nc.width/dw,nc.height/dh),ox=(nc.width-dw*sc)/2,oy=(nc.height-dh*sc)/2;
+   render(nctx,function(u,vv){return[ox+u*dw*sc,oy+vv*dh*sc]})}
  }
- window.addEventListener('resize',draw);
+ window.addEventListener('resize',function(){applyDispRot(dispRot);draw()});
  setInterval(function(){  // frame-age truth, updated even when nothing arrives
   if(!stream)return;
   var age=lastResultAt?(Date.now()-lastResultAt)/1000:null;if(age>=5)draw();
@@ -1293,7 +1300,7 @@ startNote();
   if(timer)clearInterval(timer);timer=null;
   if(ws){try{ws.close()}catch(e){}ws=null}
   if(stream){stream.getTracks().forEach(function(tr){tr.stop()});stream=null}
-  v.srcObject=null;lastFrame=null;lastResultAt=0;draw();
+  v.srcObject=null;applyDispRot(0);lastFrame=null;lastResultAt=0;draw();
   setBadge('CAMERA OFF','off');syncCam();
   diag.textContent='Camera off. About 1 frame per second is analyzed on the server when live.';var rb=document.getElementById('lv-rec');if(rb)rb.disabled=true;
  }
@@ -1309,14 +1316,14 @@ startNote();
   if(cont)segment++;if(!cont){saveError=false;driveStart=Date.now();segsSaved=0;driveId='drive-'+Date.now();segment=1;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();acquireWake();if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()}
   recChunks=[];recSide=[];recGps=[];lastGpsTs=0;recStart=Date.now();recOrient=v.videoWidth?v.videoWidth>v.videoHeight:null;
   // Composite recording: camera frame + live overlay canvas burned in, one finished video (no raw copy).
-  var comp=document.createElement('canvas'),svw=v.videoWidth||720,svh=v.videoHeight||1280,csc=Math.min(1,1280/Math.max(svw,svh));
+  recRot=rot;var comp=document.createElement('canvas'),svw=(rot===90||rot===270)?(v.videoHeight||1280):(v.videoWidth||720),svh=(rot===90||rot===270)?(v.videoWidth||720):(v.videoHeight||1280),csc=Math.min(1,1280/Math.max(svw,svh));
   comp.width=Math.max(2,Math.round(svw*csc/2)*2);comp.height=Math.max(2,Math.round(svh*csc/2)*2);
   if(!comp.captureStream){alertRec('Recording with overlays not supported in this browser');return}
   var cctx=comp.getContext('2d'),compRaf=0,compDead=false;
   function paintComp(){if(compDead)return;compRaf=requestAnimationFrame(paintComp);
    cctx.fillStyle='#000';cctx.fillRect(0,0,comp.width,comp.height);
-   if(v.readyState>=2){try{cctx.drawImage(v,0,0,comp.width,comp.height)}catch(e){}}
-   if(cv.width&&cv.height&&v.videoWidth&&v.videoHeight){var osc=Math.min(cv.width/v.videoWidth,cv.height/v.videoHeight),ow=v.videoWidth*osc,oh=v.videoHeight*osc;
+   if(v.readyState>=2){try{cctx.save();cctx.translate(comp.width/2,comp.height/2);cctx.rotate(recRot*Math.PI/180);if(recRot===90||recRot===270)cctx.drawImage(v,-comp.height/2,-comp.width/2,comp.height,comp.width);else cctx.drawImage(v,-comp.width/2,-comp.height/2,comp.width,comp.height);cctx.restore()}catch(e){}}
+   if(cv.width&&cv.height){var osc=Math.min(cv.width/comp.width,cv.height/comp.height),ow=comp.width*osc,oh=comp.height*osc;
     try{cctx.drawImage(cv,(cv.width-ow)/2,(cv.height-oh)/2,ow,oh,0,0,comp.width,comp.height)}catch(e){}}}
   paintComp();
   var compStream=comp.captureStream(30),mime='';
@@ -1377,7 +1384,7 @@ startNote();
      if(!camWanted||!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
      syncHint();
      var vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return;
-     var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc);autoRot=autoRotation(vw,vh);var r=rot=(autoRot+manualRot)%360;
+     var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc);autoRot=autoRotation(vw,vh);var r=rot=(autoRot+manualRot)%360;if(r!==dispRot){applyDispRot(r);draw()}if(rec&&recRot!==null&&r!==recRot){stopRec(false);startRec(true)}
      cap.width=(r===90||r===270)?sh:sw;cap.height=(r===90||r===270)?sw:sh;
      var c=cap.getContext('2d');c.save();c.translate(cap.width/2,cap.height/2);c.rotate(r*Math.PI/180);c.drawImage(v,-sw/2,-sh/2,sw,sh);c.restore();
      var mySeq=seq;sentMeta[mySeq]={rot:r,vw:vw,vh:vh,sw:cap.width,sh:cap.height};if(rec&&recOrient!=null&&(vw>vh)!==recOrient){recOrient=vw>vh;stopRec(false);startRec(true)}Object.keys(sentMeta).forEach(function(k){if(mySeq-k>10)delete sentMeta[k]});
