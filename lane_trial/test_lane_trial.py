@@ -12,14 +12,18 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extract_frames  # noqa: E402
-from run_lane_trial import GUIDE, guide_points  # noqa: E402
+from run_lane_trial import RULE_OF_THIRDS_GUIDE, guide_points  # noqa: E402
 
 
-def test_guide_defaults():
-    assert GUIDE == {"bottom_left_x": 0.33, "bottom_right_x": 0.67,
-                     "bottom_y": 1.0, "tip_x": 0.5, "tip_y": 0.6}
-    pts = guide_points(1000, 500, GUIDE)
-    assert pts == [(330.0, 500.0), (500.0, 300.0), (670.0, 500.0)]
+def test_rule_of_thirds_guide():
+    assert RULE_OF_THIRDS_GUIDE == {"base_left": (1 / 3, 1.0),
+                                    "base_right": (2 / 3, 1.0),
+                                    "tip": (1 / 2, 1 / 2)}
+    # Same fractions any resolution / orientation, no pixel constants.
+    assert guide_points(900, 600) == [(300.0, 600.0), (450.0, 300.0),
+                                      (600.0, 600.0)]
+    assert guide_points(600, 900) == [(200.0, 900.0), (300.0, 450.0),
+                                      (400.0, 900.0)]
 
 
 def test_extract_from_zip():
@@ -33,6 +37,6 @@ def test_extract_from_zip():
 
 
 if __name__ == "__main__":
-    test_guide_defaults()
+    test_rule_of_thirds_guide()
     test_extract_from_zip()
     print("lane_trial tests ok")
