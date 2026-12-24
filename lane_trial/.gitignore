@@ -1,0 +1,9 @@
+# Never commit footage, weights, upstream clones, or trial output.
+.cache/
+weights/
+frames/
+out/
+*.pth
+*.pt
+*.onnx
+*.zip

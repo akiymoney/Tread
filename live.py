@@ -34,8 +34,10 @@ class _Conn:
         self.ws = ws
         self.session = session
         self.pending = None
-        self.outbox = None  # newest unsent result only
+        self.lane_pending = None  # newest frame awaiting lanes only
+        self.outbox = {}  # kind -> newest unsent message ("box"/"lane")
         self.dropped = 0
+        self.dropped_lanes = 0
         self.alive = True
         self._send_wake = None
         self._send_task = None
@@ -44,11 +46,15 @@ class _Conn:
 class Scheduler:
     """Fair round-robin over connections with a pending frame."""
 
-    def __init__(self, process):
+    def __init__(self, process, lane_process=None, lanes_enabled=False):
         self.process = process
+        self.lane_process = lane_process
+        self.lanes_enabled = lanes_enabled
         self.conns = []
         self._wake = asyncio.Event()
+        self._lane_wake = asyncio.Event()
         self._task = None
+        self._lane_task = None
         self._last = None  # last served conn; stable cursor anchor
 
     @property
@@ -61,6 +67,8 @@ class Scheduler:
         conn._send_task = asyncio.create_task(self._sender(conn))
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._run())
+        if self.lanes_enabled and (self._lane_task is None or self._lane_task.done()):
+            self._lane_task = asyncio.create_task(self._run_lanes())
         self._wake.set()
 
     def remove(self, conn):
@@ -75,15 +83,23 @@ class Scheduler:
             conn.dropped += 1  # newest wins, counted not queued
         conn.pending = item
         self._wake.set()
+        if self.lanes_enabled:
+            if conn.lane_pending is not None:
+                conn.dropped_lanes += 1  # lanes: latest frame wins, no queue
+            conn.lane_pending = item
+            self._lane_wake.set()
 
     async def _sender(self, conn):
         # Per-connection: a slow/backed-up socket stalls only itself.
         while conn.alive:
-            if conn.outbox is None:
+            if not conn.outbox:
                 conn._send_wake.clear()
                 await conn._send_wake.wait()
                 continue
-            msg, conn.outbox = conn.outbox, None
+            # Boxes first, then lanes: a lane message never delays or
+            # replaces a box message, and vice versa.
+            kind = "box" if "box" in conn.outbox else "lane"
+            msg = conn.outbox.pop(kind)
             try:
                 await conn.ws.send_json(msg)
             except Exception:
@@ -129,7 +145,7 @@ class Scheduler:
                          "path": {"source": "none", "conf": 0}, "boxes": [],
                          "error": "detection_failed"}
             if conn.alive:
-                conn.outbox = {  # newest result wins; sender task delivers
+                conn.outbox["box"] = {  # newest result wins; sender delivers
                     "seq": header.get("seq"),
                     "t_capture": header.get("t_capture"),
                     "processing_ms": round((time.monotonic() - t0) * 1000),
@@ -143,7 +159,73 @@ class Scheduler:
         self._last = None  # last served conn; stable cursor anchor
 
 
-_scheduler = Scheduler(lambda session, data: _process(session, data))
+    def _pick_lane(self):
+        n = len(self.conns)
+        if not n:
+            return None
+        start = 0
+        if self._last in self.conns:
+            start = self.conns.index(self._last) + 1
+        for k in range(n):
+            conn = self.conns[(start + k) % n]
+            if conn.lane_pending is not None:
+                return conn
+        return None
+
+    async def _run_lanes(self):
+        # Separate from the box loop: boxes never wait for lanes. One lane
+        # inference at a time, newest frame per connection only.
+        while self.conns:
+            conn = self._pick_lane()
+            if conn is None:
+                self._lane_wake.clear()
+                try:
+                    await asyncio.wait_for(self._lane_wake.wait(), timeout=5)
+                except asyncio.TimeoutError:
+                    pass
+                continue
+            item, conn.lane_pending = conn.lane_pending, None
+            header, data = item
+            try:
+                result = await asyncio.to_thread(self.lane_process, data)
+                msg = {"type": "lanes", "seq": header.get("seq"),
+                       "t_capture": header.get("t_capture"),
+                       "lanes": result["lanes"], "lane_ms": result["lane_ms"],
+                       "model": result["model"],
+                       "dropped_lanes": conn.dropped_lanes}
+            except Exception:
+                log.exception("live lanes failed (conn %s, seq %s)",
+                              conn.id, header.get("seq"))
+                # Never an empty road: explicit unavailable, boxes unaffected.
+                msg = {"type": "lanes", "seq": header.get("seq"),
+                       "t_capture": header.get("t_capture"),
+                       "lanes": [], "lane_ms": None,
+                       "model": "ufldv2_culane_res18",
+                       "error": "lanes_unavailable",
+                       "dropped_lanes": conn.dropped_lanes}
+            if conn.alive:
+                conn.outbox["lane"] = msg
+                if conn._send_wake is not None:
+                    conn._send_wake.set()
+        self._lane_task = None
+
+
+def _lanes_on():
+    try:
+        import lanes
+        return lanes.enabled()
+    except Exception:
+        return False
+
+
+def _process_lanes(data):
+    import lanes
+    return lanes.process_jpeg(data)
+
+
+_scheduler = Scheduler(lambda session, data: _process(session, data),
+                       lane_process=_process_lanes,
+                       lanes_enabled=_lanes_on())
 
 
 def make_live_endpoint(is_authenticated, session_factory):
