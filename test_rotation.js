@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('assert');
-const s=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('mapui.css','utf8');
+const s=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('mapui.css','utf8'),mjs=fs.readFileSync('mapui.js','utf8');
 // One up (TREAD_ONE_UP_SPEC): extract the real held()/upFor() from index.html.
 const mh=s.match(/function held\(x,y\)\{[\s\S]*?return d\}/);
 const mu=s.match(/function upFor\(dd,a\)\{[^}]+\}/);
@@ -28,9 +28,27 @@ assert(s.includes('autoRot=(360-U)%360;var r=rot=(autoRot+manualRot)%360'),'dete
 assert(!s.includes('autoRotation'),'old autoRotation replaced');
 assert(s.includes("v.style.transform=''"),'video transform cleared, never rotated');
 assert(!/#nvmap[^{]*\{[^}]*transform/.test(css),'map canvas never CSS-rotated');
-// Map: bearing -U, labels text-rotate U.
+// Map: bearing -U, place labels text-rotate U; road labels follow their line.
 assert(s.includes('map._gl.setBearing(-U)'),'map setBearing(-U)');
-assert(s.includes("setLayoutProperty(id,'text-rotate',U)"),'labels text-rotate U');
+assert(s.includes("setLayoutProperty('label-place','text-rotate',U)"),'place labels text-rotate U');
+assert(s.includes("setLayoutProperty('label-road','text-rotate',0)"),'road labels not rotated');
+// Pin and destination marker rotate U, pivot at the tip.
+assert(s.includes('if(!nav)turn=window.TreadUp?TreadUp.get():0'),'pin rotates U');
+assert(s.includes('rotation:window.TreadUp?TreadUp.get():0'),'destination marker rotates U at creation');
+assert(s.includes('l._marker.setRotation(U)'),'destination marker follows U changes');
+// One driver sheet: controls inside #driver, video/map outside, only sheet turns.
+const drv=s.slice(s.indexOf('id="driver"'),s.indexOf('</main>'));
+for(const id of ['nv-rec','nv-live-badge','nvtg','nvpanel','dock','pn-tools','nvmsg'])assert(drv.includes('id="'+id+'"'),id+' inside #driver');
+for(const id of ['nvmap','nv-live-v','nv-live-c'])assert(!drv.includes('id="'+id+'"'),id+' outside #driver');
+assert(css.includes('#driver{position:absolute;inset:0;z-index:10;pointer-events:none;container-type:size;container-name:driver}'),'sheet pass-through container');
+assert(css.includes('html[data-up="90"] #driver{transform:translate(-50%,-50%) rotate(90deg)}'),'sheet rotates 90');
+assert(css.includes('width:100dvh;height:100dvw'),'sideways sheet swaps size');
+assert(!/data-up[^}]*#(nvpanel|nv-live-badge|nvtg|dock)/.test(css),'no per-element One-Up rules left');
+assert(mjs.includes("getElementById('driver')"),'info sheet appended to #driver');
+// Inside the sheet: container queries/units, pnFit measures the sheet.
+assert(css.includes('@container driver (max-width:609px)'),'container queries inside sheet');
+assert(s.includes("var drv=$('#driver'),dk=$('#dock')"),'pnFit measures #driver');
+assert(s.includes("document.addEventListener('tread:up',pnFit)"),'pnFit runs on tread:up');
 // One place, both views, no camera needed; redraw on change.
 assert(s.includes("document.dispatchEvent(new CustomEvent('tread:up'"),'up change dispatched');
 assert(s.includes("document.addEventListener('tread:up',applyUpMap)"),'map listens');

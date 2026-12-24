@@ -10,7 +10,7 @@ b.setAttribute('aria-label','About this map');b.setAttribute('aria-expanded','fa
 b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>';
 var s=document.createElement('section');s.className='nvsheet';s.id='nvsheet';s.hidden=true;s.setAttribute('role','dialog');s.setAttribute('aria-label','About this map');
 s.innerHTML='<h2>About this map</h2><p><b>NAVIGATION</b>Trae reads out your turns as you drive. Navigation does not steer the car.</p><p><b>MAP SOURCES</b>Map data © OpenStreetMap contributors. Search by Photon, routes by OSRM.</p><p><b>ROAD VIEW</b>Live view shows the real camera with detections. Trae does not watch the camera yet.</p>';
-stage.appendChild(b);stage.appendChild(s);
+var drv=document.getElementById('driver')||stage;drv.appendChild(b);drv.appendChild(s);
 function sheet(on){s.hidden=!on;b.setAttribute('aria-expanded',String(on))}
 b.onclick=function(){sheet(s.hidden)};
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!s.hidden){sheet(false);b.focus()}});
@@ -23,10 +23,10 @@ if(t){t.id=t.id||'nvtrip';
  x.onclick=function(){var o=!t.classList.contains('open');t.classList.toggle('open',o);x.setAttribute('aria-expanded',String(o))}}
 /* the maneuver and trip cards only exist while a route is active */
 function place(){var man=document.querySelector('.nvsum>.tile:first-child');
- if(man&&document.body.dataset.route)document.documentElement.style.setProperty('--nvmsg-top',(man.getBoundingClientRect().bottom+8)+'px')}
+ if(man&&document.body.dataset.route){var y=0,e=man;while(e&&e.id!=='driver'){y+=e.offsetTop;e=e.offsetParent}document.documentElement.style.setProperty('--nvmsg-top',(y+man.offsetHeight+8)+'px')}}   /* sheet coordinates, not the rotated rect */
 function sync(){var f=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();if(f&&f.active)document.body.dataset.route='1';else delete document.body.dataset.route;place()}
 var m=$('#nvman');if(m&&window.MutationObserver)new MutationObserver(sync).observe(m,{childList:true,characterData:true,subtree:true});
-sync();window.addEventListener('resize',place);
+sync();window.addEventListener('resize',place);document.addEventListener('tread:up',place);
 /* collapsing search */
 var panel=$('#nvpanel');
 if(panel&&inp){var sb=$('#nv-search-btn');
