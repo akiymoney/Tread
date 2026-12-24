@@ -30,7 +30,7 @@ def run(frames, rows, outputs):
 def test_match_ignores_tracker_fields():
     actual = [dict(BOX, id="obj_999", state="confirmed")]
     totals, diffs = run(doc(1), [row(0)], [actual])
-    assert totals == {"frames": 1, "identical": 1, "different": 0, "no_result": 0, "detection_errors": 0}, totals
+    assert totals == {"frames": 1, "identical": 1, "different": 0, "no_result": 0, "final_no_result": 0, "detection_errors": 0}, totals
     assert diffs == []
 
 def test_moved_and_missing_box_differ():
@@ -61,8 +61,25 @@ def test_verdict_incomplete_not_pass():
     code, msg = replay_frames.verdict({"frames": 1, "identical": 1, "different": 0, "no_result": 0, "detection_errors": 0})
     assert code == 0 and msg.startswith("PASS"), (code, msg)
 
+def test_final_marked_no_result_separate():
+    # Final frame marked no_result (in flight at stop): reported separately, replay passes.
+    totals, _ = run(doc(2), [row(0), row(1, boxes=[], error="no_result")], [[dict(BOX)]])
+    assert totals["identical"] == 1 and totals["final_no_result"] == 1 and totals["no_result"] == 0, totals
+    code, msg = replay_frames.verdict(totals)
+    assert code == 0 and "final no_result" in msg, (code, msg)
+    # Non-final marked no_result is still incomplete.
+    totals, _ = run(doc(2), [row(0, boxes=[], error="no_result"), row(1)], [[dict(BOX)]])
+    assert totals["no_result"] == 1 and totals["final_no_result"] == 0, totals
+    code, msg = replay_frames.verdict(totals)
+    assert code != 0 and msg.startswith("INCOMPLETE"), (code, msg)
+    # Unmarked missing final frame stays incomplete (not silently excused).
+    totals, _ = run(doc(2), [row(0)], [[dict(BOX)]])
+    assert totals["no_result"] == 1, totals
+    code, _ = replay_frames.verdict(totals)
+    assert code != 0, totals
+
 if __name__ == "__main__":
     test_match_ignores_tracker_fields(); test_moved_and_missing_box_differ()
     test_no_result_and_error_counted_separately()
-    test_verdict_zero_compared_fails(); test_verdict_incomplete_not_pass()
+    test_verdict_zero_compared_fails(); test_verdict_incomplete_not_pass(); test_final_marked_no_result_separate()
     print("test_replay: all passed")
