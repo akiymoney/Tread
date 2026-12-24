@@ -266,7 +266,7 @@ details[open]>summary{margin-bottom:5px}
       <canvas id="nv-live-c" width="640" height="360" hidden style="position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;box-shadow:none"></canvas>
       <div class="turnzone l" aria-hidden="true"><span class="turnarrow" id="turn-l">⬅</span></div>
       <div class="turnzone r" aria-hidden="true"><span class="turnarrow" id="turn-r">➡</span></div>
-      <button type="button" id="nv-rec" aria-label="Record" hidden>●</button><button type="button" id="nv-cam" aria-label="Start camera" aria-pressed="false" hidden>start</button><button type="button" id="nv-cam-ph" aria-label="Download latest recording" hidden>—</button><p id="lv-diag" hidden></p><button type="button" id="nv-rot" aria-label="Rotate frame" hidden style="position:absolute;right:13px;bottom:81px;z-index:1200;width:55px;height:55px;border-radius:50%;background:rgba(8,18,30,.55);color:#fff;border:1px solid rgba(148,215,195,.6);font-size:21px">↻</button>
+      <button type="button" id="nv-rec" aria-label="Record" hidden>●</button><button type="button" id="nv-cam" aria-label="Start camera" aria-pressed="false" hidden>start</button><button type="button" id="nv-cam-ph" aria-label="Download latest recording" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v10"/><path d="M7 10l5 5 5-5"/><path d="M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg></button><p id="lv-diag" hidden></p><button type="button" id="nv-rot" aria-label="Rotate frame" hidden style="position:absolute;right:13px;bottom:81px;z-index:1200;width:55px;height:55px;border-radius:50%;background:rgba(8,18,30,.55);color:#fff;border:1px solid rgba(148,215,195,.6);font-size:21px">↻</button>
       <span id="nv-live-badge" class="pill" data-s="off" hidden style="position:absolute;top:10px;left:10px;z-index:1200">CAMERA OFF</span>
       <button type="button" class="nvtg" id="nvtg" aria-label="Switch to road view">LIVE</button>
       <button type="button" class="nvrc" id="nvrc" aria-label="Recenter the map on my location">RECENTER</button>
@@ -406,7 +406,7 @@ var N=100,FPS=10,W=640,H=360,AREA=.1728;
 var $=function(s){return document.querySelector(s)};
 var pro=$('#pro'),px=pro.getContext('2d');
 function setDims(w,h){if(!w||!h){W=640;H=360}else{var sc=640/Math.max(w,h);W=Math.max(2,Math.round(w*sc));H=Math.max(2,Math.round(h*sc))}pro.width=W;pro.height=H;pro.style.aspectRatio=W+'/'+H}
-var i=0,timer=null,vid=null,flags=[],src='simulated';
+var i=0,timer=null,vid=null,flags=[],src='simulated',labClip=false;
 var L={boxes:1,unknown:1,labels:1};
 
 var F=[];
@@ -593,9 +593,11 @@ $('#fj').onchange=function(e){
   var file=e.target.files[0];if(!file)return;
   file.text().then(function(t){loadJSON(JSON.parse(t));$('#jm').textContent='Loaded '+N+' frames from '+src+'.'}).catch(function(er){$('#jm').textContent='Could not read that file: '+er.message})
 };
-$('#rs').onclick=function(){vid=null;setDims(0,0);$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';$('#sl').max=N-1;bdSet('Simulated overlay','sim');$('#hp').textContent='Simulated data';aiReset();$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
+$('#rs').onclick=function(){labClip=false;vid=null;setDims(0,0);$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';$('#sl').max=N-1;bdSet('Simulated overlay','sim');$('#hp').textContent='Simulated data';aiReset();$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
 
 function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onloadeddata=function(){vid=v;setDims(v.videoWidth,v.videoHeight);go(0)};v.loop=true;v.onseeked=draw;v.src=u}
+function enterTest(){labClip=true;pnClose(false);if(window.TreadNav&&TreadNav.showLab)TreadNav.showLab();draw()}
+window.TreadLab={hasClip:function(){return labClip},pause:function(){if(playing)setPlay(false)},repaint:function(){draw()}};
 function say(t){$('#dm').textContent=t}
 $('#db').onclick=function(){
   var f=$('#du').files[0];if(!f){say('Choose a clip first.');return}
@@ -604,7 +606,7 @@ $('#db').onclick=function(){
 };
 function poll(id){
   fetch('/api/jobs/'+id).then(function(r){return r.json()}).then(function(s){
-    if(s.state==='done'){return fetch('/api/jobs/'+id+'/result').then(function(r){return r.json()}).then(function(d){setVideo('/api/jobs/'+id+'/video');loadJSON(d);say('Done. '+N+' frames analyzed by '+src+'.');$('#db').disabled=false})}
+    if(s.state==='done'){return fetch('/api/jobs/'+id+'/result').then(function(r){return r.json()}).then(function(d){setVideo('/api/jobs/'+id+'/video');loadJSON(d);say('Done. '+N+' frames analyzed by '+src+'.');$('#db').disabled=false;enterTest()})}
     if(s.state==='error'){say('Detection failed: '+s.message);$('#db').disabled=false;return}
     say(s.state==='queued'?'Waiting in line…':'Analyzing… '+Math.round((s.progress||0)*100)+'%');setTimeout(function(){poll(id)},1500);
   }).catch(function(e){say('Lost contact with the server: '+e.message);$('#db').disabled=false});
@@ -785,7 +787,7 @@ function pnOpen(id){
   if(PN.open)pnClose(false);
   var p=document.getElementById(id),b=pnBtn(id);if(!p)return;
   p.hidden=false;if(b)b.setAttribute('aria-expanded','true');
-  PN.open=id;pnFit();
+  PN.open=id;pnFit();if(id==='pn-play'&&labClip&&window.TreadNav&&TreadNav.showLab)TreadNav.showLab();
   try{p.focus({preventScroll:true})}catch(e){}
 }
 $('#dock').addEventListener('click',function(e){
@@ -885,7 +887,7 @@ function parsePhoton(j){
 
 
 var $=function(s){return document.querySelector(s)};
-var W=640,H=360,mode='map',rc=$('#nvroad').getContext('2d');
+var W=640,H=360,mode='map',displaySource='camera',rc=$('#nvroad').getContext('2d');
 function msg(t){var e=$('#nvmsg');e.textContent=t||'';e.hidden=!t}
 function setSt(t){var e=$('#nvst');e.textContent=t;e.dataset.s=/^GPS ready/.test(t)?'ok':/^(Locating|GPS is slow)/.test(t)?'wait':/^Route preview/.test(t)?'sim':'off'}   
 var NAVF={active:false};                  
@@ -1199,15 +1201,18 @@ $('#nvgo').onclick=function(){navOn()?stopNav():go()};syncGo();
 
 
 function applyMode(){
-  var road=mode==='road';
-  $('#nvmap').hidden=road;$('#nvroad').hidden=!road;$('#nvrc').hidden=road;$('#nvpanel').hidden=road;$('#nvattr').hidden=road;$('#nvstage').classList.toggle('road',road);
+  var road=mode==='road',lab=road&&displaySource==='lab'&&window.TreadLab&&TreadLab.hasClip();
+  if(road&&displaySource==='lab'&&!lab)displaySource='camera';
+  $('#nvmap').hidden=road;$('#nvroad').hidden=!lab;$('#nvrc').hidden=road;$('#nvpanel').hidden=road;$('#nvattr').hidden=road;$('#nvstage').classList.toggle('road',road);
   $('#nvtg').textContent=road?'MAP':'LIVE';
   $('#nvtg').setAttribute('aria-label',road?'Switch to map view':'Switch to road view');
-  $('#nvnote').textContent=road?'Live View: real camera, ~1 fps analyzed on server. Overlay age is shown; boxes only, no lane recognition.':'Map view. Trae reads out your turns as you drive. Navigation does not steer the car.';if(window.TreadLive){if(road){TreadLive.attachNav();TreadLive.start()}else TreadLive.detachNav()}
-  if(road){var p=$('#pro'),nr=$('#nvroad');if(p){if(nr.width!==p.width||nr.height!==p.height){nr.width=p.width;nr.height=p.height}rc.drawImage(p,0,0,nr.width,nr.height)}}else if(map)setTimeout(function(){map.invalidateSize()},0);
+  $('#nvnote').textContent=lab?'Test playback: analyzed clip in Live View. Camera is off; use Playback controls, or tap start for the real camera.':road?'Live View: real camera, ~1 fps analyzed on server. Overlay age is shown; boxes only, no lane recognition.':'Map view. Trae reads out your turns as you drive. Navigation does not steer the car.';
+  if(lab){if(window.TreadLive)TreadLive.detachNav();var bc=$('#nv-cam');if(bc){bc.hidden=false;bc.textContent='start';bc.setAttribute('aria-label','Start camera');bc.setAttribute('aria-pressed','false')}if(window.TreadLab)TreadLab.repaint()}
+  else if(road){rc.clearRect(0,0,$('#nvroad').width,$('#nvroad').height);if(window.TreadLab)TreadLab.pause();if(window.TreadLive){TreadLive.attachNav();TreadLive.start()}}
+  else{if(window.TreadLab)TreadLab.pause();if(window.TreadLive)TreadLive.detachNav();if(map)setTimeout(function(){map.invalidateSize()},0)}
 }
 $('#nvtg').onclick=function(){mode=mode==='map'?'road':'map';applyMode()};
-window.TreadNav={gps:function(){return G},startGps:startGps,onFrame:function(c){if(mode!=='road')return;var nr=$('#nvroad');if(nr.width!==c.width||nr.height!==c.height){nr.width=c.width;nr.height=c.height}rc.drawImage(c,0,0,nr.width,nr.height)},facts:function(){return NAVF}};
+window.TreadNav={gps:function(){return G},startGps:startGps,source:function(){return displaySource},showLab:function(){displaySource='lab';mode='road';applyMode()},enterCamera:function(){if(displaySource==='camera'&&mode==='road')return false;displaySource='camera';mode='road';applyMode();return true},onFrame:function(c){if(mode!=='road'||displaySource!=='lab')return;var nr=$('#nvroad');if(nr.width!==c.width||nr.height!==c.height){nr.width=c.width;nr.height=c.height}rc.drawImage(c,0,0,nr.width,nr.height)},facts:function(){return NAVF}};
 
 
 try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(function(r){if(r.state==='granted')startGps();else if(r.state==='denied')setSt('Location blocked')}).catch(function(){})}catch(e){}
@@ -1319,7 +1324,7 @@ startNote();
   toolsClosed:function(){if(camSource==='tools')stop()},
   attachNav:function(){var nv=document.getElementById('nv-live-v'),nc=document.getElementById('nv-live-c'),nb=document.getElementById('nv-live-badge'),nr=document.getElementById('nv-rec');if(nv){nv.hidden=false;nc.hidden=false;nb.hidden=false;if(nr)nr.hidden=false;['nv-cam','nv-cam-ph'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=false});syncCam();if(stream&&nv.srcObject!==stream){nv.srcObject=stream;nv.play().catch(function(){})}}},
   detachNav:function(){['nv-live-v','nv-live-c','nv-live-badge','nv-rec','nv-rot','nv-cam','nv-cam-ph'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});if(camSource==='nav')stop()}};
- if(bCam)bCam.onclick=function(){if(camWanted||stream)stop();else{camWanted=true;camSource='nav';syncCam();startCam()}};
+ if(bCam)bCam.onclick=function(){if(camWanted||stream)stop();else if(window.TreadNav&&TreadNav.enterCamera&&TreadNav.enterCamera())return;else{camWanted=true;camSource='nav';syncCam();startCam()}};
  window.addEventListener('beforeunload',function(e){if(rec){e.preventDefault();e.returnValue='Recording in progress'}});document.addEventListener('visibilitychange',function(){
   if(document.hidden){if(camWanted||stream){resumeSource=camSource;stop()}return}
   if(resumeSource){var src=resumeSource;resumeSource=null;
