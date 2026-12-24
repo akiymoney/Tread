@@ -462,6 +462,7 @@ function plate(c,x,y,tx,fill,edge,dot){   // the one label plate: rounded dark g
   c.beginPath();c.arc(x+14,y+13,3.5,0,7);c.fillStyle=dot;c.fill();
   c.fillStyle='#fff';c.fillText(tx,x+24,y+13.5);c.restore();
 }
+window.areaPct=function(w,h){if(!isFinite(w)||!isFinite(h)||w<=0||h<=0||w>1||h>1)return'';var a=w*h*100;return' '+(a<1?a.toFixed(2):a.toFixed(1))+'%'};   // label % = image area occupied, not confidence (conf stays in data/sidecar)
 function drawBox(c,o,x,y,w,h,col,kind,ga){   // hairline frame, slim brackets (halo, dark rim, bright core; no shadowBlur), compact tag. ga fades the whole box in.
   var k=Math.max(6,Math.min(16,Math.min(w,h)*.2)),loose=kind==='unk';
   c.save();
@@ -480,7 +481,7 @@ function drawBox(c,o,x,y,w,h,col,kind,ga){   // hairline frame, slim brackets (h
   c.globalAlpha=ga;c.lineWidth=1.6;c.strokeStyle=col;c.stroke();     // bright core
   c.restore();
   if(L.labels&&(kind!=='out'||o.k==='person'||o.w>=TAGW)){
-    var tx=o.label+(o.conf?' '+Math.round(o.conf*100)+'%':'');
+    var tx=o.label+areaPct(o.w,o.h);
     c.save();c.globalAlpha=ga;c.font='700 11.5px system-ui,sans-serif';c.textBaseline='middle';
     var tw=Math.ceil(c.measureText(tx).width)+26,th=20,lx=Math.max(2,Math.min(x,W-tw-2)),ly=y>th+8?y-th-5:y+h+5;
     rr(c,lx,ly,tw,th,6);c.fillStyle='rgba(8,16,26,.8)';c.fill();
@@ -1266,7 +1267,7 @@ startNote();
     ctx.globalAlpha=1;ctx.lineWidth=1.6*sc;ctx.strokeStyle=col;ctx.stroke();
     ctx.restore();
     if(b.unknown||b.kind==='person'||b.w>=.09){   // declutter: distant plain boxes get brackets only
-     var tx=b.label+(b.conf?' '+Math.round(b.conf*100)+'%':'');
+     var tx=b.label+areaPct(b.w,b.h);
      ctx.save();ctx.font='700 '+(11.5*sc)+'px system-ui,sans-serif';ctx.textBaseline='middle';
      var tw=Math.ceil(ctx.measureText(tx).width)+26*sc,th=20*sc,lx=Math.max(2,Math.min(x,ctx.canvas.width-tw-2)),ly=y>th+8?y-th-5:y+h+5,r=6*sc;
      ctx.beginPath();ctx.moveTo(lx+r,ly);ctx.arcTo(lx+tw,ly,lx+tw,ly+th,r);ctx.arcTo(lx+tw,ly+th,lx,ly+th,r);ctx.arcTo(lx,ly+th,lx,ly,r);ctx.arcTo(lx,ly,lx+tw,ly,r);ctx.closePath();
