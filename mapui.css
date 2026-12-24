@@ -266,3 +266,27 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 #nvgo svg{display:block}
 
 #m-nav:has(#nvstage.road) .nvsum{display:none}
+#nv-cam,
+#nv-cam-ph{
+  position:absolute;
+  z-index:1200;
+  right:max(21px,env(safe-area-inset-right));
+  width:55px;
+  height:55px;
+  min-height:55px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:0;
+  line-height:1;
+  background:var(--card);
+  color:var(--ink);
+}
+#nv-cam-ph{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 136px)}
+#nv-cam{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 204px)}
+#nv-cam[hidden],
+#nv-cam-ph[hidden]{display:none}
