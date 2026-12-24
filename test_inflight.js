@@ -41,10 +41,42 @@ const msg = (seq, tc) => ({seq, t_capture: tc, processing_ms: 400, dropped: 0, f
   assert.strictEqual(pendingOwner[20], undefined);
   assert.strictEqual(segResult(ctx, msg(20, 5000), false), false);
 
+
+  // Stop during encoding: frame captured in segment, JPEG finishes after close.
+  // It must not join the closed segment (already saved; nothing re-saves it).
+  ctx = segNew([], [], 0);
+  const sendSeg = ctx; // captured before async toBlob, as in index.html
+  segClose(ctx); // stopRec closes the segment while encoding is unfinished
+  assert.strictEqual(segRecordFrame(sendSeg, {seq: 30, t_capture: 6000, blob: {}}, {}), false);
+  assert.strictEqual(ctx.frames.length, 0, 'late-encoded frame not added to closed segment');
+  assert.deepStrictEqual(Object.keys(ctx.pending), [], 'no pending result for unsent-in-segment frame');
+  assert.strictEqual(pendingOwner[30], undefined);
+  segMarkNoResult(ctx);
+  assert.strictEqual(ctx.side.length, 0, 'no no_result row for a frame the segment never accepted');
+
+  // Rollover during encoding: old segment closed, new one open; frame joins neither
+  // (captured before the new segment started), new segment accepts its own frames.
+  const oldSeg = segNew([], [], 0), newSeg = segNew([], [], 300000);
+  segClose(oldSeg);
+  assert.strictEqual(segRecordFrame(oldSeg, {seq: 40, t_capture: 299900, blob: {}}, {}), false);
+  assert.strictEqual(segRecordFrame(newSeg, {seq: 41, t_capture: 300100, blob: {}}, {}), true);
+  assert.deepStrictEqual(oldSeg.frames.map(f => f.seq), []);
+  assert.deepStrictEqual(newSeg.frames.map(f => f.seq), [41]);
+  assert.strictEqual(pendingOwner[41], newSeg);
+  assert.strictEqual(pendingOwner[40], undefined);
+
+  // Open segment still records normally.
+  ctx = segNew([], [], 0);
+  assert.strictEqual(segRecordFrame(ctx, {seq: 50, t_capture: 1000, blob: {}}, {sw: 360}), true);
+  assert.strictEqual(ctx.frames.length, 1);
+  assert.strictEqual(pendingOwner[50], ctx);
+
   // Wiring: save-immediately-then-update, 5s wait, download guard.
   assert(html.includes('segWait(mySegCtx,5000)'), '5s wait on stop/rollover');
   assert(html.includes('segMarkNoResult(mySegCtx)'), 'preliminary save marks pending');
   assert(html.includes('saveWaits>0'), 'download guarded while saving');
   assert(html.includes('var owner=pendingOwner[m.seq]'), 'result routed to sending segment');
+  assert(html.includes('segClose(curSeg)'), 'stopRec closes segment before encoder callbacks can join it');
+  assert(html.includes('segRecordFrame(sendSeg,'), 'send path records through the closed check');
   console.log('test_inflight: all passed');
 })().catch(e => { console.error(e); process.exit(1); });

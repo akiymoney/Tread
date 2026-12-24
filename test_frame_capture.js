@@ -21,7 +21,7 @@ const framesDoc = eval('(' + m[0].trim().replace(/^function framesDoc/, 'functio
   assert.deepStrictEqual([...Buffer.from(doc.frames[0].jpeg_b64, 'base64')], [255, 216, 1], 'exact bytes');
   const empty = await framesDoc({ sidecar: {}, frames: undefined }); // older record
   assert.deepStrictEqual(empty.frames, []);
-  assert(html.includes('sendSeg.frames.push({seq:mySeq,t_capture:tc'), 'sent blob kept in sending segment');
+  assert(html.includes('segRecordFrame(sendSeg,{seq:mySeq,t_capture:tc'), 'sent blob kept in sending segment (unless it closed during encoding)');
   assert(html.includes("'.frames.json'"), 'frames download name');
   console.log('test_frame_capture: all passed');
 })().catch(e => { console.error(e); process.exit(1); });
