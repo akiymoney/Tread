@@ -7,155 +7,266 @@ https://github.com/akiymoney/Tread
 Github mcp
 https://api.githubcopilot.com/mcp
 
+TREAD — INCREMENTAL ROAD UNDERSTANDING NORTH STAR
+Version 1.0
+Date: 2026-12-23
+Status: Strategic direction / living specification
 
------_----_-------_
+1. PURPOSE
 
-You're right. We should build the basic road-observation collector before your cousin starts driving Tread. Otherwise, we're watching valuable real-world data pass through the camera and throwing most of it away.
+Tread will grow into a reliable road-understanding system through small, independently testable capabilities. Progress may take a day, a year, or twenty years. The schedule is less important than preserving correctness, understanding each change, and never sacrificing working capabilities for speculative complexity.
 
-And there's no reason to wait for a sophisticated mapping system. We can start with a small, useful foundation.
+The guiding principle:
 
-The important distinction: Tread already has a live perception pipeline and Neon persistence, but the Neon system we've built so far records detector-test results. It does not yet turn live camera detections into a reusable geographic road database. That's the missing piece.
+    Observe clearly. Convert observations into verifiable facts.
+    Combine facts carefully. Communicate only what the evidence supports.
+    Improve one capability at a time.
 
-### What I'd build before Christmas
+Tread should own its road knowledge, observations, event definitions, confidence logic, and learning history. It does not need to own every model or inference engine. Use free services, inexpensive rented APIs, or locally built code according to measured quality, latency, reliability, privacy, and cost.
 
-Call it Tread Road Memory.
-
-Start with five observation categories:
-
-![SignaRoute — Signalisation Routière à Farnham | Chantier, Permanente, Marquage](https://images.openai.com/static-rsc-4/SISJHumcXPQ9mZxwmJne4ovHMZ9btdyj4LoVNJm-E2dvUNUbN0o0-NgTOwszamF5n1kYMWOndt_fhTKC6BLIlWrdrAGtodDg0ZjwHHk2z6E7pL0lnXq4Gy52KHVOAl8IBVu6j4OPvSJIFZSzZbjaaNbPJ7AUzl0Ici_hVr9FrzS_4re_Q-yhslRzmW-lExO-?purpose=fullsize)
-
-1\. Road construction
-
-Location, construction signs, lane closures, cones, apparent work zone. Temporary record with an expiration date.
-
-![Texas - Interstate 30 Eastbound | Cross Country Roads](https://images.openai.com/static-rsc-4/iTt-A0frydzWKLODXHEzddIEmII-88LlFKDs2D16oPA6PFtNy0cdmoq0j1WfSZay7OgeovU4kRlYFq0BEuypNR02d869C1AU2E4XXmGw4Xi1Lxq8etGNadmDU8YfVTgu1sxsVpzwob-JYgnJGibT6EiMzDdCJMGP6sf6jX5Vz14o3YWhTbseTVPHVJXBh7Ix?purpose=fullsize)
-
-2\. Freeway exits
-
-Exit number, destination, sign location, direction of travel.
-
-![‎Freeway – Song by Them in Uniform – Apple Music](https://images.openai.com/static-rsc-4/6x7uq2IOcthk_sNxJV00600YSeuwi_36o3xePu8CMmXWonB9SMK0eRyBVmBTw8GevCceD6UW7IG-bHXPBHL0-XxJ7E4JA-aJHx1Q7VULMgVjsdl3uh2gY78fLH1DxQOiRJcZy52VtTwH5E9j2rtZD7stFlTQqowXF_xhzL6c76kgkeUYbaYSJmAeUej7US_C?purpose=fullsize)
-
-3\. On-ramps and merges
-
-Merge signs, ramp approaches, lane reduction warnings.
-
-![Community Meeting for Seminary Road Complete Streets Project - May 30](https://images.openai.com/static-rsc-4/mXBESdNIkyjgq24RDC-cKRCiHOXYYIfSKh1ZlAyB7tO3btkQ7sSmimwuDL0atVtGLB6DSuN9gZfW39WjJzQQgMSk2hlBZPzZ6di1g_V8zi6x1Yeq6N6P6qyfFlyHrD6fhdM_aSMakIFSdUM-AQ0eH_W99Bm2WM-DCpcdml-fmkTD05ZznOAJywYM5B7dEIVz?purpose=fullsize)
-
-4\. Traffic lights
-
-Intersection location, signal presence, approach direction. Record the fixed signal location, not just its current red/green state.
-
-![SWARCO:s digitala skyltar och deras fördelar | SWARCO](https://images.openai.com/static-rsc-4/bNGhSESsd__rmbVhqml-mhxD4hppBsSW_4NLfy-4U5_hMa92xLUSD31OaQMwEfJkqejIxlu_g2c-sqgIeJfOX5RS-vype9Biw8yZ-d37cJn_TLzF5BjW4cvJTJVhPfDhfeaNHpUSV9bzzFnPFPTnxKTorOdQCKuHqi4Id9a5TIkL8c9zvadlG0bCh4wNR1v8?purpose=fullsize)
-
-5\. Other road signs
-
-Speed limits, curves, warnings, lane instructions, road conditions.
-
-### How the collection should work
-
-Every detection becomes a candidate observation containing:
-
-* GPS coordinates and GPS accuracy.
-
-* Timestamp and direction of travel.
-
-* Detection category and recognized text, if available.
-
-* Confidence score.
-
-* Tread version and detection source.
-
-* Whether it has been independently observed again.
-
-I'd use your 50% threshold, with one important adjustment:
-
-Confidence determines what gets recorded, not what Trae is allowed to claim.
-
-50–69%
-
-Candidate
-
-Save for review or future corroboration.
-
-70–89%
-
-Stronger candidate
-
-Retain, but don't treat as independently verified.
-
-90–100%
-
-High confidence
-
-Strong observation, still awaiting independent confirmation.
-
-Why? A confidence score from one camera frame is not the same thing as truth. A misread sign at 100% is still a misread sign.
-
-Repeated observations from separate trips, especially from different times and approaches, can increase the reliability of a location record.
-
-### Then Trae gets something powerful
-
-Imagine your cousin drives the same freeway several times.
-
-* Tread recognizes an exit sign and records its location.
-
-* Another trip sees the same sign from a different approach.
-
-* Tread matches the observations and builds confidence in that location.
-
-* On a future trip, GPS places the vehicle on the approach to that exit.
-
-* Trae can announce it before the sign enters the camera's view.
-
-For example:
-
-> "The exit for Westheimer is coming up ahead. Stay in the right lanes."
-
-That would be based on stored geographic knowledge, not a claim that the camera currently sees the sign.
-
-We should distinguish predicted information from current visual detection in Trae's language.
-
-### The architecture I'd choose
-
-Live camera + GPS
-
-Existing perception pipeline
-
-Signs, signals, construction, road features
-
-Road observation collector
-
-Confidence filter, GPS association, deduplication
-
-Neon: Tread Road Memory
-
-Persistent geographic observations and verification history
-
-Trae
-
-Retrieves relevant, reliable observations ahead of the vehicle
-
-One design rule matters enormously: temporary construction records must expire; permanent features such as traffic signals should persist but still be periodically reconfirmed.
-
-### My recommendation
-
-I'd make this a small, isolated addition to Tread before Christmas:
-
-* Create the road-observation database tables.
-
-* Connect the existing live perception output to an observation collector.
-
-* Record qualifying detections with GPS, timestamps, confidence and provenance.
-
-* Add deduplication and observation history.
-
-* Start collecting immediately, but keep Trae's advance warnings disabled until retrieval and location accuracy are tested.
-
-Don't build a new detector, don't redesign the camera pipeline, and don't change the existing recording system.
-
-The Christmas drive becomes our first real-world road-memory collection session.
-
-And one more thing: don't upload or retain raw camera footage by default just to build this database. Structured observations are enough to get started.
-
-I would send Muse a focused implementation assignment now, with the explicit goal of having collection working before your cousin's first drive.
+2. NON-NEGOTIABLE ENGINEERING PRINCIPLES
+
+2.1 Evidence must not be suppressed by interpretation
+- Raw qualifying detections must be emitted immediately.
+- Tracking, confirmation, narration, and long-term memory are separate consumers of observations.
+- A tracking or confidence layer must never silently prevent a valid raw observation from being displayed or recorded.
+- Downstream systems may decide that evidence is insufficient for a particular conclusion, but must preserve the underlying observation.
+- Keep provenance: what was seen, when, where, by which method/model, and with what confidence.
+
+2.2 Work in isolated increments
+- Change one capability or clearly bounded concern at a time.
+- Establish a baseline before changing it.
+- Use real Tread recordings and repeatable tests.
+- Compare before and after results.
+- Do not combine unrelated visual, perception, narration, and infrastructure changes.
+- Keep a working version available. Revert a regression rather than layering patches over an unexplained failure.
+- Prefer the smallest implementation that proves the intended behavior.
+
+2.3 Choose tools pragmatically
+For each capability, compare:
+- Existing code and available open-source models.
+- Free APIs or services.
+- Low-cost rented APIs/models.
+- Building and maintaining the capability ourselves.
+
+Measure actual performance on Tread footage. Consider accuracy, false positives, missed detections, latency, operating cost, availability, privacy, data retention, and ease of replacement. Avoid new infrastructure unless a demonstrated need justifies it.
+
+2.4 Keep uncertainty visible
+A detection is not automatically a confirmed object identity. An OCR reading is not automatically a verified sign. A map value is not the same thing as a current roadside observation. Preserve source, confidence, timestamp, and uncertainty instead of flattening everything into a single unquestioned truth.
+
+3. PHASE 1 — STABILIZE AND REFINE VEHICLE / PERSON RECOGNITION
+
+Current focus.
+
+Objective:
+Make vehicle and person recognition dependable, understandable, and visually clear without breaking the rest of Tread.
+
+Work:
+- Preserve immediate raw detection and box emission.
+- Refine vehicle and person detection independently and incrementally.
+- Improve box alignment, visual design, labels, confidence display, and useful object metadata.
+- Test in varied real conditions: stationary and moving camera, different distances, lighting, weather, blur, occlusion, and road environments.
+- Keep detection, tracking/identity, display, recording, and Trae narration as distinct layers.
+
+Acceptance:
+- Qualifying first-seen detections appear immediately.
+- Tracking changes do not hide raw detections.
+- Overlay coordinates remain aligned through camera rotation, scaling, and aspect-fit rendering.
+- Existing recording, GPS, navigation, and other working functions remain intact.
+- Regressions are caught with repeatable recordings and tests.
+
+Do not advance merely because code was added. Advance when the capability works on representative footage.
+
+4. PHASE 2 — LANE AND ROAD GEOMETRY RECOGNITION
+
+Objective:
+Give Tread a useful understanding of the road and the vehicle's relationship to it.
+
+Use the same incremental method as Phase 1:
+- Investigate free and open-source options.
+- Evaluate inexpensive rented APIs/models where they offer a meaningful advantage.
+- Build our own lane recognition incrementally where that is the best practical option.
+- Test on actual Tread recordings before selecting or replacing an approach.
+
+Important design rule:
+Raw lane observations should be emitted when they pass the lane detector's own validity criteria. Temporal stability, tracking, and confidence history should enrich the observation, not act as a gate that erases it.
+
+Represent uncertainty explicitly. For example:
+- left boundary observed
+- right boundary observed
+- both boundaries observed
+- one boundary inferred
+- boundary temporarily occluded
+- no reliable boundary observation
+
+A one-line observation can still be useful evidence. It must not be presented as a fully verified lane corridor unless the evidence supports that conclusion.
+
+Screen regions can be useful early heuristics, but they are not universal physical truths. Camera position, mounting angle, lens distortion, vehicle pitch, hills, turns, road curvature, and perspective all affect image coordinates. Calibrate the camera and treat image zones as evidence whose reliability depends on context.
+
+Acceptance:
+- Lane observations are visible and recorded independently from downstream stability or narration decisions.
+- One-line and uncertain observations remain available with clear provenance.
+- The system distinguishes observed geometry from inferred geometry.
+- Lane output is tested across multiple roads, lighting conditions, road markings, curves, and camera motion.
+
+5. PHASE 3 — TRAE REPORTS STRUCTURED, VERIFIED EVENTS
+
+Objective:
+Make Trae's job simple. The perception and event layers should do the mechanical work. Trae should not have to interpret a pile of raw bounding-box measurements every time it speaks.
+
+Proposed flow:
+
+    Camera / GPS / map inputs
+            |
+            v
+    Raw observations
+    (objects, boxes, motion, lanes, signs)
+            |
+            v
+    Deterministic event rules
+    (geometry, thresholds, timing, context)
+            |
+            v
+    Structured event facts
+            |
+            v
+    Trae narration
+
+Example event:
+    event: vehicle_approaching_front_left
+    object: vehicle
+    relative_position: front_left
+    lane_relation: likely_same_lane
+    motion: approaching
+    confidence: ...
+    evidence: ...
+    timestamp: ...
+
+Trae can then say, in natural language, "A vehicle is approaching ahead on your left."
+
+The exact event names and fields should be designed in the implementation, not hard-coded into this strategic document.
+
+Rules:
+- Prefer simple, deterministic, testable rules when the evidence permits.
+- Combine box size, change in box size, image position, motion, lane geometry, and other context as appropriate.
+- Do not claim a vehicle is in our lane solely because it appears in a particular screen region or has a certain box size.
+- Screen zones and size thresholds are calibrated heuristics, not laws of physics.
+- Distinguish observed facts from inferred relationships.
+- Require stronger evidence for safety-relevant claims.
+- Apply temporal smoothing or corroboration to the event decision where useful, but do not erase the raw observations.
+- Trae should narrate concise, useful events and avoid repeating the same event unnecessarily.
+- If evidence is ambiguous, Trae should use cautious language or remain silent rather than invent certainty.
+
+The desired simplification is important: Trae consumes meaningful event facts, not a complicated stream of low-level detector internals.
+
+Acceptance:
+- Event rules can be unit-tested with known observation sequences.
+- Each spoken statement can be traced to the event and evidence that triggered it.
+- False triggers, missed events, duplicate narration, and delayed narration are measured.
+- Changing narration wording does not require rewriting perception logic.
+
+6. PHASE 4 — ROAD SIGNS, OCR, AND SPEED-LIMIT UNDERSTANDING
+
+Objective:
+Recognize useful road signs and combine visual observations with road information.
+
+Capabilities may include:
+- Detecting likely sign regions.
+- Reading sign text with OCR or a vision model.
+- Recognizing common sign categories and layouts.
+- Resolving partial or noisy readings using sign shape, context, repeated frames, and known sign patterns.
+- Associating observations with GPS position, direction of travel, and road segment.
+- Using available map or road datasets as a separate source of context.
+
+Examples:
+- A partial visual reading such as "St p" may be a candidate for "STOP".
+- A visual reading such as "70 MPH" may be a candidate speed-limit observation.
+- A map source may report a speed limit for the road segment.
+
+These are candidate observations until validated. Tread should not silently convert a weak OCR guess into a confirmed road rule.
+
+Keep source types separate:
+A. Camera-observed sign: what Tread actually saw.
+B. Map-sourced road attribute: what an external dataset says applies to a road segment.
+C. Tread-confirmed road knowledge: a value supported by the defined verification rules.
+
+When sources disagree, preserve the disagreement and apply an explicit resolution policy. Consider road direction, travel direction, timestamp, road segment, sign position, temporary construction signs, and data freshness. Do not assume a map value is always current or that one camera frame is always correct.
+
+Save new road observations only with useful provenance:
+- location and direction, where available
+- timestamp
+- road segment association, if known
+- original image/frame reference, subject to retention policy
+- raw OCR result
+- normalized candidate reading
+- confidence and verification status
+- source/model version
+
+Acceptance:
+- Sign observations can be reviewed and traced to their source.
+- Weak readings are not promoted as facts.
+- Map information and camera observations remain distinguishable.
+- Conflicts and stale data are handled explicitly.
+
+7. PHASE 5 — EXPAND ROAD UNDERSTANDING
+
+Once earlier capabilities are stable, add further capabilities one at a time. Examples include:
+- Traffic lights and signal state.
+- Stop signs and right-of-way context.
+- Road construction and temporary traffic control.
+- Freeway exits, entrances, ramps, and merges.
+- Pedestrians and cyclists in relevant road contexts.
+- Road hazards, debris, stopped vehicles, and unusual road conditions.
+- Road surface and weather-related hazards.
+- Better localization and road-segment understanding.
+
+These are examples, not a commitment to implement all of them immediately. Prioritize by usefulness, feasibility, measurable reliability, and safety impact.
+
+Tread's road knowledge should improve through carefully validated observations. Repeated observations may corroborate a fact, but duplicate reports from the same source or the same passage must not be mistaken for independent confirmation.
+
+8. LONG-TERM AMBITION — ADVANCED DRIVER ASSISTANCE
+
+The long-term ambition may be to develop increasingly capable driver assistance and, only if justified by evidence and safety engineering, explore autonomous-driving capabilities.
+
+This is a separate and much higher bar than road narration.
+
+Before any autonomous vehicle control is considered, Tread would need, among other things:
+- A clearly defined operational design domain (where, when, and under what conditions it is intended to operate).
+- Reliable perception, localization, prediction, planning, and control.
+- Robust handling of uncertainty, sensor failure, degraded conditions, and unexpected situations.
+- Independent safety mechanisms and fail-safe behavior.
+- Extensive simulation, closed-course testing, and supervised real-world validation.
+- A formal safety case, legal/regulatory review, and appropriate hardware integration.
+
+Nothing in the earlier phases should be represented as making a vehicle safe for autonomous operation. Tread remains an information and driver-assistance system unless and until a separate safety program demonstrates otherwise. The driver remains responsible for driving.
+
+9. HOW WE DECIDE WHAT TO BUILD NEXT
+
+For each proposed improvement, answer:
+
+1. What exact problem are we solving?
+2. What evidence shows the problem exists?
+3. What is the smallest isolated change that could solve it?
+4. Can an existing free or inexpensive tool solve it adequately?
+5. What baseline recording or test will measure the result?
+6. What must remain unchanged?
+7. What would count as success?
+8. What would count as a regression?
+9. Can we explain why the system made each important decision?
+10. Can we revert cleanly if the change fails?
+
+A capability is not complete because it compiles, merges, or looks impressive. It is complete when it demonstrates the intended behavior on representative evidence without damaging existing behavior.
+
+10. THE NORTH STAR
+
+Tread does not need to become sophisticated all at once.
+
+It should become more capable by becoming more correct:
+- one observation at a time
+- one rule at a time
+- one capability at a time
+- one verified improvement at a time
+
+Build only what we understand. Measure what we build. Preserve what works. Let the system's capabilities grow at the speed of evidence.
+
+END
