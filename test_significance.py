@@ -1,5 +1,5 @@
 """Pure-function tests for significance.evaluate. Run: python3 test_significance.py"""
-from significance import evaluate, events
+from significance import evaluate, events, GROWTH_AREA_MIN
 
 
 def box(oid="obj_001", label="Car", kind="vehicle", state="confirmed",
@@ -88,6 +88,55 @@ def test_gap_resets_persistence():
 def test_malformed_ignored():
     assert evaluate([{"frame": {"boxes": [{"id": "x"}, "junk", None]}},
                      None, {"boxes": []}]) == []
+
+
+def test_small_center_car_doubling_triggers():
+    # The review example: center car reaching only 0.3% area, doubling.
+    # Old 0.5% growth floor blocked this; evidence floor is 0.25%.
+    import math
+    areas = [0.075, 0.08, 0.15, 0.30]
+    fs = frames(*[[box(w=math.sqrt(a / 100), h=math.sqrt(a / 100))]
+                  for a in areas])
+    d = evaluate(fs)
+    assert d[-1]["triggers"]["rapid_growth"] and d[-1]["narration_event"]
+    assert d[-1]["reason"] == "rapid_growth_near_center"
+
+
+def test_growth_below_floor_stays_silent():
+    # Downtown obj_006-style bogus regrowth peaked at 0.17%: below floor.
+    import math
+    areas = [0.04, 0.05, 0.12, 0.17]
+    fs = frames(*[[box(w=math.sqrt(a / 100), h=math.sqrt(a / 100))]
+                  for a in areas])
+    d = evaluate(fs)
+    assert not d[-1]["triggers"]["rapid_growth"]
+    assert events(fs) == []
+
+
+def test_triggers_and_thresholds_recorded():
+    d = evaluate(frames([box(cx=0.7, w=0.4, h=0.4)]))[0]  # 16%, near-center edge
+    t = d["triggers"]
+    assert t["huge_area"] is True
+    assert t["near_center_position"] is True
+    assert t["center_position"] is False
+    assert "growth_sustained" in t
+    th = d["thresholds"]
+    assert th["growth_area_min_percent"] == GROWTH_AREA_MIN == 0.25
+    assert th["vehicle_huge_area_percent"] == 10.0
+    assert th["rearm_absent_frames"] == 3
+    assert d["absent_frames_before"] == 0
+
+
+def test_rearm_after_vanishing():
+    big = lambda: box(w=0.12, h=0.10)  # 1.2% center
+    # event at f2, vanish 3 frames, return eligible -> re-emits
+    fs = frames([big()], [big()], [big()], [], [], [], [big()])
+    ev = events(fs)
+    assert [e["frame_index"] for e in ev] == [2, 6]
+    assert ev[1]["absent_frames_before"] == 3
+    # vanish only 2 frames -> still deduped
+    fs2 = frames([big()], [big()], [big()], [], [], [big()])
+    assert [e["frame_index"] for e in events(fs2)] == [2]
 
 
 if __name__ == "__main__":
