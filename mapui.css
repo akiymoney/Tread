@@ -1,7 +1,7 @@
 /* Tread map-first layer. Added on top of index.html by main.py; delete this file to get the old layout back. */
 html,body{height:100%;overflow:hidden}
 main{max-width:none;padding:0;display:block;height:100%}
-#m-header,#m-nav>.hd h2,#m-nav>p.note:not(#nvmsg){display:none}
+#m-header,#driver>.hd h2,#driver>p.note:not(#nvmsg){display:none}
 #m-nav.hero{position:fixed;inset:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 #m-nav::before,#m-nav::after{display:none}
 #nvhost{position:absolute;inset:0}
@@ -15,9 +15,9 @@ main{max-width:none;padding:0;display:block;height:100%}
 .nvin{border:0;background:transparent;box-shadow:none;border-radius:987px;padding:8px 13px 8px 34px;color:var(--ink);background-repeat:no-repeat;background-position:13px 50%;background-size:21px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23566d85' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")}
 .nvin:focus{box-shadow:0 0 0 2px var(--teal)}
 .nvgo{min-width:55px;padding:8px 13px}
-.nvlist{bottom:auto;top:calc(100% + 8px);left:-5px;right:-55px;max-height:min(233px,40vh);background:var(--pnl);-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px)}
+.nvlist{bottom:auto;top:calc(100% + 8px);left:-5px;right:-55px;max-height:min(233px,40cqh);background:var(--pnl);-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px)}
 /* status pills, under the search pill */
-#m-nav>.hd{position:absolute;z-index:5;left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 55px);margin:0;max-width:calc(100% - 89px)}
+#driver>.hd{position:absolute;z-index:5;left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 55px);margin:0;max-width:calc(100% - 89px)}
 #m-nav .pills{margin:0;display:flex;border-radius:987px;overflow:hidden;flex-wrap:wrap}
 #m-nav .pills .pill{padding:3px 8px;font-size:13px}
 #m-nav .pills .pill+.trs{border-top:0;grid-column:auto}
@@ -58,11 +58,11 @@ body[data-route] #nvmsg{top:var(--nvmsg-top,calc(max(8px,env(safe-area-inset-top
 .nvstage .leaflet-top.leaflet-left{left:auto;right:max(8px,env(safe-area-inset-right));top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 89px)}
 .nvstage .leaflet-left .leaflet-control{margin-left:0;margin-right:0}
 :root[data-theme="dark"] .nvin{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238ea9c1' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")}
-@media(min-width:987px){.nvsum>.tile:last-child{left:max(8px,env(safe-area-inset-left));transform:none;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 21px)}}
-@media(max-height:377px){.nvsum>.tile:last-child{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 89px);padding:5px 13px;width:min(377px,calc(100% - 21px))}.nvsum>.tile:last-child b{font-size:13px}.nvsum>.tile:first-child{top:calc(max(8px,env(safe-area-inset-top)) + 55px)}#m-nav>.hd{display:none}}
+@container driver (min-width:987px){.nvsum>.tile:last-child{left:max(8px,env(safe-area-inset-left));transform:none;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 21px)}}
+@container driver (max-height:377px){.nvsum>.tile:last-child{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 89px);padding:5px 13px;width:min(377px,calc(100% - 21px))}.nvsum>.tile:last-child b{font-size:13px}.nvsum>.tile:first-child{top:calc(max(8px,env(safe-area-inset-top)) + 55px)}#driver>.hd{display:none}}
 
 .nvexpand{min-height:34px;padding:3px 13px;font-size:13px;margin-top:5px}
-@media(orientation:landscape){.nvsum>.tile:last-child{left:max(8px,env(safe-area-inset-left));transform:none;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 89px);width:min(377px,42vw)}}
+@container driver (orientation:landscape){.nvsum>.tile:last-child{left:max(8px,env(safe-area-inset-left));transform:none;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 89px);width:min(377px,42cqw)}}
 /* Dock: just the + button. Four mint circles in an arch, 13px apart. */
 #dock{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
 #dock-fab{pointer-events:auto}
@@ -89,19 +89,19 @@ html{-webkit-tap-highlight-color:transparent}
 #dock .dk span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 #dock .dk svg{width:21px;height:21px}
 #m-nav .nvsum>.tile:last-child{left:220px;transform:none;bottom:max(21px,env(safe-area-inset-bottom));width:min(377px,calc(100% - 241px))}
-@media(max-width:609px){
+@container driver (max-width:609px){
 #m-nav .nvsum>.tile:last-child{left:89px;width:calc(100% - 110px)}
 #m-nav:has(#dock.open) .nvsum>.tile:last-child{visibility:hidden}
 }
-#nvstage .turnzone{filter:drop-shadow(0 0 13px var(--color-1))}
-#nvstage .turnarrow{display:block;width:89px;height:89px;font-size:0;line-height:0;text-shadow:none;background:var(--color-1);clip-path:polygon(0 50%,45% 10%,45% 30%,100% 30%,100% 70%,45% 70%,45% 90%)}
-#nvstage #turn-r{transform:scaleX(-1)}
-#nvstage .turnarrow.blink{animation:turnblink 1s ease-in-out 3,turnout .5s linear 8s forwards}
+#driver .turnzone{filter:drop-shadow(0 0 13px var(--color-1))}
+#driver .turnarrow{display:block;width:89px;height:89px;font-size:0;line-height:0;text-shadow:none;background:var(--color-1);clip-path:polygon(0 50%,45% 10%,45% 30%,100% 30%,100% 70%,45% 70%,45% 90%)}
+#driver #turn-r{transform:scaleX(-1)}
+#driver .turnarrow.blink{animation:turnblink 1s ease-in-out 3,turnout .5s linear 8s forwards}
 @keyframes turnout{from{opacity:.55}to{opacity:0}}
 #nvrc{top:auto;left:auto;right:max(21px,env(safe-area-inset-right));bottom:max(21px,env(safe-area-inset-bottom));width:55px;height:55px;min-height:55px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:0;background:rgba(148,215,195,.55);color:#0a1726;border:0}
 
 #m-nav .nvsum>.tile:last-child{width:min(377px,calc(100% - 309px))}
-@media(max-width:609px){#m-nav .nvsum>.tile:last-child{width:calc(100% - 178px)}}
+@container driver (max-width:609px){#m-nav .nvsum>.tile:last-child{width:calc(100% - 178px)}}
 
 /* C: the hidden "RECENTER" text was taking half the button */
 
@@ -119,7 +119,7 @@ body[data-route] #m-nav .nvsum{display:grid;grid-template-columns:1fr;gap:8px;po
 body[data-route] #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 89px)}
 
 /* narrower screens: card sits above the corner buttons, hides while the arc is open */
-@media(max-width:779px){
+@container driver (max-width:779px){
 body[data-route] #m-nav .nvsum{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 68px);width:min(377px,calc(100% - 26px))}
 body[data-route] #m-nav:has(#dock.open) .nvsum{visibility:hidden}
 }
@@ -128,14 +128,14 @@ body[data-route] #m-nav:has(#dock.open) .nvsum{visibility:hidden}
 body[data-route] #m-nav .nvsum{bottom:max(21px,env(safe-area-inset-bottom));width:min(377px,calc(100% - 178px))}
 
 /* phone widths: tighter type so both buttons stay side by side */
-@media(max-width:609px){
+@container driver (max-width:609px){
 body[data-route] #m-nav .nvsum{padding:8px;gap:5px}
 #m-nav#m-nav .nvsum>.tile:first-child b{font-size:13px}
 #m-nav#m-nav .nvsum>.tile:last-child{gap:5px}
 #m-nav#m-nav .nvsum>.tile>.nvsay,#m-nav#m-nav .nvsum>.tile>.nvexpand{padding:3px 0}
 }
 /* hide the card only while the open arc would cover it */
-@media(max-width:816px){body[data-route] #m-nav:has(#dock.open) .nvsum{visibility:hidden}}
+@container driver (max-width:816px){body[data-route] #m-nav:has(#dock.open) .nvsum{visibility:hidden}}
 
 /* C one Fibonacci step smaller: 55 to 34 */
 #nvrc{width:34px;height:34px;min-height:34px}
@@ -156,15 +156,15 @@ body[data-route] #m-nav .nvsum{padding:8px;gap:5px}
 #nvpanel{left:0;right:0;margin:0 auto;top:max(21px,env(safe-area-inset-top));width:min(377px,calc(100% - 110px))}
 #nvinfo{top:max(21px,env(safe-area-inset-top))}
 /* items that sit under the search bar move with it */
-#m-nav#m-nav>.hd{left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 26px);top:calc(max(21px,env(safe-area-inset-top)) + 55px)}
+#m-nav#driver>.hd{left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 26px);top:calc(max(21px,env(safe-area-inset-top)) + 55px)}
 #nvsheet{top:calc(max(21px,env(safe-area-inset-top)) + 47px)}
 body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,env(safe-area-inset-top)) + 110px)}
 #nvinfo{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
 #nvpanel{top:max(13px,env(safe-area-inset-top))}
 
 /* ===== Live view corners + fixed view toggle (keep last in file) ===== */
-#nvstage.road #nv-live-badge{top:max(5px,env(safe-area-inset-top))!important;left:max(5px,env(safe-area-inset-left))!important}
-#nvstage.road #nvinfo{top:max(5px,env(safe-area-inset-top));right:max(5px,env(safe-area-inset-right))}
+#m-nav:has(#nvstage.road) #nv-live-badge{top:max(5px,env(safe-area-inset-top))!important;left:max(5px,env(safe-area-inset-left))!important}
+#m-nav:has(#nvstage.road) #nvinfo{top:max(5px,env(safe-area-inset-top));right:max(5px,env(safe-area-inset-right))}
 
 
 
@@ -178,14 +178,14 @@ body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,en
 #nvtg{right:max(21px,env(safe-area-inset-right));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 68px)}
 #nvrc{right:calc(max(21px,env(safe-area-inset-right)) + 10.5px)}
 #nvstage .leaflet-top.leaflet-left{right:max(21px,env(safe-area-inset-right));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 136px)}
-#m-nav#m-nav>.hd{left:50%!important;right:auto!important;transform:translateX(-50%)!important;margin:0!important;width:max-content;max-width:calc(100% - 26px)}
+#m-nav#driver>.hd{left:50%!important;right:auto!important;transform:translateX(-50%)!important;margin:0!important;width:max-content;max-width:calc(100% - 26px)}
 #nvrc::after{content:"";position:absolute;inset:0;background:currentColor;transform:rotate(var(--north,0deg));
  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='17' cy='17' r='13'/%3E%3Cpath d='M17 4v2M17 28v2M4 17h2M28 17h2M12.5 19.1L11 23l6-3 6 3-6-15-1.5 3.7M14 15.4h.01'/%3E%3C/svg%3E") center/34px 34px no-repeat;
  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='17' cy='17' r='13'/%3E%3Cpath d='M17 4v2M17 28v2M4 17h2M28 17h2M12.5 19.1L11 23l6-3 6 3-6-15-1.5 3.7M14 15.4h.01'/%3E%3C/svg%3E") center/34px 34px no-repeat}
 #nvgo{width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border-radius:50%}
 /* ===== LIVE VIEW HEADER ===== */
-#nvstage.road #nv-live-badge{width:144px;justify-content:center;gap:5px;padding-left:8px;padding-right:8px;white-space:nowrap;overflow:hidden}
-#m-nav#m-nav:has(#nvstage.road)>.hd{display:flex!important;container-type:inline-size;top:max(8px,env(safe-area-inset-top))!important;left:calc(max(5px,env(safe-area-inset-left)) + 152px)!important;right:calc(max(5px,env(safe-area-inset-right)) + 42px)!important;width:auto!important;max-width:none!important;margin:0!important;transform:none!important;justify-content:center;pointer-events:none}
+#m-nav:has(#nvstage.road) #nv-live-badge{width:144px;justify-content:center;gap:5px;padding-left:8px;padding-right:8px;white-space:nowrap;overflow:hidden}
+#m-nav#m-nav:has(#nvstage.road) #driver>.hd{display:flex!important;container-type:inline-size;top:max(8px,env(safe-area-inset-top))!important;left:calc(max(5px,env(safe-area-inset-left)) + 152px)!important;right:calc(max(5px,env(safe-area-inset-right)) + 42px)!important;width:auto!important;max-width:none!important;margin:0!important;transform:none!important;justify-content:center;pointer-events:none}
 #m-nav#m-nav:has(#nvstage.road) .pills{display:flex;flex-wrap:nowrap;width:auto;max-width:100%;margin:0 auto;border-radius:13px}
 #m-nav#m-nav:has(#nvstage.road) .pills .pill{flex:0 1 auto;min-width:0;justify-content:center;gap:5px;padding:5px 8px;font-size:13px;white-space:normal;text-align:center}
 @container (max-width:377px){
@@ -196,26 +196,26 @@ body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,en
  #m-nav#m-nav:has(#nvstage.road) .pills{flex-direction:column}
  #m-nav#m-nav:has(#nvstage.road) .pills .pill{border-left:0;padding:2px 5px}
 }
-@media(max-width:609px){
- #nvstage.road #nv-live-badge{width:89px;font-size:8px;padding-left:5px;padding-right:5px}
- #m-nav#m-nav:has(#nvstage.road)>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 97px)!important}
+@container driver (max-width:609px){
+ #m-nav:has(#nvstage.road) #nv-live-badge{width:89px;font-size:8px;padding-left:5px;padding-right:5px}
+ #m-nav#m-nav:has(#nvstage.road) #driver>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 97px)!important}
 }
 /* ===== CORNERS: i button, live badge, map status box ===== */
 #nvinfo{width:21px;height:21px;min-height:21px}
 #nvinfo svg{width:13px;height:13px}
 #nvinfo::after{content:"";position:absolute;inset:-8px;border-radius:50%}
-#nvstage.road #nv-live-badge{width:233px;height:34px;font-size:21px;gap:8px;padding:0 13px}
-#m-nav#m-nav:has(#nvstage.road)>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 241px)!important;right:calc(max(5px,env(safe-area-inset-right)) + 29px)!important}
-#m-nav#m-nav:not(:has(#nvstage.road))>.hd{display:flex!important;left:max(8px,env(safe-area-inset-left))!important;top:max(8px,env(safe-area-inset-top))!important;right:auto!important;transform:none!important;width:144px!important;max-width:none!important;margin:0!important}
+#m-nav:has(#nvstage.road) #nv-live-badge{width:233px;height:34px;font-size:21px;gap:8px;padding:0 13px}
+#m-nav#m-nav:has(#nvstage.road) #driver>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 241px)!important;right:calc(max(5px,env(safe-area-inset-right)) + 29px)!important}
+#m-nav#m-nav:not(:has(#nvstage.road)) #driver>.hd{display:flex!important;left:max(8px,env(safe-area-inset-left))!important;top:max(8px,env(safe-area-inset-top))!important;right:auto!important;transform:none!important;width:144px!important;max-width:none!important;margin:0!important}
 #m-nav#m-nav:not(:has(#nvstage.road)) .pills{display:flex;flex-direction:column;flex-wrap:nowrap;justify-content:center;width:100%;min-height:144px;margin:0;border-radius:13px}
 #m-nav#m-nav:not(:has(#nvstage.road)) .pills .pill{display:flex;flex-wrap:nowrap;flex:none;justify-content:flex-start;gap:5px;padding:8px;border-left:0;font-size:13px;white-space:normal;min-width:0}
 #m-nav#m-nav:not(:has(#nvstage.road)) .pills .pill.trs{flex-wrap:wrap}
 #m-nav#m-nav #nvpanel{width:min(377px,calc(100% - 320px))}
 body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 160px)}
-@media(max-width:609px){
- #nvstage.road #nv-live-badge{width:144px;height:21px;font-size:13px;gap:5px;padding:0 8px}
- #m-nav#m-nav:has(#nvstage.road)>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 152px)!important}
- #m-nav#m-nav:not(:has(#nvstage.road))>.hd{width:89px!important}
+@container driver (max-width:609px){
+ #m-nav:has(#nvstage.road) #nv-live-badge{width:144px;height:21px;font-size:13px;gap:5px;padding:0 8px}
+ #m-nav#m-nav:has(#nvstage.road) #driver>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 152px)!important}
+ #m-nav#m-nav:not(:has(#nvstage.road)) #driver>.hd{width:89px!important}
  #m-nav#m-nav:not(:has(#nvstage.road)) .pills{min-height:89px}
  #m-nav#m-nav:not(:has(#nvstage.road)) .pills .pill{font-size:8px;padding:3px 5px;gap:3px}
  #m-nav#m-nav #nvpanel{left:calc(max(8px,env(safe-area-inset-left)) + 97px);right:calc(max(8px,env(safe-area-inset-right)) + 29px);width:auto;margin:0}
@@ -228,13 +228,13 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 :root .mepin,:root .menav{color:var(--mk)}
 :root .mepin path[fill],:root .menav path[fill]{fill:var(--mkbg)}
 :root .mepin svg,:root .menav svg{filter:drop-shadow(0 0 2px var(--mkbg)) drop-shadow(0 0 5px var(--mkbg))}
-:root[data-theme="light"] #nvstage .turnarrow{background:#0589ab}
+:root[data-theme="light"] #driver .turnarrow{background:#0589ab}
 :root[data-theme="dark"] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.89)}
 /* ===== SHORTER STATUS BOX ===== */
 #m-nav#m-nav:not(:has(#nvstage.road)) .pills{min-height:89px}
 #m-nav#m-nav:not(:has(#nvstage.road)) .pills .pill{padding:2px 5px}
 body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 105px)}
-@media(max-width:609px){
+@container driver (max-width:609px){
  #m-nav#m-nav:not(:has(#nvstage.road)) .pills{min-height:55px}
  #m-nav#m-nav:not(:has(#nvstage.road)) .pills .pill{padding:1px 5px}
  body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 71px)}
@@ -247,7 +247,7 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 #nvpanel.collapsed #nv-search-btn{display:grid;opacity:1;pointer-events:auto}
 #nv-search-btn svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
 @media(prefers-reduced-motion:reduce){#nvpanel{transition:none}}
-#m-nav#m-nav:has(#nvstage.road)>.hd{top:max(5px,env(safe-area-inset-top))!important}
+#m-nav#m-nav:has(#nvstage.road) #driver>.hd{top:max(5px,env(safe-area-inset-top))!important}
 #m-nav#m-nav:has(#nvstage.road) .pills{min-height:34px;align-items:stretch}
 #m-nav.live-on #bd{display:none}
 #m-nav.live-on #nvst{border-left:0}
@@ -256,10 +256,10 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 #nvpanel{height:55px}
 #nvpanel .nvr,#nvpanel .nvac{height:100%}
 #nvpanel .nvin{height:100%;min-height:0;padding-top:0;padding-bottom:0}
-@media(max-width:609px){
+@container driver (max-width:609px){
  #m-nav#m-nav #nvpanel{left:0;right:0;margin:0 auto;width:min(377px,calc(100% - 74px))}
  #nvpanel .nvlist{left:-5px;right:-5px}
- #m-nav#m-nav:has(#nvpanel:not(.collapsed)):not(:has(#nvstage.road))>.hd{top:calc(max(13px,env(safe-area-inset-top)) + 63px)!important}
+ #m-nav#m-nav:has(#nvpanel:not(.collapsed)):not(:has(#nvstage.road)) #driver>.hd{top:calc(max(13px,env(safe-area-inset-top)) + 63px)!important}
  body #m-nav#m-nav:has(#nvpanel:not(.collapsed)) #nvmsg{top:calc(max(13px,env(safe-area-inset-top)) + 138px)}
 }
 #nvgo{display:grid;place-items:center;flex:none}
@@ -291,55 +291,19 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 #nv-cam[hidden],
 #nv-cam-ph[hidden]{display:none}
 
-/* ===== ONE UP (TREAD_ONE_UP_SPEC) =====
-   Gravity sets U (html[data-up], --up). Everything the driver reads rotates
-   by U; the camera video and the map canvas never CSS-rotate (map uses
-   setBearing(-U)). Every rule is scoped to data-up 90/180/270, so U=0 is
-   byte-for-byte today's layout. At 90 the driver's top edge is the screen's
-   right edge and the bottom edge is the left; at 270 the reverse. Top and
-   bottom groups are placed along those edges, clear of the round-button
-   column (same spots) and inside the viewport: rotated widths are capped
-   against 100dvh, rotated heights against 100dvw. */
-/* round buttons: same spot, contents rotate U (compass #nvrc excluded: its
-   needle already follows map bearing via --north; search/go excluded: they
-   sit inside the rotating search panel) */
-html:not([data-up="0"]) #dock-fab,html:not([data-up="0"]) #nvtg,html:not([data-up="0"]) #nv-rec,html:not([data-up="0"]) #nv-cam,html:not([data-up="0"]) #nv-cam-ph,html:not([data-up="0"]) #nv-rot,html:not([data-up="0"]) .nvinfo{transform:rotate(var(--up))}
-html:not([data-up="0"]) #dock .dk{transform:scale(.5) rotate(var(--up))}
-html:not([data-up="0"]) #dock.open #dk-play{transform:translate(0,-131px) rotate(var(--up))}
-html:not([data-up="0"]) #dock.open #dk-trae{transform:translate(66px,-114px) rotate(var(--up))}
-html:not([data-up="0"]) #dock.open #dk-perc{transform:translate(114px,-66px) rotate(var(--up))}
-html:not([data-up="0"]) #dock.open #dk-tools{transform:translate(131px,0) rotate(var(--up))}
-/* turn arrows point to the driver's left/right */
-html:not([data-up="0"]) #nvstage .turnarrow{transform:rotate(var(--up))}
-html:not([data-up="0"]) #nvstage #turn-r{transform:rotate(var(--up)) scaleX(-1)}
-/* 180: rotate in place, bounding boxes unchanged, nothing off screen */
-html[data-up="180"] #nvpanel,html[data-up="180"] #nv-live-badge,html[data-up="180"] #nvmsg,html[data-up="180"] #nvsheet,html[data-up="180"] .fp,html[data-up="180"] .nvattr,html[data-up="180"] #login-sheet form{transform:rotate(180deg);animation:none}
-html[data-up="180"] #m-nav#m-nav>.hd{transform:translateX(-50%) rotate(180deg)!important}
-html[data-up="180"] body[data-route] #m-nav .nvsum{transform:rotate(180deg)}
-html[data-up="180"] #rec-alert{transform:translateX(-50%) rotate(180deg)!important}
-/* 90/270 shared: panels and sheets centred, size swapped against viewport */
-html[data-up="90"] .fp,html[data-up="270"] .fp{left:50%;right:auto;top:50%;bottom:auto;margin:0;width:min(var(--fpw),calc(100dvh - 89px));max-height:min(377px,calc(100dvw - 89px));transform:translate(-50%,-50%) rotate(var(--up));animation:none}
-html[data-up="90"] #nvsheet,html[data-up="270"] #nvsheet{left:50%;right:auto;top:50%;margin:0;width:min(377px,calc(100dvh - 110px));max-height:calc(100dvw - 110px);transform:translate(-50%,-50%) rotate(var(--up))}
-html[data-up="90"] #login-sheet form,html[data-up="270"] #login-sheet form{transform:rotate(var(--up));width:min(320px,calc(100dvh - 89px))}
-/* 90: driver top = screen right, driver bottom = screen left */
-html[data-up="90"] #nvpanel{left:calc(100% - 42px);right:auto;top:calc(50% - 34px);margin:0;width:min(377px,calc(100dvh - 246px));transform:translate(-50%,-50%) rotate(90deg)}
-html[data-up="90"] #nvpanel.collapsed{width:55px}
-html[data-up="90"] #m-nav#m-nav>.hd{left:calc(100% - 125px)!important;right:auto!important;top:50%!important;margin:0!important;transform:translate(-50%,-50%) rotate(90deg)!important}
-html[data-up="90"] #m-nav#m-nav:has(#nvstage.road)>.hd{left:calc(100% - 110px)!important;width:min(377px,calc(100dvh - 246px))!important}
-html[data-up="90"] #nv-live-badge{left:calc(100% - 42px)!important;right:auto!important;top:110px!important;transform:translate(-50%,-50%) rotate(90deg)}
-html[data-up="90"] #nvmsg{left:calc(100% - 180px);right:auto;top:50%;margin:0;width:min(377px,calc(100dvh - 178px));transform:translate(-50%,-50%) rotate(90deg)}
-html[data-up="90"] body[data-route] #m-nav .nvsum{left:76px;right:auto;top:50%;bottom:auto;margin:0;width:min(377px,calc(100dvh - 178px));transform:translate(-50%,-50%) rotate(90deg)}
-html[data-up="90"] .nvattr{left:14px;right:auto;top:calc(100% - 110px);bottom:auto;width:max-content;transform:translate(-50%,-50%) rotate(90deg)}
-html[data-up="90"] #rec-alert{left:calc(100% - 42px)!important;top:50%!important;max-width:calc(100dvh - 110px)!important;transform:translate(-50%,-50%) rotate(90deg)!important}
-/* 270: driver top = screen left, driver bottom = screen right */
-html[data-up="270"] #nvpanel{left:42px;right:auto;top:calc(50% + 34px);margin:0;width:min(377px,calc(100dvh - 246px));transform:translate(-50%,-50%) rotate(270deg)}
-html[data-up="270"] #nvpanel.collapsed{width:55px}
-html[data-up="270"] #m-nav#m-nav>.hd{left:125px!important;right:auto!important;top:50%!important;margin:0!important;transform:translate(-50%,-50%) rotate(270deg)!important}
-html[data-up="270"] #m-nav#m-nav:has(#nvstage.road)>.hd{left:110px!important;width:min(377px,calc(100dvh - 246px))!important}
-html[data-up="270"] #nv-live-badge{left:42px!important;right:auto!important;top:calc(100% - 110px)!important;transform:translate(-50%,-50%) rotate(270deg)}
-html[data-up="270"] #nvmsg{left:180px;right:auto;top:50%;margin:0;width:min(377px,calc(100dvh - 178px));transform:translate(-50%,-50%) rotate(270deg)}
-html[data-up="270"] body[data-route] #m-nav .nvsum{left:calc(100% - 76px);right:auto;top:50%;bottom:auto;margin:0;width:min(377px,calc(100dvh - 178px));transform:translate(-50%,-50%) rotate(270deg)}
-html[data-up="270"] .nvattr{left:calc(100% - 14px);right:auto;top:110px;bottom:auto;width:max-content;transform:translate(-50%,-50%) rotate(270deg)}
-html[data-up="270"] #rec-alert{left:42px!important;top:50%!important;max-width:calc(100dvh - 110px)!important;transform:translate(-50%,-50%) rotate(270deg)!important}
-/* nav card yields to the open dock arc, as it does on narrow screens */
-html[data-up="90"] #m-nav:has(#dock.open) .nvsum,html[data-up="270"] #m-nav:has(#dock.open) .nvsum{visibility:hidden}
+/* ===== ONE DRIVER SHEET (TREAD_ONE_UP_FIXES) =====
+   Gravity sets U (html[data-up]). Every control, pill, badge, card,
+   message, panel and sheet lives in #driver, one transparent sheet the
+   size of the portrait arrangement; only the sheet turns, about the
+   screen centre. Camera video, box overlay and map canvas stay outside.
+   Inside the sheet, sizes come from the sheet (container units/queries),
+   not the screen, so the portrait arrangement is identical at every U.
+   U=0: no transform, sheet = screen, layout unchanged. */
+#driver{position:absolute;inset:0;z-index:10;pointer-events:none;container-type:size;container-name:driver}
+#driver button,#driver input,#driver select,#driver textarea,#driver a,#driver .fp,#driver .nvsheet,#driver #nvpanel,#driver .nvsum,#driver #rec-alert,#driver #login-sheet{pointer-events:auto}
+#driver .dk{pointer-events:none}
+#driver #dock.open .dk{pointer-events:auto}
+html[data-up="180"] #driver{transform:rotate(180deg)}
+html[data-up="90"] #driver,html[data-up="270"] #driver{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw}
+html[data-up="90"] #driver{transform:translate(-50%,-50%) rotate(90deg)}
+html[data-up="270"] #driver{transform:translate(-50%,-50%) rotate(270deg)}
