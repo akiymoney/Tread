@@ -227,11 +227,11 @@ class UFLDv2Runner:
         crop_ratio=0.6, fc_norm=True,
     )
 
-    def __init__(self, device, weights_path=None):
+    def __init__(self, device, weights_path=None, repo_path=None):
         import torch
 
         _stub_training_only_deps()
-        repo = ensure_clone(UFLD_REPO, "Ultra-Fast-Lane-Detection-v2")
+        repo = repo_path or ensure_clone(UFLD_REPO, "Ultra-Fast-Lane-Detection-v2")
         sys.path.insert(0, repo)
         from model.model_culane import parsingNet
 
