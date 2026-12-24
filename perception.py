@@ -73,7 +73,18 @@ class PerceptionSession:
             }
             boxes.append(box)
         boxes=self._assign_ids(boxes)
-        return {"corridor": [], "projected": [], "path": {"source": "none", "conf": 0}, "boxes": boxes, "lost": self._lost}
+        frame={"corridor": [], "projected": [], "path": {"source": "none", "conf": 0}, "boxes": boxes, "lost": self._lost}
+        # Model-free lane paint (lanes.py), behind LANES_ENABLED. Off = frame
+        # exactly as before. A lane failure never affects boxes/recording:
+        # it is reported as lane_error, never as an empty road.
+        try:
+            from lanes import lanes_enabled, detect_lanes
+            if lanes_enabled():
+                veh=[(b["x"],b["y"],b["x"]+b["w"],b["y"]+b["h"]) for b in boxes if b["kind"]=="vehicle"]
+                frame.update(detect_lanes(img, veh))
+        except Exception:
+            frame["lanes"]=[]; frame["lane_error"]="lanes_unavailable"
+        return frame
 
 
 def _iou(a,b):
