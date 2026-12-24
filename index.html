@@ -1241,7 +1241,10 @@ startNote();
  var hint=document.getElementById('lv-hint');
  function syncHint(){if(!hint)return;var vw=v.videoWidth,vh=v.videoHeight;if(vw&&vh>vw){hint.hidden=false;hint.textContent='Portrait stream ('+vw+'×'+vh+') — sent whole; auto-rotation '+(autoRot?autoRot+'°':'off')+'. Rotate button overrides.'}else hint.hidden=true}
  window.addEventListener('devicemotion',function(e){var g=e.accelerationIncludingGravity;if(g&&g.x!=null)grav={x:g.x,y:g.y}});
- function autoRotation(vw,vh){if(!grav)return 0;var physLand=Math.abs(grav.x)>Math.abs(grav.y)*1.4,physPort=Math.abs(grav.y)>Math.abs(grav.x)*1.4;if(!physLand&&!physPort)return autoRot;var streamLand=vw>vh;if(physLand===streamLand)return 0;var ios=/iPhone|iPad|iPod/.test(navigator.userAgent);return (ios?grav.x<0:grav.x>0)?270:90}
+ // Rotation from actual screen orientation (matchMedia/inner size), not gravity:
+ // if stream aspect disagrees with screen aspect, rotate frame to match screen.
+ // screen.orientation.angle gives direction; gravity only fallback when angle absent.
+ function autoRotation(vw,vh){var land=window.matchMedia?window.matchMedia('(orientation: landscape)').matches:window.innerWidth>window.innerHeight;if((vw>vh)===land)return 0;var ang=window.screen&&screen.orientation?screen.orientation.angle:null;if(ang===90)return 270;if(ang===270)return 90;if(grav&&Math.abs(grav.x)>1)return (/iPhone|iPad|iPod/.test(navigator.userAgent)?grav.x<0:grav.x>0)?270:90;return 270}
  var rl=document.getElementById('lv-rot-l'),rr=document.getElementById('lv-rot-r'),dt=document.getElementById('lv-debug-t');
  function rotSeg(){if(rec){stopRec(false);startRec(true)}}
  if(rl)rl.onclick=function(){manualRot=(manualRot+270)%360;rotSeg();draw()};
@@ -1289,6 +1292,8 @@ startNote();
    render(nctx,function(u,vv){return[ox+u*dw*sc,oy+vv*dh*sc]})}
  }
  window.addEventListener('resize',function(){applyDispRot(dispRot);draw()});
+ window.addEventListener('orientationchange',function(){setTimeout(function(){applyDispRot(dispRot);draw()},50)});
+ if(window.matchMedia){var mq=window.matchMedia('(orientation: landscape)');var onMq=function(){applyDispRot(dispRot);draw()};if(mq.addEventListener)mq.addEventListener('change',onMq);else if(mq.addListener)mq.addListener(onMq)}
  setInterval(function(){  // frame-age truth, updated even when nothing arrives
   if(!stream)return;
   var age=lastResultAt?(Date.now()-lastResultAt)/1000:null;if(age>=5)draw();
@@ -1361,7 +1366,7 @@ startNote();
  function startCam(){if(!camWanted){camWanted=true;camSource='nav'}syncCam();var myToken=++startToken;if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(function(){});
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camWanted=false;syncCam();setBadge('UNAVAILABLE','sim');diag.textContent='This browser does not support camera access.';return}
   setBadge('STARTING','wait');
-  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(s){
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:window.innerWidth>window.innerHeight?1280:720},height:{ideal:window.innerWidth>window.innerHeight?720:1280}},audio:false}).then(function(s){
    if(myToken!==startToken||!camWanted||document.hidden){s.getTracks().forEach(function(tr){tr.stop()});throw new Error('camera-cancelled')}
    stream=s;syncCam();var _rb=document.getElementById('lv-rec');if(_rb)_rb.disabled=false;var _tr=s.getVideoTracks()[0];if(_tr){_tr.onended=function(){if(!camWanted)return;var wasRec=!!rec;if(rec){alertRec('Camera lost — saving, trying to restart');stopRec(false)}stream=null;setTimeout(function(){startCam();if(wasRec){var iv=setInterval(function(){if(stream){clearInterval(iv);if(!rec&&driveId)startRec(true)}},500);setTimeout(function(){clearInterval(iv)},15000)}},1000)};_tr.onmute=function(){if(rec)alertRec('Camera muted — check recording')}}v.srcObject=s;return v.play();
   }).then(function(){
