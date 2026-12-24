@@ -619,7 +619,7 @@ function poll(id){
 
 
 var AI={inflight:false,lastSig:null,lastSend:0,failUntil:0,failed:false,recent:[],st:'',scene:null,warn:null,why:''};
-var LIVE={on:false,gen:0,startedAt:0,frame:null,seq:null,tCapture:0,error:true,connected:false,lastSend:0,lastSec:0};   // live camera source for Trae; one source at a time (camera on = live only)
+var LIVE={on:false,gen:0,startedAt:0,frame:null,seq:null,tCapture:0,error:true,connected:false,narr:null,pending:null};   // live camera source for Trae; one source at a time (camera on = live only)
 var TR={key:''};   // last Trae status shown on the Navigation card (see trSync)
 function aiStatus(t){if(AI.st===t)return;AI.st=t;$('#ais').textContent=t;trSync()}
 
@@ -742,73 +742,139 @@ function aiSnap(n){
   };
 }
 
-// live-narration-begin: pure live snapshot/gate logic (extracted by test_live_narration.js).
+// live-narration-begin: pure fixed-phrase live narration logic (extracted by test_live_narration.js).
 function liveRel(o){return (o.kind==='person'||o.kind==='vehicle'||o.unknown)&&o.state==='confirmed'}   // live speech: confirmed only, no legacy pass
-function liveSnap(frame,seq,seconds,nav){
-  var boxes=(frame&&frame.boxes)||[];
-  function rk(o){return (o.kind==='person'||o.unknown)?2:0}
-  var all=boxes.filter(liveRel).slice().sort(function(a,b){return (rk(b)-rk(a))||(b.w-a.w)});
-  return{
-    clip:{source:'live',frame:seq,seconds:+seconds.toFixed(1),playing:true},
-    objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label||'Object',unknown_obstacle:!!o.unknown,detection_confidence:o.unknown?null:+((o.conf||0)).toFixed(2),tracking_confidence:o.track_conf==null?null:+o.track_conf.toFixed(2),width_percent_of_frame:Math.round((o.w||0)*100),center_x:isFinite(o.x+o.w)?+(o.x+o.w/2).toFixed(3):null,bottom_y:isFinite(o.y+o.h)?+(o.y+o.h).toFixed(3):null,growth:{trend:'unavailable'}}}),   // no growth: live frames are unevenly spaced; "getting closer" is a later change
-    objects_total:boxes.length,
-    flagged_frames:[],
-    navigation:nav||null,
-    _rel:all.map(function(o){return o.id||o.label}).sort().join(',')
-  };
-}
-function liveGate(st,now){   // null = may send; bad data is never an empty road
+function liveGate(st,now){   // null = may narrate; bad data is never an empty road
   if(!st.on)return'camera_off';
   if(!st.connected)return'disconnected';
   if(st.error)return'detection_error';
   if(!st.tCapture||now-st.tCapture>3000)return'stale';
-  if(st.inflight)return'inflight';
-  if(now<st.failUntil)return'backoff';
-  if(now-st.lastSend<8000)return'throttle';
   return null;
 }
-function liveReplyOk(sentAt,gen,curGen,on,now){return !!on&&gen===curGen&&now-sentAt<=8000}   // no late speech, none after stop/restart
-function aiSourceReset(){   // on every source switch: forget scene/recent/signature and queued road narration (turn callouts stay)
+function liveZoneRaw(o){   // bottom-center in the upright 3x3 grid; top row silent. Screen position only, not lane detection.
+  var cx=o.x+o.w/2,by=o.y+o.h;
+  if(!isFinite(cx)||!isFinite(by)||by<1/3)return null;
+  return cx<1/3?'left':cx<2/3?'ahead':'right';
+}
+function liveNoun(o){var l=String(o.label||'').toLowerCase();return o.kind==='person'?'person':(l==='truck'||l==='bus'?l:'car')}
+function liveSize(o){return Math.round(o.w*o.h*100*10000)/10000}   // box area % of frame, same value as the label (areaPct)
+var LIVE_AREA={car:[3,2.5],truck:[5,4.5],bus:[5,4.5],person:[0.5,0.4]};   // [speak above, drop below] area %
+function liveQualifies(o,stay){
+  if(!liveRel(o)||(o.kind!=='person'&&o.kind!=='vehicle'))return false;
+  var t=LIVE_AREA[liveNoun(o)],a=liveSize(o);
+  return a>t[0]||(!!stay&&a>=t[1]);
+}
+var LIVE_ZONE_KEYS=['person-ahead','vehicle-ahead','person-left','person-right','vehicle-left','vehicle-right'];   // priority order
+function liveOccupied(boxes,state){   // zone-kind -> biggest qualifying box; per-track zone/size hysteresis stops edge flicker
+  var occ={},tracks={};
+  (boxes||[]).forEach(function(o){
+    if(!liveRel(o)||(o.kind!=='person'&&o.kind!=='vehicle'))return;
+    var prev=o.id?state.tracks[o.id]:null;
+    var qual=liveQualifies(o,!!(prev&&prev.qual));
+    var cx=o.x+o.w/2,by=o.y+o.h,raw=liveZoneRaw(o),zone=raw;
+    if(prev&&prev.zone){   // switch zones only 4% of the frame past a grid line; top row only 4% past its line
+      if(by<1/3-.04)zone=null;
+      else if(prev.zone==='left'&&cx<1/3+.04)zone='left';
+      else if(prev.zone==='right'&&cx>=2/3-.04)zone='right';
+      else if(prev.zone==='ahead'&&cx>=1/3-.04&&cx<2/3+.04)zone='ahead';
+      if(zone&&by<1/3&&prev.zone)zone=prev.zone;
+    }
+    if(o.id)tracks[o.id]={zone:qual?zone:null,qual:qual};
+    if(!qual||!zone)return;
+    var key=o.kind+'-'+zone,cur=occ[key];
+    if(!cur||liveSize(o)>liveSize(cur.box))occ[key]={zone:zone,kind:o.kind,label:liveNoun(o),box:o,size:liveSize(o)};
+  });
+  state.tracks=tracks;
+  return occ;
+}
+function livePhrase(kind,zone,noun,variant){
+  var v=[
+    {ahead:'Watch out for the '+noun+' ahead.',left:"There's a "+noun+' on your left.',right:"There's a "+noun+' on your right.'},
+    {ahead:noun[0].toUpperCase()+noun.slice(1)+' ahead, watch out.',left:noun[0].toUpperCase()+noun.slice(1)+' on your left.',right:noun[0].toUpperCase()+noun.slice(1)+' on your right.'},
+    {ahead:'Watch the '+noun+' ahead.',left:"You've got a "+noun+' on your left.',right:"You've got a "+noun+' on your right.'}
+  ];
+  if(kind==='person'&&variant%3===0)return zone==='ahead'?'Watch out, person ahead.':'Person on your '+zone+'.';
+  return v[variant%3][zone];
+}
+function liveNarrState(){return{occ:{},emptySince:{},variant:{},tracks:{}}}
+function liveNarrate(state,boxes,now){   // returns new announcements in priority order; zone occupancy, never per-frame/per-ID
+  var occ=liveOccupied(boxes,state),fresh=[];
+  LIVE_ZONE_KEYS.forEach(function(key){
+    if(occ[key]){
+      if(!state.occ[key]){
+        var since=state.emptySince[key];
+        if(since==null||now-since>=4000)fresh.push(occ[key]);   // reoccupied before 4s empty: stays silent this occupancy
+      }
+      state.occ[key]=true;delete state.emptySince[key];
+    }else if(state.occ[key]){state.occ[key]=false;state.emptySince[key]=now}
+  });
+  // Cars (or people) newly on both sides, with nothing ahead, become one sentence.
+  ['vehicle','person'].forEach(function(kind){
+    var l=fresh.filter(function(a){return a.kind===kind&&a.zone==='left'})[0],
+        r=fresh.filter(function(a){return a.kind===kind&&a.zone==='right'})[0],
+        ahead=fresh.some(function(a){return a.zone==='ahead'});
+    if(l&&r&&!ahead){
+      fresh=fresh.filter(function(a){return a!==l&&a!==r});
+      var noun=l.label===r.label?l.label+'s':(kind==='person'?'people':'vehicles');
+      fresh.push({zone:'both',kind:kind,label:noun,box:l.box,size:Math.max(l.size,r.size),
+        text:noun[0].toUpperCase()+noun.slice(1)+' on both sides.'});
+    }
+  });
+  fresh.sort(function(a,b){
+    function rank(x){return x.zone==='ahead'?(x.kind==='person'?0:1):x.kind==='person'?2:3}
+    return rank(a)-rank(b);
+  });
+  fresh.forEach(function(a){
+    if(!a.text){
+      var key=a.kind+'-'+a.zone,v=state.variant[key]||0;state.variant[key]=v+1;
+      a.text=livePhrase(a.kind,a.zone,a.label,v);
+    }
+    a.level=a.zone==='ahead'?'caution':'info';
+  });
+  return fresh;
+}
+function aiSourceReset(){   // on every source switch: forget scene/recent/signature, live zones and queued road narration (turn callouts stay)
   AI.scene=null;AI.recent=[];AI.lastSig=null;
+  if(typeof LIVE!=='undefined'&&LIVE){LIVE.narr=liveNarrState();LIVE.pending=null}
   if(typeof VOICE!=='undefined'&&VOICE){VOICE.q=VOICE.q.filter(function(e){return!e.road});
     if(VOICE.curRoad){VOICE.busy=false;VOICE.curRoad=false;try{speechSynthesis.cancel()}catch(x){}}}
 }
 // live-narration-end
-function liveTick(){
-  var now=Date.now(),gate=liveGate({on:LIVE.on,connected:LIVE.connected,error:LIVE.error,tCapture:LIVE.tCapture,inflight:AI.inflight,failUntil:AI.failUntil,lastSend:LIVE.lastSend},now);
-  if(gate==='disconnected'||gate==='detection_error'||gate==='stale'){aiStatus('Not watching camera');return}
-  if(gate)return;
-  var sec=Math.max(LIVE.lastSec,(LIVE.tCapture-LIVE.startedAt)/1000);LIVE.lastSec=sec;
-  var s=liveSnap(LIVE.frame,LIVE.seq,sec,(window.TreadNav&&window.TreadNav.facts)?window.TreadNav.facts():null),sig=s._rel;delete s._rel;
-  var periodic=AI.lastSig!==null&&now-LIVE.lastSend>30000;
-  if(AI.lastSig!==null&&sig===AI.lastSig&&!periodic)return;
-  var trig=AI.lastSig===null?'first_look':sig!==AI.lastSig?'scene_change':'periodic_check';
-  AI.lastSig=sig;LIVE.lastSend=now;AI.lastSend=now;AI.inflight=true;
-  var gen=LIVE.gen,sentAt=now,tCap=LIVE.tCapture,objs=s.objects;
+function liveTrace(a,spoken,reason,tCap){
   var sink=(window.TreadLive&&TreadLive.traceSink)?TreadLive.traceSink():null;
-  function trace(text,spoken,reason){if(sink)try{sink({text:text||null,spoken:!!spoken,discarded_reason:reason||null,t_capture:tCap,objects:objs})}catch(x){}}
-  var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},25000);
-  fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({trigger:trig,snapshot:s,recent:AI.recent.slice(-6),previous_scene:AI.scene,journey_id:window.__journeyId||null})})
-  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.detail||('server '+r.status));return j})})
-  .then(function(j){
-    if(!liveReplyOk(sentAt,gen,LIVE.gen,LIVE.on,Date.now())){trace(j.text,false,(!LIVE.on||gen!==LIVE.gen)?'camera_stopped_or_restarted':'late_reply');return}
-    AI.failed=false;AI.why='';aiStatus('Monitoring');if(j.scene)AI.scene=j.scene;
-    if(j.speak&&j.text){
-      var lv=j.level==='caution'||j.level==='critical'?j.level:'info';
-      AI.recent.push({level:lv,text:j.text,clip_seconds:+sec.toFixed(1)});aiAdd(lv,j.text,null);
-      if(!VOICE.ok||!VOICE.on)trace(j.text,false,'voice_off');
-      else if(VOICE.busy||VOICE.q.length)trace(j.text,false,'voice_busy');   // turn callouts take priority; never queue stale road speech
-      else{vSay(j.text,{road:true});trace(j.text,true,null)}
-    }else trace(j.text,false,'agent_silent');
-  })
-  .catch(function(e){
-    trace(null,false,'agent_error');
-    if(!LIVE.on||gen!==LIVE.gen)return;
-    var why=(e.name==='AbortError'?'timed out':e.message);
-    AI.failUntil=Date.now()+30000;AI.lastSig=null;AI.why=why;aiStatus('Unavailable');trSync();
-    if(!AI.failed){AI.failed=true;aiAdd('notice','Trae is unavailable ('+why+'). Video and detection are unaffected.',null)}
-  })
-  .then(function(){clearTimeout(to);AI.inflight=false});
+  if(sink)try{sink({text:a.text,spoken:!!spoken,discarded_reason:reason||null,t_capture:tCap,zone:a.zone,kind:a.kind,label:a.label,
+    box_width_percent:Math.round((a.box.w||0)*100),box_height_percent:Math.round((a.box.h||0)*100),box_area_percent:+((a.box.w||0)*(a.box.h||0)*100).toFixed(2)})}catch(x){}
+}
+function liveSpeak(a,tCap){   // one sentence at a time; turn callouts finish first
+  aiAdd(a.level,a.text,null);
+  if(!VOICE.ok||!VOICE.on){liveTrace(a,false,'voice_off',tCap);return}
+  if(VOICE.busy||VOICE.q.length){
+    if(a.zone==='ahead'&&!LIVE.pending)LIVE.pending={a:a,tCap:tCap,gen:LIVE.gen,expires:Date.now()+2000};   // ahead may wait up to 2s
+    else liveTrace(a,false,'voice_busy',tCap);   // side sentences are dropped, never queued stale
+    return;
+  }
+  vSay(a.text,{road:true});liveTrace(a,true,null,tCap);
+}
+function liveTick(){   // stale status + pending-ahead retry; narration itself runs on each live frame
+  if(!LIVE.on)return;
+  var now=Date.now(),gate=liveGate({on:LIVE.on,connected:LIVE.connected,error:LIVE.error,tCapture:LIVE.tCapture},now);
+  if(gate){aiStatus('Not watching camera');LIVE.pending=null;return}
+  var p=LIVE.pending;
+  if(p){
+    if(p.gen!==LIVE.gen||now>p.expires){liveTrace(p.a,false,p.gen!==LIVE.gen?'camera_stopped_or_restarted':'voice_busy',p.tCap);LIVE.pending=null}
+    else if(VOICE.ok&&VOICE.on&&!VOICE.busy&&!VOICE.q.length){LIVE.pending=null;vSay(p.a.text,{road:true});liveTrace(p.a,true,null,p.tCap)}
+    else if(!VOICE.ok||!VOICE.on){liveTrace(p.a,false,'voice_off',p.tCap);LIVE.pending=null}
+  }
+}
+function liveNarrateFrame(){   // fixed phrases on the phone; live mode never calls the agent
+  var now=Date.now(),gate=liveGate({on:LIVE.on,connected:LIVE.connected,error:LIVE.error,tCapture:LIVE.tCapture},now);
+  if(gate){if(gate!=='camera_off')aiStatus('Not watching camera');return}   // silence never means clear; zone state freezes on bad data
+  aiStatus('Monitoring');
+  if(!LIVE.narr)LIVE.narr=liveNarrState();
+  var fresh=liveNarrate(LIVE.narr,(LIVE.frame&&LIVE.frame.boxes)||[],LIVE.tCapture);
+  if(!fresh.length)return;
+  liveSpeak(fresh[0],LIVE.tCapture);   // highest priority speaks
+  fresh.slice(1).forEach(function(a){liveTrace(a,false,'lower_priority',LIVE.tCapture)});
 }
 function aiTick(){
   trSync();   // lets a caution or critical indicator expire on time
@@ -841,7 +907,7 @@ function aiTick(){
 
 window.TreadAI.liveCamera=function(on){   // called by the live script on camera start/stop
   if(!!on===LIVE.on)return;
-  LIVE.on=!!on;LIVE.gen++;LIVE.frame=null;LIVE.seq=null;LIVE.tCapture=0;LIVE.error=true;LIVE.connected=false;LIVE.lastSend=0;LIVE.lastSec=0;
+  LIVE.on=!!on;LIVE.gen++;LIVE.frame=null;LIVE.seq=null;LIVE.tCapture=0;LIVE.error=true;LIVE.connected=false;LIVE.narr=liveNarrState();LIVE.pending=null;
   if(on)LIVE.startedAt=Date.now();
   aiSourceReset();
   aiStatus(on?'Not watching camera':(src==='simulated'?'Waiting for detections':'Initializing'));
@@ -851,7 +917,7 @@ window.TreadAI.liveFrame=function(m,detError){   // newest live result; must not
   if(!LIVE.on||!m)return;
   LIVE.connected=true;LIVE.error=!!detError;LIVE.tCapture=m.t_capture||Date.now();LIVE.seq=(m.seq==null?null:m.seq);LIVE.frame=detError?null:m.frame;
   if(detError)aiStatus('Not watching camera');
-  else if(AI.st==='Not watching camera'&&Date.now()>=AI.failUntil)aiStatus('Monitoring');
+  else liveNarrateFrame();
 };
 var PN={open:null};
 function pnBtn(id){return document.querySelector('.dk[data-panel="'+id+'"]')}
