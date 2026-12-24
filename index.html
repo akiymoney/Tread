@@ -667,7 +667,7 @@ function aiReset(){
   if(LIVE.on)aiStatus((LIVE.error||!LIVE.connected)?'Not watching camera':'Monitoring');
 }
 /* ---- Trae's voice: the browser's built-in speech. Free, no key, nothing is sent anywhere. ---- */
-var VOICE={ok:('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window),on:true,q:[],busy:false,cur:null,curRoad:false,v:null,unlocked:false,blocked:false};
+var VOICE={ok:('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window),on:true,q:[],busy:false,cur:null,curRoad:false,curRank:null,v:null,unlocked:false,blocked:false};
 try{if(localStorage.getItem('trae-voice')==='off')VOICE.on=false}catch(e){}
 function spoken(t){return String(t).replace(/\b1 mi\b/g,'1 mile').replace(/\bmi\b/g,'miles').replace(/\bkm\b/g,'kilometers').replace(/\bft\b/g,'feet').replace(/(\d)\s?m\b/g,'$1 meters').replace(/\b1 min\b/g,'1 minute').replace(/\bmin\b/g,'minutes').replace(/\b1 hr\b/g,'1 hour').replace(/\bhr\b/g,'hours')}
 function pickVoice(){
@@ -684,12 +684,12 @@ function vLabel(){
 }
 function vNext(){
   if(!VOICE.ok||!VOICE.on||VOICE.busy||!VOICE.q.length)return;
-  var _e=VOICE.q.shift(),u=new SpeechSynthesisUtterance(spoken(_e.t)),tm=0;VOICE.curRoad=!!_e.road;
+  var _e=VOICE.q.shift(),u=new SpeechSynthesisUtterance(spoken(_e.t)),tm=0;VOICE.curRoad=!!_e.road;VOICE.curRank=_e.rank==null?null:_e.rank;
   u.lang='en-US';if(VOICE.v)u.voice=VOICE.v;
   VOICE.cur=u;VOICE.busy=true;
   function done(e){
     clearTimeout(tm);if(u._d)return;u._d=true;
-    if(VOICE.cur===u){VOICE.busy=false;VOICE.curRoad=false}
+    if(VOICE.cur===u){VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null}
     if(e&&e.error==='not-allowed'){VOICE.blocked=true;vLabel();return}   // the browser wants a tap first
     vNext();
   }
@@ -700,7 +700,7 @@ function vNext(){
 function vSay(t,o){
   if(!VOICE.ok||!VOICE.on||!t)return;o=o||{};
   if(o.urgent){VOICE.q=[];VOICE.busy=false;try{speechSynthesis.cancel()}catch(x){}}   // a critical warning cuts in
-  var _en={t:t,road:!!o.road};if(o.front)VOICE.q.unshift(_en);else VOICE.q.push(_en);
+  var _en={t:t,road:!!o.road,rank:o.rank==null?null:o.rank};if(o.front)VOICE.q.unshift(_en);else VOICE.q.push(_en);
   while(VOICE.q.length>3){if(o.front)VOICE.q.pop();else VOICE.q.shift()}              // never read out a stale backlog
   if(o.urgent)setTimeout(vNext,80);else vNext();
 }
@@ -708,7 +708,7 @@ $('#vb').onclick=function(){
   if(!VOICE.ok)return;
   if(VOICE.on&&VOICE.blocked){VOICE.blocked=false;VOICE.unlocked=true;vLabel();vSay('Voice on.');return}
   VOICE.on=!VOICE.on;try{localStorage.setItem('trae-voice',VOICE.on?'on':'off')}catch(x){}
-  if(!VOICE.on){VOICE.q=[];VOICE.busy=false;try{speechSynthesis.cancel()}catch(x){}}
+  if(!VOICE.on){VOICE.q=[];VOICE.busy=false;VOICE.curRank=null;try{speechSynthesis.cancel()}catch(x){}}
   VOICE.blocked=false;vLabel();
   if(VOICE.on){VOICE.unlocked=true;vSay('Voice on.')}
 };
@@ -720,7 +720,7 @@ document.addEventListener('pointerdown',function(){
 if(VOICE.ok){pickVoice();if('onvoiceschanged' in speechSynthesis)speechSynthesis.onvoiceschanged=pickVoice}
 vLabel();
 
-window.TreadAI={hush:function(){VOICE.q=[];VOICE.busy=false;try{speechSynthesis.cancel()}catch(x){}},say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
+window.TreadAI={hush:function(){VOICE.q=[];VOICE.busy=false;VOICE.curRank=null;try{speechSynthesis.cancel()}catch(x){}},say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
 function gInfo(o,n){
   var g=o.id?growth(track(o.id,n)):null;if(!g)return{trend:'unavailable'};
   var r={trend:g.g>DZ?'growing':g.g<-DZ?'shrinking':'stable',relative_growth_per_s:+g.g.toFixed(2),growth_confidence:(o.unk||g.res>=.05)?'low':'high'};
@@ -828,6 +828,11 @@ function livePhrase(a,shape){   // 3 sentence shapes per type; caller cycles sha
   }
 }
 function liveNarrState(){return{occ:{},emptySince:{},vcOcc:{},vcEmptySince:{},shape:0,tracks:{}}}
+function liveMarkSpoken(state,a){   // assign the next shape at speak time; skipped/expired sentences never consume one
+  if(!state||!a||!a.type)return a;
+  a.shape=state.shape;a.text=livePhrase(a,a.shape);state.shape=(state.shape+1)%3;return a;
+}
+function liveEntryRank(e){return e&&e.rank!=null?e.rank:9}   // road speech with no rank counts as lowest priority
 function liveRank(a){   // very close ahead, very close sides, then the existing order
   if(a.tier==='very_close')return a.zone==='ahead'?0:1;
   return a.zone==='ahead'?(a.kind==='person'?2:3):a.kind==='person'?4:5;
@@ -874,7 +879,7 @@ function liveNarrate(state,boxes,now){   // returns new announcements in priorit
   });
   fresh.sort(function(a,b){return liveRank(a)-liveRank(b)});   // stable: person before vehicle within a rank
   fresh.forEach(function(a){
-    a.shape=state.shape;state.shape=(state.shape+1)%3;   // never the same sentence shape twice in a row, across zones/types
+    a.shape=state.shape;   // provisional only: shape advances when a sentence is actually spoken (liveMarkSpoken)
     a.text=livePhrase(a,a.shape);
     a.level=(a.zone==='ahead'||a.tier==='very_close')?'caution':'info';
     a.rank=liveRank(a);
@@ -883,9 +888,9 @@ function liveNarrate(state,boxes,now){   // returns new announcements in priorit
 }
 function aiSourceReset(){   // on every source switch: forget scene/recent/signature, live zones and queued road narration (turn callouts stay)
   AI.scene=null;AI.recent=[];AI.lastSig=null;
-  if(typeof LIVE!=='undefined'&&LIVE){LIVE.narr=liveNarrState();LIVE.pending=null}
+  if(typeof LIVE!=='undefined'&&LIVE){var _sh=LIVE.narr?LIVE.narr.shape:0;LIVE.narr=liveNarrState();LIVE.narr.shape=_sh||0;LIVE.pending=null}
   if(typeof VOICE!=='undefined'&&VOICE){VOICE.q=VOICE.q.filter(function(e){return!e.road});
-    if(VOICE.curRoad){VOICE.busy=false;VOICE.curRoad=false;try{speechSynthesis.cancel()}catch(x){}}}
+    if(VOICE.curRoad){VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;try{speechSynthesis.cancel()}catch(x){}}}
 }
 // live-narration-end
 function liveTrace(a,spoken,reason,tCap){
@@ -893,22 +898,34 @@ function liveTrace(a,spoken,reason,tCap){
   if(sink)try{sink({text:a.text,spoken:!!spoken,discarded_reason:reason||null,t_capture:tCap,zone:a.zone,kind:a.kind,label:a.label,tier:a.tier||'normal',count:a.count||1,
     box_width_percent:Math.round((a.box.w||0)*100),box_height_percent:Math.round((a.box.h||0)*100),box_area_percent:+((a.box.w||0)*(a.box.h||0)*100).toFixed(2)})}catch(x){}
 }
-function liveSpeak(a,tCap){   // one sentence at a time; turn callouts finish first; very close cuts ordinary road speech
+function liveSayNow(a,tCap){   // actually spoken: only now does the sentence shape advance
+  liveMarkSpoken(LIVE.narr,a);
+  vSay(a.text,{road:true,rank:a.rank==null?null:a.rank});liveTrace(a,true,null,tCap);
+}
+function liveSpeak(a,tCap){   // one sentence at a time; turn callouts finish first; very close cuts only lower-priority road speech
   aiAdd(a.level,a.text,null);
   if(!VOICE.ok||!VOICE.on){liveTrace(a,false,'voice_off',tCap);return}
   if(VOICE.busy||VOICE.q.length){
     var turnActive=(VOICE.busy&&!VOICE.curRoad)||VOICE.q.some(function(e){return!e.road});
-    if(a.tier==='very_close'&&!turnActive){   // only ordinary road speech in the way: cut it, speak now
-      VOICE.q=[];VOICE.busy=false;VOICE.curRoad=false;try{speechSynthesis.cancel()}catch(x){}
-      vSay(a.text,{road:true});liveTrace(a,true,null,tCap);return;
-    }
-    if(a.tier==='very_close'||a.zone==='ahead'){   // may wait up to 2s behind a turn callout (ahead as before)
-      if(a.tier==='very_close'){
-        VOICE.q=VOICE.q.filter(function(e){return!e.road});   // queued road speech yields; the turn callout stays
-        if(VOICE.busy&&VOICE.curRoad){VOICE.busy=false;VOICE.curRoad=false;try{speechSynthesis.cancel()}catch(x){}vNext()}   // cut current road speech so the turn starts
+    var aRank=a.rank==null?9:a.rank;
+    var curRank=(VOICE.busy&&VOICE.curRoad)?(VOICE.curRank==null?9:VOICE.curRank):null;   // playing road sentence; no rank = lowest
+    if(a.tier==='very_close'){
+      // Queued road speech of equal/lower priority yields; a higher-priority queued sentence and turn callouts stay.
+      VOICE.q=VOICE.q.filter(function(e){return!e.road||liveEntryRank(e)<aRank});
+      if(!turnActive&&!VOICE.q.length&&(curRank===null||aRank<curRank)){   // nothing playing, or higher priority than playing: cut and speak now
+        VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;try{speechSynthesis.cancel()}catch(x){}
+        liveSayNow(a,tCap);return;
       }
+      var started=false;
+      if(turnActive&&curRank!==null&&aRank<curRank){   // higher priority than playing road speech: cut it so the turn starts
+        VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;try{speechSynthesis.cancel()}catch(x){}vNext();started=true;
+      }
+      // Equal/lower priority than the playing sentence (or a turn in the way): let it finish, wait up to 2s below.
+      if(!started&&!VOICE.busy&&VOICE.q.length)vNext();   // start a kept higher-priority queued sentence
+    }
+    if(a.tier==='very_close'||a.zone==='ahead'){   // may wait up to 2s
       if(!LIVE.pending)LIVE.pending={a:a,tCap:tCap,gen:LIVE.gen,expires:Date.now()+2000};
-      else if((a.rank==null?9:a.rank)<(LIVE.pending.a.rank==null?9:LIVE.pending.a.rank)){
+      else if(aRank<(LIVE.pending.a.rank==null?9:LIVE.pending.a.rank)){
         liveTrace(LIVE.pending.a,false,'superseded_by_very_close',LIVE.pending.tCap);
         LIVE.pending={a:a,tCap:tCap,gen:LIVE.gen,expires:Date.now()+2000};
       }
@@ -917,7 +934,7 @@ function liveSpeak(a,tCap){   // one sentence at a time; turn callouts finish fi
     else liveTrace(a,false,'voice_busy',tCap);   // ordinary side sentences are dropped, never queued stale
     return;
   }
-  vSay(a.text,{road:true});liveTrace(a,true,null,tCap);
+  liveSayNow(a,tCap);
 }
 function liveTick(){   // stale status + pending-ahead retry; narration itself runs on each live frame
   if(!LIVE.on)return;
@@ -926,7 +943,7 @@ function liveTick(){   // stale status + pending-ahead retry; narration itself r
   var p=LIVE.pending;
   if(p){
     if(p.gen!==LIVE.gen||now>p.expires){liveTrace(p.a,false,p.gen!==LIVE.gen?'camera_stopped_or_restarted':'voice_busy',p.tCap);LIVE.pending=null}
-    else if(VOICE.ok&&VOICE.on&&!VOICE.busy&&!VOICE.q.length){LIVE.pending=null;vSay(p.a.text,{road:true});liveTrace(p.a,true,null,p.tCap)}
+    else if(VOICE.ok&&VOICE.on&&!VOICE.busy&&!VOICE.q.length){LIVE.pending=null;liveSayNow(p.a,p.tCap)}
     else if(!VOICE.ok||!VOICE.on){liveTrace(p.a,false,'voice_off',p.tCap);LIVE.pending=null}
   }
 }

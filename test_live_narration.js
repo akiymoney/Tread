@@ -17,7 +17,11 @@ const car = (cx, by, w = 0.2, id = 'obj_1', label = 'Car', state = 'confirmed') 
   ({kind: 'vehicle', label, state, id, conf: 0.8, unknown: false, x: cx - w / 2, y: by - 0.2, w, h: 0.2});
 const person = (cx, by, h = 0.3, id = 'obj_9', state = 'confirmed') =>
   ({kind: 'person', label: 'Person', state, id, conf: 0.8, unknown: false, x: cx - 0.05, y: by - h, w: 0.1, h});
-const say = (st, boxes, now) => liveNarrate(st, boxes, now).map(a => a.text);
+const say = (st, boxes, now) => {   // models liveNarrateFrame: highest priority speaks, the rest are skipped
+  const fresh = liveNarrate(st, boxes, now);
+  if (fresh.length) liveMarkSpoken(st, fresh[0]);
+  return fresh.map(a => a.text);
+};
 
 for (const [cx, zone] of [[0.16, 'left'], [0.5, 'ahead'], [0.83, 'right']]) {
   for (const by of [0.5, 0.9]) assert.strictEqual(liveZoneRaw(car(cx, by)), zone, `cell ${cx},${by}`);
@@ -174,7 +178,7 @@ fresh = liveNarrate(liveNarrState(), [
 assert.deepStrictEqual(fresh.map(a => a.tier + ':' + a.kind + '-' + a.zone),
   ['very_close:vehicle-ahead', 'very_close:vehicle-right', 'normal:person-ahead',
    'normal:person-left', 'normal:vehicle-left'], 'very-close priority order');
-assert.deepStrictEqual(fresh.map(a => a.shape), [0, 1, 2, 0, 1], 'shapes cycle, never repeat in a row');
+assert.deepStrictEqual(fresh.map(a => a.shape), [0, 0, 0, 0, 0], 'shapes provisional at generation; only the spoken one advances');
 
 // --- variety: >=3 shapes per type, never same shape twice in a row across zones/types
 const phraseCases = [
@@ -213,6 +217,7 @@ for (const [a, expected] of phraseCases) {
 st = liveNarrState(); const shapes = [];
 for (let t = 0; t < 6; t++) {   // alternate zones; shape must still never repeat
   const a = liveNarrate(st, [car(t % 2 ? 0.83 : 0.16, 0.9, 0.2, 'x' + t)], t * 10000);
+  liveMarkSpoken(st, a[0]);   // actually spoken
   shapes.push(a[0].shape); say(st, [], t * 10000 + 1000);
 }
 assert.deepStrictEqual(shapes, [0, 1, 2, 0, 1, 2], 'shape cycle across zones');
@@ -263,7 +268,7 @@ eval(html.match(/function liveTrace[\s\S]*?(?=\nfunction liveNarrateFrame)/)[0])
 const ann = (zone, tier, rank) => ({text: tier + ' ' + zone, level: 'caution', zone, tier, rank,
   kind: 'vehicle', label: 'car', count: 2, box: {w: 0.7, h: 0.2}});
 function voiceSetup(busy, curRoad, q) {
-  VOICE.ok = true; VOICE.on = true; VOICE.busy = busy; VOICE.curRoad = curRoad; VOICE.q = q;
+  VOICE.ok = true; VOICE.on = true; VOICE.busy = busy; VOICE.curRoad = curRoad; VOICE.curRank = null; VOICE.q = q;
   LIVE.on = true; LIVE.connected = true; LIVE.error = false; LIVE.gen = 1;
   LIVE.tCapture = Date.now(); LIVE.pending = null;
   traces.length = 0; spokenTexts.length = 0; speechSynthesis.cancelled = false; vNext.called = 0;
@@ -310,5 +315,84 @@ liveSpeak(ann('left', 'normal', 5), 123);
 assert.strictEqual(LIVE.pending, null);
 assert.strictEqual(traces[0].discarded_reason, 'voice_busy');
 assert.strictEqual(traces[0].tier, 'normal'); assert.strictEqual(traces[0].count, 2);
+
+// --- bug 1: very close cuts playing road speech only if higher priority (lower rank)
+assert.ok(/rank:o\.rank==null\?null:o\.rank/.test(html), 'voice entry keeps its rank');
+assert.ok(/VOICE\.curRank=_e\.rank==null\?null:_e\.rank/.test(html), 'playing sentence rank kept');
+voiceSetup(true, true, []); VOICE.curRank = 0;   // very-close ahead playing
+liveSpeak(ann('left', 'very_close', 1), 123);   // very-close side is lower priority
+assert.strictEqual(speechSynthesis.cancelled, false, 'lower-priority very close does not cut');
+assert.deepStrictEqual(spokenTexts, [], 'lower-priority very close waits');
+assert.ok(LIVE.pending && LIVE.pending.expires - Date.now() <= 2000, 'waits up to 2s');
+VOICE.busy = false; VOICE.curRoad = false; VOICE.curRank = null; LIVE.tCapture = Date.now(); liveTick();
+assert.deepStrictEqual(spokenTexts, ['very_close left'], 'spoken after higher-priority sentence finishes');
+
+voiceSetup(true, true, []); VOICE.curRank = 1;   // equal priority playing
+liveSpeak(ann('right', 'very_close', 1), 123);
+assert.strictEqual(speechSynthesis.cancelled, false, 'equal-priority very close does not cut');
+assert.deepStrictEqual(spokenTexts, []);
+assert.ok(LIVE.pending, 'equal-priority very close waits');
+
+voiceSetup(true, true, []); VOICE.curRank = 1;   // very-close side playing
+liveSpeak(ann('ahead', 'very_close', 0), 123);  // very-close ahead is higher priority
+assert.strictEqual(speechSynthesis.cancelled, true, 'higher-priority very close cuts');
+assert.deepStrictEqual(spokenTexts, ['very_close ahead']);
+
+voiceSetup(true, true, []); VOICE.curRank = null;   // road speech with no rank is lowest
+liveSpeak(ann('left', 'very_close', 1), 123);
+assert.strictEqual(speechSynthesis.cancelled, true, 'very close cuts no-rank road speech');
+assert.deepStrictEqual(spokenTexts, ['very_close left']);
+
+voiceSetup(true, true, [{t: 'turn left', road: false}]); VOICE.curRank = 0;   // VC ahead playing, turn queued
+liveSpeak(ann('left', 'very_close', 1), 123);
+assert.strictEqual(speechSynthesis.cancelled, false, 'lower very close does not cut even to start a turn');
+assert.deepStrictEqual(VOICE.q, [{t: 'turn left', road: false}], 'turn callout stays queued');
+assert.ok(LIVE.pending, 'lower very close waits behind playing sentence and turn');
+
+// --- bug 2: shape advances only when a sentence is actually spoken
+st = liveNarrState();   // lower-priority announcement is skipped, must not use a shape
+fresh = liveNarrate(st, [person(0.5, 0.9, 0.1, 'p'), car(0.16, 0.9, 0.2, 'c')], 0);
+assert.strictEqual(fresh.length, 2);
+voiceSetup(false, false, []); LIVE.narr = st;
+liveSpeak(fresh[0], 0);   // person ahead speaks; vehicle left is lower_priority, never spoken
+assert.deepStrictEqual(spokenTexts, ['Watch out, person ahead.']);
+assert.strictEqual(st.shape, 1, 'only the spoken sentence advanced the shape');
+say(st, [], 1000);
+assert.deepStrictEqual(say(st, [car(0.83, 0.9, 0.2, 'd')], 10000),
+  ['Heads up, car to your right.'], 'next spoken sentence uses shape 1, skipped one consumed nothing');
+
+st = liveNarrState();   // dropped (voice busy) sentence must not use a shape
+fresh = liveNarrate(st, [car(0.16, 0.9, 0.2, 'c')], 0);
+voiceSetup(true, false, []); LIVE.narr = st;   // turn callout playing; ordinary side drops
+liveSpeak(fresh[0], 0);
+assert.deepStrictEqual(spokenTexts, []);
+assert.strictEqual(st.shape, 0, 'dropped sentence did not advance the shape');
+say(st, [], 1000);
+assert.deepStrictEqual(say(st, [car(0.83, 0.9, 0.2, 'd')], 10000),
+  ["There's a car on your right."], 'next spoken sentence still shape 0');
+
+st = liveNarrState();   // expired pending sentence must not use a shape
+fresh = liveNarrate(st, [car(0.5, 0.9, 0.7, 'c')], 0);   // very close ahead
+voiceSetup(true, false, []); LIVE.narr = st;   // turn callout playing; very close waits
+liveSpeak(fresh[0], 0);
+assert.ok(LIVE.pending, 'very close pending behind turn');
+LIVE.pending.expires = Date.now() - 1; LIVE.tCapture = Date.now(); liveTick();
+assert.deepStrictEqual(spokenTexts, [], 'expired sentence not spoken');
+assert.strictEqual(st.shape, 0, 'expired sentence did not advance the shape');
+
+st = liveNarrState();   // waited sentence advances shape when finally spoken, never repeats
+fresh = liveNarrate(st, [car(0.16, 0.9, 0.7, 'a')], 0);   // very close left, waits behind turn
+voiceSetup(true, false, []); LIVE.narr = st;
+liveSpeak(fresh[0], 0);
+assert.ok(LIVE.pending);
+const aheadVc = liveNarrate(st, [car(0.5, 0.9, 0.7, 'b')], 1000)[0];   // very close ahead
+VOICE.busy = true; VOICE.curRoad = true; VOICE.curRank = 5; VOICE.q = [];   // ordinary road speech playing
+liveSpeak(aheadVc, 1000);   // higher priority cuts and speaks first
+assert.deepStrictEqual(spokenTexts, ['Watch out, that car ahead is very close.']);
+VOICE.busy = false; VOICE.curRoad = false; VOICE.curRank = null; LIVE.tCapture = Date.now(); liveTick();
+assert.deepStrictEqual(spokenTexts,
+  ['Watch out, that car ahead is very close.', 'Careful, car very close on your left.'],
+  'waited sentence spoken next with a different shape, never the same twice in a row');
+assert.strictEqual(st.shape, 2, 'both spoken sentences advanced the shape once each');
 
 console.log('test_live_narration: ok');
