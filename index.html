@@ -1231,13 +1231,13 @@ startNote();
  function setBadge(txt,s){if(badge){badge.textContent=txt;badge.dataset.s=s}}
  function syncCam(){if(!bCam)return;var on=camWanted||!!stream;bCam.textContent=on?'stop':'start';bCam.setAttribute('aria-label',on?'Stop camera':'Start camera');bCam.setAttribute('aria-pressed',String(!!on))}
  function invRot(u,v,r){return r===90?[v,1-u]:r===180?[1-u,1-v]:r===270?[1-v,u]:[u,v]}
- // Display rotation: sent frames are rotated by rot for the detector; rotate the
- // displayed video by the same amount so road, boxes and labels share one upright
- // frame. Overlay canvas stays unrotated and draws in display (detector) coords,
- // so label text is upright relative to the viewer. No double rotation.
+ // Display rotation: sent frames are rotated by rot for the detector, but the
+ // displayed video is never rotated — screen and camera turn together, so the
+ // raw video already looks right to the viewer. Only the overlay is rotated
+ // back into screen space (see draw), so boxes sit on objects and labels read
+ // upright for the person holding the phone.
  function applyDispRot(r){dispRot=r;var st=v.parentElement;if(!st)return;
-  if(r===90||r===270){var b=st.getBoundingClientRect();v.style.width=b.height+'px';v.style.height=b.width+'px';v.style.left='50%';v.style.top='50%';v.style.right='auto';v.style.bottom='auto';v.style.transform='translate(-50%,-50%) rotate('+r+'deg)'}
-  else{v.style.width='100%';v.style.height='100%';v.style.left='0';v.style.top='0';v.style.right='0';v.style.bottom='0';v.style.transform=r===180?'rotate(180deg)':''}}
+  v.style.width='100%';v.style.height='100%';v.style.left='0';v.style.top='0';v.style.right='0';v.style.bottom='0';v.style.transform=''}
  var hint=document.getElementById('lv-hint');
  function syncHint(){if(!hint)return;var vw=v.videoWidth,vh=v.videoHeight;if(vw&&vh>vw){hint.hidden=false;hint.textContent='Portrait stream ('+vw+'×'+vh+') — sent whole; auto-rotation '+(autoRot?autoRot+'°':'off')+'. Rotate button overrides.'}else hint.hidden=true}
  window.addEventListener('devicemotion',function(e){var g=e.accelerationIncludingGravity;if(g&&g.x!=null)grav={x:g.x,y:g.y}});
@@ -1254,7 +1254,7 @@ startNote();
   var aspectBad=meta&&v.videoWidth&&Math.abs(meta.vw/meta.vh-v.videoWidth/v.videoHeight)>0.02;
   if(!lastFrame||!meta||aspectBad||(lastResultAt&&Date.now()-lastResultAt>5000)){nc.getContext('2d').clearRect(0,0,nc.width,nc.height);return}
   var f=lastFrame.frame;
-  function render(ctx,map){   // futuristic boxes (same visual language as clip drawBox): tint, corner brackets halo/rim/core, glass tag
+  function render(ctx,map,clampW){   // futuristic boxes (same visual language as clip drawBox): tint, corner brackets halo/rim/core, glass tag
    var sc=Math.max(.7,Math.min(2.2,ctx.canvas.width/640));
    (f.boxes||[]).forEach(function(b){
     var a=map(b.x,b.y),d=map(b.x+b.w,b.y+b.h),x=Math.min(a[0],d[0]),y=Math.min(a[1],d[1]),w=Math.abs(d[0]-a[0]),h=Math.abs(d[1]-a[1]);
@@ -1276,7 +1276,7 @@ startNote();
     if(b.unknown||b.kind==='person'||b.w>=.09){   // declutter: distant plain boxes get brackets only
      var tx=b.label+areaPct(b.w,b.h);
      ctx.save();ctx.font='700 '+(11.5*sc)+'px system-ui,sans-serif';ctx.textBaseline='middle';
-     var tw=Math.ceil(ctx.measureText(tx).width)+26*sc,th=20*sc,lx=Math.max(2,Math.min(x,ctx.canvas.width-tw-2)),ly=y>th+8?y-th-5:y+h+5,r=6*sc;
+     var tw=Math.ceil(ctx.measureText(tx).width)+26*sc,th=20*sc,lx=Math.max(2,Math.min(x,(clampW||ctx.canvas.width)-tw-2)),ly=y>th+8?y-th-5:y+h+5,r=6*sc;
      ctx.beginPath();ctx.moveTo(lx+r,ly);ctx.arcTo(lx+tw,ly,lx+tw,ly+th,r);ctx.arcTo(lx+tw,ly+th,lx,ly+th,r);ctx.arcTo(lx,ly+th,lx,ly,r);ctx.arcTo(lx,ly,lx+tw,ly,r);ctx.closePath();
      ctx.fillStyle='rgba(8,16,26,.8)';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle=col;ctx.globalAlpha=.4;ctx.stroke();ctx.globalAlpha=1;
      ctx.beginPath();ctx.arc(lx+10*sc,ly+th/2,2.5*sc,0,7);ctx.fillStyle=col;ctx.fill();
@@ -1285,8 +1285,13 @@ startNote();
    });
   }
   if(!nc.hidden){var nctx=nc.getContext('2d');nctx.clearRect(0,0,nc.width,nc.height);
-   var dw=(meta.rot===90||meta.rot===270)?meta.vh:meta.vw,dh=(meta.rot===90||meta.rot===270)?meta.vw:meta.vh,sc=Math.min(nc.width/dw,nc.height/dh),ox=(nc.width-dw*sc)/2,oy=(nc.height-dh*sc)/2;
-   render(nctx,function(u,vv){return[ox+u*dw*sc,oy+vv*dh*sc]})}
+   var q=meta.rot;
+   if(!q){var dw=meta.vw,dh=meta.vh,sc=Math.min(nc.width/dw,nc.height/dh),ox=(nc.width-dw*sc)/2,oy=(nc.height-dh*sc)/2;
+    render(nctx,function(u,vv){return[ox+u*dw*sc,oy+vv*dh*sc]})}
+   else{var side=(q===90||q===270),uw=side?meta.vh:meta.vw,uh=side?meta.vw:meta.vh,sc2=Math.min(nc.width/meta.vw,nc.height/meta.vh);
+    nctx.save();nctx.translate(nc.width/2,nc.height/2);nctx.rotate(-q*Math.PI/180);nctx.translate(-uw*sc2/2,-uh*sc2/2);
+    render(nctx,function(u,vv){return[u*uw*sc2,vv*uh*sc2]},uw*sc2);
+    nctx.restore()}}
  }
  window.addEventListener('resize',function(){applyDispRot(dispRot);draw()});
  setInterval(function(){  // frame-age truth, updated even when nothing arrives
@@ -1322,9 +1327,12 @@ startNote();
   var cctx=comp.getContext('2d'),compRaf=0,compDead=false;
   function paintComp(){if(compDead)return;compRaf=requestAnimationFrame(paintComp);
    cctx.fillStyle='#000';cctx.fillRect(0,0,comp.width,comp.height);
-   if(v.readyState>=2){try{cctx.save();cctx.translate(comp.width/2,comp.height/2);cctx.rotate(recRot*Math.PI/180);if(recRot===90||recRot===270)cctx.drawImage(v,-comp.height/2,-comp.width/2,comp.height,comp.width);else cctx.drawImage(v,-comp.width/2,-comp.height/2,comp.width,comp.height);cctx.restore()}catch(e){}}
-   if(cv.width&&cv.height){var osc=Math.min(cv.width/comp.width,cv.height/comp.height),ow=comp.width*osc,oh=comp.height*osc;
-    try{cctx.drawImage(cv,(cv.width-ow)/2,(cv.height-oh)/2,ow,oh,0,0,comp.width,comp.height)}catch(e){}}}
+   if(v.readyState>=2){try{cctx.save();cctx.translate(comp.width/2,comp.height/2);cctx.rotate(recRot*Math.PI/180);
+    var dx,dy,dw2,dh2;if(recRot===90||recRot===270){dx=-comp.height/2;dy=-comp.width/2;dw2=comp.height;dh2=comp.width}else{dx=-comp.width/2;dy=-comp.height/2;dw2=comp.width;dh2=comp.height}
+    cctx.drawImage(v,dx,dy,dw2,dh2);
+    if(cv.width&&cv.height&&v.videoWidth&&v.videoHeight){var k=Math.min(cv.width/v.videoWidth,cv.height/v.videoHeight),ow=v.videoWidth*k,oh=v.videoHeight*k;
+     cctx.drawImage(cv,(cv.width-ow)/2,(cv.height-oh)/2,ow,oh,dx,dy,dw2,dh2)}
+    cctx.restore()}catch(e){}}}
   paintComp();
   var compStream=comp.captureStream(30),mime='';
   if(MediaRecorder.isTypeSupported){['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].forEach(function(m){if(!mime&&MediaRecorder.isTypeSupported(m))mime=m})}
