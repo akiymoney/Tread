@@ -803,7 +803,7 @@ function liveNarrate(state,boxes,now){   // returns new announcements in priorit
     if(occ[key]){
       if(!state.occ[key]){
         var since=state.emptySince[key];
-        if(since==null||now-since>=4000)fresh.push(occ[key]);   // reoccupied before 4s empty: stays silent this occupancy
+        if(since==null||now-since>=3000)fresh.push(occ[key]);   // reoccupied before 3s empty: stays silent this occupancy
       }
       state.occ[key]=true;delete state.emptySince[key];
     }else if(state.occ[key]){state.occ[key]=false;state.emptySince[key]=now}
