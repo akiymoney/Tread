@@ -1551,6 +1551,25 @@ startNote();
      diag=document.getElementById('lv-diag'),bCam=document.getElementById('nv-cam');
  if(!v)return;
  var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recFrames=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,manualRot=0,autoRot=0,debugOn=false,sentMeta={},recOrient=null,camWanted=false,camSource=null,startToken=0,resumeSource=null,dispRot=0,recRot=null,detError=false;
+ /* Landscape diagnosis readout (?debug=1 only): values only, changes
+    nothing. Lives in #driver so it turns with the One-Up sheet and stays
+    readable in both orientations. Without ?debug=1 no element, no timer. */
+ function debugReadoutText(o){function n(x){return x==null?'—':x}
+  return 'video '+n(o.vw)+'×'+n(o.vh)+'\nstage '+n(o.sw)+'×'+n(o.sh)+'\nscreen.angle '+n(o.angle)+'°\nheld '+n(o.held)+'°  U '+n(o.up)+'°\ndetector auto '+n(o.autoRot)+'° manual '+n(o.manualRot)+'°\nsent '+n(o.sentW)+'×'+n(o.sentH)}
+ var debugReadout=null,sentW=null,sentH=null;
+ if(new URLSearchParams(location.search).get('debug')==='1'){
+  debugReadout=document.createElement('pre');debugReadout.id='debug-readout';
+  debugReadout.style.cssText='position:absolute;left:8px;top:8px;z-index:99999;margin:0;padding:8px 10px;background:rgba(0,0,0,.78);color:#7dffb0;font:700 13px/1.5 monospace;white-space:pre;pointer-events:none;border-radius:8px';
+  (document.getElementById('driver')||document.body).appendChild(debugReadout);
+  var updDebug=function(){var st=document.getElementById('nvstage');
+   debugReadout.textContent=debugReadoutText({vw:v.videoWidth||null,vh:v.videoHeight||null,
+    sw:st?st.clientWidth:null,sh:st?st.clientHeight:null,
+    angle:(window.screen&&screen.orientation)?screen.orientation.angle:null,
+    held:window.TreadUp?TreadUp.held():null,up:window.TreadUp?TreadUp.get():null,
+    autoRot:autoRot,manualRot:manualRot,sentW:sentW,sentH:sentH})};
+  updDebug();setInterval(updDebug,500);
+  document.addEventListener('tread:up',updDebug);window.addEventListener('resize',updDebug);
+ }
  fetch('/api/version').then(function(r){return r.json()}).then(function(d){if(d&&d.git_sha)detectorCommit=d.git_sha}).catch(function(){});
  function setBadge(txt,s){if(badge){badge.textContent=txt;badge.dataset.s=s}}
  function recBanner(){if(!ws||ws.readyState!==1)return 'NOT CONNECTED';if(detError)return 'DETECTION UNAVAILABLE';var age=lastResultAt?(Date.now()-lastResultAt)/1000:null;if(age===null)return 'WAITING';if(age>=5)return 'DETECTION STALE';return null}  // same thresholds/priority as badge; WAITING until first result since (re)connect, fresh result clears it
@@ -1749,7 +1768,7 @@ startNote();
      syncHint();
      var vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return;
      var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc);var U=window.TreadUp?TreadUp.get():0;autoRot=(360-U)%360;var r=rot=(autoRot+manualRot)%360;if(r!==dispRot){applyDispRot(r);draw()}if(rec&&recRot!==null&&r!==recRot){stopRec(false);startRec(true)}
-     cap.width=(r===90||r===270)?sh:sw;cap.height=(r===90||r===270)?sw:sh;
+     cap.width=(r===90||r===270)?sh:sw;cap.height=(r===90||r===270)?sw:sh;sentW=cap.width;sentH=cap.height;
      var c=cap.getContext('2d');c.save();c.translate(cap.width/2,cap.height/2);c.rotate(r*Math.PI/180);c.drawImage(v,-sw/2,-sh/2,sw,sh);c.restore();
      var mySeq=seq;sentMeta[mySeq]={rot:r,vw:vw,vh:vh,sw:cap.width,sh:cap.height,dbg:{stream_w:vw,stream_h:vh,inner_w:window.innerWidth,inner_h:window.innerHeight,screen_angle:(window.screen&&screen.orientation)?screen.orientation.angle:null,grav_x:window.TreadUp&&TreadUp.grav()?+TreadUp.grav().x.toFixed(2):null,grav_y:window.TreadUp&&TreadUp.grav()?+TreadUp.grav().y.toFixed(2):null,auto_rot:autoRot,manual_rot:manualRot,up:U,held:window.TreadUp?TreadUp.held():null}};if(rec&&recOrient!=null&&(vw>vh)!==recOrient){recOrient=vw>vh;stopRec(false);startRec(true)}Object.keys(sentMeta).forEach(function(k){if(mySeq-k>10)delete sentMeta[k]});
      var sendSeg=rec?curSeg:null;(function send(q){cap.toBlob(function(blob){
