@@ -54,6 +54,16 @@ def _thresholds():
     }
 
 
+def _failed(frame):
+    """Detection failed on this frame: no evidence about objects at all."""
+    if not isinstance(frame, dict):
+        return False
+    if frame.get("error") or frame.get("detection_error"):
+        return True
+    inner = frame.get("frame")
+    return isinstance(inner, dict) and bool(inner.get("error"))
+
+
 def _boxes(frame):
     if isinstance(frame, dict):
         inner = frame.get("frame")
@@ -100,7 +110,14 @@ def evaluate(frames):
     """
     tracks = {}   # id -> {areas, last_frame, clear, armed}
     decisions = []
+    lf = -1  # logical frame: counts only frames detection actually ran on
     for fi, frame in enumerate(frames):
+        if _failed(frame):
+            # Not an empty road and not objects vanishing: no absence,
+            # no rearm, no segment reset. The next good frame resumes
+            # exactly where the last good one left off.
+            continue
+        lf += 1
         seen = set()
         seq = frame.get("seq") if isinstance(frame, dict) else None
         for b in _boxes(frame):
@@ -120,11 +137,11 @@ def evaluate(frames):
 
             t = tracks.get(oid)
             absent_before = 0
-            if t is None or fi - t["last_frame"] > GAP_RESET_FRAMES:
-                t = tracks[oid] = {"areas": [], "last_frame": fi,
+            if t is None or lf - t["last_frame"] > GAP_RESET_FRAMES:
+                t = tracks[oid] = {"areas": [], "last_frame": lf,
                                    "clear": 0, "armed": True, "absent": 0}
             else:
-                absent_before = fi - t["last_frame"] - 1
+                absent_before = lf - t["last_frame"] - 1
                 if absent_before >= REARM_ABSENT_FRAMES:
                     # Vanished long enough: rearm explicitly, even though
                     # no ineligible observation was ever recorded.
@@ -132,7 +149,7 @@ def evaluate(frames):
                     t["clear"] = 0
             t["absent"] = 0
             t["areas"].append(area)
-            t["last_frame"] = fi
+            t["last_frame"] = lf
             persistence = len(t["areas"])
             ratio, sustained = _growth(t["areas"])
 

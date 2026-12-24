@@ -139,6 +139,26 @@ def test_rearm_after_vanishing():
     assert [e["frame_index"] for e in events(fs2)] == [2]
 
 
+def test_failed_frames_are_not_vanishing():
+    big = lambda: box(w=0.12, h=0.10)  # 1.2% center, event at 3rd obs
+    err = lambda i: {"seq": i, "error": "detection_failed",
+                     "frame": {"boxes": [], "error": "detection_failed"}}
+    # 6 failed frames would rearm + reset the segment if counted as absence
+    fs = frames([big()], [big()], [big()]) + [err(i) for i in range(3, 9)] \
+        + [{"seq": 9, "frame": {"boxes": [big()]}}]
+    ev = events(fs)
+    assert [e["frame_index"] for e in ev] == [2], ev  # no re-announce
+    d = evaluate(fs)
+    assert d[-1]["absent_frames_before"] == 0
+    assert d[-1]["persistence_frames"] == 4  # segment survived the outage
+    # top-level detection_error shape (live result) also counts as failed
+    fs2 = frames([big()], [big()], [big()]) \
+        + [{"seq": i, "detection_error": True, "frame": {"boxes": []}}
+           for i in range(3, 7)] \
+        + [{"seq": 7, "frame": {"boxes": [big()]}}]
+    assert [e["frame_index"] for e in events(fs2)] == [2]
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

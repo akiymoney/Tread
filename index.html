@@ -1370,7 +1370,8 @@ startNote();
     cctx.drawImage(v,dx,dy,dw2,dh2);
     if(cv.width&&cv.height&&v.videoWidth&&v.videoHeight){var k=Math.min(cv.width/v.videoWidth,cv.height/v.videoHeight),ow=v.videoWidth*k,oh=v.videoHeight*k;
      cctx.drawImage(cv,(cv.width-ow)/2,(cv.height-oh)/2,ow,oh,dx,dy,dw2,dh2)}
-    cctx.restore()}catch(e){}}}
+    cctx.restore()}catch(e){}}
+   if(detError){var bh=Math.max(34,Math.round(comp.height*0.055));cctx.fillStyle='rgba(184,64,60,0.92)';cctx.fillRect(0,0,comp.width,bh);cctx.fillStyle='#fff';cctx.font='800 '+Math.round(bh*0.52)+'px system-ui,sans-serif';cctx.textAlign='center';cctx.textBaseline='middle';cctx.fillText('DETECTION UNAVAILABLE',comp.width/2,bh/2)}}
   paintComp();
   var compStream=comp.captureStream(30),mime='';
   if(MediaRecorder.isTypeSupported){['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].forEach(function(m){if(!mime&&MediaRecorder.isTypeSupported(m))mime=m})}
