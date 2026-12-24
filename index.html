@@ -1308,11 +1308,25 @@ startNote();
  function startRec(cont){if(!stream||rec)return;if(typeof MediaRecorder==='undefined'){diag.textContent='Recording not supported in this browser — perception continues.';return}
   if(cont)segment++;if(!cont){saveError=false;driveStart=Date.now();segsSaved=0;driveId='drive-'+Date.now();segment=1;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();acquireWake();if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()}
   recChunks=[];recSide=[];recGps=[];lastGpsTs=0;recStart=Date.now();recOrient=v.videoWidth?v.videoWidth>v.videoHeight:null;
-  try{rec=new MediaRecorder(stream,{videoBitsPerSecond:2500000})}catch(e){alertRec('Recording failed to start: '+e.message);rec=null;return}
+  // Composite recording: camera frame + live overlay canvas burned in, one finished video (no raw copy).
+  var comp=document.createElement('canvas'),svw=v.videoWidth||720,svh=v.videoHeight||1280,csc=Math.min(1,1280/Math.max(svw,svh));
+  comp.width=Math.max(2,Math.round(svw*csc/2)*2);comp.height=Math.max(2,Math.round(svh*csc/2)*2);
+  if(!comp.captureStream){alertRec('Recording with overlays not supported in this browser');return}
+  var cctx=comp.getContext('2d'),compRaf=0,compDead=false;
+  function paintComp(){if(compDead)return;compRaf=requestAnimationFrame(paintComp);
+   cctx.fillStyle='#000';cctx.fillRect(0,0,comp.width,comp.height);
+   if(v.readyState>=2){try{cctx.drawImage(v,0,0,comp.width,comp.height)}catch(e){}}
+   if(cv.width&&cv.height&&v.videoWidth&&v.videoHeight){var osc=Math.min(cv.width/v.videoWidth,cv.height/v.videoHeight),ow=v.videoWidth*osc,oh=v.videoHeight*osc;
+    try{cctx.drawImage(cv,(cv.width-ow)/2,(cv.height-oh)/2,ow,oh,0,0,comp.width,comp.height)}catch(e){}}}
+  paintComp();
+  var compStream=comp.captureStream(30),mime='';
+  if(MediaRecorder.isTypeSupported){['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].forEach(function(m){if(!mime&&MediaRecorder.isTypeSupported(m))mime=m})}
+  try{rec=new MediaRecorder(compStream,mime?{mimeType:mime,videoBitsPerSecond:2500000}:{videoBitsPerSecond:2500000})}catch(e){compDead=true;cancelAnimationFrame(compRaf);compStream.getTracks().forEach(function(t){t.stop()});alertRec('Recording failed to start: '+e.message);rec=null;return}
+  rec._compCleanup=function(){compDead=true;cancelAnimationFrame(compRaf);compStream.getTracks().forEach(function(t){t.stop()})};rec._compSize={width:comp.width,height:comp.height};
   var myRec=rec,myChunks=recChunks,mySide=recSide,myGps=recGps,myStart=recStart,myDrive=driveId,mySeg=segment;
   lastChunkAt=Date.now();rec.ondataavailable=function(e){if(e.data&&e.data.size){myChunks.push(e.data);lastChunkAt=Date.now()}};
   rec.onerror=function(){alertRec('Recording error — recording stopped');stopRec()};
-  rec.onstop=function(){var nr0=document.getElementById('nv-rec');if(nr0&&!rec){nr0.textContent='…';nr0.classList.remove('recording')}var started=myStart,blob=new Blob(myChunks,{type:myRec.mimeType||'video/webm'});var tr=stream?stream.getVideoTracks()[0]:null,ts=tr&&tr.getSettings?tr.getSettings():{};var side={session:sessionName,drive_id:myDrive,segment:mySeg,detector_commit:detectorCommit,config:{capture:{width:ts.width||null,height:ts.height||null,frameRate:ts.frameRate||null},offered_fps:1,box_space:'full_frame',recording:'raw camera, no audio'},started_at:new Date(started).toISOString(),frames:mySide,gps:myGps};
+  rec.onstop=function(){if(myRec._compCleanup)myRec._compCleanup();var nr0=document.getElementById('nv-rec');if(nr0&&!rec){nr0.textContent='…';nr0.classList.remove('recording')}var started=myStart,blob=new Blob(myChunks,{type:myRec.mimeType||'video/webm'});var tr=stream?stream.getVideoTracks()[0]:null,ts=tr&&tr.getSettings?tr.getSettings():{};var side={session:sessionName,drive_id:myDrive,segment:mySeg,detector_commit:detectorCommit,config:{capture:{width:ts.width||null,height:ts.height||null,frameRate:ts.frameRate||null},offered_fps:1,box_space:'full_frame',recording:'composited live view (camera + detection overlay burned in), no audio',recorded:{width:myRec._compSize?myRec._compSize.width:null,height:myRec._compSize?myRec._compSize.height:null,fps:30}},started_at:new Date(started).toISOString(),frames:mySide,gps:myGps};
    idbTx('readwrite',function(st){st.put({id:started,name:'tread-'+new Date(started).toISOString().replace(/[:.]/g,'-'),started:started,duration_ms:Date.now()-started,size:blob.size,video:blob,sidecar:side})}).then(function(){segsSaved++;listRecs();if(!saveError)diag.textContent='Recording saved.';var nr=document.getElementById('nv-rec');if(nr&&!rec){nr.textContent='✓';setTimeout(function(){if(!rec)nr.textContent='●'},2000)}}).catch(function(e){alertRec('Recording could not be saved (storage full?): '+(e&&e.message||e));var nr=document.getElementById('nv-rec');if(nr){nr.textContent='✕';nr.classList.add('recording')}})};
   try{rec.start(1000)}catch(e){alertRec('Recording failed to start: '+e.message);rec=null;setTimeout(function(){if(stream&&!rec&&driveId)startRec(true)},2000);return}if(rec.state!=='recording'){alertRec('Recorder not recording');return}var rb=document.getElementById('lv-rec');if(rb)rb.textContent='■ Stop rec';var nr=document.getElementById('nv-rec');if(nr){nr.textContent='■';nr.classList.add('recording')}
   segTimer=setTimeout(function(){if(rec){stopRec(false);startRec(true)}},300000);
