@@ -464,6 +464,35 @@ st = liveNarrState();
 quietRun(st, 0, 170000, 1000);
 assert.deepStrictEqual(quietRun(st, 174000, 353000, 1000), [], 'gap over 3s restarted the clock');
 assert.strictEqual(quietRun(st, 354000, 354000, 1000).length, 1);
+st = liveNarrState();   // a car staying in a warning zone resets the clock every frame, announced or not
+const quietFrame = (st, boxes, t, over) => {   // models liveNarrateFrame: narrate, then the quiet check
+  const fresh = liveNarrate(st, boxes, t);
+  return liveQuietFrame(st, t, qOpts(Object.assign({warned: !!fresh.length}, over || {})));
+};
+const quietWith = (st, boxes, from, to, over) => {
+  const out = [];
+  for (let t = from; t <= to; t += 1000) { const a = quietFrame(st, boxes, t, over); if (a) out.push(t); }
+  return out;
+};
+assert.deepStrictEqual(quietWith(st, [car(0.5, 0.9)], 0, 240000), [],
+  'car ahead for over 3 minutes: no quiet line');
+assert.deepStrictEqual(quietWith(st, [], 241000, 419000), [], 'still silent until 3 minutes after it leaves');
+assert.deepStrictEqual(quietWith(st, [], 420000, 420000), [420000], 'quiet line 3 minutes after the zone empties');
+st = liveNarrState();   // smaller and top-row objects do not reset the clock
+assert.deepStrictEqual(quietWith(st, [car(0.5, 0.9, 0.1)], 0, 179000), [], 'small car ahead: silent before 3 minutes');
+assert.deepStrictEqual(quietWith(st, [car(0.5, 0.9, 0.1)], 180000, 180000), [180000],
+  'small car ahead does not block the quiet line');
+st = liveNarrState();
+assert.deepStrictEqual(quietWith(st, [car(0.5, 0.2)], 0, 179000), [], 'top-row car: silent before 3 minutes');
+assert.deepStrictEqual(quietWith(st, [car(0.5, 0.2)], 180000, 180000), [180000],
+  'top-row car does not block the quiet line');
+st = liveNarrState();   // a quiet line waiting on a busy voice is not spoken once a warning zone fills
+quietWith(st, [], 0, 179000);
+assert.strictEqual(quietFrame(st, [], 180000, {voiceFree: false}), null, 'quiet line held by busy voice');
+assert.deepStrictEqual(quietWith(st, [car(0.5, 0.9)], 181000, 240000), [],
+  'waiting quiet line not spoken while the car stays ahead');
+assert.deepStrictEqual(quietWith(st, [], 241000, 419000), [], 'nor right after it leaves');
+assert.deepStrictEqual(quietWith(st, [], 420000, 420000), [420000], 'only after 3 empty minutes');
 assert.ok(/liveQuietReset\(LIVE\.narr\)/.test(html), 'bad data resets the quiet clock in the app');
 assert.ok(/voiceFree:VOICE\.ok&&VOICE\.on&&!VOICE\.busy&&!VOICE\.q\.length&&!LIVE\.pending/.test(html),
   'quiet line only into a free voice');
