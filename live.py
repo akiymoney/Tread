@@ -14,6 +14,7 @@ Box age honesty is the client's job, measured from t_capture.
 import asyncio
 import itertools
 import json
+import logging
 import time
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -24,6 +25,7 @@ MAX_CONNECTIONS = 4
 IDLE_TIMEOUT_S = 30
 
 _ids = itertools.count(1)
+log = logging.getLogger(__name__)
 
 
 class _Conn:
@@ -119,6 +121,8 @@ class Scheduler:
             try:
                 frame = await asyncio.to_thread(self.process, conn.session, data)
             except Exception:
+                log.exception("live detection failed (conn %s, seq %s)",
+                              conn.id, header.get("seq"))
                 # Never an empty road: flag it so the client shows detection
                 # unavailable instead of presenting zero boxes as a clear scene.
                 frame = {"corridor": [], "projected": [],
@@ -187,8 +191,10 @@ def _process(session, jpeg_bytes):
     try:
         img = cv2.imdecode(np.frombuffer(jpeg_bytes, np.uint8), cv2.IMREAD_COLOR)
     except Exception:
+        log.exception("live frame decode failed")
         img = None
     if img is None:
+        log.warning("live frame undecodable (%d bytes)", len(jpeg_bytes))
         return {"corridor": [], "projected": [], "path": {"source": "none", "conf": 0}, "boxes": [],
                 "error": "detection_failed"}
     return session.process_frame(img)

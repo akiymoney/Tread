@@ -6,4 +6,6 @@ assert.ok(/DETECTION UNAVAILABLE/.test(html),'badge shows unavailable');
 assert.ok(/else if\(detError\)setBadge\('DETECTION UNAVAILABLE'/.test(html),'badge interval keeps it, not LIVE');
 assert.ok(/error:detError\?'detection_failed':null/.test(html),'sidecar records error');
 assert.ok(/not an empty road/.test(html),'diag explains');
+assert.ok(/if\(detError\)\{var bh=/.test(html),'recording burns warning banner');
+assert.ok(/fillText\('DETECTION UNAVAILABLE',comp\.width\/2,bh\/2\)/.test(html),'banner text burned into composite');
 console.log('test_detection_error: ok');

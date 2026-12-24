@@ -110,14 +110,34 @@ def test_detector_crash_is_flagged_not_empty_road():
             await asyncio.sleep(0.02)
         sched.remove(conn)
         return conn.ws.sent
-    sent = asyncio.run(run())
+    import logging
+    records = []
+    class Cap(logging.Handler):
+        def emit(self, r): records.append(r)
+    live.log.addHandler(Cap()); live.log.setLevel(logging.DEBUG)
+    try:
+        sent = asyncio.run(run())
+    finally:
+        live.log.handlers.clear()
+    assert any(r.levelno >= logging.ERROR and r.exc_info
+               and "detector boom" in str(r.exc_info[1]) for r in records), records
     assert sent and sent[0]["detection_error"] is True, sent
     assert sent[0]["frame"]["error"] == "detection_failed", sent
     assert sent[0]["frame"]["boxes"] == [], sent
 
 def test_undecodable_frame_is_flagged():
     import live
-    frame = live._process(FakeSession(), b"not a jpeg")
+    import logging
+    records = []
+    class Cap(logging.Handler):
+        def emit(self, r): records.append(r.getMessage())
+    live.log.addHandler(Cap()); live.log.setLevel(logging.DEBUG)
+    try:
+        frame = live._process(FakeSession(), b"not a jpeg")
+    finally:
+        live.log.handlers.clear()
+    assert any("undecodable" in m for m in records), records
+    assert not any("not a jpeg" in m for m in records), records  # no frame data
     assert frame["error"] == "detection_failed" and frame["boxes"] == [], frame
 
 if __name__ == "__main__":
