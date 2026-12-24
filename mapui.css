@@ -290,3 +290,56 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 #nv-cam{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 204px)}
 #nv-cam[hidden],
 #nv-cam-ph[hidden]{display:none}
+
+/* ===== ONE UP (TREAD_ONE_UP_SPEC) =====
+   Gravity sets U (html[data-up], --up). Everything the driver reads rotates
+   by U; the camera video and the map canvas never CSS-rotate (map uses
+   setBearing(-U)). Every rule is scoped to data-up 90/180/270, so U=0 is
+   byte-for-byte today's layout. At 90 the driver's top edge is the screen's
+   right edge and the bottom edge is the left; at 270 the reverse. Top and
+   bottom groups are placed along those edges, clear of the round-button
+   column (same spots) and inside the viewport: rotated widths are capped
+   against 100dvh, rotated heights against 100dvw. */
+/* round buttons: same spot, contents rotate U (compass #nvrc excluded: its
+   needle already follows map bearing via --north; search/go excluded: they
+   sit inside the rotating search panel) */
+html:not([data-up="0"]) #dock-fab,html:not([data-up="0"]) #nvtg,html:not([data-up="0"]) #nv-rec,html:not([data-up="0"]) #nv-cam,html:not([data-up="0"]) #nv-cam-ph,html:not([data-up="0"]) #nv-rot,html:not([data-up="0"]) .nvinfo{transform:rotate(var(--up))}
+html:not([data-up="0"]) #dock .dk{transform:scale(.5) rotate(var(--up))}
+html:not([data-up="0"]) #dock.open #dk-play{transform:translate(0,-131px) rotate(var(--up))}
+html:not([data-up="0"]) #dock.open #dk-trae{transform:translate(66px,-114px) rotate(var(--up))}
+html:not([data-up="0"]) #dock.open #dk-perc{transform:translate(114px,-66px) rotate(var(--up))}
+html:not([data-up="0"]) #dock.open #dk-tools{transform:translate(131px,0) rotate(var(--up))}
+/* turn arrows point to the driver's left/right */
+html:not([data-up="0"]) #nvstage .turnarrow{transform:rotate(var(--up))}
+html:not([data-up="0"]) #nvstage #turn-r{transform:rotate(var(--up)) scaleX(-1)}
+/* 180: rotate in place, bounding boxes unchanged, nothing off screen */
+html[data-up="180"] #nvpanel,html[data-up="180"] #nv-live-badge,html[data-up="180"] #nvmsg,html[data-up="180"] #nvsheet,html[data-up="180"] .fp,html[data-up="180"] .nvattr,html[data-up="180"] #login-sheet form{transform:rotate(180deg);animation:none}
+html[data-up="180"] #m-nav#m-nav>.hd{transform:translateX(-50%) rotate(180deg)!important}
+html[data-up="180"] body[data-route] #m-nav .nvsum{transform:rotate(180deg)}
+html[data-up="180"] #rec-alert{transform:translateX(-50%) rotate(180deg)!important}
+/* 90/270 shared: panels and sheets centred, size swapped against viewport */
+html[data-up="90"] .fp,html[data-up="270"] .fp{left:50%;right:auto;top:50%;bottom:auto;margin:0;width:min(var(--fpw),calc(100dvh - 89px));max-height:min(377px,calc(100dvw - 89px));transform:translate(-50%,-50%) rotate(var(--up));animation:none}
+html[data-up="90"] #nvsheet,html[data-up="270"] #nvsheet{left:50%;right:auto;top:50%;margin:0;width:min(377px,calc(100dvh - 110px));max-height:calc(100dvw - 110px);transform:translate(-50%,-50%) rotate(var(--up))}
+html[data-up="90"] #login-sheet form,html[data-up="270"] #login-sheet form{transform:rotate(var(--up));width:min(320px,calc(100dvh - 89px))}
+/* 90: driver top = screen right, driver bottom = screen left */
+html[data-up="90"] #nvpanel{left:calc(100% - 42px);right:auto;top:calc(50% - 34px);margin:0;width:min(377px,calc(100dvh - 246px));transform:translate(-50%,-50%) rotate(90deg)}
+html[data-up="90"] #nvpanel.collapsed{width:55px}
+html[data-up="90"] #m-nav#m-nav>.hd{left:calc(100% - 125px)!important;right:auto!important;top:50%!important;margin:0!important;transform:translate(-50%,-50%) rotate(90deg)!important}
+html[data-up="90"] #m-nav#m-nav:has(#nvstage.road)>.hd{left:calc(100% - 110px)!important;width:min(377px,calc(100dvh - 246px))!important}
+html[data-up="90"] #nv-live-badge{left:calc(100% - 42px)!important;right:auto!important;top:110px!important;transform:translate(-50%,-50%) rotate(90deg)}
+html[data-up="90"] #nvmsg{left:calc(100% - 180px);right:auto;top:50%;margin:0;width:min(377px,calc(100dvh - 178px));transform:translate(-50%,-50%) rotate(90deg)}
+html[data-up="90"] body[data-route] #m-nav .nvsum{left:76px;right:auto;top:50%;bottom:auto;margin:0;width:min(377px,calc(100dvh - 178px));transform:translate(-50%,-50%) rotate(90deg)}
+html[data-up="90"] .nvattr{left:14px;right:auto;top:calc(100% - 110px);bottom:auto;width:max-content;transform:translate(-50%,-50%) rotate(90deg)}
+html[data-up="90"] #rec-alert{left:calc(100% - 42px)!important;top:50%!important;max-width:calc(100dvh - 110px)!important;transform:translate(-50%,-50%) rotate(90deg)!important}
+/* 270: driver top = screen left, driver bottom = screen right */
+html[data-up="270"] #nvpanel{left:42px;right:auto;top:calc(50% + 34px);margin:0;width:min(377px,calc(100dvh - 246px));transform:translate(-50%,-50%) rotate(270deg)}
+html[data-up="270"] #nvpanel.collapsed{width:55px}
+html[data-up="270"] #m-nav#m-nav>.hd{left:125px!important;right:auto!important;top:50%!important;margin:0!important;transform:translate(-50%,-50%) rotate(270deg)!important}
+html[data-up="270"] #m-nav#m-nav:has(#nvstage.road)>.hd{left:110px!important;width:min(377px,calc(100dvh - 246px))!important}
+html[data-up="270"] #nv-live-badge{left:42px!important;right:auto!important;top:calc(100% - 110px)!important;transform:translate(-50%,-50%) rotate(270deg)}
+html[data-up="270"] #nvmsg{left:180px;right:auto;top:50%;margin:0;width:min(377px,calc(100dvh - 178px));transform:translate(-50%,-50%) rotate(270deg)}
+html[data-up="270"] body[data-route] #m-nav .nvsum{left:calc(100% - 76px);right:auto;top:50%;bottom:auto;margin:0;width:min(377px,calc(100dvh - 178px));transform:translate(-50%,-50%) rotate(270deg)}
+html[data-up="270"] .nvattr{left:calc(100% - 14px);right:auto;top:110px;bottom:auto;width:max-content;transform:translate(-50%,-50%) rotate(270deg)}
+html[data-up="270"] #rec-alert{left:42px!important;top:50%!important;max-width:calc(100dvh - 110px)!important;transform:translate(-50%,-50%) rotate(270deg)!important}
+/* nav card yields to the open dock arc, as it does on narrow screens */
+html[data-up="90"] #m-nav:has(#dock.open) .nvsum,html[data-up="270"] #m-nav:has(#dock.open) .nvsum{visibility:hidden}

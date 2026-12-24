@@ -817,6 +817,30 @@ renderFlags();draw();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
+/* One "up", set by gravity (TREAD_ONE_UP_SPEC): d = how the phone is held,
+   a = screen.orientation.angle, U = (d-a+360)%360. Everything the driver
+   reads rotates by U (mapui.css, html[data-up]); the camera video never
+   rotates; the detector frame rotates (360-U). Computed here, in one place,
+   running in both views with or without the camera. When the browser has
+   already turned the page, U is 0 and nothing turns twice. */
+(function(){
+var d=0,U=0,grav=null,ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+function held(x,y){if(ios){x=-x;y=-y}var ax=Math.abs(x),ay=Math.abs(y);
+ if(ax>ay*1.4)return x>0?90:270;if(ay>ax*1.4)return y>0?0:180;return d} /* flat or in between: keep last */
+function angle(){var a=window.screen&&screen.orientation?screen.orientation.angle:0;return((Math.round((a||0)/90)*90)%360+360)%360}
+function upFor(dd,a){return(dd-a+360)%360}
+function apply(){var n=upFor(d,angle());if(n===U&&document.documentElement.dataset.up!=null)return;U=n;
+ document.documentElement.dataset.up=U;document.documentElement.style.setProperty('--up',U+'deg');
+ document.dispatchEvent(new CustomEvent('tread:up',{detail:{up:U,held:d}}))}
+window.TreadUp={get:function(){return U},held:function(){return d},grav:function(){return grav}};
+window.addEventListener('devicemotion',function(e){var g=e.accelerationIncludingGravity;if(!g||g.x==null)return;grav={x:g.x,y:g.y};d=held(g.x,g.y);apply()});
+window.addEventListener('orientationchange',apply);window.addEventListener('resize',apply);
+if(window.screen&&screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener('change',apply);
+document.addEventListener('pointerdown',function(){if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(function(){})},{once:true});
+apply();
+})();
+</script>
+<script>
 
 (function(){
 var PHOTON='https://photon.komoot.io/api/';            // address search with autocomplete (public, fair use)
@@ -1022,6 +1046,14 @@ function applyTheme(){
 setInterval(applyTheme,55000);
 document.addEventListener('visibilitychange',applyTheme);
 map=treadMap();applyTheme();if(map&&map._gl){var north=function(){$('#nvrc').style.setProperty('--north',(-map._gl.getBearing())+'deg')};map._gl.on('rotate',north);north();}
+/* One up on the map: bearing -U (never CSS-rotate the map), place labels
+   text-rotate U so they read upright for the driver. The compass needle
+   (--north = -bearing) and the car arrow (rotationAlignment:'map', heading
+   rotation in syncMe) already follow the bearing, so both stay correct. */
+function applyUpMap(){var U=window.TreadUp?TreadUp.get():0;if(!map||!map._gl)return;map._gl.setBearing(-U);
+ window.__treadGL.when(function(){['label-place','label-road'].forEach(function(id){if(map._gl.getLayer(id))map._gl.setLayoutProperty(id,'text-rotate',U)})});
+ var nv=$('#nvrc');if(nv)nv.style.setProperty('--north',(-map._gl.getBearing())+'deg')}
+document.addEventListener('tread:up',applyUpMap);applyUpMap();
 if(map){map.on('dragstart',function(){follow=false});var at=$('#nvattr');if(at)at.textContent='MapLibre | © OpenStreetMap contributors | OpenFreeMap'}
 else if(window.L){
   map=L.map('nvmap',{zoomControl:true,attributionControl:false}).setView([39.5,-98.35],4);
@@ -1226,7 +1258,7 @@ startNote();
  var v=document.getElementById('nv-live-v'),cv=document.getElementById('nv-live-c'),badge=document.getElementById('nv-live-badge'),
      diag=document.getElementById('lv-diag'),bCam=document.getElementById('nv-cam');
  if(!v)return;
- var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,manualRot=0,autoRot=0,grav=null,debugOn=false,sentMeta={},recOrient=null,camWanted=false,camSource=null,startToken=0,resumeSource=null,dispRot=0,recRot=null;
+ var stream=null,ws=null,timer=null,seq=0,lastResultAt=0,wsOpenedAt=0,lastFrame=null,processed=0,startedAt=0,rec=null,recSaving=false,recChunks=[],recSide=[],recStart=0,recTimer=null,driveId=null,segment=0,recGps=[],lastGpsTs=0,segTimer=null,wakeLock=null,wsRetry=0,wsRetryTimer=null,saveError=false,driveStart=0,segsSaved=0,lastChunkAt=0,sessionName='Christmas Day — Dashboard Road Test',detectorCommit='unknown',rot=0,manualRot=0,autoRot=0,debugOn=false,sentMeta={},recOrient=null,camWanted=false,camSource=null,startToken=0,resumeSource=null,dispRot=0,recRot=null;
  fetch('/api/version').then(function(r){return r.json()}).then(function(d){if(d&&d.git_sha)detectorCommit=d.git_sha}).catch(function(){});
  function setBadge(txt,s){if(badge){badge.textContent=txt;badge.dataset.s=s}}
  function syncCam(){if(!bCam)return;var on=camWanted||!!stream;bCam.textContent=on?'stop':'start';bCam.setAttribute('aria-label',on?'Stop camera':'Start camera');bCam.setAttribute('aria-pressed',String(!!on))}
@@ -1240,8 +1272,9 @@ startNote();
   v.style.width='100%';v.style.height='100%';v.style.left='0';v.style.top='0';v.style.right='0';v.style.bottom='0';v.style.transform=''}
  var hint=document.getElementById('lv-hint');
  function syncHint(){if(!hint)return;var vw=v.videoWidth,vh=v.videoHeight;if(vw&&vh>vw){hint.hidden=false;hint.textContent='Portrait stream ('+vw+'×'+vh+') — sent whole; auto-rotation '+(autoRot?autoRot+'°':'off')+'. Rotate button overrides.'}else hint.hidden=true}
- window.addEventListener('devicemotion',function(e){var g=e.accelerationIncludingGravity;if(g&&g.x!=null)grav={x:g.x,y:g.y}});
- function autoRotation(vw,vh){if(!grav)return 0;var physLand=Math.abs(grav.x)>Math.abs(grav.y)*1.4,physPort=Math.abs(grav.y)>Math.abs(grav.x)*1.4;if(!physLand&&!physPort)return autoRot;var streamLand=vw>vh;if(physLand===streamLand)return 0;var ios=/iPhone|iPad|iPod/.test(navigator.userAgent);return (ios?grav.x<0:grav.x>0)?270:90}
+ /* Detector frame rotation comes from the one up: rotate (360-U), manual
+    rotate still adds. Boxes/labels already follow the sent frame. */
+ document.addEventListener('tread:up',function(){draw()});
  var rl=document.getElementById('lv-rot-l'),rr=document.getElementById('lv-rot-r'),dt=document.getElementById('lv-debug-t');
  function rotSeg(){if(rec){stopRec(false);startRec(true)}}
  if(rl)rl.onclick=function(){manualRot=(manualRot+270)%360;rotSeg();draw()};
@@ -1392,10 +1425,10 @@ startNote();
      if(!camWanted||!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
      syncHint();
      var vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return;
-     var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc);autoRot=autoRotation(vw,vh);var r=rot=(autoRot+manualRot)%360;if(r!==dispRot){applyDispRot(r);draw()}if(rec&&recRot!==null&&r!==recRot){stopRec(false);startRec(true)}
+     var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc);var U=window.TreadUp?TreadUp.get():0;autoRot=(360-U)%360;var r=rot=(autoRot+manualRot)%360;if(r!==dispRot){applyDispRot(r);draw()}if(rec&&recRot!==null&&r!==recRot){stopRec(false);startRec(true)}
      cap.width=(r===90||r===270)?sh:sw;cap.height=(r===90||r===270)?sw:sh;
      var c=cap.getContext('2d');c.save();c.translate(cap.width/2,cap.height/2);c.rotate(r*Math.PI/180);c.drawImage(v,-sw/2,-sh/2,sw,sh);c.restore();
-     var mySeq=seq;sentMeta[mySeq]={rot:r,vw:vw,vh:vh,sw:cap.width,sh:cap.height,dbg:{stream_w:vw,stream_h:vh,inner_w:window.innerWidth,inner_h:window.innerHeight,screen_angle:(window.screen&&screen.orientation)?screen.orientation.angle:null,grav_x:grav?+grav.x.toFixed(2):null,grav_y:grav?+grav.y.toFixed(2):null,auto_rot:autoRot,manual_rot:manualRot}};if(rec&&recOrient!=null&&(vw>vh)!==recOrient){recOrient=vw>vh;stopRec(false);startRec(true)}Object.keys(sentMeta).forEach(function(k){if(mySeq-k>10)delete sentMeta[k]});
+     var mySeq=seq;sentMeta[mySeq]={rot:r,vw:vw,vh:vh,sw:cap.width,sh:cap.height,dbg:{stream_w:vw,stream_h:vh,inner_w:window.innerWidth,inner_h:window.innerHeight,screen_angle:(window.screen&&screen.orientation)?screen.orientation.angle:null,grav_x:window.TreadUp&&TreadUp.grav()?+TreadUp.grav().x.toFixed(2):null,grav_y:window.TreadUp&&TreadUp.grav()?+TreadUp.grav().y.toFixed(2):null,auto_rot:autoRot,manual_rot:manualRot,up:U,held:window.TreadUp?TreadUp.held():null}};if(rec&&recOrient!=null&&(vw>vh)!==recOrient){recOrient=vw>vh;stopRec(false);startRec(true)}Object.keys(sentMeta).forEach(function(k){if(mySeq-k>10)delete sentMeta[k]});
      (function send(q){cap.toBlob(function(blob){
       if(!blob||!ws||ws.readyState!==1)return;
       if(blob.size>256*1024&&q>0.45){send(q-0.2);return}
@@ -1422,7 +1455,7 @@ startNote();
  var shown=false;
  function showLogin(){
   if(shown)return; shown=true;
-  var o=document.createElement('div');
+  var o=document.createElement('div');o.id='login-sheet';
   o.style.cssText='position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(8,18,30,.72)';
   o.innerHTML='<form style="background:var(--pnl,#fff);color:var(--ink,#111);padding:22px;border-radius:16px;display:grid;gap:12px;width:min(320px,90vw)"><b>Experimental features login</b><span>Navigation is free. Detection and Trae are experimental and need the password for now.</span><input type="password" autocomplete="current-password" placeholder="Password" style="padding:12px;border-radius:10px;border:1px solid #999"><button type="submit">Log in</button><button type="button" data-x>Not now</button><small role="status"></small></form>';
   document.body.appendChild(o);
