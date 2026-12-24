@@ -119,14 +119,18 @@ class Scheduler:
             try:
                 frame = await asyncio.to_thread(self.process, conn.session, data)
             except Exception:
+                # Never an empty road: flag it so the client shows detection
+                # unavailable instead of presenting zero boxes as a clear scene.
                 frame = {"corridor": [], "projected": [],
-                         "path": {"source": "none", "conf": 0}, "boxes": []}
+                         "path": {"source": "none", "conf": 0}, "boxes": [],
+                         "error": "detection_failed"}
             if conn.alive:
                 conn.outbox = {  # newest result wins; sender task delivers
                     "seq": header.get("seq"),
                     "t_capture": header.get("t_capture"),
                     "processing_ms": round((time.monotonic() - t0) * 1000),
                     "dropped": conn.dropped,
+                    "detection_error": bool(frame.get("error")) if isinstance(frame, dict) else False,
                     "frame": frame,
                 }
                 if conn._send_wake is not None:
@@ -185,5 +189,6 @@ def _process(session, jpeg_bytes):
     except Exception:
         img = None
     if img is None:
-        return {"corridor": [], "projected": [], "path": {"source": "none", "conf": 0}, "boxes": []}
+        return {"corridor": [], "projected": [], "path": {"source": "none", "conf": 0}, "boxes": [],
+                "error": "detection_failed"}
     return session.process_frame(img)
