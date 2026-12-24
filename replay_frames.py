@@ -1,6 +1,6 @@
 """Replay exact sent JPEGs through PerceptionSession, compare to sidecar.
 Usage: python replay_frames.py X.frames.json X.json
-Exit 1 if any frame differs."""
+Exit 1 if any frame differs, zero frames compared, or incomplete (no_result/detection_errors)."""
 import base64, json, sys
 
 
@@ -59,6 +59,17 @@ def replay(frames_doc, sidecar, session=None, decode=None):
     return totals, diffs
 
 
+def verdict(totals):
+    compared = totals["identical"] + totals["different"]
+    if compared == 0:
+        return 1, "INCOMPLETE: zero frames compared"
+    if totals["no_result"] or totals["detection_errors"]:
+        return 1, "INCOMPLETE: no_result=%d detection_errors=%d" % (totals["no_result"], totals["detection_errors"])
+    if totals["different"]:
+        return 1, "DIFFERENT: %d frame(s) differ" % totals["different"]
+    return 0, "PASS: %d frame(s) identical" % totals["identical"]
+
+
 def main(argv):
     if len(argv) != 3:
         print(__doc__)
@@ -70,7 +81,9 @@ def main(argv):
     print(totals)
     for d in diffs:
         print("DIFF", json.dumps(d))
-    return 1 if totals["different"] else 0
+    code, msg = verdict(totals)
+    print(msg)
+    return code
 
 
 if __name__ == "__main__":

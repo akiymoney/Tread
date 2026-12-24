@@ -44,7 +44,25 @@ def test_no_result_and_error_counted_separately():
     totals, _ = run(doc(3), [row(0), row(1, boxes=[], error="detection_failed")], [[dict(BOX)]])
     assert totals["identical"] == 1 and totals["detection_errors"] == 1 and totals["no_result"] == 1, totals
 
+def test_verdict_zero_compared_fails():
+    code, msg = replay_frames.verdict({"frames": 0, "identical": 0, "different": 0, "no_result": 0, "detection_errors": 0})
+    assert code != 0 and "zero" in msg, (code, msg)
+    totals, _ = run(doc(2), [], [[dict(BOX)]])
+    code, msg = replay_frames.verdict(totals)
+    assert code != 0, (totals, code, msg)
+
+def test_verdict_incomplete_not_pass():
+    for totals in (
+        {"frames": 2, "identical": 1, "different": 0, "no_result": 1, "detection_errors": 0},
+        {"frames": 2, "identical": 1, "different": 0, "no_result": 0, "detection_errors": 1},
+    ):
+        code, msg = replay_frames.verdict(totals)
+        assert code != 0 and msg.startswith("INCOMPLETE"), (totals, code, msg)
+    code, msg = replay_frames.verdict({"frames": 1, "identical": 1, "different": 0, "no_result": 0, "detection_errors": 0})
+    assert code == 0 and msg.startswith("PASS"), (code, msg)
+
 if __name__ == "__main__":
     test_match_ignores_tracker_fields(); test_moved_and_missing_box_differ()
     test_no_result_and_error_counted_separately()
+    test_verdict_zero_compared_fails(); test_verdict_incomplete_not_pass()
     print("test_replay: all passed")
