@@ -1,0 +1,114 @@
+/* Tread corridor. BaYou Lx gives marks; this works out the whole lane and draws our own clean version.
+   Display only. seen = paint in this picture, carried = memory, inferred = from the other side and the lane width. */
+(function(root){
+'use strict';
+var A=16/9;                                                   // all maths in picture heights: x 0..A, y 0..1
+function med(a){a.sort(function(p,q){return p[0]-q[0]});var s=0,t=0;a.forEach(function(p){s+=p[1]});for(var i=0;i<a.length;i++){t+=a[i][1];if(t>=s/2)return a[i][0]}return null}
+function fit(l){                                              // straight line x = a + b*y through one mark
+ var n=0,sy=0,sx=0,syy=0,sxy=0,P=l.points,L=0,i,j;
+ for(i=1;i<P.length;i++){var ax=P[i-1][0]*A,ay=P[i-1][1],bx=P[i][0]*A,by=P[i][1],d=Math.hypot(bx-ax,by-ay);L+=d;
+  for(j=0;j<5;j++){var u=j/4,x=ax+(bx-ax)*u,y=ay+(by-ay)*u;n+=d;sy+=d*y;sx+=d*x;syy+=d*y*y;sxy+=d*x*y}}
+ var D=n*syy-sy*sy;if(!L||D<1e-9)return null;var b=(n*sxy-sx*sy)/D;return {a:(sx-b*sy)/n,b:b,len:L,color:l.color,p:P}}
+function create(opt){
+ opt=opt||{};var hold=opt.hold||1.2,gone=opt.gone||2.5;    // seconds since the paint was last seen: full until hold, off at gone
+ var S={vp:null,L:null,R:null,k:0,w:null,odd:0,t:null},V=null;
+ function look(lanes,t){                                      // one BaYou answer
+  var F=(lanes||[]).map(fit).filter(function(f){return f&&Math.abs(f.b)<6}),dt=S.t===null?1:Math.max(.001,t-S.t);S.t=t;
+  // 1. where the lane sides meet: the far end of the road
+  var X=[],Y=[];
+  for(var i=0;i<F.length;i++)for(var j=i+1;j<F.length;j++){var p=F[i],q=F[j];if(p.b*q.b>0&&Math.abs(p.b-q.b)<.8||Math.abs(p.b-q.b)<.5)continue;
+   var y=(q.a-p.a)/(p.b-q.b),x=p.a+p.b*y;if(y<.3||y>.82||x<A*.2||x>A*.8)continue;var wt=p.len*q.len*Math.min(2,Math.abs(p.b-q.b));X.push([x,wt]);Y.push([y,wt])}
+  var vp=X.length?[med(X),med(Y)]:null;
+  if(vp&&S.vp){var far=Math.hypot(vp[0]-S.vp[0],vp[1]-S.vp[1])>.03;S.vodd=far?(S.vodd||0)+dt:0;
+   if(S.vodd>.12){S.vp=vp;S.vodd=0}                              // the view really changed: follow it at once
+   else{var kk=(1-Math.exp(-dt/.5))*(far?.3:1);S.vp=[S.vp[0]+(vp[0]-S.vp[0])*kk,S.vp[1]+(vp[1]-S.vp[1])*kk]}}else if(vp)S.vp=vp;
+  if(!S.vp){age(dt);return}
+  var vx=S.vp[0],vy=S.vp[1],H=1-vy;
+  // 2. marks that aim at the same spot are the same line: this joins the dashes
+  var G=[];F.forEach(function(f){var n=0,m=0,w=0;f.p.forEach(function(p){var h=p[1]-vy;if(h>.03){var g=h;m+=g*((p[0]*A-vx)/h);w+=g;n++}});if(!n)return;m/=w;
+   var aim=Math.abs(f.a+f.b*vy-vx);if(aim>.16)return;                     // does not point down our road
+   G.push({x:vx+m*H,len:f.len,color:f.color,f:f})});
+  G.sort(function(p,q){return p.x-q.x});var C=[];G.forEach(function(g){var c=C[C.length-1];if(c&&g.x-c.x<.13){c.x=(c.x*c.len+g.x*g.len)/(c.len+g.len);c.len+=g.len;c.m.push(g)}else C.push({x:g.x,len:g.len,m:[g]})});
+  C=C.filter(function(c){return c.len>.022});
+  // 3. our lane: the best left and right pair around the camera
+  var mid=A/2,best=null;
+  function side(c){return .45+.55*Math.min(1,c.len/.2)}
+  C.forEach(function(l){if(l.x>=mid+.05)return;C.forEach(function(r){var w=r.x-l.x;if(r.x<=mid-.05||w<.45||w>2.2)return;
+   var s=side(l)+side(r)-Math.abs((l.x+r.x)/2-mid)*.9-Math.max(0,w-1.25)*.8-(w<.66?.8:0);   // a lane this narrow is probably a seamC.forEach(function(q){if(q.x>l.x+.2&&q.x<r.x-.2&&q.len>.045)s-=.6});if(S.w)s-=Math.abs(w-S.w)*1.2;if(S.L&&S.R)s-=(Math.abs(l.x-S.L.x)+Math.abs(r.x-S.R.x))*.8;
+   if(!best||s>best.s)best={s:s,l:l,r:r}})});
+  var nl=best&&best.l,nr=best&&best.r;
+  if(!best&&S.w){                                               // only one side seen
+   C.forEach(function(c){if(S.L&&Math.abs(c.x-S.L.x)<.16)nl=c;else if(S.R&&Math.abs(c.x-S.R.x)<.16)nr=c})}
+  // 4. memory: move gently, and make a big jump prove itself first
+  var jump=best&&S.L&&S.R&&(Math.abs(nl.x-S.L.x)>.22||Math.abs(nr.x-S.R.x)>.22);
+  if(jump&&S.odd+dt<.35&&dt<.5){S.odd+=dt;age(dt);return}
+  if(jump){S.L=S.R=null;S.w=null}S.odd=0;
+  var k=1-Math.exp(-dt/.22);
+  function put(o,c){return {x:o?o.x+(c.x-o.x)*k:c.x,color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color,how:'seen',age:0}}
+  if(nl)S.L=put(S.L,nl);if(nr)S.R=put(S.R,nr);
+  if(nl&&nr){var w=S.R.x-S.L.x;S.w=S.w?S.w+(w-S.w)*(1-Math.exp(-dt/1.5)):w}
+  else if(nl&&S.w){S.R={x:S.L.x+S.w,color:S.R?S.R.color:null,how:'inferred',age:(S.R?S.R.age:0)+dt}}
+  else if(nr&&S.w){S.L={x:S.R.x-S.w,color:S.L?S.L.color:null,how:'inferred',age:(S.L?S.L.age:0)+dt}}
+  else age(dt);
+  // 5. bend, shared by both sides so the lane stays a lane
+  var nu=0,de=.006;[[nl,S.L],[nr,S.R]].forEach(function(u){if(!u[0])return;u[0].m.forEach(function(g){var P=g.f.p;for(var i=0;i<P.length;i++){var h=P[i][1]-vy;if(h<.035)continue;var r=P[i][0]*A-(vx+(u[1].x-vx)/H*h),z=1/h-1/H;nu+=g.len*r*z*h*h;de+=g.len*z*z*h*h}})});
+  var kb=Math.max(-.015,Math.min(.015,nu/de));S.k+=(kb-S.k)*(1-Math.exp(-dt/.5));
+ }
+ function age(dt){['L','R'].forEach(function(s){if(S[s]){S[s].age+=dt;if(S[s].how==='seen')S[s].how='carried';if(S[s].age>2.5)S[s]=null}})}
+ function view(t){                                            // what to draw now; glides between answers
+  if(!S.vp||!S.L||!S.R){V=null;return null}
+  var tgt={vx:S.vp[0],vy:S.vp[1],l:S.L.x,r:S.R.x,k:S.k},g=opt.glide||0;
+  if(!V||!g||Math.abs(tgt.l-V.l)>.3||Math.abs(tgt.r-V.r)>.3)V=tgt;else{var e=1-Math.exp(-Math.max(0,t-V.t)/g);['vx','vy','l','r','k'].forEach(function(q){V[q]+=(tgt[q]-V[q])*e})}
+  V.t=t;var late=Math.max(0,t-S.t);function q(o){return Math.max(.0,Math.min(1,(o.how==='seen'?1:o.how==='inferred'?.62:.8)*(1-Math.max(0,o.age+late-hold)/(gone-hold))))}
+  return {vx:V.vx,vy:V.vy,l:V.l,r:V.r,k:V.k,ql:q(S.L),qr:q(S.R),how:[S.L.how,S.R.how]}}
+ return {look:look,view:view,state:S}}
+// ---- drawing
+var INK='#030a12',MINT='#94D7C3',TEAL='#3fe0ff',VIO='#8fb0ff',AMBER='#ffb23e';
+// Every size is a Fibonacci number. px sizes are for a 1280x720 picture (sc = picture width / 1280); pct sizes are percents.
+// A tie goes to the closer one by proportion.
+var FIB=[1,2,3,5,8,13,21,34,55,89];
+function fib(v){return FIB.reduce(function(a,b){var d=Math.abs(b-v)-Math.abs(a-v);return d<-1e-9||(d<1e-9&&b/v<v/a)?b:a})}
+var D={sideW:34,sideEdge:5,sideGlow:21,dash:55,dashGap:8,dashTrim:1,dashMin:5,       // px px px, then pct
+ panelW:55,panelNear:3,panelFade:21,panelMin:55,reach:8,rail:2,railEdge:5,            // pct ... , reach = steps ahead, px px
+ rungFirst:13,rungStep:21,rungOver:5,rungIn:55,rungArc:8,                             // pct ... , px
+ boxLine:1,boxEdge:5,corner:3,cornerEdge:8,cornerLen:21,text:21,textEdge:5,textGap:5};// px, cornerLen pct
+function X(c,f,y){var h=Math.max(.004,y-c.vy),H=1-c.vy,x=c.l+(c.r-c.l)*f;return c.vx+(x-c.vx)/H*h+c.k*(1/h-1/H)*Math.min(1,h/.05)}   // f: 0 left side, 1 right side
+function yz(c,z){return c.vy+(1-c.vy)/z}
+function strip(ctx,map,c,f,hw,z0,z1){var a=[],b=[],n=8;for(var i=0;i<=n;i++){var y=yz(c,z0*Math.pow(z1/z0,i/n)),w=hw*(y-c.vy)/(1-c.vy),x=X(c,f,y);a.push(map((x-w)/A,y));b.push(map((x+w)/A,y))}
+ ctx.beginPath();a.concat(b.reverse()).forEach(function(p,i){i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])});ctx.closePath()}
+function poly(ctx,map,c,f,z0,z1){ctx.beginPath();for(var i=0;i<=16;i++){var y=yz(c,z0*Math.pow(z1/z0,i/16)),p=map(X(c,f,y)/A,y);i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])}}
+function inside(c,b){var y=Math.min(.999,b.y+b.h),x=(b.x+b.w/2)*A;return y>c.vy+.012&&x>X(c,0,y)&&x<X(c,1,y)}
+function drawCorridor(ctx,map,c,boxes,sc){
+ if(!c)return;var stop=D.reach;                                     // end the lane at the vehicle ahead
+ (boxes||[]).forEach(function(b){if(b.kind!=='person'&&inside(c,b))stop=Math.min(stop,(1-c.vy)/(b.y+b.h-c.vy))});stop=Math.max(1+D.panelMin/100,stop);
+ var q=Math.min(c.ql,c.qr);ctx.save();ctx.lineJoin='round';ctx.lineCap='butt';
+ // centre panel: soft fill, thin rails, rungs that close up with distance
+ var P0=.5-D.panelW/200,P1=.5+D.panelW/200,near=1+D.panelNear/100,far=stop,top=map(X(c,.5,yz(c,far))/A,yz(c,far)),bot=map(X(c,.5,1)/A,1);
+ function fade(col,a0,a1){var g=ctx.createLinearGradient(bot[0],bot[1],top[0],top[1]);g.addColorStop(0,rgba(col,0));g.addColorStop(D.panelFade/100,rgba(col,a0));g.addColorStop(1,rgba(col,a1));return g}
+ var a=[],b=[];for(var i=0;i<=16;i++){var y=yz(c,near*Math.pow(far/near,i/16));a.push(map(X(c,P0,y)/A,y));b.push(map(X(c,P1,y)/A,y))}
+ ctx.beginPath();a.concat(b.reverse()).forEach(function(p,i){i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])});ctx.closePath();ctx.globalAlpha=q;ctx.fillStyle=fade('#0589ab',.16,.5);ctx.fill();
+ [P0,P1].forEach(function(f){poly(ctx,map,c,f,near,far);ctx.lineWidth=D.railEdge*sc;ctx.strokeStyle=fade(INK,.25,.3);ctx.stroke();ctx.lineWidth=D.rail*sc;ctx.strokeStyle=fade(TEAL,.75,.95);ctx.stroke()});
+ for(var z=1+D.rungFirst/100;z<far*.985;z*=1+D.rungStep/100){var y0=yz(c,z),h=(y0-c.vy)/(1-c.vy),pa=map(X(c,P0-D.rungOver/100,y0)/A,y0),pb=map(X(c,P1+D.rungOver/100,y0)/A,y0),pm=map(X(c,.5,y0)/A,y0-D.rungArc/720*h),al=Math.min(1,(z-1)/(D.rungIn/100));
+  [[8.32,TEAL,.14],[4.64,INK,.22],[2.72,TEAL,.95]].forEach(function(s){ctx.globalAlpha=q*al*s[2];ctx.lineWidth=fib(s[0]*(.35+.8*h))*sc;ctx.strokeStyle=s[1];ctx.beginPath();ctx.moveTo(pa[0],pa[1]);ctx.quadraticCurveTo(2*pm[0]-(pa[0]+pb[0])/2,2*pm[1]-(pa[1]+pb[1])/2,pb[0],pb[1]);ctx.stroke()})}
+ // lane sides: our own breaks, evenly laid out on the full line, not the paint's breaks
+ [[0,c.ql],[1,c.qr]].forEach(function(s){for(var z=1.0,i=0;z<far;i++){var e=Math.min(far,z*(1+D.dash/100));if(e/z>1+D.dashMin/100){
+   strip(ctx,map,c,s[0],(D.sideW/2+D.sideGlow)/720,z,e);ctx.globalAlpha=s[1]*.16;ctx.fillStyle=MINT;ctx.fill();
+   strip(ctx,map,c,s[0],(D.sideW/2+D.sideEdge)/720,z,e);ctx.globalAlpha=s[1]*.4;ctx.fillStyle=INK;ctx.fill();
+   strip(ctx,map,c,s[0],D.sideW/2/720,z*(1+D.dashTrim/200),e*(1-D.dashTrim/200));var p0=map(X(c,s[0],yz(c,z))/A,yz(c,z)),p1=map(X(c,s[0],yz(c,e))/A,yz(c,e)),g=ctx.createLinearGradient(p0[0],p0[1],p1[0],p1[1]);g.addColorStop(0,i?MINT:rgba(MINT,.72));g.addColorStop(1,'#c4f5e6');ctx.globalAlpha=s[1];ctx.fillStyle=g;ctx.fill()}
+  z=e*(1+D.dashGap/100)}});
+ ctx.restore()}
+function rgba(h,a){return 'rgba('+parseInt(h.slice(1,3),16)+','+parseInt(h.slice(3,5),16)+','+parseInt(h.slice(5,7),16)+','+a+')'}
+function drawBox(ctx,map,b,c,sc,label,maxW){
+ var p=map(b.x,b.y),d=map(b.x+b.w,b.y+b.h),x=p[0],y=p[1],w=d[0]-p[0],h=d[1]-p[1],col=b.unknown?AMBER:c&&inside(c,b)?MINT:VIO,k=Math.min(w,h)*D.cornerLen/100;ctx.save();ctx.lineJoin='round';
+ ctx.globalAlpha=.07;ctx.fillStyle=col;ctx.fillRect(x,y,w,h);
+ ctx.globalAlpha=.45;ctx.lineWidth=D.boxEdge*sc;ctx.strokeStyle=INK;ctx.strokeRect(x,y,w,h);ctx.globalAlpha=.75;ctx.lineWidth=D.boxLine*sc;ctx.strokeStyle=col;ctx.strokeRect(x,y,w,h);
+ ctx.beginPath();[[x,y,1,1],[x+w,y,-1,1],[x+w,y+h,-1,-1],[x,y+h,1,-1]].forEach(function(q){ctx.moveTo(q[0],q[1]+q[3]*k);ctx.lineTo(q[0],q[1]);ctx.lineTo(q[0]+q[2]*k,q[1])});
+ ctx.lineCap='square';ctx.globalAlpha=.6;ctx.lineWidth=D.cornerEdge*sc;ctx.strokeStyle=INK;ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=D.corner*sc;ctx.strokeStyle=col;ctx.stroke();
+ if(label){ctx.font='700 '+(D.text*sc)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.lineWidth=D.textEdge*sc;ctx.strokeStyle='rgba(3,10,18,.75)';
+  var tw=ctx.measureText(label).width/2+D.textGap*sc,tx=x+w/2,ty=y-D.textGap*sc;       // keep the label inside the picture
+  tx=Math.max(tw,maxW?Math.min(maxW-tw,tx):tx);if(ty-D.text*sc<0)ty=y+h+(D.text+2*D.textGap)*sc;
+  ctx.strokeText(label,tx,ty);ctx.fillStyle=col;ctx.fillText(label,tx,ty)}
+ ctx.restore()}
+root.TreadCorridor={create:create,drawCorridor:drawCorridor,drawBox:drawBox,inside:inside,X:X,sizes:D,fib:fib};
+if(typeof module!=='undefined')module.exports=root.TreadCorridor;
+})(typeof window!=='undefined'?window:globalThis);

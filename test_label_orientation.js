@@ -12,7 +12,7 @@ assert(s.includes('nctx.rotate(-q*Math.PI/180)'),'overlay rotated by -q');
 assert(s.includes('render(nctx,function(u,vv){return[ox+u*dw*sc,oy+vv*dh*sc]})'),'q=0 direct box map unchanged');
 assert(s.includes('if(!q){var dw=meta.vw,dh=meta.vh'),'q=0 uses raw frame dims');
 assert(s.includes('render(nctx,function(u,vv){return[u*uw*sc2,vv*uh*sc2]},uw*sc2)'),'rotated render with clampW');
-assert(s.includes('(clampW||ctx.canvas.width)-tw-2'),'label clamp uses clampW, defaults to canvas width');
+assert(s.includes("tag?b.label:'',clampW||ctx.canvas.width)"),'label clamp uses clampW, defaults to canvas width');
 // Recording composite: camera and overlay both drawn inside the same
 // recRot rotation, overlay into the same destination rectangle, sourced
 // from the raw video contain-fit area of the overlay canvas.
