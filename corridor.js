@@ -14,11 +14,32 @@ function fit(l){                                              // straight line x
  for(i=1;i<P.length;i++){var ax=P[i-1][0]*A,ay=P[i-1][1],bx=P[i][0]*A,by=P[i][1],d=Math.hypot(bx-ax,by-ay);L+=d;
   for(j=0;j<5;j++){var u=j/4,x=ax+(bx-ax)*u,y=ay+(by-ay)*u;n+=d;sy+=d*y;sx+=d*x;syy+=d*y*y;sxy+=d*x*y}}
  var D=n*syy-sy*sy;if(!L||D<1e-9)return null;var b=(n*sxy-sx*sy)/D;return {a:(sx-b*sy)/n,b:b,len:L,color:l.color,p:P}}
+function bow(h,H){return (1/h-1/H)*Math.min(1,h/.05)}          // how far a steady curve moves the lane at height h below the horizon
+function solve(M,b){var n=b.length,i,j,k;for(i=0;i<n;i++){var p=i;for(j=i+1;j<n;j++)if(Math.abs(M[j][i])>Math.abs(M[p][i]))p=j;var t=M[i];M[i]=M[p];M[p]=t;t=b[i];b[i]=b[p];b[p]=t;if(Math.abs(M[i][i])<1e-12)return null;
+  for(j=i+1;j<n;j++){var q=M[j][i]/M[i][i];for(k=i;k<n;k++)M[j][k]-=q*M[i][k];b[j]-=q*b[i]}}
+ for(i=n-1;i>=0;i--){for(j=i+1;j<n;j++)b[i]-=M[i][j]*b[j];b[i]/=M[i][i]}return b}
+function curve(F,vx,vy,H,l,r){                                 // returns a lane only when the paint really bends; null = straight
+ var two=l!==null&&r!==null,m={vx:vx,l:l,r:r,k:0},st=null,out=null,pts;
+ function fitTo(bend){var n=two?4:3,M=[],b=[],i,j;for(i=0;i<n;i++){M.push([]);for(j=0;j<n;j++)M[i].push(0);b.push(0)}
+  function add(v,x,w){for(var a=0;a<n;a++){for(var c=0;c<n;c++)M[a][c]+=w*v[a]*v[c];b[a]+=w*v[a]*x}}
+  pts.forEach(function(p){var v=two?[1,p.s?0:p.h/H,p.s?p.h/H:0,0]:[1,p.h/H,0];v[0]=1-p.h/H;v[n-1]=bend?bow(p.h,H):0;add(v,p.x,p.w)});
+  var e=[];for(i=0;i<n;i++){e=[];for(j=0;j<n;j++)e.push(i===j?1:0);add(e,i===0?vx:i===n-1?0:two?(i===1?l:r):(l!==null?l:r),i===n-1?(bend?.02:1):i===0?.01:.01)}
+  var q=solve(M,b);if(!q)return null;var o={vx:q[0],l:two?q[1]:l!==null?q[1]:null,r:two?q[2]:r!==null?q[1]:null,k:bend?q[n-1]:0},er=0,sw=0;
+  pts.forEach(function(p){var d=p.x-(o.vx+((p.s?o.r:o.l)-o.vx)/H*p.h+o.k*bow(p.h,H));er+=p.w*d*d;sw+=p.w});o.err=Math.sqrt(er/sw);return o}
+ for(var it=0;it<4;it++){pts=[];var near=0,far=9;
+  F.forEach(function(f){[0,1].forEach(function(s){var side=s?m.r:m.l;if(side===null)return;var P=f.p,ok=0,all=0,cand=[];
+   for(var i=0;i<P.length-1;i++)for(var u=0;u<3;u++){var x=(P[i][0]+(P[i+1][0]-P[i][0])*u/3)*A,y=P[i][1]+(P[i+1][1]-P[i][1])*u/3,h=y-vy;if(h<.018)continue;
+    all++;var d=Math.abs(x-(m.vx+(side-m.vx)/H*h+m.k*bow(h,H)));if(d<.018+.09*h+(it<2?.02:.008))ok++;cand.push({x:x,h:h,s:s,w:Math.hypot((P[i+1][0]-P[i][0])*A,P[i+1][1]-P[i][1])/3+.0005})}
+   if(all&&ok>=all*(it?.6:.5))cand.forEach(function(c){pts.push(c);near=Math.max(near,c.h);far=Math.min(far,c.h)})})});
+  if(pts.length<6)return null;var o=fitTo(true);if(!o||Math.abs(o.k)>.04)return null;m=o;out=o;st=fitTo(false)}
+ // believe it only if the paint reaches from close by to far away, and the curve fits it clearly better than a straight lane
+ if(!st||near<.16||far>.1||near/far<3||out.err>.012||st.err<.0035||out.err>st.err*.75)return null;
+ if(two&&(out.r-out.l<(r-l)*.8||out.r-out.l>(r-l)*1.25))return null;return out}
 function create(opt){
  opt=opt||{};var hold=opt.hold||1.2,gone=opt.gone||2.5;    // seconds since the paint was last seen: full until hold, off at gone
  var S={vp:null,L:null,R:null,k:0,w:null,odd:0,t:null,seen:{}},V=null;
  // the lane's fixed shape: width over camera height, and where the far end sits. Starts typical, then learned from lanes with both sides seen
- var sh=opt.shape,shape=sh&&sh.ratio>1.3&&sh.ratio<3.2&&sh.far>.35&&sh.far<.8?{ratio:sh.ratio,far:sh.far,n:0,known:true}:{ratio:2.04,far:.57,n:0,known:false};
+ var sh=opt.shape,shape=sh&&sh.ratio>1.3&&sh.ratio<3.2&&sh.far>.35&&sh.far<.8?{ratio:sh.ratio,far:sh.far,n:0,known:true}:{ratio:2.3,far:.57,n:0,known:false};
  function look(lanes,t){                                      // one BaYou answer
   var F=(lanes||[]).map(fit).filter(function(f){return f&&Math.abs(f.b)<6}),dt=S.t===null?1:Math.max(.001,t-S.t);S.t=t;
   // 1. where the lane sides meet: the far end of the road
@@ -62,9 +83,9 @@ function create(opt){
    var W=S.w||shape.ratio*H,pick=null;
    C.forEach(function(c){if(c.len<ONE)return;var left=c.x<mid,off=Math.abs((left?c.x+W/2:c.x-W/2)-mid);   // the camera must sit inside the lane it makes
     if(off<W*.35&&home(left?c.x+W/2:c.x-W/2)&&(!pick||off<pick.off))pick={off:off,c:c,left:left}});
-   if(pick){join(pick.left?'L':'R',pick.c);W=S.w||shape.ratio*H;var P=put(null,pick.c),O=other(pick.left?'R':'L',P.x+(pick.left?W:-W));S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;return}}
+   if(pick){join(pick.left?'L':'R',pick.c);W=S.w||shape.ratio*H;var P=put(null,pick.c),O=other(pick.left?'R':'L',P.x+(pick.left?W:-W));S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;bend(pick.left?pick.c:null,pick.left?null:pick.c);return}}
   if(S.one&&!best){var c1=nl||nr;if(!c1){age(dt);return}
-   join(nl?'L':'R',c1);var W1=S.w||shape.ratio*H,p1=put(nl?S.L:S.R,c1),o1=other(nl?'R':'L',p1.x+(nl?W1:-W1));S.L=nl?p1:o1;S.R=nl?o1:p1;return}
+   join(nl?'L':'R',c1);var W1=S.w||shape.ratio*H,p1=put(nl?S.L:S.R,c1),o1=other(nl?'R':'L',p1.x+(nl?W1:-W1));S.L=nl?p1:o1;S.R=nl?o1:p1;bend(nl,nr);return}
   if(best){S.one=false;var q1=1/Math.min(8,++shape.n),ra=(nr.x-nl.x)/H;if(!shape.known&&shape.n===1)q1=1;else if(shape.known)q1=Math.min(q1,.25);
    if(ra>1.3&&ra<3.2){shape.ratio+=(ra-shape.ratio)*q1;shape.far+=(vy-shape.far)*q1}}
   if(best){join('L',nl);join('R',nr)}
@@ -79,16 +100,17 @@ function create(opt){
    if(!home((c.x+o.x)/2)||ra<1.3||ra>3.2||(sure&&(off>1.3||off<.7)))return;shape.n++;shape.ratio+=(ra-shape.ratio)*(sure?.25:1/Math.min(8,shape.n));shape.far+=(vy-shape.far)*(sure?.25:1/Math.min(8,shape.n))}
   function other(side,x){var o=S.seen[side],ok=o&&t-o.t<PAIR&&Math.abs(o.x-x)<.2;return {x:ok?x+(o.x-x)*.5:x,color:null,how:ok?'carried':'inferred',age:0}}   // seen a moment ago = joined, not guessed
   function reach(o){return o.how==='inferred'&&S.one&&!sure?.3:.16}            // a guessed side may be further from the real paint
+  // 5. the road's curve, shared by both sides so the lane stays a lane. All paint that follows our two sides votes, near and far
+  function bend(nl,nr){var kk2=1-Math.exp(-dt/.3),cv=nl||nr?curve(F,vx,vy,H,nl?S.L.x:null,nr?S.R.x:null):null;
+  if(cv){S.k+=(cv.k-S.k)*kk2;S.vp[0]+=(cv.vx-S.vp[0])*kk2;var dl=nl?(cv.l-S.L.x)*kk2:0,dr=nr?(cv.r-S.R.x)*kk2:0;if(S.L)S.L.x+=nl?dl:dr;if(S.R)S.R.x+=nr?dr:dl}
+  else S.k-=S.k*kk2;}
   function put(o,c){k=1-Math.exp(-dt/.22);return {x:o?o.x+(c.x-o.x)*k:c.x,color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color,how:'seen',age:0}}
   if(nl)S.L=put(S.L,nl);if(nr)S.R=put(S.R,nr);
   if(nl&&nr){var w=S.R.x-S.L.x;S.w=S.w?S.w+(w-S.w)*(1-Math.exp(-dt/1.5)):w}
   else if(nl&&S.w){S.R={x:S.L.x+S.w,color:S.R?S.R.color:null,how:'inferred',age:0}}
   else if(nr&&S.w){S.L={x:S.R.x-S.w,color:S.L?S.L.color:null,how:'inferred',age:0}}
   else age(dt);
-  // 5. bend, shared by both sides so the lane stays a lane
-  var nu=0,de=.006;[[nl,S.L],[nr,S.R]].forEach(function(u){if(!u[0])return;u[0].m.forEach(function(g){var P=g.f.p;for(var i=0;i<P.length;i++){var h=P[i][1]-vy;if(h<.035)continue;var r=P[i][0]*A-(vx+(u[1].x-vx)/H*h),z=1/h-1/H;nu+=g.len*r*z*h*h;de+=g.len*z*z*h*h}})});
-  var kb=Math.max(-.015,Math.min(.015,nu/de));S.k+=(kb-S.k)*(1-Math.exp(-dt/.5));
-  var top=laneX({vx:vx,vy:vy,l:S.L?S.L.x:0,r:S.R?S.R.x:0,k:S.k},.5,vy+.03);if(S.L&&S.R&&!home(top))S.k=0;   // a bend that leaves home base before the horizon is not believed
+  bend(nl,nr);
  }
  function age(dt){['L','R'].forEach(function(s){if(S[s]){S[s].age+=dt;if(S[s].how==='seen')S[s].how='carried';if(S[s].age>gone)S[s]=null}})}
  function view(t){                                            // what to draw now; glides between answers

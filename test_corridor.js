@@ -32,6 +32,12 @@ assert.deepStrictEqual(v.how,['seen','carried'],'joined, not guessed');near(v.r,
 m=C.create();m.look([far(.2)],0);m.look([far(.8)],9);assert.deepStrictEqual(m.view(9).how,['inferred','seen'],'a line from long ago is not joined');
 // 4e. a rebuilt side lasts as long as the other side is really seen, then fades with it
 m=C.create({hold:2,gone:3});m.look(L.concat(R),0);for(let i=1;i<9;i++)m.look(R,i);v=m.view(8.5);assert(v&&v.how[0]!=='seen'&&v.ql>.5&&v.ql<1,'still there after 8 s, still marked as made');m.look([],9);m.look([],10);m.look([],11);v=m.view(12);assert(!v||v.ql===0,'gone when nothing is seen');
+// 4f. a road that really bends is drawn bent, both ways; a straight one stays straight; a few far specks cannot bend it
+const bent=(xb,k)=>{const P=[];for(let y=.98;y>VY+.03;y-=.02){const h=y-VY,H=1-VY;P.push([(VX+(xb*A-VX)/H*h+k*(1/h-1/H)*Math.min(1,h/.05))/A,y,1])}return {color:'white',points:P}};
+for(const k of [.006,-.006]){m=C.create({shape:sh});m.look([bent(.2,k),bent(.8,k)],0);m.look([bent(.2,k),bent(.8,k)],1);v=m.view(1);assert(v&&v.k*k>0,'bends the right way');near(v.k,k,.002,'curve size')}
+m=C.create({shape:sh});m.look([bent(.8,.006)],0);v=m.view(0);assert(v&&v.k>.003,'one bent line bends the whole lane');
+m=C.create({shape:sh});m.look([bent(.2,0),bent(.8,0)],0);assert(Math.abs(m.view(0).k)<1e-4,'straight stays straight');
+m=C.create({shape:sh});m.look([far(.2),far(.8),{color:'white',points:[[.62,.6,1],[.64,.59,1]]}],0);assert(Math.abs(m.view(0).k)<1e-3,'a far speck does not bend it');
 // 5. an empty or odd answer does not break it
 m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert(m.view(2)===null);
 // 6. every size is a Fibonacci number, and rounding picks the nearest
