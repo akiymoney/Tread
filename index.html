@@ -1661,14 +1661,16 @@ startNote();
  function segSort(ctx){ctx.side.sort(function(a,b){return a.seq-b.seq})}
  function segNotify(ctx){if(Object.keys(ctx.pending).length)return;var w=ctx.waiters;ctx.waiters=[];w.forEach(function(f){f(true)})}
  var LANE_MAX=8000;               // how old a lane may get. Follows the server's own delay: 3 s when answers are quick, up to 8 s when they are slow
+ function laneShape(){try{return JSON.parse(localStorage.getItem('tread-lane-shape')||'null')}catch(e){return null}}
  function laneLimit(d){return Math.round(Math.max(3000,Math.min(8000,d*2+1000)))}
  var laneMem=null,glideT=null;   // corridor memory for this connection and phone rotation; display only
  function laneLook(m){           // one BaYou answer into the memory. Call before laneShow is replaced
   if(!m.engine||m.lane_error||!window.TreadCorridor)return;
   var a=laneShow&&sentMeta[laneShow.seq],b=sentMeta[m.seq];
-  if(!laneShow||!a||!b||a.rot!==b.rot||!laneMem)laneMem=TreadCorridor.create({glide:.35,hold:LANE_MAX/1000-1,gone:LANE_MAX/1000});
+  if(!laneShow||!a||!b||a.rot!==b.rot||!laneMem)laneMem=TreadCorridor.create({glide:.35,hold:LANE_MAX/1000-1,gone:LANE_MAX/1000,shape:laneShape()});
   LANE_MAX=laneLimit(Math.max(0,Date.now()-(m.t_capture||Date.now())));laneMem.limits(LANE_MAX/1000-1,LANE_MAX/1000);
   laneMem.look(m.lanes||[],(m.t_capture||Date.now())/1000);
+  var sp=laneMem.shape();if(sp.n>=5&&sp.n%5===0)try{localStorage.setItem('tread-lane-shape',JSON.stringify(sp))}catch(e){}   // this phone's own lane shape, for the next drive
   if(!glideT)glideT=setInterval(function(){if(!stream||!laneShow||Date.now()-laneShow.t>LANE_MAX+200){clearInterval(glideT);glideT=null}draw()},50)}   // smooth between looks, stops by itself
  var laneBySeq={},laneShow=null;   // laneShow: newest lane answer, kept on screen until the next one or 3s after its picture was taken
  function segResult(ctx,m,detError){if(laneBySeq[m.seq]&&m.frame){m.frame.lanes=laneBySeq[m.seq].lanes;m.frame.lane_ms=laneBySeq[m.seq].lane_ms;m.frame.lane_engine=laneBySeq[m.seq].engine||null;if(laneBySeq[m.seq].lane_error)m.frame.lane_error=laneBySeq[m.seq].lane_error;delete laneBySeq[m.seq]}var pend=ctx.pending[m.seq];if(!pend)return false;delete ctx.pending[m.seq];var sm=pend.sm||{};var row={seq:m.seq,t_capture:m.t_capture,t_video_ms:ctx.start?m.t_capture-ctx.start:null,processing_ms:m.processing_ms,dropped:m.dropped,error:detError?'detection_failed':null,sent_w:sm.sw||null,sent_h:sm.sh||null,rotation:sm.rot||0,orient_debug:sm.dbg||null,box_space:'full_frame',frame:m.frame};var i=ctx.side.findIndex(function(r){return r.seq===m.seq&&r.error==='no_result'});if(i>=0)ctx.side[i]=row;else ctx.side.push(row);segSort(ctx);segNotify(ctx);return true}

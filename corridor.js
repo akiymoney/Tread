@@ -3,6 +3,7 @@
 (function(root){
 'use strict';
 var A=16/9;                                                   // all maths in picture heights: x 0..A, y 0..1
+var ONE=.11;                                                  // a lone line must be at least this long: about one close dash
 function med(a){a.sort(function(p,q){return p[0]-q[0]});var s=0,t=0;a.forEach(function(p){s+=p[1]});for(var i=0;i<a.length;i++){t+=a[i][1];if(t>=s/2)return a[i][0]}return null}
 function fit(l){                                              // straight line x = a + b*y through one mark
  var n=0,sy=0,sx=0,syy=0,sxy=0,P=l.points,L=0,i,j;
@@ -12,9 +13,12 @@ function fit(l){                                              // straight line x
 function create(opt){
  opt=opt||{};var hold=opt.hold||1.2,gone=opt.gone||2.5;    // seconds since the paint was last seen: full until hold, off at gone
  var S={vp:null,L:null,R:null,k:0,w:null,odd:0,t:null},V=null;
+ // the lane's fixed shape: width over camera height, and where the far end sits. Starts typical, then learned from lanes with both sides seen
+ var sh=opt.shape,shape=sh&&sh.ratio>1.3&&sh.ratio<3.2&&sh.far>.35&&sh.far<.8?{ratio:sh.ratio,far:sh.far,n:0,known:true}:{ratio:2.04,far:.57,n:0,known:false};
  function look(lanes,t){                                      // one BaYou answer
   var F=(lanes||[]).map(fit).filter(function(f){return f&&Math.abs(f.b)<6}),dt=S.t===null?1:Math.max(.001,t-S.t);S.t=t;
   // 1. where the lane sides meet: the far end of the road
+  function around(x){var W=S.w||shape.ratio*(1-shape.far);return Math.abs((x<A/2?x+W/2:x-W/2)-A/2)/W}   // 0 = the camera is in the middle of the lane this line would make
   var X=[],Y=[];
   for(var i=0;i<F.length;i++)for(var j=i+1;j<F.length;j++){var p=F[i],q=F[j];if(p.b*q.b>0&&Math.abs(p.b-q.b)<.8||Math.abs(p.b-q.b)<.5)continue;
    var y=(q.a-p.a)/(p.b-q.b),x=p.a+p.b*y;if(y<.3||y>.82||x<A*.2||x>A*.8)continue;var wt=p.len*q.len*Math.min(2,Math.abs(p.b-q.b));X.push([x,wt]);Y.push([y,wt])}
@@ -22,6 +26,9 @@ function create(opt){
   if(vp&&S.vp){var far=Math.hypot(vp[0]-S.vp[0],vp[1]-S.vp[1])>.03;S.vodd=far?(S.vodd||0)+dt:0;
    if(S.vodd>.12){S.vp=vp;S.vodd=0}                              // the view really changed: follow it at once
    else{var kk=(1-Math.exp(-dt/.5))*(far?.3:1);S.vp=[S.vp[0]+(vp[0]-S.vp[0])*kk,S.vp[1]+(vp[1]-S.vp[1])*kk]}}else if(vp)S.vp=vp;
+  if(vp)S.vguess=false;else if(!S.vp||S.vguess){                 // one line alone: it points at the far end, at the height our shape says
+   var big=F.filter(function(f){return f.len>ONE&&Math.abs(f.a+f.b*shape.far-A/2)<.3&&around(f.a+f.b)<.35}).sort(function(p,q){return around(p.a+p.b)-around(q.a+q.b)})[0];
+   if(big){S.vp=[big.a+big.b*shape.far,shape.far];S.vguess=true}}
   if(!S.vp){age(dt);return}
   var vx=S.vp[0],vy=S.vp[1],H=1-vy;
   // 2. marks that aim at the same spot are the same line: this joins the dashes
@@ -38,14 +45,23 @@ function create(opt){
    C.forEach(function(q){if(q.x>l.x+.2&&q.x<r.x-.2&&q.len>.045)s-=.6});if(S.w)s-=Math.abs(w-S.w)*1.2;if(S.L&&S.R)s-=(Math.abs(l.x-S.L.x)+Math.abs(r.x-S.R.x))*.8;
    if(!best||s>best.s)best={s:s,l:l,r:r}})});
   var nl=best&&best.l,nr=best&&best.r;
-  if(!best&&S.w){                                               // only one side seen
+  if(!best&&(S.w||S.one)){                                      // only one side seen
    C.forEach(function(c){if(S.L&&Math.abs(c.x-S.L.x)<.16)nl=c;else if(S.R&&Math.abs(c.x-S.R.x)<.16)nr=c})}
+  if(!nl&&!nr&&(!S.L||!S.R)){                                    // never had both sides: bend the known shape onto the one line we have
+   var W=S.w||shape.ratio*H,pick=null;
+   C.forEach(function(c){if(c.len<ONE)return;var left=c.x<mid,off=Math.abs((left?c.x+W/2:c.x-W/2)-mid);   // the camera must sit inside the lane it makes
+    if(off<W*.35&&(!pick||off<pick.off))pick={off:off,c:c,left:left}});
+   if(pick){var P=put(null,pick.c),O={x:P.x+(pick.left?W:-W),color:null,how:'inferred',age:0};S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;return}}
+  if(S.one&&!best){var c1=nl||nr;if(!c1){age(dt);return}
+   var W1=S.w||shape.ratio*H,p1=put(nl?S.L:S.R,c1),o1={x:p1.x+(nl?W1:-W1),color:null,how:'inferred',age:0};S.L=nl?p1:o1;S.R=nl?o1:p1;return}
+  if(best){S.one=false;var q1=1/Math.min(8,++shape.n),ra=(nr.x-nl.x)/H;if(!shape.known&&shape.n===1)q1=1;else if(shape.known)q1=Math.min(q1,.25);
+   if(ra>1.3&&ra<3.2){shape.ratio+=(ra-shape.ratio)*q1;shape.far+=(vy-shape.far)*q1}}
   // 4. memory: move gently, and make a big jump prove itself first
   var jump=best&&S.L&&S.R&&(Math.abs(nl.x-S.L.x)>.22||Math.abs(nr.x-S.R.x)>.22);
   if(jump&&S.odd+dt<.35&&dt<.5){S.odd+=dt;age(dt);return}
   if(jump){S.L=S.R=null;S.w=null}S.odd=0;
   var k=1-Math.exp(-dt/.22);
-  function put(o,c){return {x:o?o.x+(c.x-o.x)*k:c.x,color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color,how:'seen',age:0}}
+  function put(o,c){k=1-Math.exp(-dt/.22);return {x:o?o.x+(c.x-o.x)*k:c.x,color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color,how:'seen',age:0}}
   if(nl)S.L=put(S.L,nl);if(nr)S.R=put(S.R,nr);
   if(nl&&nr){var w=S.R.x-S.L.x;S.w=S.w?S.w+(w-S.w)*(1-Math.exp(-dt/1.5)):w}
   else if(nl&&S.w){S.R={x:S.L.x+S.w,color:S.R?S.R.color:null,how:'inferred',age:(S.R?S.R.age:0)+dt}}
@@ -63,7 +79,7 @@ function create(opt){
   V.t=t;var late=Math.max(0,t-S.t);function q(o){return Math.max(.0,Math.min(1,(o.how==='seen'?1:o.how==='inferred'?.62:.8)*(1-Math.max(0,o.age+late-hold)/(gone-hold))))}
   return {vx:V.vx,vy:V.vy,l:V.l,r:V.r,k:V.k,ql:q(S.L),qr:q(S.R),how:[S.L.how,S.R.how]}}
  function limits(h,g){hold=h;gone=g}
- return {look:look,view:view,limits:limits,state:S}}
+ return {look:look,view:view,limits:limits,shape:function(){return {ratio:shape.ratio,far:shape.far,n:shape.n}},state:S}}
 // ---- drawing
 var INK='#030a12',MINT='#94D7C3',TEAL='#3fe0ff',VIO='#8fb0ff',AMBER='#ffb23e';
 // Every size is a Fibonacci number. px sizes are for a 1280x720 picture (sc = picture width / 1280); pct sizes are percents.
