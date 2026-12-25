@@ -32,12 +32,23 @@ assert.deepStrictEqual(v.how,['seen','carried'],'joined, not guessed');near(v.r,
 m=C.create();m.look([far(.2)],0);m.look([far(.8)],9);assert.deepStrictEqual(m.view(9).how,['inferred','seen'],'a line from long ago is not joined');
 // 4e. a rebuilt side lasts as long as the other side is really seen, then fades with it
 m=C.create({hold:2,gone:3});m.look(L.concat(R),0);for(let i=1;i<9;i++)m.look(R,i);v=m.view(8.5);assert(v&&v.how[0]!=='seen'&&v.ql>.5&&v.ql<1,'still there after 8 s, still marked as made');m.look([],9);m.look([],10);m.look([],11);v=m.view(12);assert(!v||v.ql===0,'gone when nothing is seen');
-// 4f. a road that really bends is drawn bent, both ways; a straight one stays straight; a few far specks cannot bend it
+// 4f. the curve is parked (RULE.curve is 0). Switched on, a road that really bends is drawn bent, both ways; a straight one stays straight; a few far specks cannot bend it
 const bent=(xb,k)=>{const P=[];for(let y=.98;y>VY+.03;y-=.02){const h=y-VY,H=1-VY;P.push([(VX+(xb*A-VX)/H*h+k*(1/h-1/H)*Math.min(1,h/.05))/A,y,1])}return {color:'white',points:P}};
-for(const k of [.006,-.006]){m=C.create({shape:sh});m.look([bent(.2,k),bent(.8,k)],0);m.look([bent(.2,k),bent(.8,k)],1);v=m.view(1);assert(v&&v.k*k>0,'bends the right way');near(v.k,k,.002,'curve size')}
-m=C.create({shape:sh});m.look([bent(.8,.006)],0);v=m.view(0);assert(v&&v.k>.003,'one bent line bends the whole lane');
-m=C.create({shape:sh});m.look([bent(.2,0),bent(.8,0)],0);assert(Math.abs(m.view(0).k)<1e-4,'straight stays straight');
-m=C.create({shape:sh});m.look([far(.2),far(.8),{color:'white',points:[[.62,.6,1],[.64,.59,1]]}],0);assert(Math.abs(m.view(0).k)<1e-3,'a far speck does not bend it');
+for(const k of [.006,-.006]){m=C.create({shape:sh,curve:true});m.look([bent(.2,k),bent(.8,k)],0);m.look([bent(.2,k),bent(.8,k)],1);v=m.view(1);assert(v&&v.k*k>0,'bends the right way');near(v.k,k,.002,'curve size')}
+m=C.create({shape:sh,curve:true});m.look([bent(.8,.006)],0);v=m.view(0);assert(v&&v.k>.003,'one bent line bends the whole lane');
+m=C.create({shape:sh,curve:true});m.look([bent(.2,0),bent(.8,0)],0);assert(Math.abs(m.view(0).k)<1e-4,'straight stays straight');
+m=C.create({shape:sh,curve:true});m.look([far(.2),far(.8),{color:'white',points:[[.62,.6,1],[.64,.59,1]]}],0);assert(Math.abs(m.view(0).k)<1e-3,'a far speck does not bend it');
+m=C.create({shape:sh});m.look([bent(.2,.006),bent(.8,.006)],0);m.look([bent(.2,.006),bent(.8,.006)],1);assert(m.view(1).k===0,'off by default: no bend is drawn');
+// 4g. listening to all the lines: never across a yellow one, other lanes vote, specks are not a lane
+const yel=x=>Object.assign(dash(x,.6,.95),{color:'yellow'});
+m=C.create();m.look([dash(-.2,.6,.95),yel(.32),dash(.76,.6,.95)],0);v=m.view(0);assert(v);near(v.l,.32*A,.04,'our lane starts at the yellow line, not across it');
+m=C.create();m.look([dash(-.3,.6,.95),dash(.22,.62,.7),dash(.74,.6,.95),dash(1.26,.6,.78)],0);v=m.view(0);assert(v);near(v.l,.22*A,.04,'evenly spaced lines agree on our left side');near(v.r,.74*A,.04,'and on our right side');
+m=C.create();m.look([{color:'white',points:[[.40,.72,1],[.39,.735,1]]},{color:'white',points:[[.60,.72,1],[.61,.735,1]]}],0);assert(m.view(0)===null,'two specks are not a lane');
+// 4h. one bad look cannot tip the horizon; two in a row can. A known long line beside us holds our lane when our own dashes are missed
+const road=(ox,l)=>l.map(z=>({color:z.color,points:z.points.map(p=>[p[0]+ox*(1-(p[1]-VY)/(1-VY)),p[1],1])}));
+m=C.create({hold:2,gone:3});for(let i=0;i<3;i++)m.look([far(.2),far(.8)],i);const x0=m.view(2).vx;m.look(road(-.16,[far(.2),far(.8)]),3);assert(Math.abs(m.view(3).vx-x0)<.02,'one odd look is not believed');
+m.look(road(-.16,[far(.2),far(.8)]),4);assert(m.view(4).vx<x0-.15,'the second one is');
+m=C.create({hold:2,gone:3});m.look([yel(-.3),far(.2),far(.75)],0);for(let i=1;i<8;i++)m.look([yel(-.3)],i);v=m.view(7.8);assert(v&&v.ql>.7&&v.qr>.7,'held by the yellow line for 7 s');near(v.l,.2*A,.05,'and still in place');
 // 5. an empty or odd answer does not break it
 m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert(m.view(2)===null);
 // 6. every size is a Fibonacci number, and rounding picks the nearest

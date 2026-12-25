@@ -6,6 +6,10 @@ var A=16/9;                                                   // all maths in pi
 var C0=A/3,C1=A*2/3;                                         // home base: the middle column of the 3x3 grid. Our lane's middle lives there from the bottom to the horizon
 var laneX=X;
 function home(x){return x>=C0&&x<=C1}
+var RULE={narrow:1.3,yellow:1,solid:.6,vote:.4,chain:3,specks:.08,curve:0};   // chosen on half of the 200 photos, checked on the other half
+var TIP=.3;                                                  // seconds a tipped horizon must last before it is believed
+var HOLD=.2;                                                 // it keeps the lane alive, it barely steers: a far line's small wobble is a big one down here
+var ANCHOR=12;                                               // seconds a known neighbour line can hold our lane
 var PAIR=2.5;                                                 // seconds a line stays good enough to be joined with one on the other side
 var ONE=.11;                                                  // a lone line must be at least this long: about one close dash
 function med(a){a.sort(function(p,q){return p[0]-q[0]});var s=0,t=0;a.forEach(function(p){s+=p[1]});for(var i=0;i<a.length;i++){t+=a[i][1];if(t>=s/2)return a[i][0]}return null}
@@ -33,6 +37,7 @@ function curve(F,vx,vy,H,l,r){                                 // returns a lane
    if(all&&ok>=all*(it?.6:.5))cand.forEach(function(c){pts.push(c);near=Math.max(near,c.h);far=Math.min(far,c.h)})})});
   if(pts.length<6)return null;var o=fitTo(true);if(!o||Math.abs(o.k)>.04)return null;m=o;out=o;st=fitTo(false)}
  // believe it only if the paint reaches from close by to far away, and the curve fits it clearly better than a straight lane
+ {var span=0;F.forEach(function(f){var a=0,b=9,ok=0,n=0;f.p.forEach(function(p){var h=p[1]-vy;if(h<.018)return;n++;var x=p[0]*A;[out.l,out.r].forEach(function(e){if(e!==null&&Math.abs(x-(out.vx+(e-out.vx)/H*h+out.k*bow(h,H)))<.03+.05*h)ok++});a=Math.max(a,h);b=Math.min(b,h)});if(n&&ok>=n*.7)span=Math.max(span,a/b)});if(span<RULE.chain)return null}
  if(!st||near<.16||far>.1||near/far<3||out.err>.012||st.err<.0035||out.err>st.err*.75)return null;
  if(two&&(out.r-out.l<(r-l)*.8||out.r-out.l>(r-l)*1.25))return null;return out}
 function create(opt){
@@ -48,6 +53,10 @@ function create(opt){
   for(var i=0;i<F.length;i++)for(var j=i+1;j<F.length;j++){var p=F[i],q=F[j];if(p.b*q.b>0&&Math.abs(p.b-q.b)<.8||Math.abs(p.b-q.b)<.5)continue;
    var y=(q.a-p.a)/(p.b-q.b),x=p.a+p.b*y;if(y<.3||y>.82||!home(x))continue;var wt=p.len*q.len*Math.min(2,Math.abs(p.b-q.b));X.push([x,wt]);Y.push([y,wt])}
   var vp=X.length?[med(X),med(Y)]:null;
+  if(vp&&S.vp&&!S.vguess&&(Math.abs(vp[0]-S.vp[0])>.16||Math.abs(vp[1]-S.vp[1])>.07)){   // the horizon does not tip over in one look: a second one has to agree
+   var c0=S.vcand,same=c0&&t-c0.t<=3&&Math.hypot(c0.x-vp[0],c0.y-vp[1])<=.08;
+   S.vcand={x:vp[0],y:vp[1],t:t,t0:same?c0.t0:t};if(!same||t-c0.t0<TIP)vp=null
+  }else if(vp)S.vcand=null;
   if(vp&&S.vp){var far=Math.hypot(vp[0]-S.vp[0],vp[1]-S.vp[1])>.03;S.vodd=far?(S.vodd||0)+dt:0;
    if(S.vodd>.12){S.vp=vp;S.vodd=0}                              // the view really changed: follow it at once
    else{var kk=(1-Math.exp(-dt/.5))*(far?.3:1);S.vp=[S.vp[0]+(vp[0]-S.vp[0])*kk,S.vp[1]+(vp[1]-S.vp[1])*kk]}}else if(vp)S.vp=vp;
@@ -68,8 +77,10 @@ function create(opt){
   var mid=A/2,best=null,alt=null,sure=shape.known||shape.n>=3;
   function side(c){return .45+.55*Math.min(1,c.len/.2)}
   C.forEach(function(l){if(l.x>=mid+.05)return;C.forEach(function(r){var w=r.x-l.x;if(r.x<=mid-.05||w<.45||w>2.2||!home((l.x+r.x)/2)||w/H>3.4)return;
-   var s=side(l)+side(r)-Math.abs((l.x+r.x)/2-mid)*.9-Math.max(0,w-1.25)*.8-(w<.66?.8:0);                       // under .66 is probably a seam
-   C.forEach(function(q){if(q.x>l.x+.2&&q.x<r.x-.2&&q.len>.045)s-=.6});if(S.w)s-=Math.abs(w-S.w)*1.2;if(S.L&&S.R)s-=(Math.abs(l.x-S.L.x)+Math.abs(r.x-S.R.x))*.8;
+   var s=side(l)+side(r)-Math.abs((l.x+r.x)/2-mid)*.9-Math.max(0,w-1.25)*.8-(w/H<RULE.narrow?.8:0);                       // under .66 is probably a seam
+   C.forEach(function(q){if(q===l||q===r)return;if(q.x>l.x+.2&&q.x<r.x-.2&&q.len>.045){s-=.6;if(q.m.some(function(g){return g.color==='yellow'&&g.len>.1}))s-=RULE.yellow;s-=Math.min(RULE.solid,q.len*2)}
+    else if(q.len>.06){var n=(q.x-l.x)/w,d=Math.abs(n-Math.round(n));if(Math.abs(n)<3.4&&Math.round(n)!==0&&Math.round(n)!==1)s+=RULE.vote*(d<.14?1:-.5)*Math.min(1,q.len/.2)}});
+   if(!sure&&l.len+r.len<RULE.specks)return;if(S.w)s-=Math.abs(w-S.w)*1.2;if(S.L&&S.R)s-=(Math.abs(l.x-S.L.x)+Math.abs(r.x-S.R.x))*.8;
    var fit=w/(shape.ratio*H);                                   // too wide for our lane: one of the two is a railing, a curb or the next lane
    if(sure&&(fit>1.3||fit<.7)){if(!alt||s>alt.s)alt={s:s,l:l,r:r};return}
    if(!best||s>best.s)best={s:s,l:l,r:r}})});
@@ -79,6 +90,10 @@ function create(opt){
    if(Math.abs(alt.l.x-S.L.x)<=Math.abs(alt.r.x-S.R.x))nl=alt.l;else nr=alt.r;if(Math.abs((nl||nr).x-(nl?S.L:S.R).x)>.16)nl=nr=null}
   if(!best&&!nl&&!nr&&(S.w||S.one)){                                      // only one side seen
    C.forEach(function(c){if(S.L&&Math.abs(c.x-S.L.x)<reach(S.L))nl=c;else if(S.R&&Math.abs(c.x-S.R.x)<reach(S.R))nr=c})}
+  if(!best&&!nl&&!nr&&S.L&&S.R&&S.anchor&&t-S.anchor.t<ANCHOR){    // our own lines are missing, but a long line beside us is still there: the lane hangs on it
+   var W2=S.R.x-S.L.x,got=null;
+   S.anchor.list.forEach(function(a){C.forEach(function(c){var d=c.x-(S.L.x+a.off*W2);if(c.len>.15&&Math.abs(d)<.3&&c.m.some(function(g){return g.color===a.color})&&(!got||c.len>got.len))got={len:c.len,d:d}})});
+   if(got){var g2=1-Math.exp(-dt/.22);['L','R'].forEach(function(z){S[z].x+=got.d*g2*HOLD;S[z].how='carried';S[z].age=0});S.odd=0;return}}
   if(!nl&&!nr&&(!S.L||!S.R)){                                    // never had both sides: bend the known shape onto the one line we have
    var W=S.w||shape.ratio*H,pick=null;
    C.forEach(function(c){if(c.len<ONE)return;var left=c.x<mid,off=Math.abs((left?c.x+W/2:c.x-W/2)-mid);   // the camera must sit inside the lane it makes
@@ -89,6 +104,7 @@ function create(opt){
   if(best){S.one=false;var q1=1/Math.min(8,++shape.n),ra=(nr.x-nl.x)/H;if(!shape.known&&shape.n===1)q1=1;else if(shape.known)q1=Math.min(q1,.25);
    if(ra>1.3&&ra<3.2){shape.ratio+=(ra-shape.ratio)*q1;shape.far+=(vy-shape.far)*q1}}
   if(best){join('L',nl);join('R',nr)}
+  if(best){var beside=[];C.forEach(function(c){if(c!==nl&&c!==nr&&c.len>.15)beside.push({off:(c.x-nl.x)/(nr.x-nl.x),color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color})});if(beside.length)S.anchor={t:t,list:beside}}
   // 4. memory: move gently, and make a big jump prove itself first
   var jump=best&&S.L&&S.R&&(Math.abs(nl.x-S.L.x)>.22||Math.abs(nr.x-S.R.x)>.22);
   if(jump&&S.odd+dt<.35&&dt<.5){S.odd+=dt;age(dt);return}
@@ -101,7 +117,7 @@ function create(opt){
   function other(side,x){var o=S.seen[side],ok=o&&t-o.t<PAIR&&Math.abs(o.x-x)<.2;return {x:ok?x+(o.x-x)*.5:x,color:null,how:ok?'carried':'inferred',age:0}}   // seen a moment ago = joined, not guessed
   function reach(o){return o.how==='inferred'&&S.one&&!sure?.3:.16}            // a guessed side may be further from the real paint
   // 5. the road's curve, shared by both sides so the lane stays a lane. All paint that follows our two sides votes, near and far
-  function bend(nl,nr){var kk2=1-Math.exp(-dt/.3),cv=nl||nr?curve(F,vx,vy,H,nl?S.L.x:null,nr?S.R.x:null):null;
+  function bend(nl,nr){var kk2=1-Math.exp(-dt/.3),cv=(opt.curve===undefined?RULE.curve:opt.curve)&&(nl||nr)?curve(F,vx,vy,H,nl?S.L.x:null,nr?S.R.x:null):null;
   if(cv){S.k+=(cv.k-S.k)*kk2;S.vp[0]+=(cv.vx-S.vp[0])*kk2;var dl=nl?(cv.l-S.L.x)*kk2:0,dr=nr?(cv.r-S.R.x)*kk2:0;if(S.L)S.L.x+=nl?dl:dr;if(S.R)S.R.x+=nr?dr:dl}
   else S.k-=S.k*kk2;}
   function put(o,c){k=1-Math.exp(-dt/.22);return {x:o?o.x+(c.x-o.x)*k:c.x,color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color,how:'seen',age:0}}
