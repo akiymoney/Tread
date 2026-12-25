@@ -1,9 +1,11 @@
 """YOLO-seg lane markings + rebuild segments, behind LANE_MODEL_ENABLED.
 
-Model: 8bits-ai/YoloV8-Seg-Lane-Markings (HF, card license MIT, pinned
-revision in Dockerfile; training data/classes undocumented on the card,
-and Ultralytics YOLO weights carry AGPL-3.0 terms by default -- commercial
-use needs review). Weights are fetched at image build, never at runtime.
+Model: models/best.onnx from github.com/remalanon/Jadiktus-Lane-Detection
+at commit 54de6a2, sha256-verified in Dockerfile, fetched at image build,
+never at runtime. That repo has no license file we could find, so rights
+are unconfirmed; do not ship commercially without resolving them. Run with
+onnxruntime as in lane_segments_prototype.py: 640 letterbox, padding
+removed from masks, confidence 0.25, NMS 0.5.
 
 Rebuild (from lane_segments_prototype.py): keep mask pixels only inside
 the trapezoid (middle/lower centre of the 3x3 grid, widening 20% of a
@@ -19,8 +21,8 @@ import cv2
 import numpy as np
 
 log = logging.getLogger(__name__)
-MODEL_NAME = "8bits-ai/YoloV8-Seg-Lane-Markings@yolov8m-v1"
-WEIGHTS = os.environ.get("LANE_MODEL_WEIGHTS", "/app/models/lane-seg.pt")
+MODEL_NAME = "remalanon/Jadiktus-Lane-Detection@54de6a2:models/best.onnx"
+WEIGHTS = os.environ.get("LANE_MODEL_WEIGHTS", "/app/models/best.onnx")
 _model = None
 
 def lane_model_enabled():
@@ -132,20 +134,44 @@ _states = {}
 def _load():
     global _model
     if _model is None:
-        from ultralytics import YOLO
-        _model = YOLO(WEIGHTS)
+        import ast
+        import onnxruntime as ort
+        sess = ort.InferenceSession(WEIGHTS, providers=["CPUExecutionProvider"])
+        names = ast.literal_eval(sess.get_modelmeta().custom_metadata_map["names"])
+        _model = (sess, len(names))
     return _model
+
+def _masks(img):
+    """Prototype inference: 640 letterbox, conf 0.25, NMS 0.5, unpad masks."""
+    sess, nc = _load()
+    h, w = img.shape[:2]
+    scale = min(640 / w, 640 / h)
+    nw, nh = round(w * scale), round(h * scale)
+    canvas = np.full((640, 640, 3), 114, np.uint8)
+    top, left = (640 - nh) // 2, (640 - nw) // 2
+    canvas[top:top+nh, left:left+nw] = cv2.resize(img, (nw, nh))
+    x = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
+    p, proto = sess.run(None, {sess.get_inputs()[0].name: x})
+    p = p[0].T
+    sc = p[:, 4:4+nc]; conf = sc.max(1); keep = conf > 0.25
+    p, conf = p[keep], conf[keep]
+    bx = [[r[0]-r[2]/2, r[1]-r[3]/2, r[2], r[3]] for r in p]
+    idx = np.array(cv2.dnn.NMSBoxes(bx, conf.tolist(), 0.25, 0.5)).flatten() if len(p) else []
+    masks = []
+    for j in idx:
+        m = 1 / (1 + np.exp(-(p[j, 4+nc:] @ proto[0].reshape(32, -1)))).reshape(160, 160)
+        m = cv2.resize(m.astype(np.float32), (640, 640)) > 0.5
+        x0, y0, bw, bh = [int(v) for v in bx[j]]
+        crop = np.zeros_like(m)
+        crop[max(0, y0):y0+bh, max(0, x0):x0+bw] = True
+        m = (m & crop)[top:top+nh, left:left+nw]
+        masks.append(cv2.resize(m.astype(np.uint8), (w, h)) > 0)
+    return masks
 
 def detect_lane_model(img, conn_id=0, t_capture_ms=None):
     """Returns {lanes, lane_ms, model, experimental} or raises; caller isolates."""
     t0 = time.monotonic()
-    model = _load()
-    res = model.predict(img, imgsz=640, conf=0.25, verbose=False)[0]
-    h, w = img.shape[:2]
-    masks = []
-    if res.masks is not None:
-        for m in res.masks.data.cpu().numpy():
-            masks.append(cv2.resize(m.astype(np.float32), (w, h)) > 0.5)
+    masks = _masks(img)
     state = _states.setdefault(conn_id, RebuildState())
     lanes = state.rebuild(masks, img.shape, t_capture_ms)
     return {"lanes": lanes, "lane_ms": round((time.monotonic()-t0)*1000, 1),
