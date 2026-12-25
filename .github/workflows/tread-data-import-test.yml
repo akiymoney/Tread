@@ -1,0 +1,35 @@
+name: tread-data-import-test
+on:
+  push:
+    branches: [data-import-script]
+permissions:
+  contents: read
+jobs:
+  import-twice:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.TREAD_TEST_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install "psycopg[binary]"
+      - name: Guard secret present (never printed)
+        run: test -n "$DATABASE_URL" || { echo "TREAD_TEST_DATABASE_URL secret missing"; exit 1; }
+      - name: Generate tiny fixture zip in runner (not committed)
+        run: python3 data/make_fixture_zip.py /tmp/fixture_test.zip
+      - name: Apply schema.sql then import_schema.sql (test branch only)
+        run: |
+          python3 - <<'PYEOF'
+          import os, psycopg
+          with psycopg.connect(os.environ["DATABASE_URL"]) as c:
+              for f in ("data/schema.sql","data/import_schema.sql"):
+                  c.execute(open(f).read()); print("applied",f)
+          PYEOF
+      - name: Import twice, row counts after each
+        run: |
+          for n in 1 2; do
+            python3 data/import_dataset.py /tmp/fixture_test.zip --version fixture_test --r2-key datasets/fixture_test.zip > /tmp/import$n.json
+            echo "--- after import $n ---"
+            python3 data/count_rows.py
+          done
