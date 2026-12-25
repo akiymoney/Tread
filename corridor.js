@@ -82,8 +82,8 @@ function create(opt){
   function put(o,c){k=1-Math.exp(-dt/.22);return {x:o?o.x+(c.x-o.x)*k:c.x,color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color,how:'seen',age:0}}
   if(nl)S.L=put(S.L,nl);if(nr)S.R=put(S.R,nr);
   if(nl&&nr){var w=S.R.x-S.L.x;S.w=S.w?S.w+(w-S.w)*(1-Math.exp(-dt/1.5)):w}
-  else if(nl&&S.w){S.R={x:S.L.x+S.w,color:S.R?S.R.color:null,how:'inferred',age:(S.R?S.R.age:0)+dt}}
-  else if(nr&&S.w){S.L={x:S.R.x-S.w,color:S.L?S.L.color:null,how:'inferred',age:(S.L?S.L.age:0)+dt}}
+  else if(nl&&S.w){S.R={x:S.L.x+S.w,color:S.R?S.R.color:null,how:'inferred',age:0}}
+  else if(nr&&S.w){S.L={x:S.R.x-S.w,color:S.L?S.L.color:null,how:'inferred',age:0}}
   else age(dt);
   // 5. bend, shared by both sides so the lane stays a lane
   var nu=0,de=.006;[[nl,S.L],[nr,S.R]].forEach(function(u){if(!u[0])return;u[0].m.forEach(function(g){var P=g.f.p;for(var i=0;i<P.length;i++){var h=P[i][1]-vy;if(h<.035)continue;var r=P[i][0]*A-(vx+(u[1].x-vx)/H*h),z=1/h-1/H;nu+=g.len*r*z*h*h;de+=g.len*z*z*h*h}})});

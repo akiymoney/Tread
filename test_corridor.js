@@ -30,6 +30,8 @@ m=C.create({shape:{ratio:sh.ratio/1.45,far:VY}});for(let i=0;i<10;i++)m.look(L.c
 const far=x=>dash(x,.6,.95);m=C.create();m.look([far(.2)],0);const g1=m.view(0);m.look([far(.8)],1);m.look([far(.2)],2);v=m.view(2);
 assert.deepStrictEqual(v.how,['seen','carried'],'joined, not guessed');near(v.r,.8*A,.05,'joined lane');assert(Math.abs(v.r-.8*A)<Math.abs(g1.r-.8*A)-.05,'better than one line alone');
 m=C.create();m.look([far(.2)],0);m.look([far(.8)],9);assert.deepStrictEqual(m.view(9).how,['inferred','seen'],'a line from long ago is not joined');
+// 4e. a rebuilt side lasts as long as the other side is really seen, then fades with it
+m=C.create({hold:2,gone:3});m.look(L.concat(R),0);for(let i=1;i<9;i++)m.look(R,i);v=m.view(8.5);assert(v&&v.how[0]!=='seen'&&v.ql>.5&&v.ql<1,'still there after 8 s, still marked as made');m.look([],9);m.look([],10);m.look([],11);v=m.view(12);assert(!v||v.ql===0,'gone when nothing is seen');
 // 5. an empty or odd answer does not break it
 m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert(m.view(2)===null);
 // 6. every size is a Fibonacci number, and rounding picks the nearest
