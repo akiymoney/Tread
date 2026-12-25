@@ -1,0 +1,133 @@
+"""BaYou Lx v2: Tread's own lane model, behind LANES_ENGINE=bayou-lx. Experimental, display only.
+
+Trained on 200 labeled road photos. Marks white lines, yellow lines and crosswalks on
+the road part of ONE frame, then follows each lane mark into a line. Raw and honest:
+nothing is held, smoothed between frames, joined across gaps or guessed, so every point
+is paint seen in this frame (observed = 1). Crosswalk areas are never returned as lanes.
+Nothing here feeds Trae.
+
+Weights: LX_MODEL_PATH if that file exists, else fetched once from LX_MODEL_URL on the
+first lane frame. The sha256 must match either way. Any failure raises; live.py then
+sends lane_error and boxes carry on untouched.
+"""
+import hashlib, logging, os, threading, time, urllib.request
+import cv2
+import numpy as np
+
+log = logging.getLogger(__name__)
+MODEL = "BaYou Lx v2"
+SHA256 = "3d87b5b23f1d390b2405606921c7a6ae4efcc485cdedec6060d1ae9fdc5b8c62"
+W, H, TOP = 640, 360, 168        # trained on 640x360; the model sees rows 168 to 360
+MIN_LEN = 6                      # shorter marks (in 640x360 dots) are specks
+RETRY_S = 60                     # after a failed load, wait before trying again
+_MEAN = np.array([0.485, 0.456, 0.406], np.float32)
+_STD = np.array([0.229, 0.224, 0.225], np.float32)
+_lock = threading.Lock()         # one load, one inference at a time
+_session = None
+_failed_at = None
+
+
+def enabled():
+    return os.environ.get("LANES_ENGINE", "").strip().lower() == "bayou-lx"
+
+
+def _load():
+    import onnxruntime as ort
+    path = os.environ.get("LX_MODEL_PATH", "/tmp/bayou-lx-lanes-v2.onnx")
+    if not os.path.exists(path):
+        url = os.environ.get("LX_MODEL_URL", "").strip()
+        if not url.startswith("https://"):
+            raise RuntimeError("lane weights missing: set LX_MODEL_URL or LX_MODEL_PATH")
+        part = path + ".part"
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "tread"}), timeout=60) as r, open(part, "wb") as f:
+            while chunk := r.read(1 << 20):
+                f.write(chunk)
+        os.replace(part, path)
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 20):
+            digest.update(chunk)
+    if digest.hexdigest() != SHA256:
+        raise RuntimeError("lane weights do not match the expected file")
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 1            # leave the CPU to the boxes
+    opts.enable_cpu_mem_arena = False        # keep memory small
+    return ort.InferenceSession(path, opts, providers=["CPUExecutionProvider"])
+
+
+def _mask(bgr):
+    """640x360 frame -> 0 road, 1 white line, 2 yellow line, 3 crosswalk, for rows TOP to H."""
+    global _session, _failed_at
+    x = (bgr[TOP:, :, ::-1].astype(np.float32) / 255 - _MEAN) / _STD
+    x = np.ascontiguousarray(x.transpose(2, 0, 1))[None]
+    with _lock:
+        if _session is None:
+            if _failed_at is not None and time.monotonic() - _failed_at < RETRY_S:
+                raise RuntimeError("lane model unavailable, retrying soon")
+            try:
+                _session = _load()
+            except Exception:
+                _failed_at = time.monotonic()
+                raise
+        return _session.run(None, {_session.get_inputs()[0].name: x})[0][0].argmax(0).astype(np.uint8)
+
+
+def _follow(mask):
+    """Walk up from the bottom row, linking marks that touch. A fork starts a new line."""
+    live, done = [], []
+    for y in range(mask.shape[0] - 1, -1, -1):
+        on = np.flatnonzero(mask[y])
+        runs = [(int(r[0]), int(r[-1])) for r in np.split(on, np.flatnonzero(np.diff(on) > 1) + 1)] if on.size else []
+        pairs = sorted((abs((a + b) - (t[-1][1] + t[-1][2])), i, j) for i, t in enumerate(live)
+                       for j, (a, b) in enumerate(runs) if a <= t[-1][2] + 2 and b >= t[-1][1] - 2)
+        ti, rj = {}, set()
+        for _, i, j in pairs:
+            if i not in ti and j not in rj:
+                ti[i] = j; rj.add(j)
+        keep = []
+        for i, t in enumerate(live):
+            if i in ti:
+                t.append((y, *runs[ti[i]])); keep.append(t)
+            else:
+                done.append(t)
+        live = keep + [[(y, a, b)] for j, (a, b) in enumerate(runs) if j not in rj]
+    return done + live
+
+
+def _lines(mask):
+    out = []
+    for t in _follow(mask):
+        t = np.array(t, float)
+        if len(t) < 3:
+            continue
+        x = (t[:, 1] + t[:, 2]) / 2; y = t[:, 0] + TOP
+        # a shallow line covers many columns per row: use its true ends, not row centres
+        lean = np.sign(x[-1] - x[0])
+        if t[:, 2].max() - t[:, 1].min() > 3 * len(t) and lean:
+            x[0] = t[0, 1] if lean > 0 else t[0, 2]; x[-1] = t[-1, 2] if lean > 0 else t[-1, 1]
+        k = min(9, len(x) // 3 * 2 + 1)
+        x = np.convolve(np.pad(x, k // 2, mode="reflect", reflect_type="odd"), np.ones(k) / k, "valid")
+        if np.hypot(x[-1] - x[0], y[-1] - y[0]) < MIN_LEN:
+            continue
+        kind = mask[t[:, 0].astype(int), np.clip(np.rint((t[:, 1] + t[:, 2]) / 2), 0, W - 1).astype(int)]
+        p = cv2.approxPolyDP(np.stack([x, y], 1).astype(np.float32).reshape(-1, 1, 2), 1.0, False).reshape(-1, 2)
+        out.append((p, "yellow" if (kind == 2).sum() > (kind == 1).sum() else "white"))
+    return out
+
+
+def detect_lanes(img, boxes=None):
+    """One upright BGR frame -> the same dict lanes.py returns. Points are [x, y, 1], 0 to 1."""
+    t0 = time.monotonic()
+    h, w = img.shape[:2]
+    if w < h:                                 # trained on landscape only; say so instead of guessing
+        return {"lanes": [], "lane_error": "landscape_only", "lane_ms": 0.0, "engine": MODEL, "experimental": True}
+    cw, ch = min(w, round(h * 16 / 9)), min(h, round(w * 9 / 16))      # centre 16:9 window
+    x0, y0 = (w - cw) // 2, (h - ch) // 2
+    view = cv2.resize(img[y0:y0 + ch, x0:x0 + cw], (W, H), interpolation=cv2.INTER_AREA)
+    mask = _mask(view)
+    lanes = []
+    for p, color in _lines(np.where(mask == 3, 0, mask).astype(np.uint8)):   # a crosswalk is not a lane
+        pts = [[round(float((x0 + px / W * cw) / w), 4), round(float((y0 + py / H * ch) / h), 4), 1] for px, py in p]
+        lanes.append({"side": "left" if pts[0][0] < 0.5 else "right", "color": color,
+                      "bottom_x": round(pts[0][0], 3), "points": pts})
+    return {"lanes": lanes, "lane_ms": round((time.monotonic() - t0) * 1000, 1), "engine": MODEL, "experimental": True}
