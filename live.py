@@ -179,11 +179,13 @@ class Scheduler:
 def _lane_process(jpeg_bytes, boxes):
     import cv2
     import numpy as np
+    import bayou_lx
     import lanes as lanes_mod
     img = cv2.imdecode(np.frombuffer(jpeg_bytes, np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         raise ValueError("undecodable frame")
-    return lanes_mod.detect_lanes(img, boxes)
+    engine = bayou_lx if bayou_lx.enabled() else lanes_mod
+    return engine.detect_lanes(img, boxes)
 
 
 def _make_scheduler():

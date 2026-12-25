@@ -1,0 +1,77 @@
+"""bayou_lx tests with a fake model, so CI needs no weights and no network."""
+import os
+import cv2
+import numpy as np
+import bayou_lx as L
+
+
+def fake(draw):
+    """Replace the model with a drawing on the road part of the frame."""
+    def mask(bgr):
+        assert bgr.shape == (360, 640, 3), bgr.shape
+        m = np.zeros((360, 640), np.uint8); draw(m); return m[L.TOP:]
+    L._mask = mask
+
+
+def two(m):
+    cv2.line(m, (150, 359), (300, 220), 2, 5); cv2.line(m, (500, 359), (340, 220), 1, 5)
+
+
+REAL = L._mask
+
+
+def test_two_lines_format():
+    fake(two); r = L.detect_lanes(np.zeros((360, 640, 3), np.uint8), [])
+    assert [(l["side"], l["color"]) for l in sorted(r["lanes"], key=lambda l: l["bottom_x"])] == [("left", "yellow"), ("right", "white")], r
+    for l in r["lanes"]:
+        assert len(l["points"]) >= 2 and all(len(p) == 3 and p[2] == 1 and 0 <= p[0] <= 1 and 0 <= p[1] <= 1 for p in l["points"])
+    left = min(r["lanes"], key=lambda l: l["bottom_x"])["points"]
+    assert abs(left[0][0] - 150 / 640) < .02 and abs(left[-1][0] - 300 / 640) < .02, left
+
+
+def test_dashes_are_not_joined():
+    def d(m): cv2.line(m, (320, 350), (320, 310), 1, 5); cv2.line(m, (320, 270), (320, 240), 1, 5)
+    fake(d); assert len(L.detect_lanes(np.zeros((360, 640, 3), np.uint8))["lanes"]) == 2
+
+
+def test_empty_road_and_specks():
+    fake(lambda m: cv2.circle(m, (300, 300), 2, 1, -1))
+    r = L.detect_lanes(np.zeros((360, 640, 3), np.uint8)); assert r["lanes"] == [] and "lane_error" not in r
+
+
+def test_crosswalk_is_never_a_lane():
+    def d(m): two(m); cv2.rectangle(m, (210, 325), (430, 350), 3, -1)
+    fake(d); r = L.detect_lanes(np.zeros((360, 640, 3), np.uint8)); assert len(r["lanes"]) == 2, r
+    fake(lambda m: cv2.rectangle(m, (100, 300), (500, 350), 3, -1)); assert L.detect_lanes(np.zeros((360, 640, 3), np.uint8))["lanes"] == []
+
+
+def test_names_the_model():
+    fake(two); assert L.detect_lanes(np.zeros((360, 640, 3), np.uint8))["engine"] == "BaYou Lx v2"
+
+
+def test_4x3_maps_back():
+    fake(two); r = L.detect_lanes(np.zeros((480, 640, 3), np.uint8))
+    assert abs(max(p[1] for l in r["lanes"] for p in l["points"]) - (60 + 359) / 480) < .01
+
+
+def test_portrait_says_so():
+    r = L.detect_lanes(np.zeros((640, 360, 3), np.uint8)); assert r["lanes"] == [] and r["lane_error"] == "landscape_only"
+
+
+def test_missing_or_wrong_weights_raise():
+    L._mask = REAL; L._session = None; bad = "/tmp/not_the_model.onnx"
+    open(bad, "wb").write(b"x"); L._failed_at = None
+    os.environ["LX_MODEL_PATH"] = bad
+    try: L.detect_lanes(np.zeros((360, 640, 3), np.uint8)); raise SystemExit("should have raised")
+    except Exception as e: assert "match" in str(e) or "onnxruntime" in str(e), e
+    finally: os.environ.pop("LX_MODEL_PATH")
+
+
+def test_switch():
+    os.environ.pop("LANES_ENGINE", None); assert not L.enabled()
+    os.environ["LANES_ENGINE"] = "bayou-lx"; assert L.enabled(); os.environ.pop("LANES_ENGINE")
+
+
+if __name__ == "__main__":
+    for n, f in list(globals().items()):
+        if n.startswith("test_"): f(); print("ok", n)
