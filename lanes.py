@@ -4,8 +4,9 @@ From the offline trial (37 highway frames): zone x [0.27,0.73] at the
 bottom edge, top point in the middle box, shared curve bend, score =
 paint coverage under both sides. Same frame only: no holding, smoothing,
 memory or inferred lines. A side under the coverage threshold is not
-drawn. Added rule: left bottom must be left of x=0.5 and right bottom
-right of it, otherwise draw nothing. Guide is phone-side reference only.
+drawn. (Zone [0.27,0.73] plus width [0.30,0.46] already force left
+bottom <=0.43 and right bottom >=0.57; no separate centre rule.)
+Guide is phone-side reference only.
 Points: [x, y, observed] normalized; observed=1 solid, 0 fitted gap.
 """
 import logging, os, time
@@ -57,7 +58,7 @@ def _search(score_img, ys):
         return cov_l + cov_r + CFG['balance_weight'] * np.minimum(cov_l, cov_r), cov_l, cov_r
     def grid(lbs, rbs, txs, cvs):
         cand = [(lb, rb) for lb in lbs for rb in rbs
-                if CFG['width_min'] <= rb - lb <= CFG['width_max'] and lb < 0.5 < rb]
+                if CFG['width_min'] <= rb - lb <= CFG['width_max']]
         if not cand:
             return None
         cand = np.array(cand); best = None
@@ -96,7 +97,7 @@ def detect_lanes(img, boxes=None):
     ys = np.arange(CFG['score_y_min'], CFG['score_y_max'] + 1e-9, 0.01)
     best = _search(dil, ys)
     lanes = []
-    if best and best['lb'] < 0.5 < best['rb']:
+    if best:
         y_px = np.clip((ys * H).astype(int), 0, H - 1)
         for side, key, cov in [('left', 'lb', best['cov_l']), ('right', 'rb', best['cov_r'])]:
             if cov < CFG['min_side_coverage']:

@@ -12,7 +12,7 @@ def road(lb=0.30, rb=0.68):
             img[int(y*359)-2:int(y*359)+3, int(x*639)-2:int(x*639)+3] = 255
     return img
 
-def test_both_sides_centre_rule():
+def test_both_sides_of_centre():
     r = lanes.detect_lanes(road(), [])
     sides = {l['side']: l for l in r['lanes']}
     assert set(sides) == {'left', 'right'}, r
@@ -23,8 +23,8 @@ def test_blank_no_paint():
     r = lanes.detect_lanes(np.full((360, 640, 3), 60, np.uint8), [])
     assert r['lanes'] == []
 
-def test_candidates_respect_centre():
-    # search grid itself enforces lb<0.5<rb
+def test_candidates_respect_zone_width():
+    # zone+width limits already force lb<0.5<rb
     img = road(0.55, 0.85)
     r = lanes.detect_lanes(img, [])
     for l in r['lanes']:
