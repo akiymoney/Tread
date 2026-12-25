@@ -6,7 +6,8 @@ var A=16/9;                                                   // all maths in pi
 var C0=A/3,C1=A*2/3;                                         // home base: the middle column of the 3x3 grid. Our lane's middle lives there from the bottom to the horizon
 var laneX=X;
 function home(x){return x>=C0&&x<=C1}
-var RULE={narrow:1.3,yellow:1,solid:.6,vote:.4,chain:3,specks:.08,curve:1};   // chosen on half of the 200 photos, checked on the other half
+var RULE={narrow:1.3,yellow:1,solid:.6,vote:.4,chain:3,specks:.08,curve:1,snap:1};   // chosen on half of the 200 photos, checked on the other half
+var EASE=.25;                                                // seconds to ease onto new paint
 var TIP=.3;                                                  // seconds a tipped horizon must last before it is believed
 var HOLD=.2;                                                 // it keeps the lane alive, it barely steers: a far line's small wobble is a big one down here
 var ANCHOR=12;                                               // seconds a known neighbour line can hold our lane
@@ -31,7 +32,7 @@ function curve(F,vx,vy,H,l,r){                                 // the lane bent 
   if(!best)return;                                             // a line belongs to the side its near end sits on, and then all of it counts
   var long=hl>.14&&f.len>.2&&hl/ht>=RULE.chain;if(hl>.14&&f.len>.2)span=Math.max(span,hl/ht);
   for(var i=0;i<P.length-1;i++)for(var u=0;u<4;u++){var x=(P[i][0]+(P[i+1][0]-P[i][0])*u/4)*A,h=P[i][1]+(P[i+1][1]-P[i][1])*u/4-vy;far=Math.min(far,h);near=Math.max(near,h);pts.push({x:x,h:h,y:h+vy,long:long,s:best.s,w:Math.hypot((P[i+1][0]-P[i][0])*A,P[i+1][1]-P[i][1])/4+.0005})}});
- if(span<RULE.chain||pts.length<8)return null;
+ if(pts.length<8)return null;var canBend=span>=RULE.chain;
  var on=S.filter(Boolean),n=on.length,fm=Math.max(.03,far);
  function fitTo(bend){var N=n+1+(bend?2:0),M=[],b=[],i,j;for(i=0;i<N;i++){M.push([]);for(j=0;j<N;j++)M[i].push(0);b.push(0)}
   function add(v,x,w){for(var a=0;a<N;a++){for(var c=0;c<N;c++)M[a][c]+=w*v[a]*v[c];b[a]+=w*v[a]*x}}
@@ -39,12 +40,14 @@ function curve(F,vx,vy,H,l,r){                                 // the lane bent 
   pts.forEach(function(p){var v=[1-p.h/H];on.forEach(function(e){v.push(e.s===p.s?p.h/H:0)});if(bend)v.push(bow(p.h,H,fm),late(p.h,H,fm));add(v,p.x,p.w)});
   for(i=0;i<N;i++){var e=[];for(j=0;j<N;j++)e.push(i===j?1:0);add(e,i===0?vx:i<=n?on[i-1].x:0,i===0?.004:i<=n?.01:i===n+1?.05:.3)}
   var q=solve(M,b);if(!q)return null;var o={vx:q[0],vy:vy,l:l,r:r,k:bend?q[n+1]:0,j:bend?q[n+2]:0,far:fm};on.forEach(function(e,i){if(e.s)o.r=q[i+1];else o.l=q[i+1]});
-  if(l===null)o.l=null;if(r===null)o.r=null;var er=0,sw=0;pts.forEach(function(p){var d=p.x-(o.vx*(1-p.h/H)+(p.s?o.r:o.l)*p.h/H+o.k*bow(p.h,H,fm)+o.j*late(p.h,H,fm));if(!p.long)return;er+=p.w*d*d;sw+=p.w});o.err=Math.sqrt(er/sw);return o}   // judged on the long lines only: a double line can never be hit twice
+  if(l===null)o.l=null;if(r===null)o.r=null;var er=0,sw=0;pts.forEach(function(p){var d=p.x-(o.vx*(1-p.h/H)+(p.s?o.r:o.l)*p.h/H+o.k*bow(p.h,H,fm)+o.j*late(p.h,H,fm));if(canBend&&!p.long)return;er+=p.w*d*d;sw+=p.w});o.err=Math.sqrt(er/sw);return o}   // judged on the long lines only: a double line can never be hit twice
  var st=null,o=null,v0=vy,H0=H;                                // a bend tilts the lines, so they cross at a slightly wrong height: try a few horizons, for a straight lane too
- for(var i=-6;i<=2;i++){vy=v0+i*.015;H=1-vy;fm=Math.max(.03,far-i*.015);var pay=1+Math.abs(i)*.03,a=fitTo(false),c=fitTo(true);
+ for(var i=-6;i<=2;i++){vy=v0+i*.015;H=1-vy;fm=Math.max(.03,far-i*.015);var pay=1+Math.abs(i)*.03,a=canBend||i===0||on.length===2&&Math.abs(i)<3?fitTo(false):null,c=canBend?fitTo(true):null;   // one short line alone cannot move the horizon
   if(a&&(!st||a.err*pay<st.err)){a.err*=pay;st=a}if(c&&(!o||c.err*pay<o.err)){c.err*=pay;o=c}}
- if(!st||!o||st.err<.0035||o.err>.016||o.err>st.err*.65)return null;
- if(l!==null&&r!==null&&(o.r-o.l<(r-l)*.7||o.r-o.l>(r-l)*1.35))return null;return o}
+ if(!st||!o||st.err<.0035||o.err>.016||o.err>st.err*.65){                    // no bend: lay the straight lane on the same paint
+  if(!st||!RULE.snap||st.err>.03)return null;o=st;if(near<.12)return null}
+ if(l!==null&&r!==null&&(o.r-o.l<(r-l)*.7||o.r-o.l>(r-l)*1.35))return null;
+ if(!o.k&&!o.j&&(Math.abs(o.vx-vx)>.12||l!==null&&Math.abs(o.l-l)>.15||r!==null&&Math.abs(o.r-r)>.15))return null;return o}
 function create(opt){
  opt=opt||{};var hold=opt.hold||1.2,gone=opt.gone||2.5;    // seconds since the paint was last seen: full until hold, off at gone
  var S={vp:null,L:null,R:null,k:0,w:null,odd:0,t:null,seen:{}},V=null;
@@ -124,8 +127,11 @@ function create(opt){
   // 5. the road's curve. It only changes what is drawn: the memory above stays straight, so a bend can never lead it astray
   function bend(nl,nr){if(!(opt.curve===undefined?RULE.curve:opt.curve)||!S.L||!S.R)return;
    var c=nl||nr?curve(F,S.vp[0],S.vp[1],1-S.vp[1],nl?S.L.x:null,nr?S.R.x:null):null,W3=S.R.x-S.L.x;
-   if(c){if(c.l===null)c.l=c.r-W3;if(c.r===null)c.r=c.l+W3;S.c={vx:c.vx-S.vp[0],vy:c.vy-S.vp[1],l:c.l-S.L.x,r:c.r-S.R.x,k:c.k,j:c.j,far:c.far,t:t}}
-   else S.c=null}
+   if(c){if(c.l===null)c.l=c.r-W3;if(c.r===null)c.r=c.l+W3}
+   // ease onto the paint: many looks a second flow, one look a second still lands on it at once
+   var to=c?{vx:c.vx-S.vp[0],vy:c.vy-S.vp[1],l:c.l-S.L.x,r:c.r-S.R.x,k:c.k,j:c.j,far:c.far}:{vx:0,vy:0,l:0,r:0,k:0,j:0,far:.03},g=1-Math.exp(-dt/EASE);
+   if(!S.c){S.c={vx:0,vy:0,l:0,r:0,k:0,j:0,far:to.far};if(S.fresh===undefined){S.fresh=1;g=1}}
+   for(var q in to)S.c[q]+=(to[q]-S.c[q])*g;if(Math.abs(S.c.k)+Math.abs(S.c.j)<1e-5){S.c.k=0;S.c.j=0}S.c.t=t}
   function put(o,c){k=1-Math.exp(-dt/.22);return {x:o?o.x+(c.x-o.x)*k:c.x,color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color,how:'seen',age:0}}
   if(nl)S.L=put(S.L,nl);if(nr)S.R=put(S.R,nr);
   if(nl&&nr){var w=S.R.x-S.L.x;S.w=S.w?S.w+(w-S.w)*(1-Math.exp(-dt/1.5)):w}

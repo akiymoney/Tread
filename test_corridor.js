@@ -38,7 +38,7 @@ const at2=(xb,k,y)=>{const h=y-VY,H=1-VY;return VX+(xb*A-VX)/H*h+k*(1/h-1/H)},to
 for(const k of [.006,-.006]){m=C.create({shape:sh});m.look([bent(.2,k),bent(.8,k)],0);m.look([bent(.2,k),bent(.8,k)],1);v=m.view(1);near(top(v,0),at2(.2,k,VY+.07),.03,'left side follows the bend far away');near(top(v,1),at2(.8,k,VY+.07),.03,'right side too')}
 m=C.create({shape:sh});m.look([bent(.2,0),bent(.8,0)],0);v=m.view(0);assert(v.k===0&&v.j===0,'straight stays straight');
 m=C.create({shape:sh});m.look([far(.2),far(.8),{color:'white',points:[[.62,.6,1],[.64,.59,1]]}],0);v=m.view(0);assert(v.k===0&&v.j===0,'a far speck does not bend it');
-m=C.create({shape:sh});for(let i=0;i<3;i++)m.look([bent(.2,.006),bent(.8,.006)],i);m.look([far(.2),far(.8)],3);v=m.view(3);assert(v.k===0);near(v.l,.2*A,.05,'after the bend it is right back on the straight lane');
+m=C.create({shape:sh});for(let i=0;i<3;i++)m.look([bent(.2,.006),bent(.8,.006)],i);m.look([far(.2),far(.8)],3);v=m.view(3);assert(Math.abs(v.k)<3e-4);near(v.l,.2*A,.05,'after the bend it is right back on the straight lane');
 m=C.create({shape:sh,curve:false});m.look([bent(.2,.006),bent(.8,.006)],0);assert(m.view(0).k===0,'can be switched off');
 // 4g. listening to all the lines: never across a yellow one, other lanes vote, specks are not a lane
 const yel=x=>Object.assign(dash(x,.6,.95),{color:'yellow'});
@@ -50,6 +50,9 @@ const road=(ox,l)=>l.map(z=>({color:z.color,points:z.points.map(p=>[p[0]+ox*(1-(
 m=C.create({hold:2,gone:3});for(let i=0;i<3;i++)m.look([far(.2),far(.8)],i);const x0=m.view(2).vx;m.look(road(-.16,[far(.2),far(.8)]),3);assert(Math.abs(m.view(3).vx-x0)<.02,'one odd look is not believed');
 m.look(road(-.16,[far(.2),far(.8)]),4);assert(m.view(4).vx<x0-.15,'the second one is');
 m=C.create({hold:2,gone:3});m.look([yel(-.3),far(.2),far(.75)],0);for(let i=1;i<8;i++)m.look([yel(-.3)],i);v=m.view(7.8);assert(v&&v.ql>.7&&v.qr>.7,'held by the yellow line for 7 s');near(v.l,.2*A,.05,'and still in place');
+// 4i. the sides are laid on BaYou's lines on straight roads too, and ease onto them when looks come fast
+m=C.create({shape:sh});m.look([far(.2),far(.8)],0);for(let i=1;i<4;i++)m.look([far(.23),far(.8)],i);near(m.view(3).l,.23*A,.012,'left side sits on its line');
+m=C.create({shape:sh});for(let i=0;i<60;i++)m.look([far(.2),far(.8)],i/60);let big=0,p0=m.view(1).l;for(let i=60;i<120;i++){m.look([far(.24),far(.8)],i/60);const l=m.view(i/60).l;big=Math.max(big,Math.abs(l-p0));p0=l}assert(big<.02,'no jump at 60 looks a second: '+big);near(p0,.24*A,.02,'but it gets there');
 // 5. an empty or odd answer does not break it
 m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert(m.view(2)===null);
 // 6. every size is a Fibonacci number, and rounding picks the nearest
