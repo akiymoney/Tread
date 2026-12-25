@@ -5,7 +5,9 @@
 --
 -- Split rule: train/val/test is assigned per DRIVE, never per image,
 -- so frames from one drive cannot leak across splits. Images with no
--- drive (stock/synthetic) may be train/val only, never test.
+-- drive (stock/synthetic) may be train/val only, never test. Synthetic
+-- images are never test, even with a drive. A drive must have its split
+-- assigned before its images join a dataset version.
 
 CREATE TABLE IF NOT EXISTS drives (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -87,16 +89,24 @@ CREATE INDEX IF NOT EXISTS dvi_split_idx ON dataset_version_images(dataset_versi
 CREATE OR REPLACE FUNCTION check_dataset_split() RETURNS trigger AS $$
 DECLARE
   img_drive uuid;
+  img_synthetic boolean;
   drive_split text;
 BEGIN
-  SELECT drive_id INTO img_drive FROM images WHERE id = NEW.image_id;
+  SELECT drive_id, is_synthetic INTO img_drive, img_synthetic
+    FROM images WHERE id = NEW.image_id;
+  IF img_synthetic AND NEW.split = 'test' THEN
+    RAISE EXCEPTION 'image % is synthetic and cannot be in test', NEW.image_id;
+  END IF;
   IF img_drive IS NULL THEN
     IF NEW.split = 'test' THEN
       RAISE EXCEPTION 'image % has no drive (stock/synthetic) and cannot be in test', NEW.image_id;
     END IF;
   ELSE
     SELECT split INTO drive_split FROM drives WHERE id = img_drive;
-    IF drive_split IS NOT NULL AND drive_split <> NEW.split THEN
+    IF drive_split IS NULL THEN
+      RAISE EXCEPTION 'drive % has no split assigned yet; assign a per-drive split before adding its images to a dataset version', img_drive;
+    END IF;
+    IF drive_split <> NEW.split THEN
       RAISE EXCEPTION 'split % disagrees with drive split % (split is per drive)', NEW.split, drive_split;
     END IF;
   END IF;
