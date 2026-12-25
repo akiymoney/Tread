@@ -7,27 +7,43 @@ All API keys / connection strings stay in environment variables
 
 ## Sources
 - FHWA MUTCD 11th Edition with Revision 1, mutcd.fhwa.dot.gov
-  (Part 3 Markings PDF: https://mutcd.fhwa.dot.gov/pdfs/11th_Edition/part3.pdf)
-- Verified in this pass: Part 3 structure — 3A.03 Colors (yellow = opposite
-  directions / left edge of divided or one-way; white = same-direction),
-  3A.04 line functions (double/solid/broken/dotted), 3B.01 Yellow Center
-  Line; sign codes R1-1, R1-2, R2-1, R3-1/2/4, W1-1, W1-2, W2-1, W10-1.
+  (official page: https://mutcd.fhwa.dot.gov/kno_11th_Editionr1.htm)
 
 ## Files
-- `classes.json` — 44 classes: 12 markings, 8 signals, 20 signs, 4 road
-  users (road users marked not MUTCD). Fields: id, name,
-  mutcd_code_or_section, color, shape, meaning, label_type (box|line),
-  department, source.
-- `schema.sql` — Neon tables: drives, images (R2 path, file hash, source,
-  license, review status, train/val/test split), labels, classes,
-  dataset_versions, models, scores. Images/files live in R2, never video
-  in Postgres.
+- `classes.json` — 50 classes. Departments: road_users, lanes,
+  traffic_lights, rule_signs, work_zones, speed_limit, guide_signs,
+  surface_weather (image tag; debris class sits there).
+  Not from MUTCD (marked in source): road users, signal_unknown,
+  not_a_lane, debris.
+- `schema.sql` — Neon tables: drives (split assigned per drive),
+  images (R2 path, hash, source, license, review status, weather,
+  time_of_day, is_synthetic), labels, classes, dataset_versions,
+  dataset_version_images (exact membership + split; trigger enforces
+  per-drive split and no-drive images never in test), models, scores.
 
-## Unverified (confirm before relying)
-- Section numbers marked `*` in classes.json (3B.04+, 4D/4E, 2B/2C/7B
-  sign sections) were not checked line-by-line against the Rev. 1 PDFs
-  in this pass; sign codes themselves are standard and search-verified.
+## Section verification (starred sections, this pass)
+Checked against official FHWA 11th Edition PDFs (Parts 2B/2C/3/4/7/8).
+Many first-pass numbers were 2009-edition numbering and were corrected:
+- Markings: white lane line 3B.04* -> 3B.06; edge line 3B.06* -> 3B.09;
+  stop/yield line 3B.16* -> 3B.19; crosswalk 3B.18* -> 3C.03;
+  lane arrow 3B.20* -> 3B.23.
+- Signals: steady indications 4D.04* -> 4A.03; flashing yellow arrow
+  4D.05* -> 4A.04; pedestrian WALK/DON'T WALK 4E.06* -> 4A.06.
+- Signs: STOP 2B.07* -> 2B.04; YIELD 2B.08* -> 2B.05;
+  Speed Limit 2B.13* -> 2B.21; Lane Must Turn 2B.28 confirmed;
+  Do Not Enter 2B.37* -> 2B.46; Wrong Way -> 2B.47; One Way 2B.38* -> 2B.49;
+  No Parking R8-3 2B.42* -> 2B.52; School S1-1 7B.12* -> 7B.02;
+  Turn/Curve 2C.06* -> 2C.07; Intersection 2C.12* -> 2C.41;
+  Signal/Stop Ahead 2C.17* -> 2C.35; Merge 2C.21* -> 2C.45;
+  Pedestrian Crossing 2C.50* -> 2C.55; Railroad Advance W10-1 2C.43* -> 8B.06.
+
+## Still unverified
+- Revision 1 (Dec 2025) PDFs: direct PDF links on the FHWA Rev.1 page
+  could not be extracted/fetched in this pass, so numbering was verified
+  against the official 11th Edition (Dec 2023) PDFs. Rev.1 renumbering
+  was not re-checked section by section (one secondary source states
+  Chapter 2B numbering is unchanged in Rev.1).
+- Cone/barrier: Part 6 section numbers not verified (marked *).
+- Guide sign: generic class, Part 2D/2E, no single section (*).
 - "20 most common signs" is a judgment selection, not an FHWA ranking.
-- Signal section numbers (Part 4) and school-sign section (Part 7)
-  need confirmation.
 - State supplements / older signs on real roads are not covered.

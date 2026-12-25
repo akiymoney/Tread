@@ -2,6 +2,10 @@
 -- DO NOT RUN against live database without owner review.
 -- API keys / connection strings: environment variables only
 -- (DATABASE_URL, R2_*), never in repo.
+--
+-- Split rule: train/val/test is assigned per DRIVE, never per image,
+-- so frames from one drive cannot leak across splits. Images with no
+-- drive (stock/synthetic) may be train/val only, never test.
 
 CREATE TABLE IF NOT EXISTS drives (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -9,6 +13,7 @@ CREATE TABLE IF NOT EXISTS drives (
   ended_at timestamptz,
   source text NOT NULL,              -- tread_recording | upload | public_dataset
   device text,
+  split text CHECK (split IN ('train','val','test')),  -- per-drive split
   notes text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -21,13 +26,15 @@ CREATE TABLE IF NOT EXISTS classes (
   shape text,
   meaning text,
   label_type text NOT NULL CHECK (label_type IN ('box','line')),
-  department text NOT NULL,          -- markings | signals | signs | road_users
+  department text NOT NULL CHECK (department IN
+    ('road_users','lanes','traffic_lights','rule_signs','work_zones',
+     'speed_limit','guide_signs','surface_weather')),
   source text NOT NULL               -- MUTCD 11th Rev.1 | Tread (not MUTCD)
 );
 
 CREATE TABLE IF NOT EXISTS images (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  drive_id uuid REFERENCES drives(id),
+  drive_id uuid REFERENCES drives(id),   -- null = stock/synthetic/no-drive
   r2_path text NOT NULL UNIQUE,      -- object key in R2, never video in Postgres
   file_hash text NOT NULL,           -- sha256 hex
   width int, height int,
@@ -36,18 +43,20 @@ CREATE TABLE IF NOT EXISTS images (
   license text NOT NULL,             -- own | public-domain | dataset license name
   review_status text NOT NULL DEFAULT 'unreviewed'
     CHECK (review_status IN ('unreviewed','in_review','reviewed','rejected')),
-  split text CHECK (split IN ('train','val','test')),
+  weather text,                      -- clear | rain | fog | snow | unknown (surface_weather tag)
+  time_of_day text CHECK (time_of_day IN ('day','dusk','night','unknown')),
+  is_synthetic boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS images_split_idx ON images(split);
 CREATE INDEX IF NOT EXISTS images_hash_idx ON images(file_hash);
+CREATE INDEX IF NOT EXISTS images_drive_idx ON images(drive_id);
 
 CREATE TABLE IF NOT EXISTS labels (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   image_id uuid NOT NULL REFERENCES images(id) ON DELETE CASCADE,
   class_id text NOT NULL REFERENCES classes(id),
   geometry jsonb NOT NULL,           -- box {x,y,w,h} or line {points:[[x,y],...]}, normalized 0-1
-  attributes jsonb NOT NULL DEFAULT '{}'::jsonb, -- e.g. color, solid/dashed, value (speed)
+  attributes jsonb NOT NULL DEFAULT '{}'::jsonb,
   origin text NOT NULL CHECK (origin IN ('human','model','api_draft')),
   reviewed boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -62,6 +71,43 @@ CREATE TABLE IF NOT EXISTS dataset_versions (
   image_count int,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Exact membership of a dataset version, with the split each image
+-- carries in that version. Split must agree with the image's drive
+-- split; no-drive images can never be test (enforced by trigger).
+CREATE TABLE IF NOT EXISTS dataset_version_images (
+  dataset_version_id uuid NOT NULL REFERENCES dataset_versions(id) ON DELETE CASCADE,
+  image_id uuid NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+  split text NOT NULL CHECK (split IN ('train','val','test')),
+  PRIMARY KEY (dataset_version_id, image_id)
+);
+CREATE INDEX IF NOT EXISTS dvi_image_idx ON dataset_version_images(image_id);
+CREATE INDEX IF NOT EXISTS dvi_split_idx ON dataset_version_images(dataset_version_id, split);
+
+CREATE OR REPLACE FUNCTION check_dataset_split() RETURNS trigger AS $$
+DECLARE
+  img_drive uuid;
+  drive_split text;
+BEGIN
+  SELECT drive_id INTO img_drive FROM images WHERE id = NEW.image_id;
+  IF img_drive IS NULL THEN
+    IF NEW.split = 'test' THEN
+      RAISE EXCEPTION 'image % has no drive (stock/synthetic) and cannot be in test', NEW.image_id;
+    END IF;
+  ELSE
+    SELECT split INTO drive_split FROM drives WHERE id = img_drive;
+    IF drive_split IS NOT NULL AND drive_split <> NEW.split THEN
+      RAISE EXCEPTION 'split % disagrees with drive split % (split is per drive)', NEW.split, drive_split;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS dataset_version_images_split_check ON dataset_version_images;
+CREATE TRIGGER dataset_version_images_split_check
+  BEFORE INSERT OR UPDATE ON dataset_version_images
+  FOR EACH ROW EXECUTE FUNCTION check_dataset_split();
 
 CREATE TABLE IF NOT EXISTS models (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
