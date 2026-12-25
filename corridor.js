@@ -34,7 +34,8 @@ function create(opt){
   var mid=A/2,best=null;
   function side(c){return .45+.55*Math.min(1,c.len/.2)}
   C.forEach(function(l){if(l.x>=mid+.05)return;C.forEach(function(r){var w=r.x-l.x;if(r.x<=mid-.05||w<.45||w>2.2)return;
-   var s=side(l)+side(r)-Math.abs((l.x+r.x)/2-mid)*.9-Math.max(0,w-1.25)*.8-(w<.66?.8:0);   // a lane this narrow is probably a seamC.forEach(function(q){if(q.x>l.x+.2&&q.x<r.x-.2&&q.len>.045)s-=.6});if(S.w)s-=Math.abs(w-S.w)*1.2;if(S.L&&S.R)s-=(Math.abs(l.x-S.L.x)+Math.abs(r.x-S.R.x))*.8;
+   var s=side(l)+side(r)-Math.abs((l.x+r.x)/2-mid)*.9-Math.max(0,w-1.25)*.8-(w<.66?.8:0);                       // under .66 is probably a seam
+   C.forEach(function(q){if(q.x>l.x+.2&&q.x<r.x-.2&&q.len>.045)s-=.6});if(S.w)s-=Math.abs(w-S.w)*1.2;if(S.L&&S.R)s-=(Math.abs(l.x-S.L.x)+Math.abs(r.x-S.R.x))*.8;
    if(!best||s>best.s)best={s:s,l:l,r:r}})});
   var nl=best&&best.l,nr=best&&best.r;
   if(!best&&S.w){                                               // only one side seen
@@ -54,7 +55,7 @@ function create(opt){
   var nu=0,de=.006;[[nl,S.L],[nr,S.R]].forEach(function(u){if(!u[0])return;u[0].m.forEach(function(g){var P=g.f.p;for(var i=0;i<P.length;i++){var h=P[i][1]-vy;if(h<.035)continue;var r=P[i][0]*A-(vx+(u[1].x-vx)/H*h),z=1/h-1/H;nu+=g.len*r*z*h*h;de+=g.len*z*z*h*h}})});
   var kb=Math.max(-.015,Math.min(.015,nu/de));S.k+=(kb-S.k)*(1-Math.exp(-dt/.5));
  }
- function age(dt){['L','R'].forEach(function(s){if(S[s]){S[s].age+=dt;if(S[s].how==='seen')S[s].how='carried';if(S[s].age>2.5)S[s]=null}})}
+ function age(dt){['L','R'].forEach(function(s){if(S[s]){S[s].age+=dt;if(S[s].how==='seen')S[s].how='carried';if(S[s].age>gone)S[s]=null}})}
  function view(t){                                            // what to draw now; glides between answers
   if(!S.vp||!S.L||!S.R){V=null;return null}
   var tgt={vx:S.vp[0],vy:S.vp[1],l:S.L.x,r:S.R.x,k:S.k},g=opt.glide||0;

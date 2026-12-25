@@ -14,6 +14,8 @@ m.look(R,.2);v=m.view(.2);assert(v,'lane kept');near(v.l,.2*A,.03,'left side fro
 m=C.create({hold:2,gone:3});m.look(L.concat(R),0);assert(m.view(1.9).ql===1,'holds');assert(m.view(2.5).ql<1,'fades');assert(m.view(3).ql===0,'gone at 3 s');
 // 4. one side only, never both: no made-up lane
 m=C.create();m.look(R,0);assert(m.view(0)===null,'no lane from one side alone');
+// 4b. a line in the middle means two lanes: take ours, never both. This rule was once lost inside a comment
+m=C.create();m.look([dash(.02,.6,.95),dash(.32,.62,.95),dash(.74,.6,.95)],0);v=m.view(0);assert(v);near(v.l,.32*A,.03,'nearest left line, not the far one');near(v.r,.74*A,.03,'right side');
 // 5. an empty or odd answer does not break it
 m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert(m.view(2)===null);
 // 6. every size is a Fibonacci number, and rounding picks the nearest
@@ -30,5 +32,5 @@ assert(py.includes('_read("corridor.js")'),'page gets corridor.js');
 assert(h.includes('laneLook(m);laneShow={seq:m.seq'),'memory is fed before the newest answer is stored');
 assert(h.includes('if(!m.engine||m.lane_error'),'only BaYou lanes, never a failed look');
 assert(h.includes('a.rot!==b.rot'),'turning the phone starts a new memory');
-const js=fs.readFileSync(__dirname+'/corridor.js','utf8');assert(!/<\/script|fetch\(|localStorage|TreadAI/.test(js),'draws only: no network, storage or Trae');
+const js=fs.readFileSync(__dirname+'/corridor.js','utf8');assert(!/^.*\/\/ .*C\.forEach/m.test(js),'no code hidden in a comment');assert(!/<\/script|fetch\(|localStorage|TreadAI/.test(js),'draws only: no network, storage or Trae');
 console.log('test_corridor: ok');

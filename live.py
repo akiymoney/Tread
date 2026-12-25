@@ -122,12 +122,13 @@ class Scheduler:
                 result = await asyncio.to_thread(self.lane_process, data, boxes)
                 msg = {"type": "lanes", "seq": header.get("seq"),
                        "t_capture": header.get("t_capture"), **result}
-            except Exception:
+            except Exception as e:
                 log.exception("lane detection failed (conn %s, seq %s)",
                               conn.id, header.get("seq"))
                 msg = {"type": "lanes", "seq": header.get("seq"),
                        "t_capture": header.get("t_capture"),
-                       "lanes": [], "lane_error": "lanes_unavailable",
+                       "lanes": [], "lane_error": getattr(e, "code", None) if isinstance(getattr(e, "code", None), str) else "lanes_unavailable",
+                       "engine": getattr(e, "engine", None),
                        "experimental": True}
             if conn.alive:
                 conn.lane_outbox = msg
