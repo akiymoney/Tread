@@ -22,6 +22,10 @@ m=C.create({shape:sh});m.look([dash(.8,.7,.74)],0);assert(m.view(0)===null,'a ti
 m=C.create({shape:{ratio:99,far:0}});for(let i=0;i<9;i++)m.look(L.concat(R),i);near(m.shape().ratio,sh.ratio,.1,'learns the shape, ignores a bad saved one');near(m.shape().far,VY,.02,'learns the far end');
 // 4b. a line in the middle means two lanes: take ours, never both. This rule was once lost inside a comment
 m=C.create();m.look([dash(.02,.6,.95),dash(.32,.62,.95),dash(.74,.6,.95)],0);v=m.view(0);assert(v);near(v.l,.32*A,.03,'nearest left line, not the far one');near(v.r,.74*A,.03,'right side');
+// 4c. home base: our lane's middle stays in the middle column of the 3x3 grid, and a railing cannot stand in for a lane line
+m=C.create();m.look([dash(-.55,.6,.95),dash(.8,.6,.95)],0);v=m.view(0);assert(!v||(v.l+v.r)/2>A/3,'two lanes wide is not our lane');
+m=C.create({shape:sh});m.look([dash(.2,.6,.95),dash(1.1,.6,.9)],0);v=m.view(0);assert(v,'lane kept');near(v.r,.8*A,.04,'railing ignored, right side rebuilt');assert.deepStrictEqual(v.how,['seen','inferred']);
+m=C.create({shape:{ratio:sh.ratio/1.45,far:VY}});for(let i=0;i<10;i++)m.look(L.concat(R),i);v=m.view(9);near(v.r-v.l,.6*A,.03,'phone moved: learns the new width');
 // 5. an empty or odd answer does not break it
 m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert(m.view(2)===null);
 // 6. every size is a Fibonacci number, and rounding picks the nearest

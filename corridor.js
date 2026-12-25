@@ -3,6 +3,9 @@
 (function(root){
 'use strict';
 var A=16/9;                                                   // all maths in picture heights: x 0..A, y 0..1
+var C0=A/3,C1=A*2/3;                                         // home base: the middle column of the 3x3 grid. Our lane's middle lives there from the bottom to the horizon
+var laneX=X;
+function home(x){return x>=C0&&x<=C1}
 var ONE=.11;                                                  // a lone line must be at least this long: about one close dash
 function med(a){a.sort(function(p,q){return p[0]-q[0]});var s=0,t=0;a.forEach(function(p){s+=p[1]});for(var i=0;i<a.length;i++){t+=a[i][1];if(t>=s/2)return a[i][0]}return null}
 function fit(l){                                              // straight line x = a + b*y through one mark
@@ -21,7 +24,7 @@ function create(opt){
   function around(x){var W=S.w||shape.ratio*(1-shape.far);return Math.abs((x<A/2?x+W/2:x-W/2)-A/2)/W}   // 0 = the camera is in the middle of the lane this line would make
   var X=[],Y=[];
   for(var i=0;i<F.length;i++)for(var j=i+1;j<F.length;j++){var p=F[i],q=F[j];if(p.b*q.b>0&&Math.abs(p.b-q.b)<.8||Math.abs(p.b-q.b)<.5)continue;
-   var y=(q.a-p.a)/(p.b-q.b),x=p.a+p.b*y;if(y<.3||y>.82||x<A*.2||x>A*.8)continue;var wt=p.len*q.len*Math.min(2,Math.abs(p.b-q.b));X.push([x,wt]);Y.push([y,wt])}
+   var y=(q.a-p.a)/(p.b-q.b),x=p.a+p.b*y;if(y<.3||y>.82||!home(x))continue;var wt=p.len*q.len*Math.min(2,Math.abs(p.b-q.b));X.push([x,wt]);Y.push([y,wt])}
   var vp=X.length?[med(X),med(Y)]:null;
   if(vp&&S.vp){var far=Math.hypot(vp[0]-S.vp[0],vp[1]-S.vp[1])>.03;S.vodd=far?(S.vodd||0)+dt:0;
    if(S.vodd>.12){S.vp=vp;S.vodd=0}                              // the view really changed: follow it at once
@@ -38,19 +41,24 @@ function create(opt){
   G.sort(function(p,q){return p.x-q.x});var C=[];G.forEach(function(g){var c=C[C.length-1];if(c&&g.x-c.x<.13){c.x=(c.x*c.len+g.x*g.len)/(c.len+g.len);c.len+=g.len;c.m.push(g)}else C.push({x:g.x,len:g.len,m:[g]})});
   C=C.filter(function(c){return c.len>.022});
   // 3. our lane: the best left and right pair around the camera
-  var mid=A/2,best=null;
+  var mid=A/2,best=null,alt=null,sure=shape.known||shape.n>=3;
   function side(c){return .45+.55*Math.min(1,c.len/.2)}
-  C.forEach(function(l){if(l.x>=mid+.05)return;C.forEach(function(r){var w=r.x-l.x;if(r.x<=mid-.05||w<.45||w>2.2)return;
+  C.forEach(function(l){if(l.x>=mid+.05)return;C.forEach(function(r){var w=r.x-l.x;if(r.x<=mid-.05||w<.45||w>2.2||!home((l.x+r.x)/2)||w/H>3.4)return;
    var s=side(l)+side(r)-Math.abs((l.x+r.x)/2-mid)*.9-Math.max(0,w-1.25)*.8-(w<.66?.8:0);                       // under .66 is probably a seam
    C.forEach(function(q){if(q.x>l.x+.2&&q.x<r.x-.2&&q.len>.045)s-=.6});if(S.w)s-=Math.abs(w-S.w)*1.2;if(S.L&&S.R)s-=(Math.abs(l.x-S.L.x)+Math.abs(r.x-S.R.x))*.8;
+   var fit=w/(shape.ratio*H);                                   // too wide for our lane: one of the two is a railing, a curb or the next lane
+   if(sure&&(fit>1.3||fit<.7)){if(!alt||s>alt.s)alt={s:s,l:l,r:r};return}
    if(!best||s>best.s)best={s:s,l:l,r:r}})});
+  if(best||!alt)S.wide=0;else if((S.wide=(S.wide||0)+dt)>6){best=alt;shape.known=false;shape.n=0;S.wide=0}   // the same new width for 6 s: the phone was moved, learn again
   var nl=best&&best.l,nr=best&&best.r;
-  if(!best&&(S.w||S.one)){                                      // only one side seen
+  if(!best&&alt&&S.L&&S.R){                                     // keep the side that has not moved
+   if(Math.abs(alt.l.x-S.L.x)<=Math.abs(alt.r.x-S.R.x))nl=alt.l;else nr=alt.r;if(Math.abs((nl||nr).x-(nl?S.L:S.R).x)>.16)nl=nr=null}
+  if(!best&&!nl&&!nr&&(S.w||S.one)){                                      // only one side seen
    C.forEach(function(c){if(S.L&&Math.abs(c.x-S.L.x)<.16)nl=c;else if(S.R&&Math.abs(c.x-S.R.x)<.16)nr=c})}
   if(!nl&&!nr&&(!S.L||!S.R)){                                    // never had both sides: bend the known shape onto the one line we have
    var W=S.w||shape.ratio*H,pick=null;
    C.forEach(function(c){if(c.len<ONE)return;var left=c.x<mid,off=Math.abs((left?c.x+W/2:c.x-W/2)-mid);   // the camera must sit inside the lane it makes
-    if(off<W*.35&&(!pick||off<pick.off))pick={off:off,c:c,left:left}});
+    if(off<W*.35&&home(left?c.x+W/2:c.x-W/2)&&(!pick||off<pick.off))pick={off:off,c:c,left:left}});
    if(pick){var P=put(null,pick.c),O={x:P.x+(pick.left?W:-W),color:null,how:'inferred',age:0};S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;return}}
   if(S.one&&!best){var c1=nl||nr;if(!c1){age(dt);return}
    var W1=S.w||shape.ratio*H,p1=put(nl?S.L:S.R,c1),o1={x:p1.x+(nl?W1:-W1),color:null,how:'inferred',age:0};S.L=nl?p1:o1;S.R=nl?o1:p1;return}
@@ -70,6 +78,7 @@ function create(opt){
   // 5. bend, shared by both sides so the lane stays a lane
   var nu=0,de=.006;[[nl,S.L],[nr,S.R]].forEach(function(u){if(!u[0])return;u[0].m.forEach(function(g){var P=g.f.p;for(var i=0;i<P.length;i++){var h=P[i][1]-vy;if(h<.035)continue;var r=P[i][0]*A-(vx+(u[1].x-vx)/H*h),z=1/h-1/H;nu+=g.len*r*z*h*h;de+=g.len*z*z*h*h}})});
   var kb=Math.max(-.015,Math.min(.015,nu/de));S.k+=(kb-S.k)*(1-Math.exp(-dt/.5));
+  var top=laneX({vx:vx,vy:vy,l:S.L?S.L.x:0,r:S.R?S.R.x:0,k:S.k},.5,vy+.03);if(S.L&&S.R&&!home(top))S.k=0;   // a bend that leaves home base before the horizon is not believed
  }
  function age(dt){['L','R'].forEach(function(s){if(S[s]){S[s].age+=dt;if(S[s].how==='seen')S[s].how='carried';if(S[s].age>gone)S[s]=null}})}
  function view(t){                                            // what to draw now; glides between answers
