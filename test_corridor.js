@@ -26,6 +26,10 @@ m=C.create();m.look([dash(.02,.6,.95),dash(.32,.62,.95),dash(.74,.6,.95)],0);v=m
 m=C.create();m.look([dash(-.55,.6,.95),dash(.8,.6,.95)],0);v=m.view(0);assert(!v||(v.l+v.r)/2>A/3,'two lanes wide is not our lane');
 m=C.create({shape:sh});m.look([dash(.2,.6,.95),dash(1.1,.6,.9)],0);v=m.view(0);assert(v,'lane kept');near(v.r,.8*A,.04,'railing ignored, right side rebuilt');assert.deepStrictEqual(v.how,['seen','inferred']);
 m=C.create({shape:{ratio:sh.ratio/1.45,far:VY}});for(let i=0;i<10;i++)m.look(L.concat(R),i);v=m.view(9);near(v.r-v.l,.6*A,.03,'phone moved: learns the new width');
+// 4d. 1 + 1 = 2: a left line in one look and a right line in the next make one joined lane, and settle its true width
+const far=x=>dash(x,.6,.95);m=C.create();m.look([far(.2)],0);const g1=m.view(0);m.look([far(.8)],1);m.look([far(.2)],2);v=m.view(2);
+assert.deepStrictEqual(v.how,['seen','carried'],'joined, not guessed');near(v.r,.8*A,.05,'joined lane');assert(Math.abs(v.r-.8*A)<Math.abs(g1.r-.8*A)-.05,'better than one line alone');
+m=C.create();m.look([far(.2)],0);m.look([far(.8)],9);assert.deepStrictEqual(m.view(9).how,['inferred','seen'],'a line from long ago is not joined');
 // 5. an empty or odd answer does not break it
 m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert(m.view(2)===null);
 // 6. every size is a Fibonacci number, and rounding picks the nearest
