@@ -6,6 +6,7 @@ var A=16/9;                                                   // all maths in pi
 var C0=A/3,C1=A*2/3;                                         // home base: the middle column of the 3x3 grid. Our lane's middle lives there from the bottom to the horizon
 var laneX=X;
 function home(x){return x>=C0&&x<=C1}
+var RULE={narrow:1.3,yellow:1,solid:.6,vote:.4,chain:3,specks:.08};   // chosen on half of the 200 photos, checked on the other half
 var PAIR=2.5;                                                 // seconds a line stays good enough to be joined with one on the other side
 var ONE=.11;                                                  // a lone line must be at least this long: about one close dash
 function med(a){a.sort(function(p,q){return p[0]-q[0]});var s=0,t=0;a.forEach(function(p){s+=p[1]});for(var i=0;i<a.length;i++){t+=a[i][1];if(t>=s/2)return a[i][0]}return null}
@@ -33,6 +34,7 @@ function curve(F,vx,vy,H,l,r){                                 // returns a lane
    if(all&&ok>=all*(it?.6:.5))cand.forEach(function(c){pts.push(c);near=Math.max(near,c.h);far=Math.min(far,c.h)})})});
   if(pts.length<6)return null;var o=fitTo(true);if(!o||Math.abs(o.k)>.04)return null;m=o;out=o;st=fitTo(false)}
  // believe it only if the paint reaches from close by to far away, and the curve fits it clearly better than a straight lane
+ {var span=0;F.forEach(function(f){var a=0,b=9,ok=0,n=0;f.p.forEach(function(p){var h=p[1]-vy;if(h<.018)return;n++;var x=p[0]*A;[out.l,out.r].forEach(function(e){if(e!==null&&Math.abs(x-(out.vx+(e-out.vx)/H*h+out.k*bow(h,H)))<.03+.05*h)ok++});a=Math.max(a,h);b=Math.min(b,h)});if(n&&ok>=n*.7)span=Math.max(span,a/b)});if(span<RULE.chain)return null}
  if(!st||near<.16||far>.1||near/far<3||out.err>.012||st.err<.0035||out.err>st.err*.75)return null;
  if(two&&(out.r-out.l<(r-l)*.8||out.r-out.l>(r-l)*1.25))return null;return out}
 function create(opt){
@@ -68,8 +70,10 @@ function create(opt){
   var mid=A/2,best=null,alt=null,sure=shape.known||shape.n>=3;
   function side(c){return .45+.55*Math.min(1,c.len/.2)}
   C.forEach(function(l){if(l.x>=mid+.05)return;C.forEach(function(r){var w=r.x-l.x;if(r.x<=mid-.05||w<.45||w>2.2||!home((l.x+r.x)/2)||w/H>3.4)return;
-   var s=side(l)+side(r)-Math.abs((l.x+r.x)/2-mid)*.9-Math.max(0,w-1.25)*.8-(w<.66?.8:0);                       // under .66 is probably a seam
-   C.forEach(function(q){if(q.x>l.x+.2&&q.x<r.x-.2&&q.len>.045)s-=.6});if(S.w)s-=Math.abs(w-S.w)*1.2;if(S.L&&S.R)s-=(Math.abs(l.x-S.L.x)+Math.abs(r.x-S.R.x))*.8;
+   var s=side(l)+side(r)-Math.abs((l.x+r.x)/2-mid)*.9-Math.max(0,w-1.25)*.8-(w/H<RULE.narrow?.8:0);                       // under .66 is probably a seam
+   C.forEach(function(q){if(q===l||q===r)return;if(q.x>l.x+.2&&q.x<r.x-.2&&q.len>.045){s-=.6;if(q.m.some(function(g){return g.color==='yellow'&&g.len>.1}))s-=RULE.yellow;s-=Math.min(RULE.solid,q.len*2)}
+    else if(q.len>.06){var n=(q.x-l.x)/w,d=Math.abs(n-Math.round(n));if(Math.abs(n)<3.4&&Math.round(n)!==0&&Math.round(n)!==1)s+=RULE.vote*(d<.14?1:-.5)*Math.min(1,q.len/.2)}});
+   if(!sure&&l.len+r.len<RULE.specks)return;if(S.w)s-=Math.abs(w-S.w)*1.2;if(S.L&&S.R)s-=(Math.abs(l.x-S.L.x)+Math.abs(r.x-S.R.x))*.8;
    var fit=w/(shape.ratio*H);                                   // too wide for our lane: one of the two is a railing, a curb or the next lane
    if(sure&&(fit>1.3||fit<.7)){if(!alt||s>alt.s)alt={s:s,l:l,r:r};return}
    if(!best||s>best.s)best={s:s,l:l,r:r}})});

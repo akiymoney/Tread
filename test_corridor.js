@@ -38,6 +38,11 @@ for(const k of [.006,-.006]){m=C.create({shape:sh});m.look([bent(.2,k),bent(.8,k
 m=C.create({shape:sh});m.look([bent(.8,.006)],0);v=m.view(0);assert(v&&v.k>.003,'one bent line bends the whole lane');
 m=C.create({shape:sh});m.look([bent(.2,0),bent(.8,0)],0);assert(Math.abs(m.view(0).k)<1e-4,'straight stays straight');
 m=C.create({shape:sh});m.look([far(.2),far(.8),{color:'white',points:[[.62,.6,1],[.64,.59,1]]}],0);assert(Math.abs(m.view(0).k)<1e-3,'a far speck does not bend it');
+// 4g. listening to all the lines: never across a yellow one, other lanes vote, specks are not a lane
+const yel=x=>Object.assign(dash(x,.6,.95),{color:'yellow'});
+m=C.create();m.look([dash(-.2,.6,.95),yel(.32),dash(.76,.6,.95)],0);v=m.view(0);assert(v);near(v.l,.32*A,.04,'our lane starts at the yellow line, not across it');
+m=C.create();m.look([dash(-.3,.6,.95),dash(.22,.62,.7),dash(.74,.6,.95),dash(1.26,.6,.78)],0);v=m.view(0);assert(v);near(v.l,.22*A,.04,'evenly spaced lines agree on our left side');near(v.r,.74*A,.04,'and on our right side');
+m=C.create();m.look([{color:'white',points:[[.40,.72,1],[.39,.735,1]]},{color:'white',points:[[.60,.72,1],[.61,.735,1]]}],0);assert(m.view(0)===null,'two specks are not a lane');
 // 5. an empty or odd answer does not break it
 m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert(m.view(2)===null);
 // 6. every size is a Fibonacci number, and rounding picks the nearest
