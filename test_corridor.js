@@ -12,8 +12,14 @@ assert(v,'lane found');near(v.l,.2*A,.02,'left side');near(v.r,.8*A,.02,'right s
 m.look(R,.2);v=m.view(.2);assert(v,'lane kept');near(v.l,.2*A,.03,'left side from memory');assert(v.how[0]!=='seen'&&v.ql<1,'not shown as seen');
 // 3. nothing seen: fades, then goes
 m=C.create({hold:2,gone:3});m.look(L.concat(R),0);assert(m.view(1.9).ql===1,'holds');assert(m.view(2.5).ql<1,'fades');assert(m.view(3).ql===0,'gone at 3 s');
-// 4. one side only, never both: no made-up lane
-m=C.create();m.look(R,0);assert(m.view(0)===null,'no lane from one side alone');
+// 4. one side only, never both: the known lane shape is bent onto that line, and the made side is marked and dimmer
+const sh={ratio:.6*A/(1-VY),far:VY};
+m=C.create({shape:sh});m.look(R,0);v=m.view(0);assert(v,'lane from one side');near(v.l,.2*A,.04,'left side rebuilt');near(v.r,.8*A,.02,'right side seen');assert.deepStrictEqual(v.how,['inferred','seen']);assert(v.ql<v.qr,'made side dimmer');
+m=C.create({shape:sh});m.look([dash(.2,.6,.95)],0);v=m.view(0);near(v.r,.8*A,.04,'right side rebuilt');assert.deepStrictEqual(v.how,['seen','inferred']);
+m.look(L.concat(R),1);v=m.view(1);assert.deepStrictEqual(v.how,['seen','seen'],'real paint takes over');near(v.r,.8*A,.03,'on the real line');
+m=C.create({shape:sh});m.look([dash(1.3,.6,.8)],0);assert(m.view(0)===null,'a line far off to the side is not ours');
+m=C.create({shape:sh});m.look([dash(.8,.7,.74)],0);assert(m.view(0)===null,'a tiny mark is not enough');
+m=C.create({shape:{ratio:99,far:0}});for(let i=0;i<9;i++)m.look(L.concat(R),i);near(m.shape().ratio,sh.ratio,.1,'learns the shape, ignores a bad saved one');near(m.shape().far,VY,.02,'learns the far end');
 // 4b. a line in the middle means two lanes: take ours, never both. This rule was once lost inside a comment
 m=C.create();m.look([dash(.02,.6,.95),dash(.32,.62,.95),dash(.74,.6,.95)],0);v=m.view(0);assert(v);near(v.l,.32*A,.03,'nearest left line, not the far one');near(v.r,.74*A,.03,'right side');
 // 5. an empty or odd answer does not break it
