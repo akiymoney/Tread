@@ -32,13 +32,14 @@ assert.deepStrictEqual(v.how,['seen','carried'],'joined, not guessed');near(v.r,
 m=C.create();m.look([far(.2)],0);m.look([far(.8)],9);assert.deepStrictEqual(m.view(9).how,['inferred','seen'],'a line from long ago is not joined');
 // 4e. a rebuilt side lasts as long as the other side is really seen, then fades with it
 m=C.create({hold:2,gone:3});m.look(L.concat(R),0);for(let i=1;i<9;i++)m.look(R,i);v=m.view(8.5);assert(v&&v.how[0]!=='seen'&&v.ql>.5&&v.ql<1,'still there after 8 s, still marked as made');m.look([],9);m.look([],10);m.look([],11);v=m.view(12);assert(!v||v.ql===0,'gone when nothing is seen');
-// 4f. the curve is parked (RULE.curve is 0). Switched on, a road that really bends is drawn bent, both ways; a straight one stays straight; a few far specks cannot bend it
+// 4f. a road that really bends is drawn bent, both ways, and only the drawing bends: the memory stays straight
 const bent=(xb,k)=>{const P=[];for(let y=.98;y>VY+.03;y-=.02){const h=y-VY,H=1-VY;P.push([(VX+(xb*A-VX)/H*h+k*(1/h-1/H)*Math.min(1,h/.05))/A,y,1])}return {color:'white',points:P}};
-for(const k of [.006,-.006]){m=C.create({shape:sh,curve:true});m.look([bent(.2,k),bent(.8,k)],0);m.look([bent(.2,k),bent(.8,k)],1);v=m.view(1);assert(v&&v.k*k>0,'bends the right way');near(v.k,k,.002,'curve size')}
-m=C.create({shape:sh,curve:true});m.look([bent(.8,.006)],0);v=m.view(0);assert(v&&v.k>.003,'one bent line bends the whole lane');
-m=C.create({shape:sh,curve:true});m.look([bent(.2,0),bent(.8,0)],0);assert(Math.abs(m.view(0).k)<1e-4,'straight stays straight');
-m=C.create({shape:sh,curve:true});m.look([far(.2),far(.8),{color:'white',points:[[.62,.6,1],[.64,.59,1]]}],0);assert(Math.abs(m.view(0).k)<1e-3,'a far speck does not bend it');
-m=C.create({shape:sh});m.look([bent(.2,.006),bent(.8,.006)],0);m.look([bent(.2,.006),bent(.8,.006)],1);assert(m.view(1).k===0,'off by default: no bend is drawn');
+const at2=(xb,k,y)=>{const h=y-VY,H=1-VY;return VX+(xb*A-VX)/H*h+k*(1/h-1/H)},top=(z,s)=>C.X(z,s,VY+.07);
+for(const k of [.006,-.006]){m=C.create({shape:sh});m.look([bent(.2,k),bent(.8,k)],0);m.look([bent(.2,k),bent(.8,k)],1);v=m.view(1);near(top(v,0),at2(.2,k,VY+.07),.03,'left side follows the bend far away');near(top(v,1),at2(.8,k,VY+.07),.03,'right side too')}
+m=C.create({shape:sh});m.look([bent(.2,0),bent(.8,0)],0);v=m.view(0);assert(v.k===0&&v.j===0,'straight stays straight');
+m=C.create({shape:sh});m.look([far(.2),far(.8),{color:'white',points:[[.62,.6,1],[.64,.59,1]]}],0);v=m.view(0);assert(v.k===0&&v.j===0,'a far speck does not bend it');
+m=C.create({shape:sh});for(let i=0;i<3;i++)m.look([bent(.2,.006),bent(.8,.006)],i);m.look([far(.2),far(.8)],3);v=m.view(3);assert(v.k===0);near(v.l,.2*A,.05,'after the bend it is right back on the straight lane');
+m=C.create({shape:sh,curve:false});m.look([bent(.2,.006),bent(.8,.006)],0);assert(m.view(0).k===0,'can be switched off');
 // 4g. listening to all the lines: never across a yellow one, other lanes vote, specks are not a lane
 const yel=x=>Object.assign(dash(x,.6,.95),{color:'yellow'});
 m=C.create();m.look([dash(-.2,.6,.95),yel(.32),dash(.76,.6,.95)],0);v=m.view(0);assert(v);near(v.l,.32*A,.04,'our lane starts at the yellow line, not across it');

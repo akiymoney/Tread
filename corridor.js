@@ -6,7 +6,7 @@ var A=16/9;                                                   // all maths in pi
 var C0=A/3,C1=A*2/3;                                         // home base: the middle column of the 3x3 grid. Our lane's middle lives there from the bottom to the horizon
 var laneX=X;
 function home(x){return x>=C0&&x<=C1}
-var RULE={narrow:1.3,yellow:1,solid:.6,vote:.4,chain:3,specks:.08,curve:0};   // chosen on half of the 200 photos, checked on the other half
+var RULE={narrow:1.3,yellow:1,solid:.6,vote:.4,chain:3,specks:.08,curve:1};   // chosen on half of the 200 photos, checked on the other half
 var TIP=.3;                                                  // seconds a tipped horizon must last before it is believed
 var HOLD=.2;                                                 // it keeps the lane alive, it barely steers: a far line's small wobble is a big one down here
 var ANCHOR=12;                                               // seconds a known neighbour line can hold our lane
@@ -18,28 +18,33 @@ function fit(l){                                              // straight line x
  for(i=1;i<P.length;i++){var ax=P[i-1][0]*A,ay=P[i-1][1],bx=P[i][0]*A,by=P[i][1],d=Math.hypot(bx-ax,by-ay);L+=d;
   for(j=0;j<5;j++){var u=j/4,x=ax+(bx-ax)*u,y=ay+(by-ay)*u;n+=d;sy+=d*y;sx+=d*x;syy+=d*y*y;sxy+=d*x*y}}
  var D=n*syy-sy*sy;if(!L||D<1e-9)return null;var b=(n*sxy-sx*sy)/D;return {a:(sx-b*sy)/n,b:b,len:L,color:l.color,p:P}}
-function bow(h,H){return (1/h-1/H)*Math.min(1,h/.05)}          // how far a steady curve moves the lane at height h below the horizon
+function bow(h,H,far){h=Math.max(h,far||.03);return 1/h-1/H}            // a steady curve: how far it moves the lane at height h below the horizon
+function late(h,H,far){h=Math.max(h,far||.03);return .05*(1/(h*h)-1/(H*H))}  // a curve that starts further up the road: almost nothing near the car
 function solve(M,b){var n=b.length,i,j,k;for(i=0;i<n;i++){var p=i;for(j=i+1;j<n;j++)if(Math.abs(M[j][i])>Math.abs(M[p][i]))p=j;var t=M[i];M[i]=M[p];M[p]=t;t=b[i];b[i]=b[p];b[p]=t;if(Math.abs(M[i][i])<1e-12)return null;
   for(j=i+1;j<n;j++){var q=M[j][i]/M[i][i];for(k=i;k<n;k++)M[j][k]-=q*M[i][k];b[j]-=q*b[i]}}
  for(i=n-1;i>=0;i--){for(j=i+1;j<n;j++)b[i]-=M[i][j]*b[j];b[i]/=M[i][i]}return b}
-function curve(F,vx,vy,H,l,r){                                 // returns a lane only when the paint really bends; null = straight
- var two=l!==null&&r!==null,m={vx:vx,l:l,r:r,k:0},st=null,out=null,pts;
- function fitTo(bend){var n=two?4:3,M=[],b=[],i,j;for(i=0;i<n;i++){M.push([]);for(j=0;j<n;j++)M[i].push(0);b.push(0)}
-  function add(v,x,w){for(var a=0;a<n;a++){for(var c=0;c<n;c++)M[a][c]+=w*v[a]*v[c];b[a]+=w*v[a]*x}}
-  pts.forEach(function(p){var v=two?[1,p.s?0:p.h/H,p.s?p.h/H:0,0]:[1,p.h/H,0];v[0]=1-p.h/H;v[n-1]=bend?bow(p.h,H):0;add(v,p.x,p.w)});
-  var e=[];for(i=0;i<n;i++){e=[];for(j=0;j<n;j++)e.push(i===j?1:0);add(e,i===0?vx:i===n-1?0:two?(i===1?l:r):(l!==null?l:r),i===n-1?(bend?.02:1):i===0?.01:.01)}
-  var q=solve(M,b);if(!q)return null;var o={vx:q[0],l:two?q[1]:l!==null?q[1]:null,r:two?q[2]:r!==null?q[1]:null,k:bend?q[n-1]:0},er=0,sw=0;
-  pts.forEach(function(p){var d=p.x-(o.vx+((p.s?o.r:o.l)-o.vx)/H*p.h+o.k*bow(p.h,H));er+=p.w*d*d;sw+=p.w});o.err=Math.sqrt(er/sw);return o}
- for(var it=0;it<4;it++){pts=[];var near=0,far=9;
-  F.forEach(function(f){[0,1].forEach(function(s){var side=s?m.r:m.l;if(side===null)return;var P=f.p,ok=0,all=0,cand=[];
-   for(var i=0;i<P.length-1;i++)for(var u=0;u<3;u++){var x=(P[i][0]+(P[i+1][0]-P[i][0])*u/3)*A,y=P[i][1]+(P[i+1][1]-P[i][1])*u/3,h=y-vy;if(h<.018)continue;
-    all++;var d=Math.abs(x-(m.vx+(side-m.vx)/H*h+m.k*bow(h,H)));if(d<.018+.09*h+(it<2?.02:.008))ok++;cand.push({x:x,h:h,s:s,w:Math.hypot((P[i+1][0]-P[i][0])*A,P[i+1][1]-P[i][1])/3+.0005})}
-   if(all&&ok>=all*(it?.6:.5))cand.forEach(function(c){pts.push(c);near=Math.max(near,c.h);far=Math.min(far,c.h)})})});
-  if(pts.length<6)return null;var o=fitTo(true);if(!o||Math.abs(o.k)>.04)return null;m=o;out=o;st=fitTo(false)}
- // believe it only if the paint reaches from close by to far away, and the curve fits it clearly better than a straight lane
- {var span=0;F.forEach(function(f){var a=0,b=9,ok=0,n=0;f.p.forEach(function(p){var h=p[1]-vy;if(h<.018)return;n++;var x=p[0]*A;[out.l,out.r].forEach(function(e){if(e!==null&&Math.abs(x-(out.vx+(e-out.vx)/H*h+out.k*bow(h,H)))<.03+.05*h)ok++});a=Math.max(a,h);b=Math.min(b,h)});if(n&&ok>=n*.7)span=Math.max(span,a/b)});if(span<RULE.chain)return null}
- if(!st||near<.16||far>.1||near/far<3||out.err>.012||st.err<.0035||out.err>st.err*.75)return null;
- if(two&&(out.r-out.l<(r-l)*.8||out.r-out.l>(r-l)*1.25))return null;return out}
+function curve(F,vx,vy,H,l,r){                                 // the lane bent onto the paint that starts at our two sides; null = straight
+ var S=[l,r].map(function(x,s){return x===null?null:{x:x,s:s}}),pts=[],span=0,far=9,near=0;
+ F.forEach(function(f){var P=f.p.filter(function(p){return p[1]-vy>.018});if(P.length<2)return;
+  var low=P.reduce(function(a,p){return p[1]>a[1]?p:a}),top=P.reduce(function(a,p){return p[1]<a[1]?p:a}),hl=low[1]-vy,ht=top[1]-vy,best=null;
+  S.forEach(function(e){if(!e)return;var n=0,d=0;P.forEach(function(p){var h=p[1]-vy;if(h<hl*.55)return;n++;d+=Math.abs(p[0]*A-(vx+(e.x-vx)/H*h))});d/=n;if(d<.02+.13*hl&&(!best||d<best.d))best={d:d,s:e.s}});
+  if(!best)return;                                             // a line belongs to the side its near end sits on, and then all of it counts
+  var long=hl>.14&&f.len>.2&&hl/ht>=RULE.chain;if(hl>.14&&f.len>.2)span=Math.max(span,hl/ht);
+  for(var i=0;i<P.length-1;i++)for(var u=0;u<4;u++){var x=(P[i][0]+(P[i+1][0]-P[i][0])*u/4)*A,h=P[i][1]+(P[i+1][1]-P[i][1])*u/4-vy;far=Math.min(far,h);near=Math.max(near,h);pts.push({x:x,h:h,y:h+vy,long:long,s:best.s,w:Math.hypot((P[i+1][0]-P[i][0])*A,P[i+1][1]-P[i][1])/4+.0005})}});
+ if(span<RULE.chain||pts.length<8)return null;
+ var on=S.filter(Boolean),n=on.length,fm=Math.max(.03,far);
+ function fitTo(bend){var N=n+1+(bend?2:0),M=[],b=[],i,j;for(i=0;i<N;i++){M.push([]);for(j=0;j<N;j++)M[i].push(0);b.push(0)}
+  function add(v,x,w){for(var a=0;a<N;a++){for(var c=0;c<N;c++)M[a][c]+=w*v[a]*v[c];b[a]+=w*v[a]*x}}
+  pts.forEach(function(p){p.h=p.y-vy;if(p.h<.012)p.h=.012});
+  pts.forEach(function(p){var v=[1-p.h/H];on.forEach(function(e){v.push(e.s===p.s?p.h/H:0)});if(bend)v.push(bow(p.h,H,fm),late(p.h,H,fm));add(v,p.x,p.w)});
+  for(i=0;i<N;i++){var e=[];for(j=0;j<N;j++)e.push(i===j?1:0);add(e,i===0?vx:i<=n?on[i-1].x:0,i===0?.004:i<=n?.01:i===n+1?.05:.3)}
+  var q=solve(M,b);if(!q)return null;var o={vx:q[0],vy:vy,l:l,r:r,k:bend?q[n+1]:0,j:bend?q[n+2]:0,far:fm};on.forEach(function(e,i){if(e.s)o.r=q[i+1];else o.l=q[i+1]});
+  if(l===null)o.l=null;if(r===null)o.r=null;var er=0,sw=0;pts.forEach(function(p){var d=p.x-(o.vx*(1-p.h/H)+(p.s?o.r:o.l)*p.h/H+o.k*bow(p.h,H,fm)+o.j*late(p.h,H,fm));if(!p.long)return;er+=p.w*d*d;sw+=p.w});o.err=Math.sqrt(er/sw);return o}   // judged on the long lines only: a double line can never be hit twice
+ var st=null,o=null,v0=vy,H0=H;                                // a bend tilts the lines, so they cross at a slightly wrong height: try a few horizons, for a straight lane too
+ for(var i=-6;i<=2;i++){vy=v0+i*.015;H=1-vy;fm=Math.max(.03,far-i*.015);var pay=1+Math.abs(i)*.03,a=fitTo(false),c=fitTo(true);
+  if(a&&(!st||a.err*pay<st.err)){a.err*=pay;st=a}if(c&&(!o||c.err*pay<o.err)){c.err*=pay;o=c}}
+ if(!st||!o||st.err<.0035||o.err>.016||o.err>st.err*.65)return null;
+ if(l!==null&&r!==null&&(o.r-o.l<(r-l)*.7||o.r-o.l>(r-l)*1.35))return null;return o}
 function create(opt){
  opt=opt||{};var hold=opt.hold||1.2,gone=opt.gone||2.5;    // seconds since the paint was last seen: full until hold, off at gone
  var S={vp:null,L:null,R:null,k:0,w:null,odd:0,t:null,seen:{}},V=null;
@@ -116,10 +121,11 @@ function create(opt){
    if(!home((c.x+o.x)/2)||ra<1.3||ra>3.2||(sure&&(off>1.3||off<.7)))return;shape.n++;shape.ratio+=(ra-shape.ratio)*(sure?.25:1/Math.min(8,shape.n));shape.far+=(vy-shape.far)*(sure?.25:1/Math.min(8,shape.n))}
   function other(side,x){var o=S.seen[side],ok=o&&t-o.t<PAIR&&Math.abs(o.x-x)<.2;return {x:ok?x+(o.x-x)*.5:x,color:null,how:ok?'carried':'inferred',age:0}}   // seen a moment ago = joined, not guessed
   function reach(o){return o.how==='inferred'&&S.one&&!sure?.3:.16}            // a guessed side may be further from the real paint
-  // 5. the road's curve, shared by both sides so the lane stays a lane. All paint that follows our two sides votes, near and far
-  function bend(nl,nr){var kk2=1-Math.exp(-dt/.3),cv=(opt.curve===undefined?RULE.curve:opt.curve)&&(nl||nr)?curve(F,vx,vy,H,nl?S.L.x:null,nr?S.R.x:null):null;
-  if(cv){S.k+=(cv.k-S.k)*kk2;S.vp[0]+=(cv.vx-S.vp[0])*kk2;var dl=nl?(cv.l-S.L.x)*kk2:0,dr=nr?(cv.r-S.R.x)*kk2:0;if(S.L)S.L.x+=nl?dl:dr;if(S.R)S.R.x+=nr?dr:dl}
-  else S.k-=S.k*kk2;}
+  // 5. the road's curve. It only changes what is drawn: the memory above stays straight, so a bend can never lead it astray
+  function bend(nl,nr){if(!(opt.curve===undefined?RULE.curve:opt.curve)||!S.L||!S.R)return;
+   var c=nl||nr?curve(F,S.vp[0],S.vp[1],1-S.vp[1],nl?S.L.x:null,nr?S.R.x:null):null,W3=S.R.x-S.L.x;
+   if(c){if(c.l===null)c.l=c.r-W3;if(c.r===null)c.r=c.l+W3;S.c={vx:c.vx-S.vp[0],vy:c.vy-S.vp[1],l:c.l-S.L.x,r:c.r-S.R.x,k:c.k,j:c.j,far:c.far,t:t}}
+   else S.c=null}
   function put(o,c){k=1-Math.exp(-dt/.22);return {x:o?o.x+(c.x-o.x)*k:c.x,color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color,how:'seen',age:0}}
   if(nl)S.L=put(S.L,nl);if(nr)S.R=put(S.R,nr);
   if(nl&&nr){var w=S.R.x-S.L.x;S.w=S.w?S.w+(w-S.w)*(1-Math.exp(-dt/1.5)):w}
@@ -131,10 +137,10 @@ function create(opt){
  function age(dt){['L','R'].forEach(function(s){if(S[s]){S[s].age+=dt;if(S[s].how==='seen')S[s].how='carried';if(S[s].age>gone)S[s]=null}})}
  function view(t){                                            // what to draw now; glides between answers
   if(!S.vp||!S.L||!S.R){V=null;return null}
-  var tgt={vx:S.vp[0],vy:S.vp[1],l:S.L.x,r:S.R.x,k:S.k},g=opt.glide||0;
-  if(!V||!g||Math.abs(tgt.l-V.l)>.3||Math.abs(tgt.r-V.r)>.3)V=tgt;else{var e=1-Math.exp(-Math.max(0,t-V.t)/g);['vx','vy','l','r','k'].forEach(function(q){V[q]+=(tgt[q]-V[q])*e})}
+  var b=S.c&&S.t-S.c.t<2.5?S.c:{vx:0,vy:0,l:0,r:0,k:0,j:0,far:.03},tgt={vx:S.vp[0]+b.vx,vy:S.vp[1]+b.vy,l:S.L.x+b.l,r:S.R.x+b.r,k:b.k,j:b.j,far:b.far},g=opt.glide||0;
+  if(!V||!g||Math.abs(tgt.l-V.l)>.3||Math.abs(tgt.r-V.r)>.3)V=tgt;else{var e=1-Math.exp(-Math.max(0,t-V.t)/g);['vx','vy','l','r','k','j','far'].forEach(function(q){V[q]+=(tgt[q]-V[q])*e})}
   V.t=t;var late=Math.max(0,t-S.t);function q(o){return Math.max(.0,Math.min(1,(o.how==='seen'?1:o.how==='inferred'?.62:.8)*(1-Math.max(0,o.age+late-hold)/(gone-hold))))}
-  return {vx:V.vx,vy:V.vy,l:V.l,r:V.r,k:V.k,ql:q(S.L),qr:q(S.R),how:[S.L.how,S.R.how]}}
+  return {vx:V.vx,vy:V.vy,l:V.l,r:V.r,k:V.k,j:V.j,far:V.far,ql:q(S.L),qr:q(S.R),how:[S.L.how,S.R.how]}}
  function limits(h,g){hold=h;gone=g}
  return {look:look,view:view,limits:limits,shape:function(){return {ratio:shape.ratio,far:shape.far,n:shape.n}},state:S}}
 // ---- drawing
@@ -147,7 +153,7 @@ var D={sideW:34,sideEdge:5,sideGlow:21,dash:55,dashGap:8,dashTrim:1,dashMin:5,  
  panelW:55,panelNear:3,panelFade:21,panelMin:55,reach:8,rail:2,railEdge:5,            // pct ... , reach = steps ahead, px px
  rungFirst:13,rungStep:21,rungOver:5,rungIn:55,rungArc:8,                             // pct ... , px
  boxLine:1,boxEdge:5,corner:3,cornerEdge:8,cornerLen:21,text:21,textEdge:5,textGap:5};// px, cornerLen pct
-function X(c,f,y){var h=Math.max(.004,y-c.vy),H=1-c.vy,x=c.l+(c.r-c.l)*f;return c.vx+(x-c.vx)/H*h+c.k*(1/h-1/H)*Math.min(1,h/.05)}   // f: 0 left side, 1 right side
+function X(c,f,y){var h=Math.max(.004,y-c.vy),H=1-c.vy,x=c.l+(c.r-c.l)*f;return c.vx+(x-c.vx)/H*h+(c.k?c.k*bow(h,H,c.far):0)+(c.j?c.j*late(h,H,c.far):0)}   // f: 0 left side, 1 right side
 function yz(c,z){return c.vy+(1-c.vy)/z}
 function strip(ctx,map,c,f,hw,z0,z1){var a=[],b=[],n=8;for(var i=0;i<=n;i++){var y=yz(c,z0*Math.pow(z1/z0,i/n)),w=hw*(y-c.vy)/(1-c.vy),x=X(c,f,y);a.push(map((x-w)/A,y));b.push(map((x+w)/A,y))}
  ctx.beginPath();a.concat(b.reverse()).forEach(function(p,i){i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])});ctx.closePath()}
