@@ -10,12 +10,13 @@ Weights: LX_MODEL_PATH if that file exists, else fetched once from LX_MODEL_URL 
 first lane frame. The sha256 must match either way. Any failure raises; live.py then
 sends lane_error and boxes carry on untouched.
 """
-import hashlib, logging, os, threading, time, urllib.request
+import hashlib, logging, os, threading, time, urllib.error, urllib.parse, urllib.request
 import cv2
 import numpy as np
 
 log = logging.getLogger(__name__)
 MODEL = "BaYou Lx v2"
+FILE = "bayou-lx-lanes-v2.onnx"
 SHA256 = "3d87b5b23f1d390b2405606921c7a6ae4efcc485cdedec6060d1ae9fdc5b8c62"
 W, H, TOP = 640, 360, 168        # trained on 640x360; the model sees rows 168 to 360
 MIN_LEN = 6                      # shorter marks (in 640x360 dots) are specks
@@ -24,6 +25,7 @@ _MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 _STD = np.array([0.229, 0.224, 0.225], np.float32)
 _lock = threading.Lock()         # one load, one inference at a time
 _session = None
+_why = "lanes_unavailable"        # reason for the last failed load
 _failed_at = None
 
 
@@ -31,43 +33,73 @@ def enabled():
     return os.environ.get("LANES_ENGINE", "").strip().lower() == "bayou-lx"
 
 
+class ModelError(RuntimeError):
+    """Why the model is not running, in a word the live view can show."""
+    engine = MODEL
+
+    def __init__(self, code, text):
+        super().__init__(text)
+        self.code = code
+
+
+def _link():
+    """LX_MODEL_URL, with the file name added when the link is only the storage address."""
+    url = os.environ.get("LX_MODEL_URL", "").strip().strip("\"'")
+    if not url.startswith("https://"):
+        raise ModelError("model_link_missing", "lane weights missing: set LX_MODEL_URL or LX_MODEL_PATH")
+    p = urllib.parse.urlsplit(url)
+    return url if p.path.strip("/") else f"https://{p.netloc}/{FILE}"
+
+
 def _load():
     import onnxruntime as ort
+    got = False                              # True only when this call downloaded the file
     path = os.environ.get("LX_MODEL_PATH", "/tmp/bayou-lx-lanes-v2.onnx")
     if not os.path.exists(path):
-        url = os.environ.get("LX_MODEL_URL", "").strip()
-        if not url.startswith("https://"):
-            raise RuntimeError("lane weights missing: set LX_MODEL_URL or LX_MODEL_PATH")
-        part = path + ".part"
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "tread"}), timeout=60) as r, open(part, "wb") as f:
-            while chunk := r.read(1 << 20):
-                f.write(chunk)
+        url, part, got = _link(), path + ".part", True
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "tread"}), timeout=60) as r, open(part, "wb") as f:
+                while chunk := r.read(1 << 20):
+                    f.write(chunk)
+        except urllib.error.HTTPError as e:
+            raise ModelError("model_not_found" if e.code == 404 else "model_blocked" if e.code in (401, 403) else "model_download_failed",
+                             f"lane weights: the storage answered {e.code} for {url.rsplit('/', 1)[-1]}") from e
+        except OSError as e:
+            raise ModelError("model_download_failed", f"lane weights: download failed ({type(e).__name__})") from e
         os.replace(part, path)
     digest = hashlib.sha256()
     with open(path, "rb") as f:
         while chunk := f.read(1 << 20):
             digest.update(chunk)
     if digest.hexdigest() != SHA256:
-        raise RuntimeError("lane weights do not match the expected file")
+        if got:
+            os.remove(path)                      # a wrong download is not kept, so the next try starts fresh
+        raise ModelError("model_wrong_file", "lane weights do not match the expected file")
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 1            # leave the CPU to the boxes
+    opts.inter_op_num_threads = 1
     opts.enable_cpu_mem_arena = False        # keep memory small
     return ort.InferenceSession(path, opts, providers=["CPUExecutionProvider"])
 
 
+def warm():
+    """Fetch and load the model before the first drive. Same rules as a live look."""
+    _mask(np.zeros((H, W, 3), np.uint8))
+
+
 def _mask(bgr):
     """640x360 frame -> 0 road, 1 white line, 2 yellow line, 3 crosswalk, for rows TOP to H."""
-    global _session, _failed_at
+    global _session, _failed_at, _why
     x = (bgr[TOP:, :, ::-1].astype(np.float32) / 255 - _MEAN) / _STD
     x = np.ascontiguousarray(x.transpose(2, 0, 1))[None]
     with _lock:
         if _session is None:
             if _failed_at is not None and time.monotonic() - _failed_at < RETRY_S:
-                raise RuntimeError("lane model unavailable, retrying soon")
+                raise ModelError(_why, "lane model unavailable, retrying soon")
             try:
                 _session = _load()
-            except Exception:
-                _failed_at = time.monotonic()
+            except Exception as e:
+                _failed_at, _why = time.monotonic(), getattr(e, "code", "lanes_unavailable")
                 raise
         return _session.run(None, {_session.get_inputs()[0].name: x})[0][0].argmax(0).astype(np.uint8)
 

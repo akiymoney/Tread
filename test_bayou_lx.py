@@ -67,6 +67,30 @@ def test_missing_or_wrong_weights_raise():
     finally: os.environ.pop("LX_MODEL_PATH")
 
 
+def test_link_and_reasons():
+    import io, urllib.error, urllib.request
+    os.environ["LX_MODEL_PATH"] = p = "/tmp/lx_test_none.onnx"
+    if os.path.exists(p): os.remove(p)
+    os.environ["LX_MODEL_URL"] = "https://pub-x.r2.dev"; assert L._link() == "https://pub-x.r2.dev/bayou-lx-lanes-v2.onnx"
+    os.environ["LX_MODEL_URL"] = "https://pub-x.r2.dev/a/b.onnx"; assert L._link().endswith("/a/b.onnx")
+    try: import onnxruntime  # noqa: F401
+    except ImportError: import sys, types; sys.modules["onnxruntime"] = types.ModuleType("onnxruntime")
+    real = urllib.request.urlopen
+
+    def http(c):
+        def f(*a, **k): raise urllib.error.HTTPError("u", c, "x", {}, None)
+        return f
+    try:
+        for fn, want in ((http(404), "model_not_found"), (http(403), "model_blocked"), (lambda *a, **k: io.BytesIO(b"hi"), "model_wrong_file")):
+            urllib.request.urlopen = fn; L._mask = REAL; L._session = None; L._failed_at = None
+            for _ in range(2):                      # the reason stays the same while it waits to retry
+                try: L.detect_lanes(np.zeros((360, 640, 3), np.uint8)); raise SystemExit("should have raised")
+                except L.ModelError as e: assert e.code == want and e.engine == "BaYou Lx v2", (e.code, want)
+            assert not os.path.exists(p), "a wrong download is not kept"
+    finally:
+        urllib.request.urlopen = real; os.environ.pop("LX_MODEL_PATH"); os.environ.pop("LX_MODEL_URL")
+
+
 def test_switch():
     os.environ.pop("LANES_ENGINE", None); assert not L.enabled()
     os.environ["LANES_ENGINE"] = "bayou-lx"; assert L.enabled(); os.environ.pop("LANES_ENGINE")
