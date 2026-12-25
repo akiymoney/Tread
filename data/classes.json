@@ -538,7 +538,7 @@
       "shape": "varies",
       "meaning": "Debris/object on roadway surface",
       "label_type": "box",
-      "department": "surface_weather",
+      "department": "work_zones",
       "source": "Tread (not MUTCD)"
     },
     {
