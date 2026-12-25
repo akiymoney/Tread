@@ -58,6 +58,8 @@ const row=(c,w)=>[-1.5,-.5,.5,1.5].map(k=>far(.5+c+k*w)).filter(l=>l.points.leng
 for(const c of [-.15,0,.15]){m=C.create();m.look(row(c,.55),0);v=m.view(0);near((v.l+v.r)/2,(.5+c)*A,.04,'most centered lane '+c);near(v.r-v.l,.55*A,.05,'one lane wide')}
 // 4k. paint outside the home base never becomes a side of our lane
 const out={color:'white',points:[[.02,.60,1],[.10,.59,1],[.20,.58,1]]};m=C.create();m.look([out],0);assert(!m.view(0),'outside paint alone makes no lane');
+// 4l. the flat top is halfway through the middle block: paint above it never becomes a side
+m=C.create();m.look([.36,.64].map(x=>({color:'white',points:[[x,.47,1],[x+(x<.5?-.02:.02),.485,1],[x+(x<.5?-.04:.04),.499,1]]})),0);assert(!m.view(0),'paint above the flat top alone makes no lane');
 // 5. an empty or odd answer does not break it
 m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert(m.view(2)===null);
 // 6. every size is a Fibonacci number, and rounding picks the nearest

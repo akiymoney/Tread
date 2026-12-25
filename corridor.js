@@ -5,8 +5,8 @@
 var A=16/9;                                                   // all maths in picture heights: x 0..A, y 0..1
 var C0=A/3,C1=A*2/3;                                         // home base: the middle column of the 3x3 grid. Our lane's middle lives there from the bottom to the horizon
 var laneX=X;
-// the home base: the whole bottom of the picture, up to the top of the middle block. Our lane is built only from lines in here
-function inBase(p){return p[1]>=1/3&&p[0]>=(1-p[1])/2&&p[0]<=(1+p[1])/2}
+// the home base: the whole bottom of the picture, up to halfway through the middle block. Our lane is built only from lines in here
+function inBase(p){return p[1]>=1/2&&p[0]>=(1-p[1])*2/3&&p[0]<=1-(1-p[1])*2/3}
 function home(x){return x>=C0&&x<=C1}
 var RULE={narrow:1.3,chain:3,specks:.08,curve:1,snap:1};
 var EASE=.25;                                                // seconds to ease onto new paint
