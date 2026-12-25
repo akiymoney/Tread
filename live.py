@@ -69,6 +69,10 @@ class Scheduler:
 
     def remove(self, conn):
         conn.alive = False
+        try:
+            import lane_model; lane_model.forget(conn.id)
+        except Exception:
+            pass
         if conn in self.conns:
             self.conns.remove(conn)
         if conn._send_wake is not None:
@@ -119,7 +123,7 @@ class Scheduler:
             header, data, boxes = conn.lane_pending
             conn.lane_pending = None
             try:
-                result = await asyncio.to_thread(self.lane_process, data, boxes)
+                result = await asyncio.to_thread(self.lane_process, data, boxes, conn.id, header.get('t_capture'))
                 msg = {"type": "lanes", "seq": header.get("seq"),
                        "t_capture": header.get("t_capture"), **result}
             except Exception:
@@ -176,20 +180,25 @@ class Scheduler:
         self._last = None  # last served conn; stable cursor anchor
 
 
-def _lane_process(jpeg_bytes, boxes):
+def _lane_process(jpeg_bytes, boxes, conn_id=0, t_capture=None):
     import cv2
     import numpy as np
-    import lanes as lanes_mod
     img = cv2.imdecode(np.frombuffer(jpeg_bytes, np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         raise ValueError("undecodable frame")
+    import lane_model
+    if lane_model.lane_model_enabled():
+        return lane_model.detect_lane_model(img, conn_id, t_capture)
+    import lanes as lanes_mod
     return lanes_mod.detect_lanes(img, boxes)
 
 
 def _make_scheduler():
     try:
+        import lane_model
         import lanes as lanes_mod
-        lane_process = _lane_process if lanes_mod.lanes_enabled() else None
+        lane_process = _lane_process if (lane_model.lane_model_enabled()
+                                         or lanes_mod.lanes_enabled()) else None
     except Exception:
         log.exception("lanes module unavailable; boxes unaffected")
         lane_process = None
