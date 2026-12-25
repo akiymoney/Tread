@@ -5,8 +5,10 @@
 var A=16/9;                                                   // all maths in picture heights: x 0..A, y 0..1
 var C0=A/3,C1=A*2/3;                                         // home base: the middle column of the 3x3 grid. Our lane's middle lives there from the bottom to the horizon
 var laneX=X;
+// the home base: the whole bottom of the picture, up to halfway through the middle block. Our lane is built only from lines in here
+function inBase(p){return p[1]>=1/2&&p[0]>=(1-p[1])*2/3&&p[0]<=1-(1-p[1])*2/3}
 function home(x){return x>=C0&&x<=C1}
-var RULE={narrow:1.3,yellow:1,solid:.6,vote:.4,chain:3,specks:.08,curve:1,snap:1};   // chosen on half of the 200 photos, checked on the other half
+var RULE={narrow:1.3,chain:3,specks:.08,curve:1,snap:1};
 var EASE=.25;                                                // seconds to ease onto new paint
 var TIP=.3;                                                  // seconds a tipped horizon must last before it is believed
 var HOLD=.2;                                                 // it keeps the lane alive, it barely steers: a far line's small wobble is a big one down here
@@ -81,13 +83,12 @@ function create(opt){
    G.push({x:vx+m*H,len:f.len,color:f.color,f:f})});
   G.sort(function(p,q){return p.x-q.x});var C=[];G.forEach(function(g){var c=C[C.length-1];if(c&&g.x-c.x<.13){c.x=(c.x*c.len+g.x*g.len)/(c.len+g.len);c.len+=g.len;c.m.push(g)}else C.push({x:g.x,len:g.len,m:[g]})});
   C=C.filter(function(c){return c.len>.022});
-  // 3. our lane: the best left and right pair around the camera
+  C.forEach(function(c){var i=0,n=0;c.m.forEach(function(g){g.f.p.forEach(function(p){n++;if(inBase(p))i++})});c.base=n&&i/n>=.5});   // lines outside still help aim, but never become a side
+  // 3. our lane: line up the lanes side by side in the home base, ours is the most centered one
   var mid=A/2,best=null,alt=null,sure=shape.known||shape.n>=3;
-  function side(c){return .45+.55*Math.min(1,c.len/.2)}
-  C.forEach(function(l){if(l.x>=mid+.05)return;C.forEach(function(r){var w=r.x-l.x;if(r.x<=mid-.05||w<.45||w>2.2||!home((l.x+r.x)/2)||w/H>3.4)return;
-   var s=side(l)+side(r)-Math.abs((l.x+r.x)/2-mid)*.9-Math.max(0,w-1.25)*.8-(w/H<RULE.narrow?.8:0);                       // under .66 is probably a seam
-   C.forEach(function(q){if(q===l||q===r)return;if(q.x>l.x+.2&&q.x<r.x-.2&&q.len>.045){s-=.6;if(q.m.some(function(g){return g.color==='yellow'&&g.len>.1}))s-=RULE.yellow;s-=Math.min(RULE.solid,q.len*2)}
-    else if(q.len>.06){var n=(q.x-l.x)/w,d=Math.abs(n-Math.round(n));if(Math.abs(n)<3.4&&Math.round(n)!==0&&Math.round(n)!==1)s+=RULE.vote*(d<.14?1:-.5)*Math.min(1,q.len/.2)}});
+  C.forEach(function(l){if(!l.base||l.x>=mid+.05)return;C.forEach(function(r){var w=r.x-l.x;if(!r.base||r.x<=mid-.05||w<.45||w>2.2||!home((l.x+r.x)/2)||w/H>3.4||w/H<RULE.narrow)return;
+   if(C.some(function(q){return q.base&&q.len>.045&&q.x>l.x+.2&&q.x<r.x-.2}))return;                          // a line in between: that is two lanes, not one
+   var s=-Math.abs((l.x+r.x)/2-mid)*2;
    if(!sure&&l.len+r.len<RULE.specks)return;if(S.w)s-=Math.abs(w-S.w)*1.2;if(S.L&&S.R)s-=(Math.abs(l.x-S.L.x)+Math.abs(r.x-S.R.x))*.8;
    var fit=w/(shape.ratio*H);                                   // too wide for our lane: one of the two is a railing, a curb or the next lane
    if(sure&&(fit>1.3||fit<.7)){if(!alt||s>alt.s)alt={s:s,l:l,r:r};return}
@@ -104,7 +105,7 @@ function create(opt){
    if(got){var g2=1-Math.exp(-dt/.22);['L','R'].forEach(function(z){S[z].x+=got.d*g2*HOLD;S[z].how='carried';S[z].age=0});S.odd=0;return}}
   if(!nl&&!nr&&(!S.L||!S.R)){                                    // never had both sides: bend the known shape onto the one line we have
    var W=S.w||shape.ratio*H,pick=null;
-   C.forEach(function(c){if(c.len<ONE)return;var left=c.x<mid,off=Math.abs((left?c.x+W/2:c.x-W/2)-mid);   // the camera must sit inside the lane it makes
+   C.forEach(function(c){if(c.len<ONE||!c.base)return;var left=c.x<mid,off=Math.abs((left?c.x+W/2:c.x-W/2)-mid);   // the camera must sit inside the lane it makes
     if(off<W*.35&&home(left?c.x+W/2:c.x-W/2)&&(!pick||off<pick.off))pick={off:off,c:c,left:left}});
    if(pick){join(pick.left?'L':'R',pick.c);W=S.w||shape.ratio*H;var P=put(null,pick.c),O=other(pick.left?'R':'L',P.x+(pick.left?W:-W));S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;bend(pick.left?pick.c:null,pick.left?null:pick.c);return}}
   if(S.one&&!best){var c1=nl||nr;if(!c1){age(dt);return}

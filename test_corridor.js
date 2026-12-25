@@ -53,6 +53,13 @@ m=C.create({hold:2,gone:3});m.look([yel(-.3),far(.2),far(.75)],0);for(let i=1;i<
 // 4i. the sides are laid on BaYou's lines on straight roads too, and ease onto them when looks come fast
 m=C.create({shape:sh});m.look([far(.2),far(.8)],0);for(let i=1;i<4;i++)m.look([far(.23),far(.8)],i);near(m.view(3).l,.23*A,.012,'left side sits on its line');
 m=C.create({shape:sh});for(let i=0;i<60;i++)m.look([far(.2),far(.8)],i/60);let big=0,p0=m.view(1).l;for(let i=60;i<120;i++){m.look([far(.24),far(.8)],i/60);const l=m.view(i/60).l;big=Math.max(big,Math.abs(l-p0));p0=l}assert(big<.02,'no jump at 60 looks a second: '+big);near(p0,.24*A,.02,'but it gets there');
+// 4j. side by side lanes in the home base: ours is the most centered one, and a line in between means two lanes
+const row=(c,w)=>[-1.5,-.5,.5,1.5].map(k=>far(.5+c+k*w)).filter(l=>l.points.length>1);
+for(const c of [-.15,0,.15]){m=C.create();m.look(row(c,.55),0);v=m.view(0);near((v.l+v.r)/2,(.5+c)*A,.04,'most centered lane '+c);near(v.r-v.l,.55*A,.05,'one lane wide')}
+// 4k. paint outside the home base never becomes a side of our lane
+const out={color:'white',points:[[.02,.60,1],[.10,.59,1],[.20,.58,1]]};m=C.create();m.look([out],0);assert(!m.view(0),'outside paint alone makes no lane');
+// 4l. the flat top is halfway through the middle block: paint above it never becomes a side
+m=C.create();m.look([.36,.64].map(x=>({color:'white',points:[[x,.47,1],[x+(x<.5?-.02:.02),.485,1],[x+(x<.5?-.04:.04),.499,1]]})),0);assert(!m.view(0),'paint above the flat top alone makes no lane');
 // 5. an empty or odd answer does not break it
 m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert(m.view(2)===null);
 // 6. every size is a Fibonacci number, and rounding picks the nearest
