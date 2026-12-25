@@ -269,4 +269,49 @@ It should become more capable by becoming more correct:
 
 Build only what we understand. Measure what we build. Preserve what works. Let the system's capabilities grow at the speed of evidence.
 
+
+Tread Data and Model North Star
+Dec 24, 2026 · Arnaud
+The discovery and the new approach
+Tread can build its own labeled road data by drawing precise labels directly on real frames. 
+AI helps draft and check labels, but never redraws the picture, so paint and labels stay 
+aligned. A first hand-labeled highway frame set the style: lane lines by type, corner-bracket 
+boxes, short name tags and a 3x3 grid.
+• Own the data: our frames, our labels, our test scores.
+• One shared model, many departments: each department has its own classes and its 
+own report card.
+• The 3x3 grid is a hint: it tells us where to look first, never where to ignore evidence.
+• Hoped-for result: a light model that beats today’s setup on our own drives, with no 
+model license fees. Nationwide reliability is the long goal and must be earned road by 
+road.
+This document extends the Tread road-understanding North Star. Raw detections still show 
+immediately, and narration stays a separate layer.
+Departments, by priority
+Priority means importance to the driver. Work on one department at a time.
+Priority Department Role Labels Starting point
+1 Road users Find vehicles, people, 
+cyclists, motorcycles
+Boxes Working now, 
+keep refining
+2 Lanes and road 
+edges
+Show where our lane 
+is
+Lines: color, solid or 
+dashed, seen or 
+guessed
+In testing (PR 
+#141)
+3 Traffic lights Find the light and its 
+state
+Box plus red, yellow, 
+green, unknown
+Next
+4 Stop, yield and 
+rule signs
+Recognize what the 
+road requires
+Box plus sign type Later
+1 / 4
+
 END
