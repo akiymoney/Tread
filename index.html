@@ -1600,19 +1600,59 @@ startNote();
   if(!lastFrame||!meta||aspectBad||(lastResultAt&&Date.now()-lastResultAt>5000)){nc.getContext('2d').clearRect(0,0,nc.width,nc.height);return}
   var f=lastFrame.frame;
   function render(ctx,map,clampW){   // LANES experimental first (under boxes), same map transform as boxes, portrait+landscape
-   if(f.lanes&&lastFrame.laneAt&&Date.now()-lastFrame.laneAt<=3000){   // clear lanes after 3s stale
+   if(f.lanes&&lastFrame.laneAt&&Date.now()-lastFrame.laneAt<=3000){   // clear lanes after 3s stale; display only, same canvas burns into recordings
+    var lsc=Math.max(.7,Math.min(2.2,ctx.canvas.width/640));   // same scale as boxes
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-    ctx.strokeStyle='rgba(255,140,0,.85)';ctx.lineWidth=2;ctx.setLineDash([7,6]);ctx.beginPath();   // Rule-of-Thirds Guide, reference only
+    ctx.strokeStyle='rgba(255,140,0,.55)';ctx.lineWidth=1.2*lsc;ctx.setLineDash([7*lsc,6*lsc]);ctx.beginPath();   // Rule-of-Thirds Guide, reference only
     [[1/3,1],[2/3,1],[.5,.5],[1/3,1]].forEach(function(p,i){var q=map(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke();ctx.setLineDash([]);
+    // Lane style matches drawBox: soft halo, dark rim, thin bright core, no shadowBlur.
+    // Color = paint color (gold yellow, ice cyan white, neutral unknown).
+    // Solid = seen this frame; thinner, dimmed, dashed = held/inferred/extended/gap.
+    function laneCol(l){return l.color==='yellow'?'#ffd23e':l.color==='white'?'#7ee7ff':'#c8d4e0'}
+    function laneSeg(pts,col,seen){   // one polyline run, three passes like drawBox brackets
+     if(pts.length<2)return;
+     [[.16,5,col],[.5,3.2,'#030a12'],[1,1.6,col]].forEach(function(pass){
+      ctx.globalAlpha=(seen?1:.55)*pass[0];ctx.lineWidth=(seen?pass[1]:pass[1]*.65)*lsc;ctx.strokeStyle=pass[2];
+      ctx.setLineDash(seen?[]:[6*lsc,5*lsc]);ctx.beginPath();
+      pts.forEach(function(q,i){i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke()});
+     ctx.setLineDash([]);ctx.globalAlpha=1}
+    function laneNode(q,col,seen){   // small diamond end node, rim + core
+     var r=(seen?4:3)*lsc;ctx.save();ctx.translate(q[0],q[1]);ctx.rotate(Math.PI/4);
+     ctx.globalAlpha=seen?.9:.55;ctx.fillStyle='#030a12';ctx.fillRect(-r,-r,2*r,2*r);
+     ctx.globalAlpha=seen?1:.6;ctx.fillStyle=col;var r2=r*.55;ctx.fillRect(-r2,-r2,2*r2,2*r2);ctx.restore()}
     f.lanes.forEach(function(l){if(!l.points||l.points.length<2)return;
-     ctx.strokeStyle='#3dff7a';ctx.globalAlpha=.35;ctx.lineWidth=3;ctx.beginPath();   // lighter across fitted gaps
-     l.points.forEach(function(p,i){var q=map(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke();
-     ctx.globalAlpha=.95;ctx.lineWidth=4.5;   // solid where paint seen
-     var run=[];function flush(){if(run.length>=2){ctx.beginPath();run.forEach(function(p,i){var q=map(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke()}run=[]}
-     l.points.forEach(function(p){if(p[2])run.push(p);else flush()});flush()});
+     var col=laneCol(l),kind=l.kind||'seen',seenKind=kind==='seen';
+     var run=[],runSeen=null;
+     function flush(){if(run.length>=2)laneSeg(run,col,runSeen);run=[];runSeen=null}
+     for(var i=0;i<l.points.length-1;i++){
+      var a=l.points[i],b=l.points[i+1];
+      var segSeen=seenKind&&!!a[2]&&!!b[2];   // solid only where paint seen this frame
+      if(runSeen!==null&&segSeen!==runSeen)flush();
+      if(!run.length)run.push(map(a[0],a[1]));
+      run.push(map(b[0],b[1]));runSeen=segSeen}
+     flush();
+     var p0=l.points[0],p1=l.points[l.points.length-1];
+     laneNode(map(p0[0],p0[1]),col,seenKind&&!!p0[2]);
+     laneNode(map(p1[0],p1[1]),col,seenKind&&!!p1[2]);
+     // compact dark tag like box tags, at the bottom end
+     var tx=(l.side==='left'?'L':l.side==='right'?'R':'')+(l.color?' '+l.color:'')+(seenKind?'':' '+kind);
+     if(tx){var q=map(p1[0],p1[1]);
+      ctx.save();ctx.font='700 '+(11.5*lsc)+'px system-ui,sans-serif';ctx.textBaseline='middle';
+      var tw=Math.ceil(ctx.measureText(tx).width)+26*lsc,th=20*lsc;
+      var lx=Math.max(2,Math.min(q[0]-tw/2,(clampW||ctx.canvas.width)-tw-2)),ly=Math.max(2,q[1]-th-8*lsc),r=6*lsc;
+      ctx.beginPath();ctx.moveTo(lx+r,ly);ctx.arcTo(lx+tw,ly,lx+tw,ly+th,r);ctx.arcTo(lx+tw,ly+th,lx,ly+th,r);ctx.arcTo(lx,ly+th,lx,ly,r);ctx.arcTo(lx,ly,lx+tw,ly,r);ctx.closePath();
+      ctx.fillStyle='rgba(8,16,26,.8)';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle=col;ctx.globalAlpha=.4;ctx.stroke();ctx.globalAlpha=1;
+      ctx.beginPath();ctx.arc(lx+10*lsc,ly+th/2,2.5*lsc,0,7);ctx.fillStyle=col;ctx.fill();
+      ctx.fillStyle='#fff';ctx.fillText(tx,lx+18*lsc,ly+th/2+.5);ctx.restore()}
+    });
     ctx.restore();
-    ctx.save();ctx.font='800 13px system-ui,sans-serif';var lt=f.lane_error?'LANES UNAVAILABLE':'LANES experimental',lw=ctx.measureText(lt).width+20;
-    ctx.fillStyle=f.lane_error?'rgba(184,64,60,.92)':'rgba(8,16,26,.82)';ctx.fillRect(8,8,lw,26);ctx.fillStyle='#fff';ctx.fillText(lt,18,25);ctx.restore();
+    ctx.save();ctx.font='700 '+(11.5*lsc)+'px system-ui,sans-serif';ctx.textBaseline='middle';
+    var lt=f.lane_error?'LANES UNAVAILABLE':'LANES experimental',lw=Math.ceil(ctx.measureText(lt).width)+26*lsc,lh=20*lsc,lr=6*lsc;
+    ctx.beginPath();ctx.moveTo(8+lr,8);ctx.arcTo(8+lw,8,8+lw,8+lh,lr);ctx.arcTo(8+lw,8+lh,8,8+lh,lr);ctx.arcTo(8,8+lh,8,8,lr);ctx.arcTo(8,8,8+lw,8,lr);ctx.closePath();
+    ctx.fillStyle=f.lane_error?'rgba(184,64,60,.92)':'rgba(8,16,26,.8)';ctx.fill();
+    ctx.lineWidth=1;ctx.strokeStyle='rgba(126,231,255,.5)';ctx.stroke();
+    ctx.beginPath();ctx.arc(8+10*lsc,8+lh/2,2.5*lsc,0,7);ctx.fillStyle=f.lane_error?'#ffb4a6':'#7ee7ff';ctx.fill();
+    ctx.fillStyle='#fff';ctx.fillText(lt,8+18*lsc,8+lh/2+.5);ctx.restore();
    }
    // futuristic boxes (same visual language as clip drawBox): tint, corner brackets halo/rim/core, glass tag
    var sc=Math.max(.7,Math.min(2.2,ctx.canvas.width/640));
