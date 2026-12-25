@@ -34,7 +34,10 @@ class _Conn:
         self.ws = ws
         self.session = session
         self.pending = None
-        self.outbox = None  # newest unsent result only
+        self.outbox = None  # newest unsent box result only
+        self.lane_outbox = None  # newest unsent lane result only
+        self.lane_pending = None  # newest frame awaiting lanes; latest wins
+        self._lane_task = None
         self.dropped = 0
         self.alive = True
         self._send_wake = None
@@ -44,8 +47,9 @@ class _Conn:
 class Scheduler:
     """Fair round-robin over connections with a pending frame."""
 
-    def __init__(self, process):
+    def __init__(self, process, lane_process=None):
         self.process = process
+        self.lane_process = lane_process  # None = lanes off, exactly as before
         self.conns = []
         self._wake = asyncio.Event()
         self._task = None
@@ -79,11 +83,14 @@ class Scheduler:
     async def _sender(self, conn):
         # Per-connection: a slow/backed-up socket stalls only itself.
         while conn.alive:
-            if conn.outbox is None:
+            if conn.outbox is None and conn.lane_outbox is None:
                 conn._send_wake.clear()
                 await conn._send_wake.wait()
                 continue
-            msg, conn.outbox = conn.outbox, None
+            if conn.outbox is not None:  # boxes never wait behind lanes
+                msg, conn.outbox = conn.outbox, None
+            else:
+                msg, conn.lane_outbox = conn.lane_outbox, None
             try:
                 await conn.ws.send_json(msg)
             except Exception:
@@ -104,6 +111,28 @@ class Scheduler:
                 self._last = conn
                 return conn
         return None
+
+    async def _lane_run(self, conn):
+        # Separate from boxes: a lane failure/slowness never delays or
+        # breaks box results or recording. Latest frame wins, no queue.
+        while conn.alive and conn.lane_pending is not None:
+            header, data, boxes = conn.lane_pending
+            conn.lane_pending = None
+            try:
+                result = await asyncio.to_thread(self.lane_process, data, boxes)
+                msg = {"type": "lanes", "seq": header.get("seq"),
+                       "t_capture": header.get("t_capture"), **result}
+            except Exception:
+                log.exception("lane detection failed (conn %s, seq %s)",
+                              conn.id, header.get("seq"))
+                msg = {"type": "lanes", "seq": header.get("seq"),
+                       "t_capture": header.get("t_capture"),
+                       "lanes": [], "lane_error": "lanes_unavailable",
+                       "experimental": True}
+            if conn.alive:
+                conn.lane_outbox = msg
+                if conn._send_wake is not None:
+                    conn._send_wake.set()
 
     async def _run(self):
         while self.conns:
@@ -139,11 +168,36 @@ class Scheduler:
                 }
                 if conn._send_wake is not None:
                     conn._send_wake.set()
+                if self.lane_process is not None and not frame.get("error"):
+                    conn.lane_pending = (header, data, frame.get("boxes") or [])
+                    if conn._lane_task is None or conn._lane_task.done():
+                        conn._lane_task = asyncio.create_task(self._lane_run(conn))
         self._task = None
         self._last = None  # last served conn; stable cursor anchor
 
 
-_scheduler = Scheduler(lambda session, data: _process(session, data))
+def _lane_process(jpeg_bytes, boxes):
+    import cv2
+    import numpy as np
+    import lanes as lanes_mod
+    img = cv2.imdecode(np.frombuffer(jpeg_bytes, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise ValueError("undecodable frame")
+    return lanes_mod.detect_lanes(img, boxes)
+
+
+def _make_scheduler():
+    try:
+        import lanes as lanes_mod
+        lane_process = _lane_process if lanes_mod.lanes_enabled() else None
+    except Exception:
+        log.exception("lanes module unavailable; boxes unaffected")
+        lane_process = None
+    return Scheduler(lambda session, data: _process(session, data),
+                     lane_process=lane_process)
+
+
+_scheduler = _make_scheduler()
 
 
 def make_live_endpoint(is_authenticated, session_factory):

@@ -4,7 +4,7 @@
   "private": true,
   "description": "Dev tooling for Tread Lab. The app is index.html plus the Python backend; this file only declares the viewer status test and its dependency.",
   "scripts": {
-    "test": "node test_viewer_status.js && node test_inline_scripts.js && node test_drive_log.js && node test_rotation.js && node test_label_orientation.js && node test_speech_gate.js && node test_live_narration.js && node test_detection_error.js && node test_frame_capture.js && node test_inflight.js && node test_download_bundle.js && node test_rec_picker.js && node test_recording_composite.js && node test_debug_readout.js && python3 test_multi_driver.py && python3 test_significance.py && python3 test_replay.py",
+    "test": "node test_viewer_status.js && node test_inline_scripts.js && node test_drive_log.js && node test_rotation.js && node test_label_orientation.js && node test_speech_gate.js && node test_live_narration.js && node test_detection_error.js && node test_frame_capture.js && node test_inflight.js && node test_download_bundle.js && node test_rec_picker.js && node test_recording_composite.js && node test_debug_readout.js && node test_live_lanes.js && python3 test_multi_driver.py && python3 test_significance.py && python3 test_replay.py && python3 test_lanes.py",
     "test:viewer-status": "node test_viewer_status.js"
   },
   "devDependencies": {
