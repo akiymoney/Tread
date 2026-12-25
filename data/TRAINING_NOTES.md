@@ -1,17 +1,21 @@
-# Tread training notes
+# BaYou training notes
 
-Updated Dec 25, 2026. 200 labeled photos.
+Updated Dec 25, 2026. 200 training photos and 20 exam photos.
 
 ## Departments
 
-| Department | Its one job | Status |
-|---|---|---|
-| Vehicles and people | Find cars, trucks, buses, people | YOLO runs this in Tread today. Our own model lost to YOLO in round 2 |
-| Lanes | Master **paint** only | v1 trained on 90 photos. Found 88% of the lane lines, 93% of what it drew was right (20 test photos). Not live yet |
-| Roads | Master **any surface a person would drive on**, with or without lanes | New. Labels not started |
-| Lights and signs | Read lights and signs | Labeled, not trained |
+BaYou is Tread's own detection model. Names, scores and versions: `data/bayou.json`. Full guide: `ReadMe/BaYou.md`.
 
-Lanes says "I see a line." Roads says "you can drive here, and it ends there." Keep them separate on the screen too: one is seen, the other is judged.
+| Department | Its one job | Training labels |
+|---|---|---|
+| BaYou Lx | Lane lines, crosswalks and everything painted on the ground | 200 of 200 |
+| BaYou Rx | Any surface a person would drive on, and where it ends | 0 of 200 |
+| BaYou Cx | Every vehicle | 200 of 200 |
+| BaYou Px | People | 200 of 200 |
+| BaYou LLx | Traffic lights and walk signals | 200 of 200 |
+| BaYou Sx | Signs. Boxed as "sign", not sorted by type yet | 200 of 200 |
+
+Lx says "I see paint." Rx says "you can drive here, and it ends there." Keep them separate on the screen too: one is seen, the other is judged.
 
 ## Labels on each photo
 
@@ -21,17 +25,17 @@ Every photo keeps its picture untouched and has one text file per layer, with th
 |---|---|---|
 | Paint | `labels/train` | 200 of 200 |
 | Objects | `objects/labels/train` | 200 of 200 |
-| Road | `road/labels/train` | 0 of 200 |
+| Road | `road/labels/train` | 0 of 200 (exam photos: 20 of 20 drafted) |
 
 All labels are drafts until a person reviews them.
 
-## Road layer, draft rules
+## BaYou Rx label rules (draft)
 
 | Number | Name | What it covers |
 |---|---|---|
 | 0 | road | The surface you can drive on: concrete, asphalt, gravel or dirt |
 | 1 | edge_curb | Where the road ends at a curb |
-| 2 | edge_soft | Where the road ends at grass or dirt |
+| 2 | edge_soft | Where the road ends at grass, dirt or a ditch |
 | 3 | edge_barrier | Where the road ends at a wall, rail or barrels |
 | 4 | lane_split | Where lanes divide without clear paint: reflector dots, seams, worn dashes |
 | 5 | unsure | Skipped in training |
@@ -41,13 +45,21 @@ All labels are drafts until a person reviews them.
 - Cars sitting on the road do not end the road.
 - lane_split is a judgment, so it always stays separate from real paint.
 
-## Order of work
+## What is done
+
+1. 200 training photos labeled for paint and objects.
+2. 20 exam photos labeled for paint, objects and road.
+3. BaYou Lx v1 trained on 90 photos: 75.5 out of 100 on the exam.
+4. BaYou Lx v2 trained on all 200: 84.3 out of 100.
+
+For Lx v2, crosswalks that had been outlined line by line were joined into whole crosswalks, in 9 photos: slc_04, b15_1978, b16_1991, b16_1992, b16_1995, b18_2007, b19_2021, b19_2022, b20_2038. The original zips still have the old outlines.
+
+## What comes next
 
 1. Road labels on the 10 photos of zip 20, guided by Arnaud's red lines. He checks them.
-2. The other 190 photos, same rules.
-3. One small add-on zip with only the road labels. The 20 original zips stay as they are.
-4. 20 new test photos, in two batches of 10, labeled for every layer and never used for training.
-5. Train.
+2. The other 190 photos, same rules, as one small add-on zip. The 20 original zips stay as they are.
+3. The next 100 photos, chosen hard on purpose. Weak spots today: crosswalks, worn yellow lines, marks beside guardrails.
+4. Two ideas to test on those 100: Lx v2 drafts the labels and we fix them, and learning from a public driving set first.
 
 Arnaud's red lines on zip 20: lane splits on 2067, 2068, 2073, 2074, 2075. Road edges on 2065, 2066, 2076 and the right side of 2075.
 
@@ -77,3 +89,14 @@ Stored in Cloudflare R2: `tread-data` > `datasets`. Every name ends in `.png`.
 | 18 | tread_zip18_b19_10.zip | Katy and Sugar Land | b19_2018, b19_2019, b19_2021, b19_2022, b19_2023, b19_2024, b19_2025, b19_2026, b19_2027, b19_2029 |
 | 19 | tread_zip19_b20_10.zip | downtown to Kirby, low sun | b20_2030, b20_2031, b20_2032, b20_2033, b20_2034, b20_2035, b20_2036, b20_2037, b20_2038, b20_2039 |
 | 20 | tread_zip20_b21_10.zip | Tidwell area, worn paint, dirt shoulders | b21_2064, b21_2065, b21_2066, b21_2067, b21_2068, b21_2072, b21_2073, b21_2074, b21_2075, b21_2076 |
+
+## The exam
+
+20 photos, never trained on. Every new version takes the same exam, so scores can be compared. The answer key is a draft until a person reviews it.
+
+| Batch | File | Photos |
+|---|---|---|
+| t1 | tread_test01_t1_10.zip | 2092, 2093, 2094, 2096, 2097, 2098, 2099, 2100, 2101, 2102 |
+| t2 | tread_test02_t2_10.zip | 2078, 2079, 2080, 2083, 2085, 2086, 2088, 2089, 2090, 2091 |
+
+2099, 2100, 2101 and 2102 look like the same drive as training zip 20, so scores are also given without them ("new drives only").

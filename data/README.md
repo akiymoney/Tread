@@ -10,16 +10,29 @@ All API keys / connection strings stay in environment variables
   (official page: https://mutcd.fhwa.dot.gov/kno_11th_Editionr1.htm)
 
 ## Files
-- `classes.json` — 50 classes. Departments: road_users, lanes,
-  traffic_lights, rule_signs, work_zones, speed_limit, guide_signs,
-  surface_weather (image tag; debris class sits there).
-  Not from MUTCD (marked in source): road users, signal_unknown,
-  not_a_lane, debris.
+- `bayou.json` — the official list: names, departments, models, scores, exam.
+- `TRAINING_NOTES.md` — the 200 training photos, the exam and the label rules.
+- `classes.json` — 56 classes. Departments use BaYou codes: cx, px, lx, rx,
+  sx, llx. Signs keep a `group`: rule_signs, speed_limit, guide_signs.
+  work_zones and surface_weather (image tag, no classes) keep their old
+  names until Arnaud names them.
+  Not from MUTCD (marked in source): cars and people, all rx classes,
+  road words, signal_unknown, not_a_lane, debris.
 - `schema.sql` — Neon tables: drives (split assigned per drive),
   images (R2 path, hash, source, license, review status, weather,
   time_of_day, is_synthetic), labels, classes, dataset_versions,
   dataset_version_images (exact membership + split; trigger enforces
   per-drive split and no-drive images never in test), models, scores.
+
+## Old department names to BaYou
+| Old | New |
+|---|---|
+| road_users | cx (vehicle, motorcycle) and px (person, cyclist) |
+| lanes | lx |
+| (none) | rx |
+| rule_signs, speed_limit, guide_signs | sx, with the old name kept as `group` |
+| traffic_lights | llx |
+| work_zones, surface_weather | unchanged, waiting for a name |
 
 ## Section verification (starred sections, this pass)
 Checked against official FHWA 11th Edition PDFs (Parts 2B/2C/3/4/7/8).

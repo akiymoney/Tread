@@ -1,43 +1,45 @@
 Tread Data and Model North Star
-Dec 24, 2026 · Arnaud
-The discovery and the new approach
-Tread can build its own labeled road data by drawing precise labels directly on real frames. 
-AI helps draft and check labels, but never redraws the picture, so paint and labels stay 
-aligned. A first hand-labeled highway frame set the style: lane lines by type, corner-bracket 
+Version 2 · Dec 25, 2026 · Arnaud   (version 1: Dec 24, 2026)
+
+The discovery and the approach
+Tread can build its own labeled road data by drawing precise labels directly on real frames.
+AI helps draft and check labels, but never redraws the picture, so paint and labels stay
+aligned. A first hand-labeled highway frame set the style: lane lines by type, corner-bracket
 boxes, short name tags and a 3x3 grid.
-• Own the data: our frames, our labels, our test scores.
-• One shared model, many departments: each department has its own classes and its 
-own report card.
+• Own the data: our labels, our test scores, and more and more of our own frames.
+• The model is called BaYou. It is one family with many departments. Each department has its
+own classes, its own model and its own report card, so any one can be improved, replaced or
+offered by itself.
 • The 3x3 grid is a hint: it tells us where to look first, never where to ignore evidence.
-• Hoped-for result: a light model that beats today’s setup on our own drives, with no 
-model license fees. Nationwide reliability is the long goal and must be earned road by 
+• Hoped-for result: a light model that beats today's setup on our own drives, with no
+model license fees. Nationwide reliability is the long goal and must be earned road by
 road.
-This document extends the Tread road-understanding North Star. Raw detections still show 
+This document extends the Tread road-understanding North Star. Raw detections still show
 immediately, and narration stays a separate layer.
-Departments, by priority
-Priority means importance to the driver. Work on one department at a time.
-Priority Department Role Labels Starting point
-1 Road users Find vehicles, people, 
-cyclists, motorcycles
-Boxes Working now, 
-keep refining
-2 Lanes and road 
-edges
-Show where our lane 
-is
-Lines: color, solid or 
-dashed, seen or 
-guessed
-In testing (PR 
-#141)
-3 Traffic lights Find the light and its 
-state
-Box plus red, yellow, 
-green, unknown
-Next
-4 Stop, yield and 
-rule signs
-Recognize what the 
-road requires
-Box plus sign type Later
-1 / 4
+
+Departments
+Work on one department at a time.
+
+Department   What it masters                         Labels             Where it stands (Dec 25, 2026)
+BaYou Lx     Lane lines, crosswalks, stop lines,     Shapes on paint    v2 trained: 84.3 of 100.
+             arrows, painted words                                      Not live yet
+BaYou Rx     Drivable surface, curbs, grass and      Areas and edges    Rules written, first drafts
+             dirt edges, dirt roads, roads with                         done, not trained
+             no paint
+BaYou Cx     Every vehicle                           Boxes              YOLOv8n does this job today
+BaYou Px     People, including cyclists              Boxes              YOLOv8n does this job today
+BaYou LLx    Traffic lights, walk signals            Box plus state     Labeled, not trained
+BaYou Sx     Stop, yield, rule, speed, guide signs   Box plus sign type Labeled as "sign" only,
+                                                                        not trained
+BaYou ?x     Not named yet                           -                  Reserved
+
+What we learned on Dec 25, 2026
+• Hard photos teach more than perfect ones. We choose worn paint, bare curbs, glare, night
+and broken roads on purpose, then keep some easy roads in the mix.
+• The ladder: the worst roads in the West, then the dirt roads of Bambili, Cameroon, then
+pictures we generate that are worse than real roads. Real roads always stay the exam.
+• The exam is 20 fixed photos that are never trained on. New versions must beat the old one
+there before they replace it.
+• Low mistakes in training are not proof. The exam is.
+
+Details: ReadMe/BaYou.md. Photo list and label rules: data/TRAINING_NOTES.md.

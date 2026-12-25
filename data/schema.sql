@@ -7,7 +7,8 @@
 -- so frames from one drive cannot leak across splits. Images with no
 -- drive (stock/synthetic) may be train/val only, never test. Synthetic
 -- images are never test, even with a drive. A drive must have its split
--- assigned before its images join a dataset version.
+-- assigned before its images join a dataset version. Screenshots from
+-- video: each source video counts as one drive.
 
 CREATE TABLE IF NOT EXISTS drives (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -27,10 +28,10 @@ CREATE TABLE IF NOT EXISTS classes (
   color text,
   shape text,
   meaning text,
-  label_type text NOT NULL CHECK (label_type IN ('box','line')),
-  department text NOT NULL CHECK (department IN
-    ('road_users','lanes','traffic_lights','rule_signs','work_zones',
-     'speed_limit','guide_signs','surface_weather')),
+  label_type text NOT NULL CHECK (label_type IN ('box','line','area')),
+  department text NOT NULL CHECK (department IN   -- BaYou departments, see data/bayou.json
+    ('cx','px','lx','rx','sx','llx','work_zones','surface_weather')),
+  sign_group text,                   -- Sx only: rule_signs | speed_limit | guide_signs
   source text NOT NULL               -- MUTCD 11th Rev.1 | Tread (not MUTCD)
 );
 
@@ -57,7 +58,7 @@ CREATE TABLE IF NOT EXISTS labels (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   image_id uuid NOT NULL REFERENCES images(id) ON DELETE CASCADE,
   class_id text NOT NULL REFERENCES classes(id),
-  geometry jsonb NOT NULL,           -- box {x,y,w,h} or line {points:[[x,y],...]}, normalized 0-1
+  geometry jsonb NOT NULL,           -- box {x,y,w,h} or line or area {points:[[x,y],...]}, normalized 0-1
   attributes jsonb NOT NULL DEFAULT '{}'::jsonb,
   origin text NOT NULL CHECK (origin IN ('human','model','api_draft')),
   reviewed boolean NOT NULL DEFAULT false,
