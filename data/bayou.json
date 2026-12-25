@@ -16,7 +16,7 @@
       "name": "BaYou Cx",
       "masters": "Every vehicle: cars, trucks, buses, motorcycles",
       "in_app_today": "YOLOv8n (Ultralytics)",
-      "status": "Our round 2 model lost to YOLO, 70.5 to 74.6. YOLO stays until ours wins."
+      "status": "Not trained yet. Starts clean, never from YOLO. An early test model tuned from YOLO lost to it, 70.5 to 74.6, and is retired"
     },
     {
       "code": "Px",
@@ -25,7 +25,7 @@
       "name": "BaYou Px",
       "masters": "People: walking, standing or cycling",
       "in_app_today": "YOLOv8n (Ultralytics)",
-      "status": "Labeled, not trained by itself"
+      "status": "Labeled, not trained. Starts clean, never from YOLO"
     },
     {
       "code": "Lx",
@@ -126,7 +126,8 @@
       "drawn_right": 75.0,
       "right_color": 92.8,
       "sha256": "7d114f41154fea6c97bef458660084c369ac3b9484d438a84e65cddae229e018",
-      "in_app": false
+      "in_app": false,
+      "line": "experiment"
     },
     {
       "name": "BaYou Lx v2",
@@ -150,7 +151,15 @@
       "crosswalk_found": 16.9,
       "crosswalk_drawn_right": 95.6,
       "sha256": "3d87b5b23f1d390b2405606921c7a6ae4efcc485cdedec6060d1ae9fdc5b8c62",
-      "in_app": false
+      "in_app": false,
+      "line": "experiment"
     }
-  ]
+  ],
+  "rules": [
+    "No department starts from YOLO: no YOLO weights, training code or YOLO-drawn labels. YOLO is only the opponent to beat."
+  ],
+  "lines": {
+    "experiment": "Screenshots and anything borrowed. Never offered to others.",
+    "owned": "Only photos we own or have permission to use. Not started yet."
+  }
 }

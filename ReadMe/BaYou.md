@@ -41,6 +41,7 @@ Waiting for a name: work zones (cones, barriers, debris) and weather.
 - Every department has its own version numbers.
 - A complete "BaYou v1" exists only when the departments ship together. It does not exist yet.
 - **Never put the BaYou name on boxes that YOLO drew.** Until our own Cx or Px takes over, those boxes are YOLO's.
+- **No BaYou department starts from YOLO** (decided by Arnaud, Dec 25, 2026). No YOLO weights, no YOLO training code, no labels drawn by YOLO. YOLO is the opponent we measure against, never the parent.
 
 ## Report card
 
@@ -68,6 +69,23 @@ What this does not prove: 20 photos is a small exam, the answer key is still a d
 4. **Only real roads grade it.** Generated pictures can train, never test.
 5. **Memory comes later.** Today BaYou reads each frame fresh. Later it should carry forward what it just saw. History adds to what the camera sees. It never erases it.
 
+## The goal: own all of it
+
+Decided by Arnaud, Dec 25, 2026:
+
+- **Cx and Px will be built our own way, like Lx.** YOLOv8n only holds the job in the app until they win it.
+- **Our own photos replace the 200 screenshots.** Target: at least 1,000 new photos a week from Arnaud's own drives around Houston.
+- **Labels get redone cleanly** by department as the new photos come in.
+
+So there are two lines, and they never mix:
+
+| Line | Trained on | Use |
+|---|---|---|
+| Experiment (Lx v1, Lx v2) | Screenshots and anything borrowed | Learning, testing, showing what works |
+| Owned (starts with our own photos) | Only photos we own or have permission to use | The one that can be offered to others |
+
+The owned line needs its own exam too, made from our own drives.
+
 ## Offering a department by itself
 
 Each department has its own model, labels and report card, so any one could be leased alone or with the rest. **None is ready to lease today.** A department is ready only when every box is checked:
@@ -84,8 +102,8 @@ What stands in the way now:
 | Issue | Touches | What clears it |
 |---|---|---|
 | The 200 photos are screenshots of other people's videos, marked "experiment only" | All departments | Retrain on photos we shot, or photos we have permission to use |
-| Ultralytics says models trained or fine-tuned with its YOLO fall under AGPL-3.0: share the whole project's code, or buy its license (ultralytics.com/license) | Cx and Px, if they start from YOLO | Start Cx and Px from a model with open commercial terms, or buy the license |
-| Lx started from a ResNet-18 already trained on ImageNet photos | Lx | Get those terms checked before leasing |
+| Ultralytics says models trained or fine-tuned with its YOLO fall under AGPL-3.0: share the whole project's code, or buy its license (ultralytics.com/license) | The app, while YOLOv8n still draws boxes. Our first vehicle test model, which was tuned from YOLO | Decided: Cx and Px start clean, never from YOLO. That test model is retired and never becomes a BaYou version |
+| Lx started from a ResNet-18 already trained on ImageNet photos | Lx, and any department built the same way | Get those terms checked, or train the starting point ourselves once we have enough of our own photos |
 
 What is already ours to reuse: the names, the label rules, the exam method and the way we pick photos. A lawyer should confirm all of this before any deal.
 

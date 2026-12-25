@@ -67,7 +67,8 @@ A detection is not automatically a confirmed object identity. An OCR reading is 
    (BaYou Cx and BaYou Px)
 
 Status, Dec 25, 2026: YOLOv8n still draws the vehicle and person boxes in the app.
-Our first vehicle model lost to YOLO, 70.5 to 74.6, so YOLO keeps the job until ours wins.
+Our first vehicle model was tuned from YOLO and lost to it, 70.5 to 74.6. It is retired.
+BaYou Cx and Px will start clean, never from YOLO. YOLO keeps the job until ours wins.
 
 Objective:
 Make vehicle and person recognition dependable, understandable, and visually clear without breaking the rest of Tread.

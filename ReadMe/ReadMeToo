@@ -6,7 +6,8 @@ Tread can build its own labeled road data by drawing precise labels directly on 
 AI helps draft and check labels, but never redraws the picture, so paint and labels stay
 aligned. A first hand-labeled highway frame set the style: lane lines by type, corner-bracket
 boxes, short name tags and a 3x3 grid.
-• Own the data: our labels, our test scores, and more and more of our own frames.
+• Own the data: our frames, our labels, our test scores. The first 200 photos are screenshots
+used to prove the idea. Photos from our own drives replace them.
 • The model is called BaYou. It is one family with many departments. Each department has its
 own classes, its own model and its own report card, so any one can be improved, replaced or
 offered by itself.

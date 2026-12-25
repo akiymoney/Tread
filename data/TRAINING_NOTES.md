@@ -65,6 +65,8 @@ Arnaud's red lines on zip 20: lane splits on 2067, 2068, 2073, 2074, 2075. Road 
 
 ## All 200 photos
 
+These are screenshots, for experiments only. Photos from Arnaud's own drives will replace them in the owned line. See `ReadMe/BaYou.md`.
+
 Stored in Cloudflare R2: `tread-data` > `datasets`. Every name ends in `.png`.
 
 | Zip | File | Where | Photos |
