@@ -51,3 +51,37 @@ def test_env_switch():
 if __name__ == '__main__':
     for n, f in sorted(dict(globals()).items()):
         if n.startswith('test_'): f(); print('ok', n)
+
+def test_roi_side_env_default_040():
+    os.environ.pop('LANE_ROI_SIDE', None); assert lm.roi_side() == 0.40
+    os.environ['LANE_ROI_SIDE'] = '0.20'; assert lm.roi_side() == 0.20
+    # bottom-left reach: 0.20 -> x=0.267, 0.40 -> x=0.20; top edge unchanged
+    assert not lm._roi(H, W)[H-1, int(0.23*W)]
+    assert lm._roi(H, W)[int(H/3), int(0.34*W)]
+    os.environ['LANE_ROI_SIDE'] = '0.40'
+    assert lm._roi(H, W)[H-1, int(0.23*W)]
+    assert not lm._roi(H, W)[H-1, int(0.19*W)]
+    os.environ.pop('LANE_ROI_SIDE', None)
+
+def test_lane_classes_exclude_road_sign():
+    assert 'road-sign-line' not in lm.LANE_CLASSES
+    assert {'divider-line','dotted-line','double-line','solid-line'} == lm.LANE_CLASSES
+
+if __name__ == '__main__':
+    for n, f in sorted(dict(globals()).items()):
+        if n.startswith('test_'): f(); print('ok', n)
+
+def test_roi_side_env_default_040():
+    os.environ.pop('LANE_ROI_SIDE', None); assert lm.roi_side() == 0.40
+    os.environ['LANE_ROI_SIDE'] = '0.20'; assert lm.roi_side() == 0.20
+    # bottom-left reach: 0.20 -> x=0.267, 0.40 -> x=0.20; top edge unchanged
+    assert not lm._roi(H, W)[H-1, int(0.23*W)]
+    assert lm._roi(H, W)[int(H/3), int(0.34*W)]
+    os.environ['LANE_ROI_SIDE'] = '0.40'
+    assert lm._roi(H, W)[H-1, int(0.23*W)]
+    assert not lm._roi(H, W)[H-1, int(0.19*W)]
+    os.environ.pop('LANE_ROI_SIDE', None)
+
+def test_lane_classes_exclude_road_sign():
+    assert 'road-sign-line' not in lm.LANE_CLASSES
+    assert {'divider-line','dotted-line','double-line','solid-line'} == lm.LANE_CLASSES

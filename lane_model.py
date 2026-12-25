@@ -8,8 +8,8 @@ onnxruntime as in lane_segments_prototype.py: 640 letterbox, padding
 removed from masks, confidence 0.25, NMS 0.5.
 
 Rebuild (from lane_segments_prototype.py): keep mask pixels only inside
-the trapezoid (middle/lower centre of the 3x3 grid, widening 20% of a
-cell into the side cells at the bottom), nearest fitted line each side,
+the trapezoid (middle/lower centre of the 3x3 grid, widening LANE_ROI_SIDE of a
+cell into the side cells at the bottom (default 0.40)), nearest fitted line each side,
 short segments following detected paint so curves bend. Solid green only
 where paint was detected this frame (point observed=1); gaps, extensions,
 held (<=2 frames) and inferred (other side + last width) are dashed amber
@@ -23,15 +23,26 @@ import numpy as np
 log = logging.getLogger(__name__)
 MODEL_NAME = "remalanon/Jadiktus-Lane-Detection@54de6a2:models/best.onnx"
 WEIGHTS = os.environ.get("LANE_MODEL_WEIGHTS", "/app/models/best.onnx")
+# Lane-line classes only; road-sign-line (pavement symbols/text) is dropped.
+LANE_CLASSES = {"divider-line", "dotted-line", "double-line", "solid-line"}
 _model = None
 
 def lane_model_enabled():
     return os.environ.get("LANE_MODEL_ENABLED", "").strip().lower() in ("1", "true", "yes", "on")
 
+def roi_side():
+    """Trapezoid reach into side cells, fraction of a cell (LANE_ROI_SIDE)."""
+    try:
+        return float(os.environ.get("LANE_ROI_SIDE", "0.40"))
+    except ValueError:
+        log.warning("bad LANE_ROI_SIDE, using 0.40")
+        return 0.40
+
 def _roi(h, w):
+    side = roi_side()
     z = np.zeros((h, w), np.uint8)
     pts = np.array([[w/3, h/3], [2*w/3, h/3],
-                    [w*(2/3+.2/3), h], [w*(1/3-.2/3), h]], np.int32)
+                    [w*(2/3+side/3), h], [w*(1/3-side/3), h]], np.int32)
     cv2.fillPoly(z, [pts], 1)
     return z.astype(bool)
 
@@ -138,12 +149,19 @@ def _load():
         import onnxruntime as ort
         sess = ort.InferenceSession(WEIGHTS, providers=["CPUExecutionProvider"])
         names = ast.literal_eval(sess.get_modelmeta().custom_metadata_map["names"])
-        _model = (sess, len(names))
+        if isinstance(names, dict):
+            names = [names[k] for k in sorted(names)]
+        keep = [i for i, n in enumerate(names) if n in LANE_CLASSES]
+        dropped = [n for n in names if n not in LANE_CLASSES]
+        print(f"lane model classes: {names} kept={keep} "
+              f"({[names[i] for i in keep]}) dropped={dropped}", flush=True)
+        log.info("lane model classes %s kept %s dropped %s", names, keep, dropped)
+        _model = (sess, len(names), set(keep))
     return _model
 
 def _masks(img):
     """Prototype inference: 640 letterbox, conf 0.25, NMS 0.5, unpad masks."""
-    sess, nc = _load()
+    sess, nc, keep_cls = _load()
     h, w = img.shape[:2]
     scale = min(640 / w, 640 / h)
     nw, nh = round(w * scale), round(h * scale)
@@ -153,7 +171,8 @@ def _masks(img):
     x = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
     p, proto = sess.run(None, {sess.get_inputs()[0].name: x})
     p = p[0].T
-    sc = p[:, 4:4+nc]; conf = sc.max(1); keep = conf > 0.25
+    sc = p[:, 4:4+nc]; conf = sc.max(1); cls = sc.argmax(1)
+    keep = (conf > 0.25) & np.isin(cls, list(keep_cls))
     p, conf = p[keep], conf[keep]
     bx = [[r[0]-r[2]/2, r[1]-r[3]/2, r[2], r[3]] for r in p]
     idx = np.array(cv2.dnn.NMSBoxes(bx, conf.tolist(), 0.25, 0.5)).flatten() if len(p) else []
