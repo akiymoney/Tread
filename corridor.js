@@ -6,6 +6,7 @@ var A=16/9;                                                   // all maths in pi
 var C0=A/3,C1=A*2/3;                                         // home base: the middle column of the 3x3 grid. Our lane's middle lives there from the bottom to the horizon
 var laneX=X;
 function home(x){return x>=C0&&x<=C1}
+var PAIR=2.5;                                                 // seconds a line stays good enough to be joined with one on the other side
 var ONE=.11;                                                  // a lone line must be at least this long: about one close dash
 function med(a){a.sort(function(p,q){return p[0]-q[0]});var s=0,t=0;a.forEach(function(p){s+=p[1]});for(var i=0;i<a.length;i++){t+=a[i][1];if(t>=s/2)return a[i][0]}return null}
 function fit(l){                                              // straight line x = a + b*y through one mark
@@ -15,7 +16,7 @@ function fit(l){                                              // straight line x
  var D=n*syy-sy*sy;if(!L||D<1e-9)return null;var b=(n*sxy-sx*sy)/D;return {a:(sx-b*sy)/n,b:b,len:L,color:l.color,p:P}}
 function create(opt){
  opt=opt||{};var hold=opt.hold||1.2,gone=opt.gone||2.5;    // seconds since the paint was last seen: full until hold, off at gone
- var S={vp:null,L:null,R:null,k:0,w:null,odd:0,t:null},V=null;
+ var S={vp:null,L:null,R:null,k:0,w:null,odd:0,t:null,seen:{}},V=null;
  // the lane's fixed shape: width over camera height, and where the far end sits. Starts typical, then learned from lanes with both sides seen
  var sh=opt.shape,shape=sh&&sh.ratio>1.3&&sh.ratio<3.2&&sh.far>.35&&sh.far<.8?{ratio:sh.ratio,far:sh.far,n:0,known:true}:{ratio:2.04,far:.57,n:0,known:false};
  function look(lanes,t){                                      // one BaYou answer
@@ -31,7 +32,9 @@ function create(opt){
    else{var kk=(1-Math.exp(-dt/.5))*(far?.3:1);S.vp=[S.vp[0]+(vp[0]-S.vp[0])*kk,S.vp[1]+(vp[1]-S.vp[1])*kk]}}else if(vp)S.vp=vp;
   if(vp)S.vguess=false;else if(!S.vp||S.vguess){                 // one line alone: it points at the far end, at the height our shape says
    var big=F.filter(function(f){return f.len>ONE&&Math.abs(f.a+f.b*shape.far-A/2)<.3&&around(f.a+f.b)<.35}).sort(function(p,q){return around(p.a+p.b)-around(q.a+q.b)})[0];
-   if(big){S.vp=[big.a+big.b*shape.far,shape.far];S.vguess=true}}
+   if(big){var o=S.seen[big.a+big.b<A/2?'R':'L'],meet=null;        // 1 + 1 = 2: a line seen a moment ago on the other side, with this one, gives the real far end
+    if(o&&t-o.t<PAIR&&Math.abs(o.b-big.b)>.8){var my=(big.a-o.a)/(o.b-big.b),mx=o.a+o.b*my;if(home(mx)&&Math.abs(my-shape.far)<.12)meet=[mx,my]}
+    S.vp=meet||[big.a+big.b*shape.far,shape.far];S.vguess=true}}
   if(!S.vp){age(dt);return}
   var vx=S.vp[0],vy=S.vp[1],H=1-vy;
   // 2. marks that aim at the same spot are the same line: this joins the dashes
@@ -54,21 +57,28 @@ function create(opt){
   if(!best&&alt&&S.L&&S.R){                                     // keep the side that has not moved
    if(Math.abs(alt.l.x-S.L.x)<=Math.abs(alt.r.x-S.R.x))nl=alt.l;else nr=alt.r;if(Math.abs((nl||nr).x-(nl?S.L:S.R).x)>.16)nl=nr=null}
   if(!best&&!nl&&!nr&&(S.w||S.one)){                                      // only one side seen
-   C.forEach(function(c){if(S.L&&Math.abs(c.x-S.L.x)<.16)nl=c;else if(S.R&&Math.abs(c.x-S.R.x)<.16)nr=c})}
+   C.forEach(function(c){if(S.L&&Math.abs(c.x-S.L.x)<reach(S.L))nl=c;else if(S.R&&Math.abs(c.x-S.R.x)<reach(S.R))nr=c})}
   if(!nl&&!nr&&(!S.L||!S.R)){                                    // never had both sides: bend the known shape onto the one line we have
    var W=S.w||shape.ratio*H,pick=null;
    C.forEach(function(c){if(c.len<ONE)return;var left=c.x<mid,off=Math.abs((left?c.x+W/2:c.x-W/2)-mid);   // the camera must sit inside the lane it makes
     if(off<W*.35&&home(left?c.x+W/2:c.x-W/2)&&(!pick||off<pick.off))pick={off:off,c:c,left:left}});
-   if(pick){var P=put(null,pick.c),O={x:P.x+(pick.left?W:-W),color:null,how:'inferred',age:0};S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;return}}
+   if(pick){join(pick.left?'L':'R',pick.c);W=S.w||shape.ratio*H;var P=put(null,pick.c),O=other(pick.left?'R':'L',P.x+(pick.left?W:-W));S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;return}}
   if(S.one&&!best){var c1=nl||nr;if(!c1){age(dt);return}
-   var W1=S.w||shape.ratio*H,p1=put(nl?S.L:S.R,c1),o1={x:p1.x+(nl?W1:-W1),color:null,how:'inferred',age:0};S.L=nl?p1:o1;S.R=nl?o1:p1;return}
+   join(nl?'L':'R',c1);var W1=S.w||shape.ratio*H,p1=put(nl?S.L:S.R,c1),o1=other(nl?'R':'L',p1.x+(nl?W1:-W1));S.L=nl?p1:o1;S.R=nl?o1:p1;return}
   if(best){S.one=false;var q1=1/Math.min(8,++shape.n),ra=(nr.x-nl.x)/H;if(!shape.known&&shape.n===1)q1=1;else if(shape.known)q1=Math.min(q1,.25);
    if(ra>1.3&&ra<3.2){shape.ratio+=(ra-shape.ratio)*q1;shape.far+=(vy-shape.far)*q1}}
+  if(best){join('L',nl);join('R',nr)}
   // 4. memory: move gently, and make a big jump prove itself first
   var jump=best&&S.L&&S.R&&(Math.abs(nl.x-S.L.x)>.22||Math.abs(nr.x-S.R.x)>.22);
   if(jump&&S.odd+dt<.35&&dt<.5){S.odd+=dt;age(dt);return}
   if(jump){S.L=S.R=null;S.w=null}S.odd=0;
   var k=1-Math.exp(-dt/.22);
+  function join(side,c){                                       // remember this line, and let it settle the lane's width with the one last seen on the other side
+   var g=c.m.slice().sort(function(a,b){return b.len-a.len})[0].f,o=S.seen[side==='L'?'R':'L'];S.seen[side]={a:g.a,b:g.b,x:c.x,t:t};
+   if(best||!o||t-o.t>PAIR||o.t===t)return;var ra=Math.abs(c.x-o.x)/H,off=ra/shape.ratio;
+   if(!home((c.x+o.x)/2)||ra<1.3||ra>3.2||(sure&&(off>1.3||off<.7)))return;shape.n++;shape.ratio+=(ra-shape.ratio)*(sure?.25:1/Math.min(8,shape.n));shape.far+=(vy-shape.far)*(sure?.25:1/Math.min(8,shape.n))}
+  function other(side,x){var o=S.seen[side],ok=o&&t-o.t<PAIR&&Math.abs(o.x-x)<.2;return {x:ok?x+(o.x-x)*.5:x,color:null,how:ok?'carried':'inferred',age:0}}   // seen a moment ago = joined, not guessed
+  function reach(o){return o.how==='inferred'&&S.one&&!sure?.3:.16}            // a guessed side may be further from the real paint
   function put(o,c){k=1-Math.exp(-dt/.22);return {x:o?o.x+(c.x-o.x)*k:c.x,color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color,how:'seen',age:0}}
   if(nl)S.L=put(S.L,nl);if(nr)S.R=put(S.R,nr);
   if(nl&&nr){var w=S.R.x-S.L.x;S.w=S.w?S.w+(w-S.w)*(1-Math.exp(-dt/1.5)):w}
