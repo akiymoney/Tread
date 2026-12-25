@@ -10,4 +10,6 @@ assert(html.includes('laneBySeq'),'sidecar stash');
 // lanes handler must not feed Trae
 const seg=html.slice(html.indexOf("m.type==='lanes'"),html.indexOf("m.type==='lanes'")+900);
 assert(!seg.includes('liveFrame'),'lanes never to Trae');
+const lim=eval('('+html.match(/function laneLimit\(d\)\{.*?\}/)[0].replace('function laneLimit','function')+')');
+assert(lim(700)===3000&&lim(3600)===8000&&lim(1500)===4000,'quick server: old lanes go sooner. Slow server: they may stay');
 console.log('ok live lanes');

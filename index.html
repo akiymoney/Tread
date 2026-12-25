@@ -1660,12 +1660,14 @@ startNote();
  function segSent(ctx,seq,tc,sm){ctx.pending[seq]={seq:seq,t_capture:tc,sm:sm||{}};pendingOwner[seq]=ctx}
  function segSort(ctx){ctx.side.sort(function(a,b){return a.seq-b.seq})}
  function segNotify(ctx){if(Object.keys(ctx.pending).length)return;var w=ctx.waiters;ctx.waiters=[];w.forEach(function(f){f(true)})}
- var LANE_MAX=8000;               // a small server needs 3.5 s or more to answer; the age is on the label so it never looks fresher than it is
+ var LANE_MAX=8000;               // how old a lane may get. Follows the server's own delay: 3 s when answers are quick, up to 8 s when they are slow
+ function laneLimit(d){return Math.round(Math.max(3000,Math.min(8000,d*2+1000)))}
  var laneMem=null,glideT=null;   // corridor memory for this connection and phone rotation; display only
  function laneLook(m){           // one BaYou answer into the memory. Call before laneShow is replaced
   if(!m.engine||m.lane_error||!window.TreadCorridor)return;
   var a=laneShow&&sentMeta[laneShow.seq],b=sentMeta[m.seq];
   if(!laneShow||!a||!b||a.rot!==b.rot||!laneMem)laneMem=TreadCorridor.create({glide:.35,hold:LANE_MAX/1000-1,gone:LANE_MAX/1000});
+  LANE_MAX=laneLimit(Math.max(0,Date.now()-(m.t_capture||Date.now())));laneMem.limits(LANE_MAX/1000-1,LANE_MAX/1000);
   laneMem.look(m.lanes||[],(m.t_capture||Date.now())/1000);
   if(!glideT)glideT=setInterval(function(){if(!stream||!laneShow||Date.now()-laneShow.t>LANE_MAX+200){clearInterval(glideT);glideT=null}draw()},50)}   // smooth between looks, stops by itself
  var laneBySeq={},laneShow=null;   // laneShow: newest lane answer, kept on screen until the next one or 3s after its picture was taken

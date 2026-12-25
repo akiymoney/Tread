@@ -15,6 +15,8 @@ import asyncio
 import itertools
 import json
 import logging
+import os
+import threading
 import time
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -201,6 +203,25 @@ def _make_scheduler():
 
 
 _scheduler = _make_scheduler()
+
+
+def warm_models():
+    """Load both models when the server starts, so the first look is not the slow one."""
+    try:
+        from perception import get_model
+        get_model()
+    except Exception:
+        log.exception("warm-up: boxes not ready, they load on the first frame")
+    try:
+        import bayou_lx
+        if _scheduler.lane_process is not None and bayou_lx.enabled():
+            bayou_lx.warm()
+    except Exception:
+        log.exception("warm-up: lanes not ready, they retry on a live frame")
+
+
+if os.environ.get("RENDER"):      # set by Render; tests and local runs stay lazy
+    threading.Thread(target=warm_models, name="warm", daemon=True).start()
 
 
 def make_live_endpoint(is_authenticated, session_factory):

@@ -62,7 +62,8 @@ function create(opt){
   if(!V||!g||Math.abs(tgt.l-V.l)>.3||Math.abs(tgt.r-V.r)>.3)V=tgt;else{var e=1-Math.exp(-Math.max(0,t-V.t)/g);['vx','vy','l','r','k'].forEach(function(q){V[q]+=(tgt[q]-V[q])*e})}
   V.t=t;var late=Math.max(0,t-S.t);function q(o){return Math.max(.0,Math.min(1,(o.how==='seen'?1:o.how==='inferred'?.62:.8)*(1-Math.max(0,o.age+late-hold)/(gone-hold))))}
   return {vx:V.vx,vy:V.vy,l:V.l,r:V.r,k:V.k,ql:q(S.L),qr:q(S.R),how:[S.L.how,S.R.how]}}
- return {look:look,view:view,state:S}}
+ function limits(h,g){hold=h;gone=g}
+ return {look:look,view:view,limits:limits,state:S}}
 // ---- drawing
 var INK='#030a12',MINT='#94D7C3',TEAL='#3fe0ff',VIO='#8fb0ff',AMBER='#ffb23e';
 // Every size is a Fibonacci number. px sizes are for a 1280x720 picture (sc = picture width / 1280); pct sizes are percents.

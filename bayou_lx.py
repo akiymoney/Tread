@@ -77,8 +77,14 @@ def _load():
         raise ModelError("model_wrong_file", "lane weights do not match the expected file")
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 1            # leave the CPU to the boxes
+    opts.inter_op_num_threads = 1
     opts.enable_cpu_mem_arena = False        # keep memory small
     return ort.InferenceSession(path, opts, providers=["CPUExecutionProvider"])
+
+
+def warm():
+    """Fetch and load the model before the first drive. Same rules as a live look."""
+    _mask(np.zeros((H, W, 3), np.uint8))
 
 
 def _mask(bgr):

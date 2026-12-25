@@ -6,6 +6,7 @@ Corridor/projected/path are kept empty/none for shape compatibility only;
 lane recognition was removed (detection reset Phase 1).
 Strictly observational: detection only, no vehicle control.
 """
+import os
 import threading
 
 
@@ -22,13 +23,31 @@ _model_lock = threading.Lock()
 _infer_lock = threading.Lock()  # inference is serialized: one frame at a time per worker
 
 
+def _one_thread(model):
+    """Warm the model, then hold it to one thread.
+
+    Ultralytics picks its own thread count on the first predict and ignores
+    OMP_NUM_THREADS, so the limit has to come after that first run.
+    TREAD_THREADS raises it on a bigger server.
+    """
+    import cv2
+    import numpy as np
+    import torch
+    n = max(1, int(os.environ.get("TREAD_THREADS", "1") or 1))
+    model.predict(np.zeros((360, 640, 3), np.uint8), conf=0.25, classes=list(CLASSES), verbose=False)
+    torch.set_num_threads(n)
+    cv2.setNumThreads(n)
+
+
 def get_model():
     """The single warmed model for this worker, loaded on first use."""
     global _model
     with _model_lock:
         if _model is None:
             from ultralytics import YOLO
-            _model = YOLO(f"{MODEL_NAME}.pt")
+            model = YOLO(f"{MODEL_NAME}.pt")
+            _one_thread(model)
+            _model = model
         return _model
 
 
