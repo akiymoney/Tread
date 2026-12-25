@@ -1,3 +1,24 @@
+OFFICIAL NAMES (Dec 25, 2026)
+
+Tread   the app.
+Trae    the AI assistant. The voice of Tread.
+BaYou   Tread's own detection model, with all its departments. A model family,
+        the way YOLOv8 is one.
+
+BaYou Cx    Cars: every vehicle.
+BaYou Px    People: anyone walking, standing or cycling.
+BaYou Lx    Lanes: lane lines, crosswalks and everything painted on the ground.
+BaYou Rx    Roads: any surface you can drive on, and where it ends.
+BaYou Sx    Signs.
+BaYou LLx   Lights: traffic lights and walk signals.
+BaYou ?x    Reserved for departments Arnaud has not named yet.
+
+Current versions of the North Star docs are in the ReadMe folder:
+ReadMe/ReadMeFirst, ReadMe/ReadMeToo, ReadMe/BaYou.md
+The copies further down this page are the older version 1.
+
+--------------------------------------------------
+
 Tread website:
 https://tread-6jrz.onrender.com/
 

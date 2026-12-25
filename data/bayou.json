@@ -1,0 +1,165 @@
+{
+  "app": "Tread",
+  "assistant": "Trae",
+  "model_family": "BaYou",
+  "updated": "2026-12-25",
+  "naming": {
+    "on_screen": "BaYou Lx v2",
+    "in_files": "bayou-lx-lanes-v2.onnx",
+    "note": "File names spell the word too, because lx and llx are easy to mix up."
+  },
+  "departments": [
+    {
+      "code": "Cx",
+      "id": "cx",
+      "word": "cars",
+      "name": "BaYou Cx",
+      "masters": "Every vehicle: cars, trucks, buses, motorcycles",
+      "in_app_today": "YOLOv8n (Ultralytics)",
+      "status": "Not trained yet. Starts clean, never from YOLO. An early test model tuned from YOLO lost to it, 70.5 to 74.6, and is retired"
+    },
+    {
+      "code": "Px",
+      "id": "px",
+      "word": "people",
+      "name": "BaYou Px",
+      "masters": "People: walking, standing or cycling",
+      "in_app_today": "YOLOv8n (Ultralytics)",
+      "status": "Labeled, not trained. Starts clean, never from YOLO"
+    },
+    {
+      "code": "Lx",
+      "id": "lx",
+      "word": "lanes",
+      "name": "BaYou Lx",
+      "masters": "Lane lines, crosswalks and everything painted on the ground",
+      "in_app_today": null,
+      "status": "v2 trained, not live yet"
+    },
+    {
+      "code": "Rx",
+      "id": "rx",
+      "word": "roads",
+      "name": "BaYou Rx",
+      "masters": "Any drivable surface and where it ends: curbs, ditches, grass and dirt edges, dirt roads, one-lane roads, roads whose paint is gone",
+      "in_app_today": null,
+      "status": "Draft rules. Exam photos drafted, 0 of 200 training photos labeled"
+    },
+    {
+      "code": "Sx",
+      "id": "sx",
+      "word": "signs",
+      "name": "BaYou Sx",
+      "masters": "Road signs",
+      "groups": [
+        "rule_signs",
+        "speed_limit",
+        "guide_signs"
+      ],
+      "in_app_today": null,
+      "status": "Signs are boxed but not sorted by type. Not trained"
+    },
+    {
+      "code": "LLx",
+      "id": "llx",
+      "word": "lights",
+      "name": "BaYou LLx",
+      "masters": "Traffic lights and walk signals",
+      "in_app_today": null,
+      "status": "Labeled, not trained"
+    }
+  ],
+  "reserved": [
+    "work_zones",
+    "surface_weather"
+  ],
+  "exams": [
+    {
+      "id": "bayou_exam_20",
+      "photos": 20,
+      "rule": "Never trained on",
+      "answer_key": "draft, not yet reviewed",
+      "images": [
+        "t1_2092",
+        "t1_2093",
+        "t1_2094",
+        "t1_2096",
+        "t1_2097",
+        "t1_2098",
+        "t1_2099",
+        "t1_2100",
+        "t1_2101",
+        "t1_2102",
+        "t2_2078",
+        "t2_2079",
+        "t2_2080",
+        "t2_2083",
+        "t2_2085",
+        "t2_2086",
+        "t2_2088",
+        "t2_2089",
+        "t2_2090",
+        "t2_2091"
+      ],
+      "same_drive_as_training": [
+        "t1_2099",
+        "t1_2100",
+        "t1_2101",
+        "t1_2102"
+      ]
+    }
+  ],
+  "models": [
+    {
+      "name": "BaYou Lx v1",
+      "file_name_was": "tread_lanes_v1.onnx",
+      "department": "lx",
+      "date": "2026-12-25",
+      "trained_on": 90,
+      "finds": [
+        "white line",
+        "yellow line"
+      ],
+      "exam": "bayou_exam_20",
+      "overall": 75.5,
+      "found": 75.9,
+      "drawn_right": 75.0,
+      "right_color": 92.8,
+      "sha256": "7d114f41154fea6c97bef458660084c369ac3b9484d438a84e65cddae229e018",
+      "in_app": false,
+      "line": "experiment"
+    },
+    {
+      "name": "BaYou Lx v2",
+      "file_name_was": "tread_lanes_v2.onnx",
+      "department": "lx",
+      "date": "2026-12-25",
+      "trained_on": 200,
+      "finds": [
+        "white line",
+        "yellow line",
+        "crosswalk"
+      ],
+      "exam": "bayou_exam_20",
+      "overall": 84.3,
+      "found": 80.6,
+      "drawn_right": 88.4,
+      "right_color": 96.8,
+      "night": 92.4,
+      "day": 79.5,
+      "new_drives_only": 85.0,
+      "crosswalk_found": 16.9,
+      "crosswalk_drawn_right": 95.6,
+      "sha256": "3d87b5b23f1d390b2405606921c7a6ae4efcc485cdedec6060d1ae9fdc5b8c62",
+      "in_app": false,
+      "line": "experiment"
+    }
+  ],
+  "rules": [
+    "No department starts from YOLO: no YOLO weights, training code or YOLO-drawn labels. YOLO is only the opponent to beat."
+  ],
+  "lines": {
+    "experiment": "Screenshots and anything borrowed. Never offered to others.",
+    "owned": "Only photos we own or have permission to use. Not started yet."
+  }
+}

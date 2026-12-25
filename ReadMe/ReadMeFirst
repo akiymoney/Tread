@@ -1,6 +1,6 @@
 TREAD — INCREMENTAL ROAD UNDERSTANDING NORTH STAR
-Version 1.0
-Date: 2026-12-23
+Version 1.1
+Date: 2026-12-25 (version 1.0: 2026-12-23)
 Status: Strategic direction / living specification
 
 1. PURPOSE
@@ -14,6 +14,24 @@ The guiding principle:
     Improve one capability at a time.
 
 Tread should own its road knowledge, observations, event definitions, confidence logic, and learning history. It does not need to own every model or inference engine. Use free services, inexpensive rented APIs, or locally built code according to measured quality, latency, reliability, privacy, and cost.
+
+1A. OFFICIAL NAMES (Dec 25, 2026)
+
+Tread   the app.
+Trae    the AI assistant. The voice of Tread.
+BaYou   Tread's own detection model, with all its departments. A model family,
+        the way YOLOv8 is one.
+
+BaYou Cx    Cars: every vehicle.
+BaYou Px    People: anyone walking, standing or cycling.
+BaYou Lx    Lanes: lane lines, crosswalks and everything painted on the ground.
+BaYou Rx    Roads: any surface you can drive on, and where it ends.
+BaYou Sx    Signs.
+BaYou LLx   Lights: traffic lights and walk signals.
+BaYou ?x    Reserved for departments Arnaud has not named yet.
+
+BaYou sees. Trae speaks. Tread is where you use them.
+The full department list, scores and rules live in ReadMe/BaYou.md.
 
 2. NON-NEGOTIABLE ENGINEERING PRINCIPLES
 
@@ -46,8 +64,11 @@ Measure actual performance on Tread footage. Consider accuracy, false positives,
 A detection is not automatically a confirmed object identity. An OCR reading is not automatically a verified sign. A map value is not the same thing as a current roadside observation. Preserve source, confidence, timestamp, and uncertainty instead of flattening everything into a single unquestioned truth.
 
 3. PHASE 1 — STABILIZE AND REFINE VEHICLE / PERSON RECOGNITION
+   (BaYou Cx and BaYou Px)
 
-Current focus.
+Status, Dec 25, 2026: YOLOv8n still draws the vehicle and person boxes in the app.
+Our first vehicle model was tuned from YOLO and lost to it, 70.5 to 74.6. It is retired.
+BaYou Cx and Px will start clean, never from YOLO. YOLO keeps the job until ours wins.
 
 Objective:
 Make vehicle and person recognition dependable, understandable, and visually clear without breaking the rest of Tread.
@@ -69,6 +90,12 @@ Acceptance:
 Do not advance merely because code was added. Advance when the capability works on representative footage.
 
 4. PHASE 2 — LANE AND ROAD GEOMETRY RECOGNITION
+   (BaYou Lx and BaYou Rx)
+
+Current focus (Dec 25, 2026).
+Status: BaYou Lx v2 scored 84.3 out of 100 on our 20-photo exam. Version 1 scored 75.5.
+It is not live in the app yet. BaYou Rx has rules and first drafts, but no trained model.
+Lx says "I see paint." Rx says "you can drive here, and it ends there." Never mix the two.
 
 Objective:
 Give Tread a useful understanding of the road and the vehicle's relationship to it.
@@ -101,6 +128,8 @@ Acceptance:
 - Lane output is tested across multiple roads, lighting conditions, road markings, curves, and camera motion.
 
 5. PHASE 3 — TRAE REPORTS STRUCTURED, VERIFIED EVENTS
+
+BaYou's departments supply the observations. Trae never replaces them and never steers.
 
 Objective:
 Make Trae's job simple. The perception and event layers should do the mechanical work. Trae should not have to interpret a pile of raw bounding-box measurements every time it speaks.
@@ -157,6 +186,7 @@ Acceptance:
 - Changing narration wording does not require rewriting perception logic.
 
 6. PHASE 4 — ROAD SIGNS, OCR, AND SPEED-LIMIT UNDERSTANDING
+   (BaYou Sx)
 
 Objective:
 Recognize useful road signs and combine visual observations with road information.
@@ -202,7 +232,7 @@ Acceptance:
 7. PHASE 5 — EXPAND ROAD UNDERSTANDING
 
 Once earlier capabilities are stable, add further capabilities one at a time. Examples include:
-- Traffic lights and signal state.
+- Traffic lights and signal state (BaYou LLx).
 - Stop signs and right-of-way context.
 - Road construction and temporary traffic control.
 - Freeway exits, entrances, ramps, and merges.
