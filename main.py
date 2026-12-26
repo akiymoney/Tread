@@ -224,7 +224,7 @@ def x_model(which: str, request: Request):
 
 @app.post("/api/x/look")
 async def x_look(request: Request):
-    """One toy picture -> lines and vehicles, for a phone that can't run the models itself."""
+    """One toy picture -> lines, for a phone that can't run the models itself."""
     _owner(request)
     if int(request.headers.get("content-length") or 0) > 512 * 1024:
         raise HTTPException(413, "Picture too big")
