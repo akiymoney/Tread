@@ -206,6 +206,17 @@ function drawBox(ctx,map,b,c,sc,label,maxW){
   tx=Math.max(tw,maxW?Math.min(maxW-tw,tx):tx);if(ty-D.text*sc<0)ty=y+h+(D.text+2*D.textGap)*sc;
   ctx.strokeText(label,tx,ty);ctx.fillStyle=col;ctx.fillText(label,tx,ty)}
  ctx.restore()}
-root.TreadCorridor={create:create,drawCorridor:drawCorridor,drawBox:drawBox,inside:inside,X:X,sizes:D,fib:fib};
+// BaYou's own marks, for when there is no full lane to draw yet. Used by the live view and by clip playback.
+function drawMarks(ctx,map,lanes){
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ lanes.forEach(function(l){if(!l.points||l.points.length<2)return;
+  function path(ps){ctx.beginPath();ps.forEach(function(p,i){var q=map(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke()}
+  if(l.color){ctx.globalAlpha=.6;ctx.lineWidth=8;ctx.strokeStyle='#030a12';path(l.points)}   // dark rim so lines read on pale concrete
+  ctx.strokeStyle=l.color==='yellow'?'#ffb000':l.color==='white'?'#25e6ff':'#3dff7a';ctx.globalAlpha=.35;ctx.lineWidth=3;path(l.points);   // lighter across fitted gaps
+  ctx.globalAlpha=.95;ctx.lineWidth=4.5;var run=[];                                          // solid where paint seen
+  function flush(){if(run.length>=2)path(run);run=[]}
+  l.points.forEach(function(p){if(p[2])run.push(p);else flush()});flush()});
+ ctx.restore()}
+root.TreadCorridor={create:create,drawCorridor:drawCorridor,drawBox:drawBox,drawMarks:drawMarks,inside:inside,X:X,sizes:D,fib:fib};
 if(typeof module!=='undefined')module.exports=root.TreadCorridor;
 })(typeof window!=='undefined'?window:globalThis);

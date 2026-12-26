@@ -340,6 +340,7 @@ details[open]>summary{margin-bottom:5px}
             <button data-k="boxes" aria-pressed="true">Object boxes</button>
             <button data-k="unknown" aria-pressed="true">Unknown obstacles</button>
             <button data-k="labels" aria-pressed="true">Labels</button>
+            <button data-k="lanes" aria-pressed="true">Lane corridor</button>
           </div>
         </section>
 
@@ -358,7 +359,8 @@ details[open]>summary{margin-bottom:5px}
           <div class="hd"><h2>Run detection</h2><span class="mod">module: detector</span></div>
           <div class="row"><input type="file" id="du" accept="video/*" aria-label="Choose a clip to analyze"><button id="db">Detect objects</button></div>
           <div class="row"><input type="text" id="dl" placeholder="Regression label (optional, e.g. foggy-highway)" aria-label="Regression label" style="flex:1 1 180px;min-width:0"><input type="text" id="dc" placeholder="Conditions (optional)" aria-label="Road conditions" style="flex:1 1 180px;min-width:0"></div>
-          <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles and people with a real model, then loads the results here. It needs the server from the repo and won’t work in a preview.</p>
+          <div class="row"><label class="note" style="margin:0" for="ds">Start at (optional, e.g. 6:00):</label><input type="text" id="ds" inputmode="text" placeholder="0:00" style="flex:0 1 96px;min-width:0"></div>
+          <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles, people and lanes in one minute of it, then plays the results in Live View with the corridor. Allow about 5 minutes for a full minute of video. It needs the server from the repo and won’t work in a preview.</p>
         </section>
 
 <section class="card" id="m-load">
@@ -409,9 +411,10 @@ details[open]>summary{margin-bottom:5px}
 var N=100,FPS=10,W=640,H=360,AREA=.1728;
 var $=function(s){return document.querySelector(s)};
 var pro=$('#pro'),px=pro.getContext('2d');
-function setDims(w,h){if(!w||!h){W=640;H=360}else{var sc=640/Math.max(w,h);W=Math.max(2,Math.round(w*sc));H=Math.max(2,Math.round(h*sc))}pro.width=W;pro.height=H;pro.style.aspectRatio=W+'/'+H}
+function setDims(w,h){if(!w||!h){W=640;H=360}else{var sc=640/Math.max(w,h);W=Math.max(2,Math.round(w*sc));H=Math.max(2,Math.round(h*sc))}pro.width=W*2;pro.height=H*2;px.setTransform(2,0,0,2,0,0);pro.style.aspectRatio=W+'/'+H}   // drawn at twice the size so the corridor stays sharp on a phone
 var i=0,timer=null,vid=null,flags=[],src='simulated',labClip=false;
-var L={boxes:1,unknown:1,labels:1};
+var L={boxes:1,unknown:1,labels:1,lanes:1};
+var T0=0,CL=null;   // T0: where in the video the analyzed minute starts. CL: BaYou lanes and corridor for the loaded clip (never part of F, so never sent to Trae)
 
 var F=[];
 for(var n=0;n<N;n++){
@@ -496,7 +499,35 @@ function drawBox(c,o,x,y,w,h,col,kind,ga){   // hairline frame, slim brackets (h
   }
 }
 
+/* Lanes of an uploaded clip: the same corridor code as the live camera, run once over the clip in order.
+   Frame n only knows frames 0..n, like a real drive, so jumping around in playback shows the same picture every time. */
+function clipLanes(d){
+  var a=d.lanes;if(!a||!Array.isArray(a.window)||!window.TreadCorridor)return null;
+  var out={engine:a.engine,error:a.error,win:a.window,pic:Array.isArray(a.picture)?a.picture:a.window,marks:[],cor:[]},mem=TreadCorridor.create({glide:.35,hold:2,gone:3});
+  d.frames.forEach(function(fr,n){
+    var t=n/(d.fps||10),v=null;
+    if(fr.lanes)mem.look(fr.lanes,t);
+    v=mem.view(t);if(v&&Math.min(v.ql,v.qr)<.05)v=null;
+    out.marks.push(fr.lanes||null);out.cor.push(v);
+  });
+  return out;
+}
+function overLanes(c,f){   // clip with BaYou lanes: drawn like the live view
+  var q=CL.win,sc=q[2]*W/1280,cor=L.lanes?CL.cor[i]:null,ln=CL.marks[i];
+  function map(u,v){return[(q[0]+u*q[2])*W,(q[1]+v*q[3])*H]}
+  var bs=f.b.map(function(o){return{kind:o.k,label:o.label,unknown:o.unk,x:(o.x-q[0])/q[2],y:(o.y-q[1])/q[3],w:o.w/q[2],h:o.h/q[3]}});   // boxes in the road picture's own terms
+  c.save();c.beginPath();c.rect(CL.pic[0]*W,CL.pic[1]*H,CL.pic[2]*W,CL.pic[3]*H);c.clip();   // keep it off a screen recording's black bars
+  if(cor)TreadCorridor.drawCorridor(c,map,cor,bs,sc);else if(L.lanes&&ln)TreadCorridor.drawMarks(c,map,ln);
+  c.restore();
+  bs.forEach(function(b){
+    if(b.unknown?!L.unknown:!L.boxes)return;
+    var tag=L.labels&&(b.unknown||b.kind==='person'||b.w>=.09||(cor&&TreadCorridor.inside(cor,b)));
+    TreadCorridor.drawBox(c,map,b,cor,sc,tag?b.label:'',W);
+  });
+  plate(c,10,10,CL.engine?'Lanes: '+CL.engine+' experimental':CL.error==='landscape_only'?'Lanes need a sideways video':'Lanes unavailable','rgba(8,18,30,.8)','rgba(40,214,255,.5)','rgba(40,214,255,.95)');
+}
 function over(c,f){
+  if(CL&&(CL.engine||CL.error)){overLanes(c,f);return}
   var t=nowMs();TX.busy=false;
   var seen={};
   f.b.forEach(function(o){
@@ -551,13 +582,14 @@ function draw(){
 var playing=false,raf=0;
 function tick(){
   if(!playing||!vid)return;
-  var n=Math.min(N-1,Math.floor(vid.currentTime*FPS+.0001));
+  if(vid.currentTime>=T0+N/FPS&&vid.duration>T0+N/FPS+.2||vid.currentTime<T0-.2){vid.currentTime=T0;raf=requestAnimationFrame(tick);return}   // past the analyzed minute: back to its start
+  var n=Math.max(0,Math.min(N-1,Math.floor((vid.currentTime-T0)*FPS+.0001)));
   if(n!==i){i=n;draw()}
   raf=requestAnimationFrame(tick);
 }
 function go(n){
   i=(n+N)%N;
-  if(vid&&vid.duration){var t=Math.min(i/FPS,vid.duration);if(Math.abs(vid.currentTime-t)<.001)draw();else vid.currentTime=t}else draw();
+  if(vid&&vid.duration){var t=Math.min(T0+(i+.01)/FPS,vid.duration);if(Math.abs(vid.currentTime-t)<.001)draw();else vid.currentTime=t}else draw();
 }
 
 function dkLive(on){var b=$('#dk-play');if(!b)return;if(on)b.dataset.s='ok';else delete b.dataset.s;
@@ -591,14 +623,14 @@ function bdSet(t,st){var e=$('#bd');e.textContent=t;e.dataset.s=st}   // detecti
 function loadJSON(d){
   if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
   F=d.frames.map(function(fr){return{b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',state:o.state||null,label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,x:o.x,y:o.y,w:o.w,h:o.h}})}});
-  N=F.length;FPS=d.fps||10;src=d.source||'unknown';
+  N=F.length;FPS=d.fps||10;src=d.source||'unknown';T0=+d.start||0;CL=clipLanes(d);
   $('#sl').max=N-1;bdSet('From '+src,'ok');$('#hp').textContent='Real detections';aiReset();setPlay(false);go(0);
 }
 $('#fj').onchange=function(e){
   var file=e.target.files[0];if(!file)return;
   file.text().then(function(t){loadJSON(JSON.parse(t));$('#jm').textContent='Loaded '+N+' frames from '+src+'.'}).catch(function(er){$('#jm').textContent='Could not read that file: '+er.message})
 };
-$('#rs').onclick=function(){labClip=false;vid=null;setDims(0,0);$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';$('#sl').max=N-1;bdSet('Simulated overlay','sim');$('#hp').textContent='Simulated data';aiReset();$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
+$('#rs').onclick=function(){labClip=false;vid=null;setDims(0,0);$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';T0=0;CL=null;$('#sl').max=N-1;bdSet('Simulated overlay','sim');$('#hp').textContent='Simulated data';aiReset();$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
 
 function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onloadeddata=function(){vid=v;setDims(v.videoWidth,v.videoHeight);go(0)};v.loop=true;v.onseeked=draw;v.src=u}
 function enterTest(){labClip=true;pnClose(false);if(window.TreadNav&&TreadNav.showLab)TreadNav.showLab();draw()}
@@ -606,15 +638,17 @@ window.TreadLab={hasClip:function(){return labClip},pause:function(){if(playing)
 function say(t){$('#dm').textContent=t}
 $('#db').onclick=function(){
   var f=$('#du').files[0];if(!f){say('Choose a clip first.');return}
-  var fd=new FormData();fd.append('file',f);var lb=$('#dl').value.trim(),cd=$('#dc').value.trim();if(lb)fd.append('label',lb);if(cd)fd.append('conditions',cd);say('Uploading…');$('#db').disabled=true;
-  fetch('/api/upload',{method:'POST',body:fd}).then(function(r){if(!r.ok)throw new Error('upload failed ('+r.status+')');return r.json()}).then(function(j){poll(j.id)}).catch(function(e){say('Could not reach the Tread server: '+e.message);$('#db').disabled=false});
+  var fd=new FormData();fd.append('file',f);var lb=$('#dl').value.trim(),cd=$('#dc').value.trim();if(lb)fd.append('label',lb);if(cd)fd.append('conditions',cd);var st=$('#ds').value.trim();if(st)fd.append('start',st);say('Uploading…');$('#db').disabled=true;
+  fetch('/api/upload',{method:'POST',body:fd}).then(function(r){if(!r.ok)return r.json().catch(function(){return{}}).then(function(e){throw new Error(e.detail||'upload failed ('+r.status+')')});return r.json()}).then(function(j){poll(j.id)}).catch(function(e){say('Upload did not go through: '+e.message);$('#db').disabled=false});
 };
-function poll(id){
-  fetch('/api/jobs/'+id).then(function(r){return r.json()}).then(function(s){
+function poll(id,miss){   // a locked phone or a weak signal drops a few checks; the server keeps working, so keep asking
+  fetch('/api/jobs/'+id).then(function(r){if(r.status===404)throw{gone:1};if(!r.ok)throw new Error('server '+r.status);return r.json()}).then(function(s){
     if(s.state==='done'){return fetch('/api/jobs/'+id+'/result').then(function(r){return r.json()}).then(function(d){setVideo('/api/jobs/'+id+'/video');loadJSON(d);say('Done. '+N+' frames analyzed by '+src+'.');$('#db').disabled=false;enterTest()})}
     if(s.state==='error'){say('Detection failed: '+s.message);$('#db').disabled=false;return}
     say(s.state==='queued'?'Waiting in line…':'Analyzing… '+Math.round((s.progress||0)*100)+'%');setTimeout(function(){poll(id)},1500);
-  }).catch(function(e){say('Lost contact with the server: '+e.message);$('#db').disabled=false});
+  }).catch(function(e){
+    if(e.gone||(miss||0)>=40){say(e.gone?'The server restarted and dropped this clip. Please send it again.':'Lost contact with the server: '+e.message);$('#db').disabled=false;return}
+    say('Reconnecting…');setTimeout(function(){poll(id,(miss||0)+1)},3000)});
 }
 
 
@@ -1531,7 +1565,7 @@ function applyMode(){
   $('#nvmap').hidden=road;$('#nvroad').hidden=!lab;$('#nvrc').hidden=road;$('#nvpanel').hidden=road;$('#nvattr').hidden=road;$('#nvstage').classList.toggle('road',road);
   $('#nvtg').textContent=road?'MAP':'LIVE';
   $('#nvtg').setAttribute('aria-label',road?'Switch to map view':'Switch to road view');
-  $('#nvnote').textContent=lab?'Test playback: analyzed clip in Live View. Camera is off; use Playback controls, or tap start for the real camera.':road?'Live View: real camera, ~1 fps analyzed on server. Overlay age is shown; boxes only, no lane recognition.':'Map view. Trae reads out your turns as you drive. Navigation does not steer the car.';
+  $('#nvnote').textContent=lab?'Test playback: analyzed clip in Live View. Camera is off; use Playback controls, or tap start for the real camera.':road?'Live View: real camera, ~1 fps analyzed on server. Overlay age is shown. Lanes are experimental.':'Map view. Trae reads out your turns as you drive. Navigation does not steer the car.';
   if(lab){if(window.TreadLive)TreadLive.detachNav();var bc=$('#nv-cam');if(bc){bc.hidden=false;bc.textContent='start';bc.setAttribute('aria-label','Start camera');bc.setAttribute('aria-pressed','false')}if(window.TreadLab)TreadLab.repaint()}
   else if(road){rc.clearRect(0,0,$('#nvroad').width,$('#nvroad').height);if(window.TreadLab)TreadLab.pause();if(window.TreadLive){TreadLive.attachNav();TreadLive.start()}}
   else{if(window.TreadLab)TreadLab.pause();if(window.TreadLive)TreadLive.detachNav();if(map)setTimeout(function(){map.invalidateSize()},0)}
@@ -1608,13 +1642,7 @@ startNote();
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
     if(!L.engine){ctx.strokeStyle='rgba(255,140,0,.85)';ctx.lineWidth=2;ctx.setLineDash([7,6]);ctx.beginPath();   // Rule-of-Thirds Guide, reference only, not for BaYou
     [[1/3,1],[2/3,1],[.5,.5],[1/3,1]].forEach(function(p,i){var q=map(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke();ctx.setLineDash([])}
-    L.lanes.forEach(function(l){if(!l.points||l.points.length<2)return;
-     if(l.color){ctx.globalAlpha=.6;ctx.lineWidth=8;ctx.strokeStyle='#030a12';ctx.beginPath();l.points.forEach(function(p,i){var q=map(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke()}   // dark rim so lines read on pale concrete
-     ctx.strokeStyle=l.color==='yellow'?'#ffb000':l.color==='white'?'#25e6ff':'#3dff7a';ctx.globalAlpha=.35;ctx.lineWidth=3;ctx.beginPath();   // lighter across fitted gaps
-     l.points.forEach(function(p,i){var q=map(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke();
-     ctx.globalAlpha=.95;ctx.lineWidth=4.5;   // solid where paint seen
-     var run=[];function flush(){if(run.length>=2){ctx.beginPath();run.forEach(function(p,i){var q=map(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke()}run=[]}
-     l.points.forEach(function(p){if(p[2])run.push(p);else flush()});flush()});
+    TreadCorridor.drawMarks(ctx,map,L.lanes);
     ctx.restore()}
     ctx.save();ctx.font='800 13px system-ui,sans-serif';var lt=L.error?({landscape_only:'LANES: turn phone sideways',model_not_found:'LANES: model file not found',model_blocked:'LANES: model storage refused',model_link_missing:'LANES: model link missing',model_wrong_file:'LANES: wrong model file',model_download_failed:'LANES: model download failed'}[L.error]||'LANES UNAVAILABLE'):L.engine?L.engine+' experimental · '+Math.max(0,Math.round((Date.now()-L.t)/1000))+'s old':'LANES experimental',lw=ctx.measureText(lt).width+20;
     ctx.fillStyle=L.error?'rgba(184,64,60,.92)':'rgba(8,16,26,.82)';ctx.fillRect(8,8,lw,26);ctx.fillStyle='#fff';ctx.fillText(lt,18,25);ctx.restore();

@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from perception import MODEL_NAME, PerceptionSession
 from live import make_live_endpoint
+import clip_lanes
 import memory_db
 import trip_memory
 
@@ -29,7 +30,7 @@ JOBS = DATA / "jobs"
 JOBS.mkdir(parents=True, exist_ok=True)
 
 MAX_MB = 150        # largest upload accepted
-MAX_SECONDS = 60    # only the first minute of a clip is analyzed
+MAX_SECONDS = 60    # one minute of a clip is analyzed, from the start time the user picks
 TARGET_FPS = 10     # analyzed frames per second of video
 
 # Single-user security boundary: set TREAD_PASSWORD in the server environment to require login.
@@ -91,7 +92,9 @@ def job_dir(job_id: str) -> Path:
 
 
 def set_status(d: Path, **fields):
-    (d / "status.json").write_text(json.dumps(fields))
+    tmp = d / "status.tmp"                           # swap in one step: the app may be reading it right now
+    tmp.write_text(json.dumps(fields))
+    os.replace(tmp, d / "status.json")
 
 
 def _run_config() -> dict:
@@ -108,25 +111,57 @@ def process(d: Path):
             cap = cv2.VideoCapture(str(d / "video.mp4"))
             src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
             total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
-            stride = max(1, round(src_fps / TARGET_FPS))
-            last = min(total, int(MAX_SECONDS * src_fps))
+            meta = json.loads((d / "meta.json").read_text()) if (d / "meta.json").exists() else {}
+            begin = float(meta.get("start", 0))
+            left = total / src_fps - begin
+            if left <= 0:
+                raise RuntimeError("The start time is past the end of the clip.")
+            length = min(left, MAX_SECONDS)
+            samples = []                             # a few frames across that minute, to find black bars
+            for k in range(8):
+                cap.set(cv2.CAP_PROP_POS_MSEC, (begin + length * k / 8) * 1000)
+                ok, img = cap.read()
+                if ok:
+                    samples.append(img)
+            if not samples:
+                raise RuntimeError("No frames could be read. The video format may not be supported.")
+            road = clip_lanes.ClipLanes(samples[0].shape[1::-1], clip_lanes.picture(samples))
+            cap.release()
+            cap = cv2.VideoCapture(str(d / "video.mp4"))
+            if begin:
+                cap.set(cv2.CAP_PROP_POS_MSEC, begin * 1000)
+            # Follow the video's own clock, not a frame count: screen recordings have uneven frames.
+            step = max(1 / TARGET_FPS, 1 / src_fps)
             frames, idx = [], 0
             set_status(d, state="running", progress=0)
 
-            while idx < last:
-                ok, img = cap.read()
+            while cap.grab():
+                at = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 - begin
+                if at <= 0 and idx:
+                    at = idx / src_fps               # a file with no clock of its own
+                idx += 1
+                if at >= length:
+                    break
+                if at + .5 / src_fps < len(frames) * step:
+                    continue
+                ok, img = cap.retrieve()
                 if not ok:
                     break
-                if idx % stride == 0:
-                    frames.append(session.process_frame(img))
-                    if len(frames) % 5 == 0:
-                        set_status(d, state="running", progress=idx / max(last, 1))
-                idx += 1
+                while frames and len(frames) * step < at - step:
+                    frames.append(frames[-1])        # the recording stood still here
+                frame = road.boxes_back(session.process_frame(road.crop(img)))
+                marks = road.look(img)
+                if marks is not None:
+                    frame["lanes"] = marks
+                frames.append(frame)
+                if len(frames) % 5 == 0:
+                    set_status(d, state="running", progress=min(1, at / length))
             cap.release()
 
             if not frames:
                 raise RuntimeError("No frames could be read. The video format may not be supported.")
-            result = {"version": 1, "source": MODEL_NAME, "fps": round(src_fps / stride, 2), "frames": frames}
+            result = {"version": 1, "source": MODEL_NAME, "fps": round(1 / step, 3), "frames": frames,
+                      "start": begin, "lanes": road.about()}
             (d / "result.json").write_text(json.dumps(result))
             set_status(d, state="done", progress=1, frames=len(frames))
             meta = json.loads((d / "meta.json").read_text()) if (d / "meta.json").exists() else {}
@@ -209,10 +244,14 @@ def logout():
 
 @app.post("/api/upload")
 async def upload(request: Request, bg: BackgroundTasks, file: UploadFile = File(...),
-                 label: str = Form(""), conditions: str = Form("")):
+                 label: str = Form(""), conditions: str = Form(""), start: str = Form("")):
     if not PASSWORD or not os.environ.get("TREAD_SECRET"):
         raise HTTPException(503, "Upload disabled: TREAD_PASSWORD and TREAD_SECRET must be set")
     require_auth(request)
+    try:
+        begin = clip_lanes.seconds(start)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     cleanup_jobs()
     if sum(1 for _ in JOBS.iterdir()) >= 10:
         raise HTTPException(429, "Too many stored jobs; try again later")
@@ -231,7 +270,7 @@ async def upload(request: Request, bg: BackgroundTasks, file: UploadFile = File(
         shutil.rmtree(d, ignore_errors=True)
         raise
     set_status(d, state="queued", progress=0)
-    meta = {}
+    meta = {"start": begin} if begin else {}
     if label.strip():
         meta["label"] = label.strip()[:200]
     if conditions.strip():
