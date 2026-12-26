@@ -11,11 +11,13 @@ import uuid
 from pathlib import Path
 
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from perception import MODEL_NAME, PerceptionSession
 from live import make_live_endpoint
 import clip_lanes
+import bayou_x
 import memory_db
 import trip_memory
 
@@ -193,6 +195,46 @@ def home():
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
+
+
+# ---- BaYou-X, the self-driving toy world. The page is open; the real eyes need the owner's password.
+@app.get("/admin")
+def admin():
+    return HTMLResponse(bayou_x.page())
+
+
+def _owner(request: Request):
+    if not PASSWORD:
+        raise HTTPException(503, "Real eyes are off: TREAD_PASSWORD must be set")
+    require_auth(request)
+
+
+@app.get("/api/x/model/{which}")
+def x_model(which: str, request: Request):
+    """A BaYou model file, only for the signed-in owner, so the phone can run it itself."""
+    _owner(request)
+    try:
+        path, name = bayou_x.model(which)
+    except KeyError:
+        raise HTTPException(404, "No such model")
+    except bayou_x.ModelError as e:
+        raise HTTPException(424, e.code)
+    return FileResponse(path, media_type="application/octet-stream", headers={"X-Model": name, "Cache-Control": "private, max-age=86400"})
+
+
+@app.post("/api/x/look")
+async def x_look(request: Request):
+    """One toy picture -> lines and vehicles, for a phone that can't run the models itself."""
+    _owner(request)
+    if int(request.headers.get("content-length") or 0) > 512 * 1024:
+        raise HTTPException(413, "Picture too big")
+    picture = await request.body()
+    try:
+        return await run_in_threadpool(bayou_x.look, picture)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except bayou_x.ModelError as e:
+        raise HTTPException(424, e.code)
 
 
 @app.get("/api/version")

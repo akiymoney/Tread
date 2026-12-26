@@ -71,25 +71,30 @@ def _fetch(file, path):
     os.replace(part, path)
 
 
-def _known(path):
+def _known(path, versions=VERSIONS):
     """The version this file is, by its fingerprint. None if it is not one of ours."""
     digest = hashlib.sha256()
     with open(path, "rb") as f:
         while chunk := f.read(1 << 20):
             digest.update(chunk)
-    return next((name for name, _, sha in VERSIONS if sha == digest.hexdigest()), None)
+    return next((name for name, _, sha in versions if sha == digest.hexdigest()), None)
 
 
 def _get():
-    """The newest model file we can reach: (path, name)."""
+    """The newest lane model file we can reach: (path, name)."""
+    return find(VERSIONS, os.environ.get("LX_MODEL_PATH"))
+
+
+def find(versions, fixed=None):
+    """The newest of these BaYou files we can reach: (path, name). fixed: a file already on this machine, instead of the storage."""
     first = None
-    for _, file, _ in VERSIONS:
-        path = os.environ.get("LX_MODEL_PATH", "/tmp/" + file)
+    for _, file, _ in versions:
+        path = fixed or "/tmp/" + file
         got = not os.path.exists(path)           # True only when this call downloads the file
         try:
             if got:
                 _fetch(file, path)
-            name = _known(path)
+            name = _known(path, versions)
             if name:
                 return path, name
             if got:
@@ -103,15 +108,20 @@ def _get():
 
 def _load():
     global MODEL
-    import onnxruntime as ort
     path, name = _get()
+    loaded = session(path)
+    MODEL = name
+    return loaded
+
+
+def session(path):
+    """One BaYou model, ready to look, kept small for a small server."""
+    import onnxruntime as ort
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 1            # leave the CPU to the boxes
     opts.inter_op_num_threads = 1
     opts.enable_cpu_mem_arena = False        # keep memory small
-    session = ort.InferenceSession(path, opts, providers=["CPUExecutionProvider"])
-    MODEL = name
-    return session
+    return ort.InferenceSession(path, opts, providers=["CPUExecutionProvider"])
 
 
 def warm():
