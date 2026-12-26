@@ -108,11 +108,12 @@ function shot(q,y,pitch){return [.5+CAM.f*q[0]/q[1]/(16/9),CAM.vy+CAM.f*((CAM.h-
 function boxOf(w,c,to){var a=1e9,b=-1e9,t=1e9,d=-1e9,z=1e9,p=w.me.pitch;[[0,-1],[0,1],[1,-1],[1,1]].forEach(function(k){var q=to(w.at(c.s-c.len*k[0],c.lat+c.wid/2*k[1]));if(q[1]<1.2)q=[q[0],1.2];var lo=shot(q,0,p),hi=shot(q,c.hi,p);a=Math.min(a,lo[0]);b=Math.max(b,lo[0]);t=Math.min(t,hi[1]);d=Math.max(d,lo[1]);z=Math.min(z,q[1])});return {a:a,b:b,t:t,d:d,z:z}}
 
 // ---------------------------------------------------------------- the referee: knows the truth, tells only the scoreboard
-function Referee(w){var r={miles:0,time:0,auto:0,worst:0,off:[],out:0,crash:0,mine:0,tight:99,ln:cl(Math.floor(w.me.lat/W),0,N-1)},was=false,hit=0,m=w.me;
+function Referee(w){var r={miles:0,time:0,auto:0,worst:0,off:[],out:0,crash:0,mine:0,tight:99,ln:cl(Math.floor(w.me.lat/W),0,N-1)},was=false,hit=0,m=w.me,gone=false;
  r.step=function(dt,mode){var ds=m.v*dt;r.miles+=ds/1609.34;r.time+=dt;if(mode==='you'){r.ln=cl(Math.floor(m.lat/W),0,N-1);was=false;r.now=undefined}
   else{if(mode==='auto'){r.auto+=ds/1609.34}var o=m.lat-W*(r.ln+.5);r.now=o;if(mode==='auto'){r.off.push(Math.abs(o));if(r.off.length>36000)r.off.shift();r.worst=Math.max(r.worst,Math.abs(o))}
    var over=Math.abs(o)>W/2-m.wid/2;if(over&&!was)r.out++;was=over;if(Math.abs(o)>W*.75)r.ln=cl(Math.floor(m.lat/W),0,N-1);
    var l=w.ahead();if(l[0]&&m.v>5&&mode==='auto')r.tight=Math.min(r.tight,l[1]/m.v)}
+  var rp=w.ramp(m.s),off=m.lat<-1.75||m.lat>N*W+2.9&&!(rp&&m.lat<N*W+rp.x+1.6);if(off&&!gone){r.crash++;r.grass=(r.grass||0)+1}gone=off;                 // off the road counts, hit or not
   hit-=dt;if(hit<=0){var c=w.cars.filter(function(c){return c.s-c.len<m.s+m.len/2&&c.s>m.s-m.len/2&&Math.abs(c.lat-m.lat)<(c.wid+m.wid)/2-.08})[0];if(c){r.crash++;if(c.s>m.s+m.len/2)r.mine++;hit=4;r.last=c}}};
  return r}
 root.BX={World:World,Referee:Referee,CAM:CAM,W:W,LANES:N,A:16/9,MPH:MPH,KINDS:KINDS,LB:LF+LR,US:M*(LR/CF-LF/CR)/(LF+LR)/(LF+LR),eye:eye,shot:shot,boxOf:boxOf,clamp:cl,rng:rng};

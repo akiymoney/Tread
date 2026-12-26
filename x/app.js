@@ -13,7 +13,7 @@ async function see(px){
  var j=await new Promise(function(f){c.toBlob(f,'image/jpeg',.9)}),q=await fetch('/api/x/look',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:j});if(!q.ok)throw Error('The server could not look ('+q.status+')');return q.json()}
 function look(){var t=w.t,g=gen,t0=performance.now(),late=set.fps?1/set.fps:0,item={t:t,at:t+late,s:null},fake=e.look(w);next=set.fps?t+1/set.fps:t;
  if(!real.on){item.s=fake;Q.push(item);return}
- real.busy=true;Q.push(item);see(D.look(w)).then(function(s){if(g!==gen)return;s.boxes=fake.boxes;item.s=s;var ms=performance.now()-t0;real.ms=real.n++<2?ms:real.ms+(ms-real.ms)*.15;real.busy=false},function(err){if(g!==gen)return;real.on=false;real.busy=false;item.s=fake;tell('Back to pretend eyes. '+err.message)})}
+ real.busy=true;Q.push(item);see(D.look(w)).then(function(s){if(g!==gen)return;s.boxes=fake.boxes;item.s=s;var ms=performance.now()-t0;real.ms=real.n++<2?ms:real.ms+(ms-real.ms)*.15;real.busy=false},function(err){if(g!==gen)return;real.on=false;real.busy=false;item.s=fake;tell('Back to pretend eyes. '+err.message);lab()})}
 function waiting(){return real.on&&set.fps&&Q.length&&!Q[0].s&&w.t>=Q[0].at-1e-6}       // the toy clock stands still until the look is in
 function tick(dt){if(waiting())return false;var t=w.t;
  while(Q.length&&Q[0].s&&Q[0].at<=t+1e-6){var q=Q.shift();d.see(q.s.lanes,q.s.boxes,q.t)}

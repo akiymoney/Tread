@@ -34,10 +34,10 @@ root.BXDriver=function(){
   var aim=null,z=cl(v*1.15,9,40);if(path){var q=path.map(mine);for(var i=0;i<q.length-1;i++)if(q[i][1]<=z&&q[i+1][1]>z)aim=q[i][0]+(q[i+1][0]-q[i][0])*(z-q[i][1])/(q[i+1][1]-q[i][1])}
   if(aim!==null){var a0=q[0],a1=q[1];if(a1&&a0[1]>-20){var u=(0-a0[1])/(a1[1]-a0[1]),here=a0[1]>0?a0[0]-aim*a0[1]*a0[1]/(z*z)-(a1[0]-a0[0]-aim*(a1[1]*a1[1]-a0[1]*a0[1])/(z*z))/(a1[1]-a0[1])*a0[1]:a0[0]+(a1[0]-a0[0])*u;if(d.mode==='auto'&&Math.abs(here)<1)I=cl(I+here*dt*.00035,-.0006,.0006)}bend=2*aim/(z*z)+I}else bend*=Math.exp(-dt/1.5);
   var wheel=Math.atan(bend*(B.LB+B.US*B.LB*v*v));                                                                                  // hands: how far to turn for that bend at this speed
-  var a=1.5*(1-Math.pow(v/d.cruise,4));d.gap=null;d.free=5;
+  var top=Math.min(d.cruise,12+(d.cruise-12)*cl((d.conf-.3)/.45,0,1)),a=Math.max(-1.8,1.5*(1-Math.pow(v/top,4)));d.gap=null;d.free=5;                            // no faster than it can see: a fading lane slows it down before the lane is gone
   if(track){var g=Math.max(.5,track.z+track.vz*(t-track.t)-2.1),close=-track.vz;d.gap=g;d.free=cl(Math.floor(g/d.chev),0,5);                 // whole chevrons of clear road ahead of our nose
-   var want=4+d.chev*2.1+Math.max(0,v*close/(2*Math.sqrt(1.6*2.6)));a=1.6*(1-Math.pow(v/d.cruise,4)-Math.pow(want/g,2));a=Math.max(a,-2.4-Math.max(0,close)*.5);if(d.free<2&&close>0)a=Math.min(a,-1.2);if(close>.5&&g/close<3.2)a=Math.min(a,-close*close/(2*Math.max(1,g-3))*1.25)}
-  if(d.mode==='beep')a=Math.min(a,-1);if(d.mode==='stop')a=Math.min(a,-2.6);d.want=a;
+   var want=4+d.chev*2.1+Math.max(0,v*close/(2*Math.sqrt(1.6*2.6)));a=Math.min(a,1.6*(1-Math.pow(v/d.cruise,4)-Math.pow(want/g,2)));a=Math.max(a,-2.4-Math.max(0,close)*.5);if(d.free<2&&close>0)a=Math.min(a,-1.2);if(close>.5&&g/close<3.2)a=Math.min(a,-close*close/(2*Math.max(1,g-3))*1.25)}
+  if(d.mode==='beep')a=Math.min(a,d.why==='lane'?-3:-1);if(d.mode==='stop')a=Math.min(a,-3);d.want=a;
   // feet: gas or brake, never both
   var hold=(.42*v*v+210)/5200*Math.max(1,v*5200/125000),gas=a>-.35?cl(hold+a*1650/Math.min(5200,125000/Math.max(v,4)),0,1):0,brake=a<-.35?cl((-a-.3)/9.02,0,1):0;
   return {wheel:cl(wheel,-.5,.5),gas:gas,brake:brake}};

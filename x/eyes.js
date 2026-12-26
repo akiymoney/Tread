@@ -31,6 +31,7 @@ async function device(){
 async function load(gpu,file){                                       // half size numbers are faster. If this chip gets them wrong, use whole ones
  if(gpu.f16)try{var m=await build(gpu,file,true),t=await m.run(new Uint8Array(640*360*4).fill(120));if(t.every(isFinite)&&t.some(function(v){return v!==0}))return m;m.free()}catch(_){}
  return build(gpu,file,false)}
+function inLine(f){var last=Promise.resolve();return function(x){var p=last.then(function(){return f(x)});last=p.catch(function(){});return p}}        // one look at a time: a new road can ask while the old look is still on the chip
 async function build(gpu,file,f16){
  var g=root.readOnnx(file),dev=gpu.dev,by=f16?8:16,h16=half(),val={},steps=[],keep=[],U=GPUBufferUsage,want=[];
  dev.pushErrorScope('validation');dev.pushErrorScope('out-of-memory');
@@ -65,9 +66,10 @@ async function build(gpu,file,f16){
  var end=val[g.outputs[0].name],e4=four(end.c),out=buf(end.c*end.h*end.w*4,U.STORAGE|U.COPY_SRC),back=buf(end.c*end.h*end.w*4,U.MAP_READ|U.COPY_DST);
  add(IN(0)+'@group(0) @binding(1) var<storage,read_write> r:array<f32>;'+HEAD+'if(x>='+end.w+'||y>='+end.h+'){return;}let v=vec4<f32>(a0.d[(c*'+end.h+'+y)*'+end.w+'+x]);for(var i=0;i<4;i++){let k=c*4+i;if(k<'+end.c+'){r[(k*'+end.h+'+y)*'+end.w+'+x]=v[i];}}}',[end.b,out],end.w,end.h,e4);
  await Promise.all(want);var e1=await dev.popErrorScope(),e2=await dev.popErrorScope();if(e1||e2)throw Error((e1||e2).message);
- return {top:360-ih,c:end.c,h:end.h,w:end.w,run:async function(rgba){       // rgba: the whole 640x360 picture, top row first
+ async function once(rgba){       // rgba: the whole 640x360 picture, top row first
    dev.queue.writeBuffer(px,0,rgba,(360-ih)*iw*4,ih*iw*4);var en=dev.createCommandEncoder(),p=en.beginComputePass();steps.forEach(function(s){p.setPipeline(s.p);p.setBindGroup(0,s.g);p.dispatchWorkgroups(s.x,s.y,s.z)});p.end();en.copyBufferToBuffer(out,0,back,0,end.c*end.h*end.w*4);dev.queue.submit([en.finish()]);
-   await back.mapAsync(GPUMapMode.READ);var r=new Float32Array(back.getMappedRange().slice(0));back.unmap();return r},free:function(){keep.forEach(function(b){b.destroy()})}}}
+   await back.mapAsync(GPUMapMode.READ);var r=new Float32Array(back.getMappedRange().slice(0));back.unmap();return r}
+ return {top:360-ih,c:end.c,h:end.h,w:end.w,run:inLine(once),free:function(){keep.forEach(function(b){b.destroy()})}}}
 
 // ---- from raw answers to lines and boxes: the same steps as bayou_lx.py and bayou_cx.py
 var W=640,H=360;
@@ -89,5 +91,5 @@ function vehicles(o,h,w,top,least){                                  // Cx: how 
   f.push([Math.max(0,(x+.5-e(1,i))*4),Math.max(0,(y+.5-e(2,i))*4+top),Math.min(W,(x+.5+e(3,i))*4),Math.min(H,(y+.5+e(4,i))*4+top),sg(v)])}
  f.sort(function(a,b){return b[4]-a[4]});var out=[];f.forEach(function(q){if(!out.some(function(p){var i=Math.max(0,Math.min(q[2],p[2])-Math.max(q[0],p[0]))*Math.max(0,Math.min(q[3],p[3])-Math.max(q[1],p[1]));return i/((q[2]-q[0])*(q[3]-q[1])+(p[2]-p[0])*(p[3]-p[1])-i)>=.5}))out.push(q)});
  return out.map(function(q){return {kind:'vehicle',x:q[0]/W,y:q[1]/H,w:(q[2]-q[0])/W,h:(q[3]-q[1])/H,score:q[4]}})}
-root.BXEyes={device:device,load:load,lines:lines,vehicles:vehicles};
+root.BXEyes={inLine:inLine,device:device,load:load,lines:lines,vehicles:vehicles};
 })(typeof window!=='undefined'?window:globalThis);
