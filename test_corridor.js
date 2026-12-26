@@ -84,4 +84,8 @@ assert(h.includes('laneLook(m);laneShow={seq:m.seq'),'memory is fed before the n
 assert(h.includes('if(!m.engine||m.lane_error'),'only BaYou lanes, never a failed look');
 assert(h.includes('a.rot!==b.rot'),'turning the phone starts a new memory');
 const js=fs.readFileSync(__dirname+'/corridor.js','utf8');assert(!/^.*\/\/ .*C\.forEach/m.test(js),'no code hidden in a comment');assert(!/<\/script|fetch\(|localStorage|TreadAI/.test(js),'draws only: no network, storage or Trae');
+// the look: five chevrons on a clear road, fewer when a vehicle is close, nothing drawn past it, and only finite numbers
+{const T='#3fe0ff',draw=boxes=>{let n=0,top=1e9;const x=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='createLinearGradient'?()=>({addColorStop(){}}):(...a)=>{if(k==='moveTo'||k==='lineTo'){a.forEach(q=>assert(Number.isFinite(q),'finite'));top=Math.min(top,a[1])}if(k==='fill'&&o.fillStyle===T)n++}});
+C.drawCorridor(x,(u,v)=>[u*1280,v*720],{l:.3,r:1.45,vx:.88,vy:.55,k:0,j:0,far:.03,ql:1,qr:1,how:['seen','seen']},boxes,1);return [n,top]};
+assert.strictEqual(draw([])[0],5,'five chevrons');const car=draw([{kind:'vehicle',x:.44,y:.6,w:.1,h:.2}]);assert(car[0]>=1&&car[0]<5,'fewer behind a close car');assert(car[1]>.8*720-12,'nothing drawn past the car')}
 console.log('test_corridor: ok');
