@@ -337,8 +337,8 @@ details[open]>summary{margin-bottom:5px}
         <section class="card" id="m-layers">
           <div class="hd"><h2>Layers</h2><span class="mod">module: overlays</span></div>
           <div class="row" id="ly">
-            <button data-k="boxes" aria-pressed="true">Object boxes</button>
-            <button data-k="unknown" aria-pressed="true">Unknown obstacles</button>
+            <button data-k="boxes" aria-pressed="false">Object boxes</button>
+            <button data-k="unknown" aria-pressed="false">Unknown obstacles</button>
             <button data-k="labels" aria-pressed="true">Labels</button>
             <button data-k="lanes" aria-pressed="true">Lane corridor</button>
           </div>
@@ -413,7 +413,8 @@ var $=function(s){return document.querySelector(s)};
 var pro=$('#pro'),px=pro.getContext('2d');
 function setDims(w,h){if(!w||!h){W=640;H=360}else{var sc=640/Math.max(w,h);W=Math.max(2,Math.round(w*sc));H=Math.max(2,Math.round(h*sc))}pro.width=W*2;pro.height=H*2;px.setTransform(2,0,0,2,0,0);pro.style.aspectRatio=W+'/'+H}   // drawn at twice the size so the corridor stays sharp on a phone
 var i=0,timer=null,vid=null,flags=[],src='simulated',labClip=false;
-var L={boxes:1,unknown:1,labels:1,lanes:1};
+var L={boxes:0,unknown:0,labels:1,lanes:1};   // YOLO's boxes stay hidden until BaYou-Cx takes over. It still works behind the scenes: Trae warns about people with it
+window.showsBox=function(b){return !!((b.unknown||b.unk)?L.unknown:L.boxes)};   // one switch for live, recordings and clips: Object boxes and Unknown obstacles in the clip tools
 var T0=0,CL=null;   // T0: where in the video the analyzed minute starts. CL: BaYou lanes and corridor for the loaded clip (never part of F, so never sent to Trae)
 
 var F=[];
@@ -520,7 +521,7 @@ function overLanes(c,f){   // clip with BaYou lanes: drawn like the live view
   if(cor)TreadCorridor.drawCorridor(c,map,cor,bs,sc);else if(L.lanes&&ln)TreadCorridor.drawMarks(c,map,ln);
   c.restore();
   bs.forEach(function(b){
-    if(b.unknown?!L.unknown:!L.boxes)return;
+    if(!window.showsBox(b))return;
     var tag=L.labels&&(b.unknown||b.kind==='person'||b.w>=.09||(cor&&TreadCorridor.inside(cor,b)));
     TreadCorridor.drawBox(c,map,b,cor,sc,tag?b.label:'',W);
   });
@@ -531,7 +532,7 @@ function over(c,f){
   var t=nowMs();TX.busy=false;
   var seen={};
   f.b.forEach(function(o){
-    if(o.unk?!L.unknown:!L.boxes)return;
+    if(!window.showsBox(o))return;
     var kind=o.unk?'unk':'out',col=BX[kind],ga=1,tr;
     if(o.id){   // tracked objects ease in when they first appear and blend when their status color changes
       tr=TX.bx[o.id];
@@ -1667,7 +1668,7 @@ startNote();
     ctx.fillStyle=L.error?'rgba(184,64,60,.92)':'rgba(8,16,26,.82)';ctx.fillRect(8,8,lw,26);ctx.fillStyle='#fff';ctx.fillText(lt,18,25);ctx.restore();
    }
    // boxes: same family as the corridor. Mint = in our lane, blue = other lanes, amber = unknown. Boxes are still drawn from YOLO.
-   bx.forEach(function(b){
+   bx.forEach(function(b){if(!window.showsBox(b))return;
     var tag=b.unknown||b.kind==='person'||b.w>=.09||(cor&&TreadCorridor.inside(cor,b));   // declutter: far cars in other lanes get brackets only
     TreadCorridor.drawBox(ctx,map,b,cor,sc,tag?b.label:'',clampW||ctx.canvas.width)});
   }
