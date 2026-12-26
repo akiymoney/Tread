@@ -1,0 +1,20 @@
+// BaYou-X without a screen: the world, the pretend eyes and the driver, plus the reading of raw model answers.
+const fs=require('fs'),assert=require('assert');
+globalThis.TreadCorridor=require('./corridor.js');const B=require('./x/world.js');require('./x/driver.js');require('./x/pretend.js');require('./x/eyes.js');
+function go(o){const w=B.World(o),e=BXPretend(9),d=BXDriver(),r=B.Referee(w),Q=[];let next=0,beeps=0;
+ for(let i=0;i<o.secs*60;i++){const t=w.t;if(t>=next){next=t+.1;Q.push([t+.1,e.look(w),t])}while(Q.length&&Q[0][0]<=t){const q=Q.shift();d.see(q[1].lanes,q[1].boxes,q[2])}
+  if(i===600&&o.event)w[o.event]();w.step(1/60,d.drive(t,1/60,w.me.v,w.me.yaw,w.me.dp));r.step(1/60,d.mode)}return {w,d,r}}
+let g=go({seed:11,paint:'good',secs:60});assert(g.r.miles>.6&&g.r.out===0&&g.r.crash===0&&g.d.handovers===0,'holds the lane on good paint');
+g=go({seed:22,paint:'good',secs:40,event:'brakeCheck'});assert(g.r.crash===0,'stops for a brake check');
+g=go({seed:33,paint:'good',secs:15.5,traffic:0,event:'fadePaint'});assert(g.d.handovers===1&&g.d.mode!=='auto','no paint: beeps and hands over');
+g=go({seed:33,paint:'good',secs:40,traffic:0,event:'fadePaint'});assert(g.w.me.v<1||g.d.mode==='auto','nobody takes the wheel: it stops, or finds the lane again');
+// the driver is blind to the world: its file never mentions it
+const src=fs.readFileSync('x/driver.js','utf8');assert(!/World|\.cars|wear|Referee|\.lat\b/.test(src),'the driver only gets pictures, speed and turning');
+// others never drive through each other for long
+{const w=B.World({seed:5});let bad=0;for(let i=0;i<60*90;i++){w.step(1/60,{wheel:0,gas:0,brake:1});if(i%30===0)for(const a of w.cars)for(const b of w.cars)if(a.id<b.id&&a.s-a.len<b.s&&b.s-b.len<a.s&&Math.abs(a.lat-b.lat)<1)bad++}assert(bad<4,'traffic keeps apart '+bad)}
+// raw Lx answer -> lines: one yellow on the left, one white on the right
+{const h=192,n=640*h,o=new Float32Array(4*n);for(let i=0;i<n;i++)o[i]=1;for(let y=60;y<h;y++){const a=300-(y-60),b=340+(y-60);for(let k=-2;k<3;k++){o[2*n+y*640+a+k]=5;o[n+y*640+b+k]=5}}
+ const L=BXEyes.lines(o,h,168);assert.deepStrictEqual(L.map(l=>l.color).sort(),['white','yellow']);const y=L.find(l=>l.color==='yellow').points[0];assert(Math.abs(y[0]-169/640)<.01&&y[1]>.99,'line starts where the paint does')}
+// raw Cx answer -> one box, its double dropped
+{const h=72,W=160,n=h*W,o=new Float32Array(6*n).fill(0);for(let i=0;i<n;i++)o[i]=-9;const put=(x,y,s)=>{const i=y*W+x;o[i]=s;for(let c=1;c<5;c++)o[c*n+i]=Math.log(5)};put(80,30,3);put(82,30,2);const b=BXEyes.vehicles(o,h,W,72,.5);assert(b.length===1&&Math.abs(b[0].w-40/640)<1e-6&&Math.abs(b[0].x-(80.5-5)*4/640)<1e-6)}
+console.log('test_x: ok');

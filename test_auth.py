@@ -31,6 +31,26 @@ def test_endpoints():
     assert c.get("/api/auth").json()["authenticated"] is True
     assert c.get("/api/jobs/" + "0" * 32).status_code == 404  # past the gate, unknown job
 
+def test_bayou_x_is_open_but_the_models_are_not():
+    from fastapi.testclient import TestClient
+    import bayou_x
+    c = TestClient(main.app, base_url="https://test")
+    page = c.get("/admin")
+    assert page.status_code == 200 and "BXDriver" in page.text
+    assert c.get("/api/x/model/lx").status_code == 401 and c.get("/api/x/model/cx").status_code == 401
+    assert c.post("/api/x/look", content=b"x").status_code == 401
+    c.cookies.set("tread_session", main._sign(int(time.time()) + 3600))
+    assert c.get("/api/x/model/yolo").status_code == 404
+    keep, bayou_x.model = bayou_x.model, lambda which: (__file__, which)
+    r = c.get("/api/x/model/cx"); bayou_x.model = keep
+    assert r.status_code == 200 and r.headers["x-model"] == "cx" and "private" in r.headers["cache-control"]
+    assert c.post("/api/x/look", content=b"not a picture").status_code == 400
+    assert c.post("/api/x/look", content=b"x" * 600000).status_code == 413
+    keep, main.PASSWORD = main.PASSWORD, ""
+    assert c.get("/api/x/model/lx").status_code == 503                 # no password set: never hand a model out
+    main.PASSWORD = keep
+
+
 def test_login_rate_limit():
     from fastapi.testclient import TestClient
     c = TestClient(main.app, base_url="https://test")

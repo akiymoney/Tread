@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>BaYou-X</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="BaYou-X toy self-driving world: an endless freeway, a toy car, and a driver that only sees what Tread sees">
+<style>
+:root{--ink:#0c1a22;--panel:#12252f;--line:#29424f;--text:#eaf3f2;--dim:#a3b9bf;--mint:#94D7C3;--sun:#ffc46b;--red:#ff6a55}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--ink);color:var(--text);font:500 15px/1.3 ui-rounded,"SF Pro Rounded","Avenir Next",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#app{height:100%;height:100dvh;display:grid;grid-template-rows:1fr auto;max-width:1600px;margin:0 auto}
+#stage{position:relative;min-height:0;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#eye{position:relative;width:100%;aspect-ratio:16/9;max-height:36dvh;border-bottom:2px solid var(--ink)}
+#eye canvas{position:absolute;inset:0;width:100%;height:100%}
+#world{position:relative;min-height:0}
+.chip{background:rgba(12,26,34,.78);border-radius:8px;padding:5px 8px;font-size:13px}
+#tag{position:absolute;left:8px;top:8px;max-width:60%}
+#real{position:absolute;right:8px;top:8px;background:rgba(27,52,64,.9)}
+#say{position:absolute;left:8px;right:8px;top:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+#mph{font-size:34px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}#mph small{font-size:13px;font-weight:500;color:var(--dim)}
+#doing{text-align:right;max-width:62%}#doing b{display:block;font-size:16px;color:var(--mint)}#doing span{color:var(--dim)}
+#alarm{position:absolute;left:0;right:0;top:34%;background:var(--red);color:#220a05;text-align:center;font-weight:800;font-size:21px;padding:13px}#alarm small{display:block;font-size:14px;font-weight:600}
+#pads{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:space-between;gap:8px}
+#pads button{width:72px;height:72px;background:rgba(18,37,47,.86);touch-action:none}
+[hidden]{display:none!important}
+#dash{background:var(--panel);padding:8px 8px max(8px,env(safe-area-inset-bottom));display:grid;gap:8px}
+#score{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center}
+#score b{display:block;font-size:17px;font-variant-numeric:tabular-nums}#score span{font-size:13px;color:var(--dim);white-space:nowrap}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
+button,input{font:inherit;font-weight:650;color:var(--text);background:#1b3440;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:5px 8px}
+button{cursor:pointer}button:active{background:#25485a}button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:1px}
+#wheel,#ask button[type=submit]{background:var(--mint);color:var(--ink);border-color:var(--mint);font-size:17px;font-weight:750}
+button small{display:block;font-size:13px;font-weight:500;color:var(--dim)}
+#ask{position:absolute;inset:0;z-index:5;background:rgba(6,14,19,.82);display:grid;place-items:center;padding:21px}
+#ask form{background:var(--panel);border-radius:13px;padding:21px;display:grid;gap:13px;width:100%;max-width:377px}
+#ask input{width:100%;font-size:16px;font-weight:500}#ask p{color:var(--dim)}#ask .bad{color:var(--red)}
+@media (min-aspect-ratio:1/1){#stage{display:block}#eye{position:absolute;z-index:2;right:8px;top:8px;width:38%;max-height:none;border:2px solid var(--ink);border-radius:8px;overflow:hidden}#world{position:absolute;inset:0}#say{right:calc(38% + 21px)}#dash{grid-template-columns:1.35fr .8fr 1.4fr 1.5fr;align-items:center}}
+@media (min-aspect-ratio:1/1) and (max-width:1000px){#dash{grid-template-columns:1fr 1fr;gap:5px;padding:5px}#pads button{width:64px;height:60px}#alarm{font-size:17px;padding:5px;right:40%}#tag{display:none}#mph{font-size:21px}}
+</style></head><body>
+<div id="app">
+ <div id="stage"><canvas id="gl" role="img" aria-label="The toy car on the freeway"></canvas>
+  <div id="eye"><canvas id="over" role="img" aria-label="What Tread sees from the dash"></canvas><div class="chip" id="tag">Pretend eyes</div><button id="real" hidden>Use real eyes</button></div>
+  <div id="world">
+   <div id="say"><div class="chip" id="mph"><span>0</span> <small>mph</small></div><div class="chip" id="doing"><b></b><span></span></div></div>
+   <div id="alarm" role="alert" hidden>Your wheel!<small></small></div>
+   <div id="pads" hidden><div class="row"><button data-k="l">Left</button><button data-k="r">Right</button></div><div class="row"><button data-k="b">Brake</button><button data-k="g">Gas</button></div></div>
+  </div>
+ </div>
+ <div id="dash">
+  <div id="score"><div><b id="s1">0</b><span>miles alone</span></div><div><b id="s2">0</b><span>off center</span></div><div><b id="s3">0</b><span>handovers</span></div><div><b id="s4">0</b><span>bumps</span></div></div>
+  <button id="wheel">Take the wheel</button>
+  <div class="row"><button id="cut">Cut me off</button><button id="brk">Brake check</button><button id="fade">Erase paint</button></div>
+  <div class="row"><button id="fps"></button><button id="paint"></button><button id="snd"></button></div>
+ </div>
+</div>
+<div id="ask" hidden><form><input name="username" value="tread" autocomplete="username" hidden><label for="pw">Your Tread password</label><input id="pw" type="password" name="password" autocomplete="current-password"><p id="why">The real BaYou files only go to you.</p><div class="row"><button type="button" id="no">Not now</button><button type="submit">Open the eyes</button></div></form></div>
+<!--SCRIPTS-->
+</body></html>
