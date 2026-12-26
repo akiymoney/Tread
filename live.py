@@ -15,6 +15,8 @@ import asyncio
 import itertools
 import json
 import logging
+import os
+import threading
 import time
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -122,12 +124,13 @@ class Scheduler:
                 result = await asyncio.to_thread(self.lane_process, data, boxes)
                 msg = {"type": "lanes", "seq": header.get("seq"),
                        "t_capture": header.get("t_capture"), **result}
-            except Exception:
+            except Exception as e:
                 log.exception("lane detection failed (conn %s, seq %s)",
                               conn.id, header.get("seq"))
                 msg = {"type": "lanes", "seq": header.get("seq"),
                        "t_capture": header.get("t_capture"),
-                       "lanes": [], "lane_error": "lanes_unavailable",
+                       "lanes": [], "lane_error": getattr(e, "code", None) if isinstance(getattr(e, "code", None), str) else "lanes_unavailable",
+                       "engine": getattr(e, "engine", None),
                        "experimental": True}
             if conn.alive:
                 conn.lane_outbox = msg
@@ -179,11 +182,13 @@ class Scheduler:
 def _lane_process(jpeg_bytes, boxes):
     import cv2
     import numpy as np
+    import bayou_lx
     import lanes as lanes_mod
     img = cv2.imdecode(np.frombuffer(jpeg_bytes, np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         raise ValueError("undecodable frame")
-    return lanes_mod.detect_lanes(img, boxes)
+    engine = bayou_lx if bayou_lx.enabled() else lanes_mod
+    return engine.detect_lanes(img, boxes)
 
 
 def _make_scheduler():
@@ -198,6 +203,25 @@ def _make_scheduler():
 
 
 _scheduler = _make_scheduler()
+
+
+def warm_models():
+    """Load both models when the server starts, so the first look is not the slow one."""
+    try:
+        from perception import get_model
+        get_model()
+    except Exception:
+        log.exception("warm-up: boxes not ready, they load on the first frame")
+    try:
+        import bayou_lx
+        if _scheduler.lane_process is not None and bayou_lx.enabled():
+            bayou_lx.warm()
+    except Exception:
+        log.exception("warm-up: lanes not ready, they retry on a live frame")
+
+
+if os.environ.get("RENDER"):      # set by Render; tests and local runs stay lazy
+    threading.Thread(target=warm_models, name="warm", daemon=True).start()
 
 
 def make_live_endpoint(is_authenticated, session_factory):

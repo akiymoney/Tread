@@ -1,0 +1,211 @@
+/* Tread corridor. BaYou Lx gives marks; this works out the whole lane and draws our own clean version.
+   Display only. seen = paint in this picture, carried = memory, inferred = from the other side and the lane width. */
+(function(root){
+'use strict';
+var A=16/9;                                                   // all maths in picture heights: x 0..A, y 0..1
+var C0=A/3,C1=A*2/3;                                         // home base: the middle column of the 3x3 grid. Our lane's middle lives there from the bottom to the horizon
+var laneX=X;
+// the home base: the whole bottom of the picture, up to halfway through the middle block. Our lane is built only from lines in here
+function inBase(p){return p[1]>=1/2&&p[0]>=(1-p[1])*2/3&&p[0]<=1-(1-p[1])*2/3}
+function home(x){return x>=C0&&x<=C1}
+var RULE={narrow:1.3,chain:3,specks:.08,curve:1,snap:1};
+var EASE=.25;                                                // seconds to ease onto new paint
+var TIP=.3;                                                  // seconds a tipped horizon must last before it is believed
+var HOLD=.2;                                                 // it keeps the lane alive, it barely steers: a far line's small wobble is a big one down here
+var ANCHOR=12;                                               // seconds a known neighbour line can hold our lane
+var PAIR=2.5;                                                 // seconds a line stays good enough to be joined with one on the other side
+var ONE=.11;                                                  // a lone line must be at least this long: about one close dash
+function med(a){a.sort(function(p,q){return p[0]-q[0]});var s=0,t=0;a.forEach(function(p){s+=p[1]});for(var i=0;i<a.length;i++){t+=a[i][1];if(t>=s/2)return a[i][0]}return null}
+function fit(l){                                              // straight line x = a + b*y through one mark
+ var n=0,sy=0,sx=0,syy=0,sxy=0,P=l.points,L=0,i,j;
+ for(i=1;i<P.length;i++){var ax=P[i-1][0]*A,ay=P[i-1][1],bx=P[i][0]*A,by=P[i][1],d=Math.hypot(bx-ax,by-ay);L+=d;
+  for(j=0;j<5;j++){var u=j/4,x=ax+(bx-ax)*u,y=ay+(by-ay)*u;n+=d;sy+=d*y;sx+=d*x;syy+=d*y*y;sxy+=d*x*y}}
+ var D=n*syy-sy*sy;if(!L||D<1e-9)return null;var b=(n*sxy-sx*sy)/D;return {a:(sx-b*sy)/n,b:b,len:L,color:l.color,p:P}}
+function bow(h,H,far){h=Math.max(h,far||.03);return 1/h-1/H}            // a steady curve: how far it moves the lane at height h below the horizon
+function late(h,H,far){h=Math.max(h,far||.03);return .05*(1/(h*h)-1/(H*H))}  // a curve that starts further up the road: almost nothing near the car
+function solve(M,b){var n=b.length,i,j,k;for(i=0;i<n;i++){var p=i;for(j=i+1;j<n;j++)if(Math.abs(M[j][i])>Math.abs(M[p][i]))p=j;var t=M[i];M[i]=M[p];M[p]=t;t=b[i];b[i]=b[p];b[p]=t;if(Math.abs(M[i][i])<1e-12)return null;
+  for(j=i+1;j<n;j++){var q=M[j][i]/M[i][i];for(k=i;k<n;k++)M[j][k]-=q*M[i][k];b[j]-=q*b[i]}}
+ for(i=n-1;i>=0;i--){for(j=i+1;j<n;j++)b[i]-=M[i][j]*b[j];b[i]/=M[i][i]}return b}
+function curve(F,vx,vy,H,l,r){                                 // the lane bent onto the paint that starts at our two sides; null = straight
+ var S=[l,r].map(function(x,s){return x===null?null:{x:x,s:s}}),pts=[],span=0,far=9,near=0;
+ F.forEach(function(f){var P=f.p.filter(function(p){return p[1]-vy>.018});if(P.length<2)return;
+  var low=P.reduce(function(a,p){return p[1]>a[1]?p:a}),top=P.reduce(function(a,p){return p[1]<a[1]?p:a}),hl=low[1]-vy,ht=top[1]-vy,best=null;
+  S.forEach(function(e){if(!e)return;var n=0,d=0;P.forEach(function(p){var h=p[1]-vy;if(h<hl*.55)return;n++;d+=Math.abs(p[0]*A-(vx+(e.x-vx)/H*h))});d/=n;if(d<.02+.13*hl&&(!best||d<best.d))best={d:d,s:e.s}});
+  if(!best)return;                                             // a line belongs to the side its near end sits on, and then all of it counts
+  var long=hl>.14&&f.len>.2&&hl/ht>=RULE.chain;if(hl>.14&&f.len>.2)span=Math.max(span,hl/ht);
+  for(var i=0;i<P.length-1;i++)for(var u=0;u<4;u++){var x=(P[i][0]+(P[i+1][0]-P[i][0])*u/4)*A,h=P[i][1]+(P[i+1][1]-P[i][1])*u/4-vy;far=Math.min(far,h);near=Math.max(near,h);pts.push({x:x,h:h,y:h+vy,long:long,s:best.s,w:Math.hypot((P[i+1][0]-P[i][0])*A,P[i+1][1]-P[i][1])/4+.0005})}});
+ if(pts.length<8)return null;var canBend=span>=RULE.chain;
+ var on=S.filter(Boolean),n=on.length,fm=Math.max(.03,far);
+ function fitTo(bend){var N=n+1+(bend?2:0),M=[],b=[],i,j;for(i=0;i<N;i++){M.push([]);for(j=0;j<N;j++)M[i].push(0);b.push(0)}
+  function add(v,x,w){for(var a=0;a<N;a++){for(var c=0;c<N;c++)M[a][c]+=w*v[a]*v[c];b[a]+=w*v[a]*x}}
+  pts.forEach(function(p){p.h=p.y-vy;if(p.h<.012)p.h=.012});
+  pts.forEach(function(p){var v=[1-p.h/H];on.forEach(function(e){v.push(e.s===p.s?p.h/H:0)});if(bend)v.push(bow(p.h,H,fm),late(p.h,H,fm));add(v,p.x,p.w)});
+  for(i=0;i<N;i++){var e=[];for(j=0;j<N;j++)e.push(i===j?1:0);add(e,i===0?vx:i<=n?on[i-1].x:0,i===0?.004:i<=n?.01:i===n+1?.05:.3)}
+  var q=solve(M,b);if(!q)return null;var o={vx:q[0],vy:vy,l:l,r:r,k:bend?q[n+1]:0,j:bend?q[n+2]:0,far:fm};on.forEach(function(e,i){if(e.s)o.r=q[i+1];else o.l=q[i+1]});
+  if(l===null)o.l=null;if(r===null)o.r=null;var er=0,sw=0;pts.forEach(function(p){var d=p.x-(o.vx*(1-p.h/H)+(p.s?o.r:o.l)*p.h/H+o.k*bow(p.h,H,fm)+o.j*late(p.h,H,fm));if(canBend&&!p.long)return;er+=p.w*d*d;sw+=p.w});o.err=Math.sqrt(er/sw);return o}   // judged on the long lines only: a double line can never be hit twice
+ var st=null,o=null,v0=vy,H0=H;                                // a bend tilts the lines, so they cross at a slightly wrong height: try a few horizons, for a straight lane too
+ for(var i=-6;i<=2;i++){vy=v0+i*.015;H=1-vy;fm=Math.max(.03,far-i*.015);var pay=1+Math.abs(i)*.03,a=canBend||i===0||on.length===2&&Math.abs(i)<3?fitTo(false):null,c=canBend?fitTo(true):null;   // one short line alone cannot move the horizon
+  if(a&&(!st||a.err*pay<st.err)){a.err*=pay;st=a}if(c&&(!o||c.err*pay<o.err)){c.err*=pay;o=c}}
+ if(!st||!o||st.err<.0035||o.err>.016||o.err>st.err*.65){                    // no bend: lay the straight lane on the same paint
+  if(!st||!RULE.snap||st.err>.03)return null;o=st;if(near<.12)return null}
+ if(l!==null&&r!==null&&(o.r-o.l<(r-l)*.7||o.r-o.l>(r-l)*1.35))return null;
+ if(!o.k&&!o.j&&(Math.abs(o.vx-vx)>.12||l!==null&&Math.abs(o.l-l)>.15||r!==null&&Math.abs(o.r-r)>.15))return null;return o}
+function create(opt){
+ opt=opt||{};var hold=opt.hold||1.2,gone=opt.gone||2.5;    // seconds since the paint was last seen: full until hold, off at gone
+ var S={vp:null,L:null,R:null,k:0,w:null,odd:0,t:null,seen:{}},V=null;
+ // the lane's fixed shape: width over camera height, and where the far end sits. Starts typical, then learned from lanes with both sides seen
+ var sh=opt.shape,shape=sh&&sh.ratio>1.3&&sh.ratio<3.2&&sh.far>.35&&sh.far<.8?{ratio:sh.ratio,far:sh.far,n:0,known:true}:{ratio:2.3,far:.57,n:0,known:false};
+ function look(lanes,t){                                      // one BaYou answer
+  var F=(lanes||[]).map(fit).filter(function(f){return f&&Math.abs(f.b)<6}),dt=S.t===null?1:Math.max(.001,t-S.t);S.t=t;
+  // 1. where the lane sides meet: the far end of the road
+  function around(x){var W=S.w||shape.ratio*(1-shape.far);return Math.abs((x<A/2?x+W/2:x-W/2)-A/2)/W}   // 0 = the camera is in the middle of the lane this line would make
+  var X=[],Y=[];
+  function meet2(p,q,g,to){if(p.b*q.b>0&&Math.abs(p.b-q.b)<.8||Math.abs(p.b-q.b)<.5)return;
+   var y=(q.a-p.a)/(p.b-q.b),x=p.a+p.b*y;if(y<.3||y>.82||!home(x))return;to(x,y,p.len*q.len*Math.min(2,Math.abs(p.b-q.b))*g)}
+  for(var i=0;i<F.length;i++)for(var j=i+1;j<F.length;j++)meet2(F[i],F[j],1,function(x,y,w){X.push([x,w]);Y.push([y,w])});
+  // a few short dashes are weak proof of where the road ends. Then the last looks help: their proof counts too, and a line of this look may meet a line of the look before (1 + 1 = 2)
+  var now=X.reduce(function(s,x){return s+x[1]},0),vp=X.length?[med(X),med(Y)]:null;
+  S.ev=(S.ev||[]).filter(function(e){return t-e.t<7.2});S.old=(S.old||[]).filter(function(o){return t-o.t<3.6});
+  X.forEach(function(x,i){S.ev.push({t:t,x:x[0],y:Y[i][0],w:x[1]})});
+  if(dt>.2)S.old.forEach(function(o){F.forEach(function(f){meet2(f,o.f,1*Math.exp((o.t-t)/3.6),function(x,y,w){S.ev.push({t:t,x:x,y:y,w:w})})})});
+  if(dt>.2)F.forEach(function(f){S.old.push({t:t,f:f})});
+  if(now<0.02&&S.ev.length){var E=S.ev.map(function(e){return [e,e.w*Math.exp((e.t-t)/1.5)]});vp=[med(E.map(function(p){return [p[0].x,p[1]]})),med(E.map(function(p){return [p[0].y,p[1]]}))]}
+  if(vp&&S.vp&&!S.vguess&&(Math.abs(vp[0]-S.vp[0])>.16||Math.abs(vp[1]-S.vp[1])>.07)){   // the horizon does not tip over in one look: a second one has to agree
+   var c0=S.vcand,same=c0&&t-c0.t<=3&&Math.hypot(c0.x-vp[0],c0.y-vp[1])<=.08;
+   S.vcand={x:vp[0],y:vp[1],t:t,t0:same?c0.t0:t};if(!same||t-c0.t0<TIP||S.ev.reduce(function(s,e){return s+e.w*Math.exp((e.t-t)/1.5)},0)<0.01)vp=null
+  }else if(vp)S.vcand=null;
+  if(vp&&S.vp){var far=Math.hypot(vp[0]-S.vp[0],vp[1]-S.vp[1])>.03;S.vodd=far?(S.vodd||0)+dt:0;
+   if(S.vodd>.12){S.vp=vp;S.vodd=0}                              // the view really changed: follow it at once
+   else{var kk=(1-Math.exp(-dt/.5))*(far?.3:1);S.vp=[S.vp[0]+(vp[0]-S.vp[0])*kk,S.vp[1]+(vp[1]-S.vp[1])*kk]}}else if(vp)S.vp=vp;
+  if(vp)S.vguess=false;else if(!S.vp||S.vguess){                 // one line alone: it points at the far end, at the height our shape says
+   var big=F.filter(function(f){return f.len>ONE&&Math.abs(f.a+f.b*shape.far-A/2)<.3&&around(f.a+f.b)<.35}).sort(function(p,q){return around(p.a+p.b)-around(q.a+q.b)})[0];
+   if(big){var o=S.seen[big.a+big.b<A/2?'R':'L'],meet=null;        // 1 + 1 = 2: a line seen a moment ago on the other side, with this one, gives the real far end
+    if(o&&t-o.t<PAIR&&Math.abs(o.b-big.b)>.8){var my=(big.a-o.a)/(o.b-big.b),mx=o.a+o.b*my;if(home(mx)&&Math.abs(my-shape.far)<.12)meet=[mx,my]}
+    S.vp=meet||[big.a+big.b*shape.far,shape.far];S.vguess=true}}
+  if(!S.vp){age(dt);return}
+  var vx=S.vp[0],vy=S.vp[1],H=1-vy;
+  // 2. marks that aim at the same spot are the same line: this joins the dashes
+  var G=[];F.forEach(function(f){var n=0,m=0,w=0;f.p.forEach(function(p){var h=p[1]-vy;if(h>.03){var g=h;m+=g*((p[0]*A-vx)/h);w+=g;n++}});if(!n)return;m/=w;
+   var aim=Math.abs(f.a+f.b*vy-vx);if(aim>.16)return;                     // does not point down our road
+   G.push({x:vx+m*H,len:f.len,color:f.color,f:f})});
+  G.sort(function(p,q){return p.x-q.x});var C=[];G.forEach(function(g){var c=C[C.length-1];if(c&&g.x-c.x<.13){c.x=(c.x*c.len+g.x*g.len)/(c.len+g.len);c.len+=g.len;c.m.push(g)}else C.push({x:g.x,len:g.len,m:[g]})});
+  C=C.filter(function(c){return c.len>.022});
+  C.forEach(function(c){var i=0,n=0;c.m.forEach(function(g){g.f.p.forEach(function(p){n++;if(inBase(p))i++})});c.base=n&&i/n>=.5});   // lines outside still help aim, but never become a side
+  // 3. our lane: line up the lanes side by side in the home base, ours is the most centered one
+  var mid=A/2,best=null,alt=null,sure=shape.known||shape.n>=3;
+  C.forEach(function(l){if(!l.base||l.x>=mid+.05)return;C.forEach(function(r){var w=r.x-l.x;if(!r.base||r.x<=mid-.05||w<.45||w>2.2||!home((l.x+r.x)/2)||w/H>3.4||w/H<RULE.narrow)return;
+   if(C.some(function(q){return q.base&&q.len>.045&&q.x>l.x+.2&&q.x<r.x-.2}))return;                          // a line in between: that is two lanes, not one
+   var s=-Math.abs((l.x+r.x)/2-mid)*2;
+   if(!sure&&l.len+r.len<RULE.specks)return;if(S.w)s-=Math.abs(w-S.w)*1.2;if(S.L&&S.R)s-=(Math.abs(l.x-S.L.x)+Math.abs(r.x-S.R.x))*.8;
+   var fit=w/(shape.ratio*H);                                   // too wide for our lane: one of the two is a railing, a curb or the next lane
+   if(sure&&(fit>1.3||fit<.7)){if(!alt||s>alt.s)alt={s:s,l:l,r:r};return}
+   if(!best||s>best.s)best={s:s,l:l,r:r}})});
+  if(best||!alt)S.wide=0;else if((S.wide=(S.wide||0)+dt)>6){best=alt;shape.known=false;shape.n=0;S.wide=0}   // the same new width for 6 s: the phone was moved, learn again
+  var nl=best&&best.l,nr=best&&best.r;
+  if(!best&&alt&&S.L&&S.R){                                     // keep the side that has not moved
+   if(Math.abs(alt.l.x-S.L.x)<=Math.abs(alt.r.x-S.R.x))nl=alt.l;else nr=alt.r;if(Math.abs((nl||nr).x-(nl?S.L:S.R).x)>.16)nl=nr=null}
+  if(!best&&!nl&&!nr&&(S.w||S.one)){                                      // only one side seen
+   C.forEach(function(c){if(S.L&&Math.abs(c.x-S.L.x)<reach(S.L))nl=c;else if(S.R&&Math.abs(c.x-S.R.x)<reach(S.R))nr=c})}
+  if(!best&&!nl&&!nr&&S.L&&S.R&&S.anchor&&t-S.anchor.t<ANCHOR){    // our own lines are missing, but a long line beside us is still there: the lane hangs on it
+   var W2=S.R.x-S.L.x,got=null;
+   S.anchor.list.forEach(function(a){C.forEach(function(c){var d=c.x-(S.L.x+a.off*W2);if(c.len>.15&&Math.abs(d)<.3&&c.m.some(function(g){return g.color===a.color})&&(!got||c.len>got.len))got={len:c.len,d:d}})});
+   if(got){var g2=1-Math.exp(-dt/.22);['L','R'].forEach(function(z){S[z].x+=got.d*g2*HOLD;S[z].how='carried';S[z].age=0});S.odd=0;return}}
+  // the phone swung and our one line is no longer where it was: if a line still makes a well centered lane, that is ours
+  S.lost=S.one&&!best&&!nl&&!nr&&S.L&&S.R?(S.lost||0)+Math.min(dt,1):0;
+  if(!nl&&!nr&&(!S.L||!S.R||S.lost>.35)){                                    // never had both sides: bend the known shape onto the one line we have
+   var W=S.w||shape.ratio*H,pick=null;
+   C.forEach(function(c){if(c.len<ONE||!c.base)return;var left=c.x<mid,off=Math.abs((left?c.x+W/2:c.x-W/2)-mid);   // the camera must sit inside the lane it makes
+    if(off<W*(S.lost>.35?.25:.35)&&home(left?c.x+W/2:c.x-W/2)&&(!pick||off<pick.off))pick={off:off,c:c,left:left}});
+   if(pick){join(pick.left?'L':'R',pick.c);W=S.w||shape.ratio*H;var P=put(null,pick.c),O=other(pick.left?'R':'L',P.x+(pick.left?W:-W));S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;bend(pick.left?pick.c:null,pick.left?null:pick.c);return}}
+  if(S.one&&!best){var c1=nl||nr;if(!c1){age(dt);return}
+   join(nl?'L':'R',c1);var W1=S.w||shape.ratio*H,p1=put(nl?S.L:S.R,c1),o1=other(nl?'R':'L',p1.x+(nl?W1:-W1));S.L=nl?p1:o1;S.R=nl?o1:p1;bend(nl,nr);return}
+  if(best){S.one=false;var q1=1/Math.min(8,++shape.n),ra=(nr.x-nl.x)/H;if(!shape.known&&shape.n===1)q1=1;else if(shape.known)q1=Math.min(q1,.25);
+   if(ra>1.3&&ra<3.2){shape.ratio+=(ra-shape.ratio)*q1;shape.far+=(vy-shape.far)*q1}}
+  if(best){join('L',nl);join('R',nr)}
+  if(best){var beside=[];C.forEach(function(c){if(c!==nl&&c!==nr&&c.len>.15)beside.push({off:(c.x-nl.x)/(nr.x-nl.x),color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color})});if(beside.length)S.anchor={t:t,list:beside}}
+  // 4. memory: move gently, and make a big jump prove itself first
+  var jump=best&&S.L&&S.R&&(Math.abs(nl.x-S.L.x)>.22||Math.abs(nr.x-S.R.x)>.22);
+  if(jump&&S.odd+dt<.35&&dt<.5){S.odd+=dt;age(dt);return}
+  if(jump){S.L=S.R=null;S.w=null}S.odd=0;
+  var k=1-Math.exp(-dt/.22);
+  function join(side,c){                                       // remember this line, and let it settle the lane's width with the one last seen on the other side
+   var g=c.m.slice().sort(function(a,b){return b.len-a.len})[0].f,o=S.seen[side==='L'?'R':'L'];S.seen[side]={a:g.a,b:g.b,x:c.x,t:t};
+   if(best||!o||t-o.t>PAIR||o.t===t)return;var ra=Math.abs(c.x-o.x)/H,off=ra/shape.ratio;
+   if(!home((c.x+o.x)/2)||ra<1.3||ra>3.2||(sure&&(off>1.3||off<.7)))return;S.joins=(S.joins||0)+1;var qj=sure?.25/6:1/Math.min(8,6+S.joins);shape.n++;shape.ratio+=(ra-shape.ratio)*qj;shape.far+=(vy-shape.far)*qj}
+  function other(side,x){var o=S.seen[side],ok=o&&t-o.t<PAIR&&Math.abs(o.x-x)<.2;return {x:ok?x+(o.x-x)*.5:x,color:null,how:ok?'carried':'inferred',age:0}}   // seen a moment ago = joined, not guessed
+  function reach(o){return o.how==='inferred'&&S.one&&!sure?.3:.16}            // a guessed side may be further from the real paint
+  // 5. the road's curve. It only changes what is drawn: the memory above stays straight, so a bend can never lead it astray
+  function bend(nl,nr){if(!(opt.curve===undefined?RULE.curve:opt.curve)||!S.L||!S.R)return;
+   var c=nl||nr?curve(F,S.vp[0],S.vp[1],1-S.vp[1],nl?S.L.x:null,nr?S.R.x:null):null,W3=S.R.x-S.L.x;
+   if(c){if(c.l===null)c.l=c.r-W3;if(c.r===null)c.r=c.l+W3}
+   // ease onto the paint: many looks a second flow, one look a second still lands on it at once
+   var to=c?{vx:c.vx-S.vp[0],vy:c.vy-S.vp[1],l:c.l-S.L.x,r:c.r-S.R.x,k:c.k,j:c.j,far:c.far}:{vx:0,vy:0,l:0,r:0,k:0,j:0,far:.03},g=1-Math.exp(-dt/EASE);
+   if(!S.c){S.c={vx:0,vy:0,l:0,r:0,k:0,j:0,far:to.far};if(S.fresh===undefined){S.fresh=1;g=1}}
+   for(var q in to)S.c[q]+=(to[q]-S.c[q])*g;if(Math.abs(S.c.k)+Math.abs(S.c.j)<1e-5){S.c.k=0;S.c.j=0}S.c.t=t}
+  function put(o,c){k=1-Math.exp(-dt/.22);return {x:o?o.x+(c.x-o.x)*k:c.x,color:c.m.slice().sort(function(a,b){return b.len-a.len})[0].color,how:'seen',age:0}}
+  if(nl)S.L=put(S.L,nl);if(nr)S.R=put(S.R,nr);
+  if(nl&&nr){var w=S.R.x-S.L.x;S.w=S.w?S.w+(w-S.w)*(1-Math.exp(-dt/1.5)):w}
+  else if(nl&&S.w){S.R={x:S.L.x+S.w,color:S.R?S.R.color:null,how:'inferred',age:0}}
+  else if(nr&&S.w){S.L={x:S.R.x-S.w,color:S.L?S.L.color:null,how:'inferred',age:0}}
+  else age(dt);
+  bend(nl,nr);
+ }
+ function age(dt){['L','R'].forEach(function(s){if(S[s]){S[s].age+=dt;if(S[s].how==='seen')S[s].how='carried';if(S[s].age>gone)S[s]=null}})}
+ function view(t){                                            // what to draw now; glides between answers
+  if(!S.vp||!S.L||!S.R){V=null;return null}
+  var b=S.c&&S.t-S.c.t<2.5?S.c:{vx:0,vy:0,l:0,r:0,k:0,j:0,far:.03},tgt={vx:S.vp[0]+b.vx,vy:S.vp[1]+b.vy,l:S.L.x+b.l,r:S.R.x+b.r,k:b.k,j:b.j,far:b.far},g=opt.glide||0;
+  if(!V||!g||Math.abs(tgt.l-V.l)>.3||Math.abs(tgt.r-V.r)>.3)V=tgt;else{var e=1-Math.exp(-Math.max(0,t-V.t)/g);['vx','vy','l','r','k','j','far'].forEach(function(q){V[q]+=(tgt[q]-V[q])*e})}
+  V.t=t;var late=Math.max(0,t-S.t);function q(o){return Math.max(.0,Math.min(1,(o.how==='seen'?1:o.how==='inferred'?.62:.8)*(1-Math.max(0,o.age+late-hold)/(gone-hold))))}
+  return {vx:V.vx,vy:V.vy,l:V.l,r:V.r,k:V.k,j:V.j,far:V.far,ql:q(S.L),qr:q(S.R),how:[S.L.how,S.R.how]}}
+ function limits(h,g){hold=h;gone=g}
+ return {look:look,view:view,limits:limits,shape:function(){return {ratio:shape.ratio,far:shape.far,n:shape.n}},state:S}}
+// ---- drawing
+var INK='#030a12',MINT='#94D7C3',TEAL='#3fe0ff',VIO='#8fb0ff',AMBER='#ffb23e';
+// Every size is a Fibonacci number. px sizes are for a 1280x720 picture (sc = picture width / 1280); pct sizes are percents.
+// A tie goes to the closer one by proportion.
+var FIB=[1,2,3,5,8,13,21,34,55,89];
+function fib(v){return FIB.reduce(function(a,b){var d=Math.abs(b-v)-Math.abs(a-v);return d<-1e-9||(d<1e-9&&b/v<v/a)?b:a})}
+var D={sideW:34,sideEdge:5,sideGlow:21,dash:55,dashGap:8,dashTrim:1,dashMin:5,       // px px px, then pct
+ panelW:55,panelNear:3,panelFade:21,panelMin:55,reach:8,rail:2,railEdge:5,            // pct ... , reach = steps ahead, px px
+ rungFirst:13,rungStep:21,rungOver:5,rungIn:55,rungArc:8,                             // pct ... , px
+ boxLine:1,boxEdge:5,corner:3,cornerEdge:8,cornerLen:21,text:21,textEdge:5,textGap:5};// px, cornerLen pct
+function X(c,f,y){var h=Math.max(.004,y-c.vy),H=1-c.vy,x=c.l+(c.r-c.l)*f;return c.vx+(x-c.vx)/H*h+(c.k?c.k*bow(h,H,c.far):0)+(c.j?c.j*late(h,H,c.far):0)}   // f: 0 left side, 1 right side
+function yz(c,z){return c.vy+(1-c.vy)/z}
+function strip(ctx,map,c,f,hw,z0,z1){var a=[],b=[],n=8;for(var i=0;i<=n;i++){var y=yz(c,z0*Math.pow(z1/z0,i/n)),w=hw*(y-c.vy)/(1-c.vy),x=X(c,f,y);a.push(map((x-w)/A,y));b.push(map((x+w)/A,y))}
+ ctx.beginPath();a.concat(b.reverse()).forEach(function(p,i){i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])});ctx.closePath()}
+function poly(ctx,map,c,f,z0,z1){ctx.beginPath();for(var i=0;i<=16;i++){var y=yz(c,z0*Math.pow(z1/z0,i/16)),p=map(X(c,f,y)/A,y);i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])}}
+function inside(c,b){var y=Math.min(.999,b.y+b.h),x=(b.x+b.w/2)*A;return y>c.vy+.012&&x>X(c,0,y)&&x<X(c,1,y)}
+function drawCorridor(ctx,map,c,boxes,sc){
+ if(!c)return;var stop=D.reach;                                     // end the lane at the vehicle ahead
+ (boxes||[]).forEach(function(b){if(b.kind!=='person'&&inside(c,b))stop=Math.min(stop,(1-c.vy)/(b.y+b.h-c.vy))});stop=Math.max(1+D.panelMin/100,stop);
+ var q=Math.min(c.ql,c.qr);ctx.save();ctx.lineJoin='round';ctx.lineCap='butt';
+ // centre panel: soft fill, thin rails, rungs that close up with distance
+ var P0=.5-D.panelW/200,P1=.5+D.panelW/200,near=1+D.panelNear/100,far=stop,top=map(X(c,.5,yz(c,far))/A,yz(c,far)),bot=map(X(c,.5,1)/A,1);
+ function fade(col,a0,a1){var g=ctx.createLinearGradient(bot[0],bot[1],top[0],top[1]);g.addColorStop(0,rgba(col,0));g.addColorStop(D.panelFade/100,rgba(col,a0));g.addColorStop(1,rgba(col,a1));return g}
+ var a=[],b=[];for(var i=0;i<=16;i++){var y=yz(c,near*Math.pow(far/near,i/16));a.push(map(X(c,P0,y)/A,y));b.push(map(X(c,P1,y)/A,y))}
+ ctx.beginPath();a.concat(b.reverse()).forEach(function(p,i){i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])});ctx.closePath();ctx.globalAlpha=q;ctx.fillStyle=fade('#0589ab',.16,.5);ctx.fill();
+ [P0,P1].forEach(function(f){poly(ctx,map,c,f,near,far);ctx.lineWidth=D.railEdge*sc;ctx.strokeStyle=fade(INK,.25,.3);ctx.stroke();ctx.lineWidth=D.rail*sc;ctx.strokeStyle=fade(TEAL,.75,.95);ctx.stroke()});
+ for(var z=1+D.rungFirst/100;z<far*.985;z*=1+D.rungStep/100){var y0=yz(c,z),h=(y0-c.vy)/(1-c.vy),pa=map(X(c,P0-D.rungOver/100,y0)/A,y0),pb=map(X(c,P1+D.rungOver/100,y0)/A,y0),pm=map(X(c,.5,y0)/A,y0-D.rungArc/720*h),al=Math.min(1,(z-1)/(D.rungIn/100));
+  [[8.32,TEAL,.14],[4.64,INK,.22],[2.72,TEAL,.95]].forEach(function(s){ctx.globalAlpha=q*al*s[2];ctx.lineWidth=fib(s[0]*(.35+.8*h))*sc;ctx.strokeStyle=s[1];ctx.beginPath();ctx.moveTo(pa[0],pa[1]);ctx.quadraticCurveTo(2*pm[0]-(pa[0]+pb[0])/2,2*pm[1]-(pa[1]+pb[1])/2,pb[0],pb[1]);ctx.stroke()})}
+ // lane sides: our own breaks, evenly laid out on the full line, not the paint's breaks
+ [[0,c.ql],[1,c.qr]].forEach(function(s){for(var z=1.0,i=0;z<far;i++){var e=Math.min(far,z*(1+D.dash/100));if(e/z>1+D.dashMin/100){
+   strip(ctx,map,c,s[0],(D.sideW/2+D.sideGlow)/720,z,e);ctx.globalAlpha=s[1]*.16;ctx.fillStyle=MINT;ctx.fill();
+   strip(ctx,map,c,s[0],(D.sideW/2+D.sideEdge)/720,z,e);ctx.globalAlpha=s[1]*.4;ctx.fillStyle=INK;ctx.fill();
+   strip(ctx,map,c,s[0],D.sideW/2/720,z*(1+D.dashTrim/200),e*(1-D.dashTrim/200));var p0=map(X(c,s[0],yz(c,z))/A,yz(c,z)),p1=map(X(c,s[0],yz(c,e))/A,yz(c,e)),g=ctx.createLinearGradient(p0[0],p0[1],p1[0],p1[1]);g.addColorStop(0,i?MINT:rgba(MINT,.72));g.addColorStop(1,'#c4f5e6');ctx.globalAlpha=s[1];ctx.fillStyle=g;ctx.fill()}
+  z=e*(1+D.dashGap/100)}});
+ ctx.restore()}
+function rgba(h,a){return 'rgba('+parseInt(h.slice(1,3),16)+','+parseInt(h.slice(3,5),16)+','+parseInt(h.slice(5,7),16)+','+a+')'}
+function drawBox(ctx,map,b,c,sc,label,maxW){
+ var p=map(b.x,b.y),d=map(b.x+b.w,b.y+b.h),x=p[0],y=p[1],w=d[0]-p[0],h=d[1]-p[1],col=b.unknown?AMBER:c&&inside(c,b)?MINT:VIO,k=Math.min(w,h)*D.cornerLen/100;ctx.save();ctx.lineJoin='round';
+ ctx.globalAlpha=.07;ctx.fillStyle=col;ctx.fillRect(x,y,w,h);
+ ctx.globalAlpha=.45;ctx.lineWidth=D.boxEdge*sc;ctx.strokeStyle=INK;ctx.strokeRect(x,y,w,h);ctx.globalAlpha=.75;ctx.lineWidth=D.boxLine*sc;ctx.strokeStyle=col;ctx.strokeRect(x,y,w,h);
+ ctx.beginPath();[[x,y,1,1],[x+w,y,-1,1],[x+w,y+h,-1,-1],[x,y+h,1,-1]].forEach(function(q){ctx.moveTo(q[0],q[1]+q[3]*k);ctx.lineTo(q[0],q[1]);ctx.lineTo(q[0]+q[2]*k,q[1])});
+ ctx.lineCap='square';ctx.globalAlpha=.6;ctx.lineWidth=D.cornerEdge*sc;ctx.strokeStyle=INK;ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=D.corner*sc;ctx.strokeStyle=col;ctx.stroke();
+ if(label){ctx.font='700 '+(D.text*sc)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.lineWidth=D.textEdge*sc;ctx.strokeStyle='rgba(3,10,18,.75)';
+  var tw=ctx.measureText(label).width/2+D.textGap*sc,tx=x+w/2,ty=y-D.textGap*sc;       // keep the label inside the picture
+  tx=Math.max(tw,maxW?Math.min(maxW-tw,tx):tx);if(ty-D.text*sc<0)ty=y+h+(D.text+2*D.textGap)*sc;
+  ctx.strokeText(label,tx,ty);ctx.fillStyle=col;ctx.fillText(label,tx,ty)}
+ ctx.restore()}
+root.TreadCorridor={create:create,drawCorridor:drawCorridor,drawBox:drawBox,inside:inside,X:X,sizes:D,fib:fib};
+if(typeof module!=='undefined')module.exports=root.TreadCorridor;
+})(typeof window!=='undefined'?window:globalThis);

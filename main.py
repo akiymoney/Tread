@@ -149,13 +149,14 @@ def _read(name: str) -> str:
 
 @app.get("/")
 def home():
-    """index.html, with the map-first layer (mapui.css, mapui.js) added when those files are present."""
+    """index.html, with the map-first layer (mapui.css, mapui.js) and the lane corridor (corridor.js) added when those files are present."""
     html = (BASE / "index.html").read_text(encoding="utf-8")
-    css, js = _read("mapui.css"), _read("mapui.js")
+    css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    if js:
-        html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
+    for js in (_read("corridor.js"), _read("mapui.js")):
+        if js:
+            html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
 
 
