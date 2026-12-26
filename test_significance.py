@@ -117,7 +117,7 @@ def test_very_close_thresholds_per_class():
     p = lambda h: box(label="Person", kind="person", w=0.1, h=h)
     assert events(frames([p(0.3)]))[0]["tier"] == "normal"   # exactly 3%
     assert events(frames([p(0.31)]))[0]["tier"] == "very_close"
-    assert VERY_CLOSE_THRESHOLDS == {"car": (13.0, 11.0),
+    assert VERY_CLOSE_THRESHOLDS == {"vehicle": (13.0, 11.0), "car": (13.0, 11.0),
                                      "truck": (21.0, 18.0),
                                      "bus": (21.0, 18.0),
                                      "person": (3.0, 2.5)}

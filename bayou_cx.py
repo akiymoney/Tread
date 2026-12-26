@@ -1,10 +1,14 @@
-"""BaYou Cx: Tread's own vehicle model. For now only BaYou-X, the toy world on /admin, uses it. Nothing here feeds Trae.
+"""BaYou Cx: Tread's own vehicle model. One question: where is every vehicle? Cars, trucks, buses, trailers, motorcycles.
+
+It draws every box in Tread: live, clips, and what Trae hears about vehicles. It does not know people.
 
 Same file rules as bayou_lx.py: the model is fetched once from the storage next to the lane model (CX_MODEL_PATH wins if
-that file exists), and its sha256 must match. Newest first, so a better one goes on top when it has passed its exam.
+that file exists), and its sha256 must match. Newest first, so a better one goes on top when it has passed its exam, and
+the one before it is used if the newest is not in the storage yet.
 """
 import os
 import threading
+import time
 import cv2
 import numpy as np
 import bayou_lx
@@ -14,8 +18,11 @@ VERSIONS = [
     ("BaYou Cx V1", "BaYou-Cx-V1.onnx", "e5733b312c16f61f59bf855b00f2f4e24e353f147665c34e13005a640665175e"),
 ]
 W, H, TOP, GRID = 640, 360, 72, 4        # the model sees rows 72 to 360 and answers on a grid of 4 dots
-_lock = threading.Lock()
+MODEL = VERSIONS[0][0]                   # the version that is really running, set when it loads
+RETRY_S = 60                             # after a failed load, wait before trying again
+_lock = threading.Lock()                 # one load, one look at a time
 _session = None
+_failed = None                           # (when, the error) of the last failed load
 
 
 def file():
@@ -23,14 +30,40 @@ def file():
     return bayou_lx.find(VERSIONS, os.environ.get("CX_MODEL_PATH"))
 
 
+def warm():
+    """Fetch and load the model before the first drive. Same rules as a live look."""
+    detect(np.zeros((H, W, 3), np.uint8))
+
+
+def _load():
+    global _session, _failed, MODEL
+    if _session is None:
+        if _failed and time.monotonic() - _failed[0] < RETRY_S:
+            raise _failed[1]
+        try:
+            path, name = file()
+            _session, MODEL, _failed = bayou_lx.session(path), name, None
+        except Exception as e:
+            _failed = (time.monotonic(), e)
+            raise
+    return _session
+
+
+def look(img, least=0.5):
+    """One upright BGR frame of any size -> vehicle boxes as shares of that frame. Looks at its centre 16:9 window, the same one the lanes use."""
+    h, w = img.shape[:2]
+    cw, ch = min(w, round(h * 16 / 9)), min(h, round(w * 9 / 16))
+    x0, y0 = (w - cw) // 2, (h - ch) // 2
+    view = cv2.resize(img[y0:y0 + ch, x0:x0 + cw], (W, H), interpolation=cv2.INTER_AREA)
+    return [{**b, "x": round((x0 + b["x"] * cw) / w, 4), "y": round((y0 + b["y"] * ch) / h, 4),
+             "w": round(b["w"] * cw / w, 4), "h": round(b["h"] * ch / h, 4)} for b in detect(view, least)]
+
+
 def detect(bgr, least=0.5):
     """One 640x360 frame -> vehicle boxes as shares of the picture, surest first."""
-    global _session
     x = (bgr[TOP:, :, ::-1].astype(np.float32) / 255 - bayou_lx._MEAN) / bayou_lx._STD
     with _lock:
-        if _session is None:
-            _session = bayou_lx.session(file()[0])
-        o = _session.run(None, {"x": np.ascontiguousarray(x.transpose(2, 0, 1))[None]})[0][0]
+        o = _load().run(None, {"x": np.ascontiguousarray(x.transpose(2, 0, 1))[None]})[0][0]
     p = 1 / (1 + np.exp(-o[0]))
     j, i = np.nonzero((p >= cv2.dilate(p, np.ones((3, 3), np.uint8))) & (p >= least))
     d = np.exp(np.clip(o[1:5, j, i], -4, 6)); cx, cy = i + 0.5, j + 0.5
