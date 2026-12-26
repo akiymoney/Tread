@@ -26,15 +26,31 @@ def seconds(text):
     return out
 
 
+def _edge(share):
+    """Share of lit dots per line, going inward -> where the picture starts.
+
+    A bar can hold a clock or an app's name, so a few lit dots are not the picture yet. A real bar
+    ends in one clean step from almost nothing lit to most of the line lit.
+    """
+    for i in range(1, int(len(share) * .4)):
+        if share[i - 1] > .15:
+            break                                                   # lit already, no bar here
+        if share[min(i + 2, len(share) - 1)] > .6 and share[i] > .15:
+            return i
+    lit = np.flatnonzero(share > .02)
+    return int(lit[0]) if lit.size else len(share)
+
+
 def picture(samples):
     """Frames from across the clip -> (x, y, w, h) of the real picture, without black bars."""
     h, w = samples[0].shape[:2]
-    top = np.max([s.max(axis=2) for s in samples], axis=0)          # brightest each dot ever gets
-    cols = np.flatnonzero(np.percentile(top, 98, axis=0) > DARK)
-    rows = np.flatnonzero(np.percentile(top, 98, axis=1) > DARK)
-    if not cols.size or not rows.size:
+    lit = np.max([s.max(axis=2) for s in samples], axis=0) > DARK   # lit at any time
+    if not lit.any():
         return 0, 0, w, h
-    x0, x1, y0, y1 = int(cols[0]), int(cols[-1]) + 1, int(rows[0]), int(rows[-1]) + 1
+    rows = lit.mean(axis=1)
+    y0, y1 = _edge(rows), h - _edge(rows[::-1])
+    cols = lit[y0:y1].mean(axis=0) if y1 > y0 else lit.mean(axis=0)
+    x0, x1 = _edge(cols), w - _edge(cols[::-1])
     if x1 - x0 < w * .3 or y1 - y0 < h * .2:                        # too little left to trust: keep the whole frame
         return 0, 0, w, h
     if x0 + (w - x1) < w * .02:                                     # a dot or two of dark edge is not a bar

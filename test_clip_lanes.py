@@ -42,6 +42,13 @@ def test_bars():
     assert C.picture([night, frame(640, 360)]) == (0, 0, 640, 360)
 
 
+def test_label_inside_the_bar():
+    img = frame(1152, 720, (0, 36, 0, 36)); img[12:24, 20:120] = 240                 # an app's name in the top bar
+    assert C.picture([img]) == (0, 36, 1152, 648), C.picture([img])
+    side = frame(414, 186, (42, 0, 42, 0)); side[80:90, 5:30] = 240                  # and one in a side bar
+    assert C.picture([side]) == (42, 0, 330, 186), C.picture([side])
+
+
 def test_look_and_boxes():
     b = fake(); img = frame(414, 186, (42, 0, 42, 0)); r = C.ClipLanes((414, 186), C.picture([img]))
     marks = r.look(img)
