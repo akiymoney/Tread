@@ -170,7 +170,9 @@ var D={lightW:34,lightEdge:1,lightCore:34,lightLen:55,lightGap:34,lightGlow:13,l
  panelNear:3,panelFade:21,panelMin:55,reach:8,                                       // pct ... , reach = steps ahead
  glowW:55,glowOp:34,glowSteps:13,glowFar:55,                                                    // the soft light under the chevrons: pct of the lane, pct, layers from the middle out, pct where it starts to fade ahead
  chevN:5,chevW:34,chevFirst:13,chevStep:55,chevDeep:21,chevThick:8,chevEdge:1,chevOp1:89,chevOp2:55,chevOp3:34,chevOp4:21,chevOp5:13,   // count, pct ..., px, pct ...
- boxLine:1,boxEdge:5,corner:3,cornerEdge:8,cornerLen:21,text:21,textEdge:5,textGap:5};// px, cornerLen pct
+ boxW:5,boxMin:2,boxMax:8,boxGlow:21,boxRound:13,cornerLen:21,barIn:13,boxTiny:21,       // vehicle and people lights. width: pct of the smaller side, kept between two px sizes; glow px at full width; pct pct pct; px
+ underW:89,underH:21,underOp:55,                                                       // soft light on the road under a vehicle: pct pct pct
+ text:21,textEdge:3,textGap:8};
 function X(c,f,y){var h=Math.max(.004,y-c.vy),H=1-c.vy,x=c.l+(c.r-c.l)*f;return c.vx+(x-c.vx)/H*h+(c.k?c.k*bow(h,H,c.far):0)+(c.j?c.j*late(h,H,c.far):0)}   // f: 0 left side, 1 right side
 function yz(c,z){return c.vy+(1-c.vy)/z}
 function strip(ctx,map,c,f,hw,z0,z1){var a=[],b=[],n=8;for(var i=0;i<=n;i++){var y=yz(c,z0*Math.pow(z1/z0,i/n)),w=hw*(y-c.vy)/(1-c.vy),x=X(c,f,y);a.push(map((x-w)/A,y));b.push(map((x+w)/A,y))}
@@ -178,7 +180,7 @@ function strip(ctx,map,c,f,hw,z0,z1){var a=[],b=[],n=8;for(var i=0;i<=n;i++){var
 function inside(c,b){var y=Math.min(.999,b.y+b.h),x=(b.x+b.w/2)*A;return y>c.vy+.012&&x>X(c,0,y)&&x<X(c,1,y)}
 function drawCorridor(ctx,map,c,boxes,sc){
  if(!c)return;var stop=D.reach;                                     // end the lane at the vehicle ahead
- (boxes||[]).forEach(function(b){if(b.kind!=='person'&&inside(c,b))stop=Math.min(stop,(1-c.vy)/(b.y+b.h-c.vy))});stop=Math.max(1+D.panelMin/100,stop);
+ (boxes||[]).forEach(function(b){if(b.kind!=='person'&&inside(c,b))stop=Math.min(stop,(1-c.vy)/(b.y+b.h-c.vy))});var free=stop;stop=Math.max(1+D.panelMin/100,stop);   // free: clear road up to the vehicle, for the chevrons
  var q=Math.min(c.ql,c.qr);ctx.save();ctx.lineJoin='round';ctx.lineCap='butt';
  // the glow underneath: many thin layers, each a little wider, so it is brightest in the middle and gone at the edge
  var near=1+D.panelNear/100,far=stop,top=map(X(c,.5,yz(c,far))/A,yz(c,far)),bot=map(X(c,.5,1)/A,1),g=ctx.createLinearGradient(bot[0],bot[1],top[0],top[1]);
@@ -186,7 +188,7 @@ function drawCorridor(ctx,map,c,boxes,sc){
  ctx.fillStyle=g;ctx.globalAlpha=q*(1-Math.pow(1-D.glowOp/100,1/D.glowSteps));
  for(var i=1;i<=D.glowSteps;i++){var hw=D.glowW/200*i/D.glowSteps;band(ctx,map,c,near,far,function(){return [.5-hw,.5+hw]});ctx.fill()}
  // chevrons pointing down the road, laid on it, evenly spaced; one that would reach past the vehicle ahead is left out
- for(i=0;i<D.chevN;i++){var z0=1+(D.chevFirst+i*D.chevStep)/100,end=z0+(D.chevDeep+D.chevThick)/100,room=Math.min(1,(far-end)/.13);if(room<=0)break;
+ for(i=0;i<D.chevN;i++){var z0=1+(D.chevFirst+i*D.chevStep)/100,end=z0+(D.chevDeep+D.chevThick)/100,room=Math.min(1,(free-end)/.13);if(room<=0)break;
   chevron(ctx,map,c,z0);ctx.globalAlpha=q*room*D['chevOp'+(i+1)]/100;ctx.lineWidth=2*D.chevEdge*sc;ctx.strokeStyle=rgba(INK,.55);ctx.stroke();ctx.fillStyle=TEAL;ctx.fill()}
  // lane sides: lights set in a dark groove. Our own even spacing down the full line, not the paint's breaks
  [[0,c.ql],[1,c.qr]].forEach(function(s){
@@ -205,16 +207,24 @@ function light(ctx,map,c,f,hw,z0,z1,grow){   // a rounded light lying on the roa
  for(var i=0;i<=n;i++){var t=(1-Math.cos(Math.PI*i/n))/2,y=y0+(y1-y0)*t,k=(y-c.vy)/H,r=Math.min(hw*k,(y0-y1)/2),e=Math.min(y0-y,y-y1),w=hw*k*(e<r?Math.sqrt(Math.max(0,1-Math.pow(1-e/r,2))):1),x=X(c,f,y);
   a.push(map((x-w)/A,y));b.push(map((x+w)/A,y))}outline(ctx,a.concat(b.reverse()))}
 function rgba(h,a){return 'rgba('+parseInt(h.slice(1,3),16)+','+parseInt(h.slice(3,5),16)+','+parseInt(h.slice(5,7),16)+','+a+')'}
+function lit(ctx,go,w,g,col){                                       // any line made of the lane light: glow, thin dark edge, color, bright core
+ ctx.lineCap='round';ctx.lineJoin='round';go();ctx.strokeStyle=col;ctx.globalAlpha=D.lightGlowOp/100;
+ for(var i=D.lightGlowSteps;i>0;i--){ctx.lineWidth=w+2*g*Math.pow(i/D.lightGlowSteps,PHI);ctx.stroke()}
+ ctx.globalAlpha=.55;ctx.lineWidth=w*(1+2*D.barIn/100);ctx.strokeStyle=INK;ctx.stroke();
+ ctx.globalAlpha=1;ctx.lineWidth=w;ctx.strokeStyle=col;ctx.stroke();ctx.lineWidth=w*D.lightCore/100;ctx.strokeStyle=CORE;ctx.stroke()}
+// Vehicles and unknown objects: two light corners on top and a light on the road underneath. People: four light corners.
 function drawBox(ctx,map,b,c,sc,label,maxW){
- var p=map(b.x,b.y),d=map(b.x+b.w,b.y+b.h),x=p[0],y=p[1],w=d[0]-p[0],h=d[1]-p[1],col=b.unknown?AMBER:c&&inside(c,b)?MINT:VIO,k=Math.min(w,h)*D.cornerLen/100;ctx.save();ctx.lineJoin='round';
- ctx.globalAlpha=.07;ctx.fillStyle=col;ctx.fillRect(x,y,w,h);
- ctx.globalAlpha=.45;ctx.lineWidth=D.boxEdge*sc;ctx.strokeStyle=INK;ctx.strokeRect(x,y,w,h);ctx.globalAlpha=.75;ctx.lineWidth=D.boxLine*sc;ctx.strokeStyle=col;ctx.strokeRect(x,y,w,h);
- ctx.beginPath();[[x,y,1,1],[x+w,y,-1,1],[x+w,y+h,-1,-1],[x,y+h,1,-1]].forEach(function(q){ctx.moveTo(q[0],q[1]+q[3]*k);ctx.lineTo(q[0],q[1]);ctx.lineTo(q[0]+q[2]*k,q[1])});
- ctx.lineCap='square';ctx.globalAlpha=.6;ctx.lineWidth=D.cornerEdge*sc;ctx.strokeStyle=INK;ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=D.corner*sc;ctx.strokeStyle=col;ctx.stroke();
- if(label){ctx.font='700 '+(D.text*sc)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.lineWidth=D.textEdge*sc;ctx.strokeStyle='rgba(3,10,18,.75)';
+ var p=map(b.x,b.y),d=map(b.x+b.w,b.y+b.h),x=p[0],y=p[1],w=d[0]-p[0],h=d[1]-p[1],col=b.unknown?AMBER:c&&inside(c,b)?MINT:VIO,m=Math.min(w,h),man=b.kind==='person';if(!(m>0))return;
+ var lw=Math.max(D.boxMin*sc,Math.min(D.boxMax*sc,m*D.boxW/100)),g=lw*D.boxGlow/D.boxMax,r=m*D.boxRound/100,arm=r+m*D.cornerLen/100;ctx.save();
+ if(!man){var R=w*D.underW/100,q;ctx.save();ctx.translate(x+w/2,y+h);ctx.scale(1,h*D.underH/100/R);q=ctx.createRadialGradient(0,0,0,0,0,R);
+  q.addColorStop(0,rgba(col,1));q.addColorStop(.34,rgba(col,.55));q.addColorStop(.55,rgba(col,.21));q.addColorStop(1,rgba(col,0));ctx.globalAlpha=D.underOp/100;ctx.fillStyle=q;ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.fill();ctx.restore();
+  lit(ctx,function(){ctx.beginPath();ctx.moveTo(x+w*D.barIn/100,y+h);ctx.lineTo(x+w*(1-D.barIn/100),y+h)},lw,g,col)}
+ if(man||m>=D.boxTiny*sc)lit(ctx,function(){ctx.beginPath();[[x,y,1,1],[x+w,y,-1,1],[x+w,y+h,-1,-1],[x,y+h,1,-1]].slice(0,man?4:2).forEach(function(q){   // far away vehicles keep just the light underneath
+  ctx.moveTo(q[0],q[1]+q[3]*arm);ctx.lineTo(q[0],q[1]+q[3]*r);ctx.quadraticCurveTo(q[0],q[1],q[0]+q[2]*r,q[1]);ctx.lineTo(q[0]+q[2]*arm,q[1])})},lw,g,col);
+ if(label){ctx.globalAlpha=1;ctx.font='600 '+(D.text*sc)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.lineWidth=D.textEdge*sc;ctx.strokeStyle='rgba(3,10,18,.55)';
   var tw=ctx.measureText(label).width/2+D.textGap*sc,tx=x+w/2,ty=y-D.textGap*sc;       // keep the label inside the picture
   tx=Math.max(tw,maxW?Math.min(maxW-tw,tx):tx);if(ty-D.text*sc<0)ty=y+h+(D.text+2*D.textGap)*sc;
-  ctx.strokeText(label,tx,ty);ctx.fillStyle=col;ctx.fillText(label,tx,ty)}
+  ctx.strokeText(label,tx,ty);ctx.fillStyle=CORE;ctx.fillText(label,tx,ty)}
  ctx.restore()}
 // BaYou's own marks, for when there is no full lane to draw yet. Used by the live view and by clip playback.
 function drawMarks(ctx,map,lanes){
