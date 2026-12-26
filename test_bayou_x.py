@@ -18,6 +18,16 @@ def test_cx_reads_one_box():
     assert len(b) == 1 and abs(b[0]["w"] - 40 / 640) < 1e-3 and abs(b[0]["y"] - (25.5 * 4 + 72) / 360) < 1e-3, b
 
 
+def test_each_version_has_its_own_sureness():
+    class Half(Fake):
+        def run(self, _, feed): o = super().run(_, feed)[0]; o[0, 0, 30, 80:83] = -9; o[0, 0, 30, 80] = 0.1; return [o]      # 52 percent sure
+    keep = bayou_cx.MODEL, bayou_cx._session; bayou_cx._session = Half(); im = np.zeros((360, 640, 3), np.uint8)
+    try:
+        bayou_cx.MODEL = "BaYou Cx V3"; assert bayou_cx.detect(im) == []
+        bayou_cx.MODEL = "BaYou Cx V2"; assert len(bayou_cx.detect(im)) == 1
+    finally: bayou_cx.MODEL, bayou_cx._session = keep
+
+
 def test_look():
     bayou_lx._mask = lambda im: np.zeros((192, 640), np.uint8)
     r = bayou_x.look(cv2.imencode(".jpg", np.zeros((360, 640, 3), np.uint8))[1].tobytes())

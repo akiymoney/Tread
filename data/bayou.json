@@ -2,7 +2,7 @@
   "app": "Tread",
   "assistant": "Trae",
   "model_family": "BaYou",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "naming": {
     "pattern": "BaYou-<department>-V<number>",
     "example": "BaYou-Lx-V4",
@@ -19,9 +19,11 @@
       "word": "cars",
       "name": "BaYou-Cx",
       "masters": "Every vehicle: cars, trucks, buses, motorcycles",
-      "in_app_today": "BaYou-Cx-V2",
-      "status": "Draws every vehicle box in Tread. Exam on 60 unseen photos: BaYou-Cx-V2 85.5, YOLO 78.5. Started clean, never from YOLO",
-      "next": "BaYou-Cx-V3"
+      "in_app_today": "BaYou-Cx-V3",
+      "status": "Draws every vehicle box in Tread. Big vehicles right beside us, 86 unseen: BaYou-Cx-V3 found 83, BaYou-Cx-V2 74, YOLO 78. Exam on 60 unseen photos: V3 82.4, V2 85.5, YOLO 78.5. Started clean, never from YOLO",
+      "next": "BaYou-Vx-V4",
+      "next_name": "BaYou-Vx",
+      "rename": "Vx is vehicles: cars, trucks, vans, buses, motorcycles, boats, trains. From V4 on. Arnaud, 2026-12-26"
     },
     {
       "code": "Px",
