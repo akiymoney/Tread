@@ -11,7 +11,7 @@ All API keys / connection strings stay in environment variables
 
 ## Files
 - `bayou.json` — the official list: names, departments, models, scores, exam.
-- `TRAINING_NOTES.md` — the 200 training photos, the exam and the label rules.
+- `TRAINING_NOTES.md` — the training photos, the exams and the label rules.
 - `classes.json` — 56 classes. Departments use BaYou codes: cx, px, lx, rx,
   sx, llx. Signs keep a `group`: rule_signs, speed_limit, guide_signs.
   work_zones and surface_weather (image tag, no classes) keep their old
