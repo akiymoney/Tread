@@ -1632,13 +1632,13 @@ startNote();
   var meta=lastFrame?sentMeta[lastFrame.seq]:null;
   var aspectBad=meta&&v.videoWidth&&Math.abs(meta.vw/meta.vh-v.videoWidth/v.videoHeight)>0.02;
   if(!lastFrame||!meta||aspectBad||(lastResultAt&&Date.now()-lastResultAt>5000)){nc.getContext('2d').clearRect(0,0,nc.width,nc.height);return}
-  var f=lastFrame.frame;
+  var f=lastFrame.frame,bx=folOk&&fol&&folRot===meta.rot?fol.boxes():f.boxes||[];
   function render(ctx,map,clampW){   // LANES experimental first (under boxes), same map transform as boxes, portrait+landscape
    var L=laneShow,lm=L&&sentMeta[L.seq],cor=null;
    var m0=map(0,0),m1=map(1,1),sc=Math.max(Math.abs(m1[0]-m0[0]),Math.abs(m1[1]-m0[1]))/1280;   // sizes are for a picture 1280 on its long side
    if(L&&lm&&lm.rot===meta.rot&&Date.now()-L.t<=(L.engine?LANE_MAX:3000)){   // clear old lanes: BaYou after LANE_MAX, others after 3s, or if the phone was turned
     if(L.engine&&!L.error&&laneMem){cor=laneMem.view(Date.now()/1000);if(cor&&Math.min(cor.ql,cor.qr)<.05)cor=null}
-    if(cor)TreadCorridor.drawCorridor(ctx,map,cor,f.boxes,sc);else{   // no full lane yet: BaYou's own marks, as before
+    if(cor)TreadCorridor.drawCorridor(ctx,map,cor,bx,sc);else{   // no full lane yet: BaYou's own marks, as before
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
     if(!L.engine){ctx.strokeStyle='rgba(255,140,0,.85)';ctx.lineWidth=2;ctx.setLineDash([7,6]);ctx.beginPath();   // Rule-of-Thirds Guide, reference only, not for BaYou
     [[1/3,1],[2/3,1],[.5,.5],[1/3,1]].forEach(function(p,i){var q=map(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke();ctx.setLineDash([])}
@@ -1648,7 +1648,7 @@ startNote();
     ctx.fillStyle=L.error?'rgba(184,64,60,.92)':'rgba(8,16,26,.82)';ctx.fillRect(8,8,lw,26);ctx.fillStyle='#fff';ctx.fillText(lt,18,25);ctx.restore();
    }
    // boxes: same family as the corridor. Mint = in our lane, blue = other lanes, amber = unknown. Boxes are still drawn from YOLO.
-   (f.boxes||[]).forEach(function(b){
+   bx.forEach(function(b){
     var tag=b.unknown||b.kind==='person'||b.w>=.09||(cor&&TreadCorridor.inside(cor,b));   // declutter: far cars in other lanes get brackets only
     TreadCorridor.drawBox(ctx,map,b,cor,sc,tag?b.label:'',clampW||ctx.canvas.width)});
   }
@@ -1673,7 +1673,7 @@ startNote();
   if(timer)clearInterval(timer);timer=null;
   if(ws){try{ws.close()}catch(e){}ws=null}
   if(stream){stream.getTracks().forEach(function(tr){tr.stop()});stream=null}
-  v.srcObject=null;applyDispRot(0);lastFrame=null;laneShow=null;lastResultAt=0;detError=false;draw();if(window.TreadAI&&TreadAI.liveCamera)TreadAI.liveCamera(false);
+  folStop();v.srcObject=null;applyDispRot(0);lastFrame=null;laneShow=null;lastResultAt=0;detError=false;draw();if(window.TreadAI&&TreadAI.liveCamera)TreadAI.liveCamera(false);
   setBadge('CAMERA OFF','off');syncCam();
   diag.textContent='Camera off. About 1 frame per second is analyzed on the server when live.';var rb=document.getElementById('lv-rec');if(rb)rb.disabled=true;
  }
@@ -1699,7 +1699,21 @@ startNote();
   LANE_MAX=laneLimit(Math.max(0,Date.now()-(m.t_capture||Date.now())));laneMem.limits(LANE_MAX/1000-1,LANE_MAX/1000);
   laneMem.look(m.lanes||[],(m.t_capture||Date.now())/1000);
   var sp=laneMem.shape();if(sp.n>=5&&sp.n%5===0)try{localStorage.setItem('tread-lane-shape',JSON.stringify(sp))}catch(e){}   // this phone's own lane shape, for the next drive
-  if(!glideT)glideT=setInterval(function(){if(!stream||!laneShow||Date.now()-laneShow.t>LANE_MAX+200){clearInterval(glideT);glideT=null}draw()},50)}   // smooth between looks, stops by itself
+  if(!glideT)glideT=setInterval(function(){if(!stream||!laneShow||Date.now()-laneShow.t>LANE_MAX+200){clearInterval(glideT);glideT=null}if(!folOk)draw()},50)}   // smooth between looks, stops by itself
+ // Between server answers the phone follows the boxes itself (follow.js). Display only: recordings' data and Trae keep the server's own boxes.
+ var fol=null,folOk=false,folT=null,folCost=0,folCv=null,folRot=0;
+ function folFrame(src,r){                   // one small gray picture into the follower. src: the video, or the picture just sent to the server
+  var vw=v.videoWidth,vh=v.videoHeight,side=r===90||r===270;if(!vw||!vh)return false;
+  var sc=480/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc),w=side?sh:sw,h=side?sw:sh,t0=performance.now();
+  if(!folCv)folCv=document.createElement('canvas');if(folCv.width!==w||folCv.height!==h){folCv.width=w;folCv.height=h}
+  if(folRot!==r){folRot=r;folOk=false;fol.clear()}
+  var c=folCv.getContext('2d',{willReadFrequently:true});c.save();if(src===v){c.translate(w/2,h/2);c.rotate(r*Math.PI/180);c.drawImage(v,-sw/2,-sh/2,sw,sh)}else c.drawImage(src,0,0,w,h);c.restore();
+  var d=c.getImageData(0,0,w,h).data,g=new Uint8Array(w*h);for(var i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*151+d[j+2]*28)>>8;
+  fol.frame(g,w,h,t0/1000);folCost+=(performance.now()-t0-folCost)*.13;return true}
+ function folStop(){clearTimeout(folT);folT=null;folOk=false;if(fol)fol.clear()}
+ function folStart(){folStop();if(!window.TreadFollow)return;fol=TreadFollow.create();folCost=0;
+  (function tick(){folT=setTimeout(function(){if(!stream||!fol)return;try{if(v.readyState>=2&&!document.hidden){folFrame(v,rot);if(folOk)draw()}}catch(e){folStop();fol=null;return}
+   if(folCost>89){folStop();fol=null;return}tick()},Math.max(50,folCost*3))})()}   // a slow phone looks less often, and a very slow one goes back to plain server boxes
  var laneBySeq={},laneShow=null;   // laneShow: newest lane answer, kept on screen until the next one or 3s after its picture was taken
  function segResult(ctx,m,detError){if(laneBySeq[m.seq]&&m.frame){m.frame.lanes=laneBySeq[m.seq].lanes;m.frame.lane_ms=laneBySeq[m.seq].lane_ms;m.frame.lane_engine=laneBySeq[m.seq].engine||null;if(laneBySeq[m.seq].lane_error)m.frame.lane_error=laneBySeq[m.seq].lane_error;delete laneBySeq[m.seq]}var pend=ctx.pending[m.seq];if(!pend)return false;delete ctx.pending[m.seq];var sm=pend.sm||{};var row={seq:m.seq,t_capture:m.t_capture,t_video_ms:ctx.start?m.t_capture-ctx.start:null,processing_ms:m.processing_ms,dropped:m.dropped,error:detError?'detection_failed':null,sent_w:sm.sw||null,sent_h:sm.sh||null,rotation:sm.rot||0,orient_debug:sm.dbg||null,box_space:'full_frame',frame:m.frame};var i=ctx.side.findIndex(function(r){return r.seq===m.seq&&r.error==='no_result'});if(i>=0)ctx.side[i]=row;else ctx.side.push(row);segSort(ctx);segNotify(ctx);return true}
  function segMarkNoResult(ctx){Object.keys(ctx.pending).forEach(function(k){var pend=ctx.pending[k],sm=pend.sm||{};if(ctx.side.some(function(r){return r.seq===pend.seq}))return;ctx.side.push({seq:pend.seq,t_capture:pend.t_capture,t_video_ms:ctx.start?pend.t_capture-ctx.start:null,processing_ms:null,dropped:null,error:'no_result',sent_w:sm.sw||null,sent_h:sm.sh||null,rotation:sm.rot||0,orient_debug:sm.dbg||null,box_space:'full_frame',frame:null})});segSort(ctx)}
@@ -1792,7 +1806,7 @@ startNote();
      var lo=pendingOwner[m.seq];if(!lo){/* sidecar row may already exist in a segment: attach by seq */[curSeg,globalThis._lanePrevSeg].forEach(function(c){if(c){var r=c.side.find(function(r){return r.seq===m.seq});if(r&&r.frame){r.frame.lanes=m.lanes;r.frame.lane_ms=m.lane_ms;r.frame.lane_engine=m.engine||null;if(m.lane_error)r.frame.lane_error=m.lane_error;delete laneBySeq[m.seq]}}})}
      return}   // lanes never go to Trae, never touch box state
     if(m.error){if(window.TreadAI&&TreadAI.liveConn)TreadAI.liveConn(false);setBadge('UNAVAILABLE','sim');diag.textContent=m.detail||'Live stream unavailable — recording continues.';try{ws.close()}catch(e){}return}
-    detError=!!(m.detection_error||(m.frame&&m.frame.error));lastFrame=detError?null:m;lastResultAt=m.t_capture||Date.now();processed++;draw();if(detError)setBadge('DETECTION UNAVAILABLE','sim');var owner=pendingOwner[m.seq];if(owner){delete pendingOwner[m.seq];segResult(owner,m,detError)}if(window.TreadAI&&TreadAI.liveFrame)TreadAI.liveFrame(m,detError);
+    detError=!!(m.detection_error||(m.frame&&m.frame.error));lastFrame=detError?null:m;lastResultAt=m.t_capture||Date.now();processed++;folOk=!!fol&&!detError&&fol.answer(m.seq,m.frame.boxes);draw();if(detError)setBadge('DETECTION UNAVAILABLE','sim');var owner=pendingOwner[m.seq];if(owner){delete pendingOwner[m.seq];segResult(owner,m,detError)}if(window.TreadAI&&TreadAI.liveFrame)TreadAI.liveFrame(m,detError);
     var lat=Date.now()-m.t_capture,eff=processed/Math.max(1,(Date.now()-startedAt)/1000);
     if(detError){if(!saveError)diag.textContent='Detection unavailable — server failed on this frame; not an empty road. Recording continues.'}else if(!saveError)diag.textContent='Server processing '+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
    };
@@ -1800,7 +1814,7 @@ startNote();
    ws.onerror=function(){if(window.TreadAI&&TreadAI.liveConn)TreadAI.liveConn(false);if(stream){setBadge('UNAVAILABLE','sim')}};
    ws.onopen=function(){
     if(window.TreadAI&&TreadAI.liveConn)TreadAI.liveConn(true);
-    wsRetry=0;wsOpenedAt=Date.now();lastResultAt=0;lastFrame=null;laneShow=null;detError=false;draw();startedAt=Date.now();processed=0;if(timer)clearInterval(timer);var rb=document.getElementById('lv-rec');if(rb)rb.disabled=false;setBadge('LIVE · waiting','wait');
+    wsRetry=0;wsOpenedAt=Date.now();lastResultAt=0;lastFrame=null;laneShow=null;detError=false;folStart();draw();startedAt=Date.now();processed=0;if(timer)clearInterval(timer);var rb=document.getElementById('lv-rec');if(rb)rb.disabled=false;setBadge('LIVE · waiting','wait');
     var cap=document.createElement('canvas');
     timer=setInterval(function(){
      if(!camWanted||!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
@@ -1809,6 +1823,7 @@ startNote();
      var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc);var U=window.TreadUp?TreadUp.get():0;autoRot=(360-U)%360;var r=rot=(autoRot+manualRot)%360;if(r!==dispRot){applyDispRot(r);draw()}if(rec&&recRot!==null&&r!==recRot){stopRec(false);startRec(true)}
      cap.width=(r===90||r===270)?sh:sw;cap.height=(r===90||r===270)?sw:sh;sentW=cap.width;sentH=cap.height;
      var c=cap.getContext('2d');c.save();c.translate(cap.width/2,cap.height/2);c.rotate(r*Math.PI/180);c.drawImage(v,-sw/2,-sh/2,sw,sh);c.restore();
+     if(fol)try{folFrame(cap,r);fol.key(seq)}catch(e){folStop();fol=null}
      var mySeq=seq;sentMeta[mySeq]={rot:r,vw:vw,vh:vh,sw:cap.width,sh:cap.height,dbg:{stream_w:vw,stream_h:vh,inner_w:window.innerWidth,inner_h:window.innerHeight,screen_angle:(window.screen&&screen.orientation)?screen.orientation.angle:null,grav_x:window.TreadUp&&TreadUp.grav()?+TreadUp.grav().x.toFixed(2):null,grav_y:window.TreadUp&&TreadUp.grav()?+TreadUp.grav().y.toFixed(2):null,auto_rot:autoRot,manual_rot:manualRot,up:U,held:window.TreadUp?TreadUp.held():null}};if(rec&&recOrient!=null&&(vw>vh)!==recOrient){recOrient=vw>vh;stopRec(false);startRec(true)}Object.keys(sentMeta).forEach(function(k){if(mySeq-k>10)delete sentMeta[k]});
      var sendSeg=rec?curSeg:null;(function send(q){cap.toBlob(function(blob){
       if(!blob||!ws||ws.readyState!==1)return;
