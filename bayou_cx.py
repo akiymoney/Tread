@@ -14,9 +14,11 @@ import numpy as np
 import bayou_lx
 
 VERSIONS = [
+    ("BaYou Cx V3", "BaYou-Cx-V3.onnx", "473713e947990ec06f72f5c00906355ce5566e56c53f37672e91aeb54b29fc14"),
     ("BaYou Cx V2", "BaYou-Cx-V2.onnx", "36dafaebe2f4020629afbef22434494471e96f55876a766860a400c75ec39d18"),
     ("BaYou Cx V1", "BaYou-Cx-V1.onnx", "e5733b312c16f61f59bf855b00f2f4e24e353f147665c34e13005a640665175e"),
 ]
+SURE = {"BaYou Cx V3": 0.55}             # how sure a version must be to draw a box, chosen on its practice photos. 0.5 for the others
 W, H, TOP, GRID = 640, 360, 72, 4        # the model sees rows 72 to 360 and answers on a grid of 4 dots
 MODEL = VERSIONS[0][0]                   # the version that is really running, set when it loads
 RETRY_S = 60                             # after a failed load, wait before trying again
@@ -49,7 +51,7 @@ def _load():
     return _session
 
 
-def look(img, least=0.5):
+def look(img, least=None):
     """One upright BGR frame of any size -> vehicle boxes as shares of that frame. Looks at its centre 16:9 window, the same one the lanes use."""
     h, w = img.shape[:2]
     cw, ch = min(w, round(h * 16 / 9)), min(h, round(w * 9 / 16))
@@ -59,11 +61,12 @@ def look(img, least=0.5):
              "w": round(b["w"] * cw / w, 4), "h": round(b["h"] * ch / h, 4)} for b in detect(view, least)]
 
 
-def detect(bgr, least=0.5):
-    """One 640x360 frame -> vehicle boxes as shares of the picture, surest first."""
+def detect(bgr, least=None):
+    """One 640x360 frame -> vehicle boxes as shares of the picture, surest first. least: how sure, or the running version's own."""
     x = (bgr[TOP:, :, ::-1].astype(np.float32) / 255 - bayou_lx._MEAN) / bayou_lx._STD
     with _lock:
         o = _load().run(None, {"x": np.ascontiguousarray(x.transpose(2, 0, 1))[None]})[0][0]
+        least = SURE.get(MODEL, 0.5) if least is None else least
     p = 1 / (1 + np.exp(-o[0]))
     j, i = np.nonzero((p >= cv2.dilate(p, np.ones((3, 3), np.uint8))) & (p >= least))
     d = np.exp(np.clip(o[1:5, j, i], -4, 6)); cx, cy = i + 0.5, j + 0.5
