@@ -651,12 +651,12 @@
     "surface_weather"
   ],
   "department_names": {
-    "cx": "BaYou Cx",
-    "px": "BaYou Px",
-    "lx": "BaYou Lx",
-    "rx": "BaYou Rx",
-    "sx": "BaYou Sx",
-    "llx": "BaYou LLx"
+    "cx": "BaYou-Cx",
+    "px": "BaYou-Px",
+    "lx": "BaYou-Lx",
+    "rx": "BaYou-Rx",
+    "sx": "BaYou-Sx",
+    "llx": "BaYou-LLx"
   },
   "department_note": "work_zones and surface_weather are waiting for a BaYou name from Arnaud."
 }

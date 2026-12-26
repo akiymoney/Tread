@@ -16,13 +16,13 @@ BaYou sees. Trae speaks. Neither one steers. The driver drives.
 
 | Name | Masters | Where it stands (Dec 25, 2026) |
 |---|---|---|
-| **BaYou Lx** | Lane lines, crosswalks, stop lines, arrows, painted words | v2 trained, not live yet |
-| **BaYou Rx** | Any drivable surface and where it ends: curbs, ditches, grass and dirt edges, dirt roads, one-lane roads, roads whose paint is gone | Rules and first drafts, not trained |
-| **BaYou Cx** | Every vehicle | YOLOv8n does this job in the app |
-| **BaYou Px** | People, including cyclists | YOLOv8n does this job in the app |
-| **BaYou Sx** | Signs: rules, speed limits, guide signs | Labeled as "sign" only, not trained |
-| **BaYou LLx** | Traffic lights and walk signals | Labeled, not trained |
-| **BaYou ?x** | Not named yet | Reserved |
+| **BaYou-Lx** | Lane lines, crosswalks, stop lines, arrows, painted words | v3 in the app, v2 kept as the backup |
+| **BaYou-Rx** | Any drivable surface and where it ends: curbs, ditches, grass and dirt edges, dirt roads, one-lane roads, roads whose paint is gone | Rules and first drafts, not trained |
+| **BaYou-Cx** | Every vehicle | YOLOv8n does this job in the app |
+| **BaYou-Px** | People, including cyclists | YOLOv8n does this job in the app |
+| **BaYou-Sx** | Signs: rules, speed limits, guide signs | Labeled as "sign" only, not trained |
+| **BaYou-LLx** | Traffic lights and walk signals | Labeled, not trained |
+| **BaYou-?x** | Not named yet | Reserved |
 
 Waiting for a name: work zones (cones, barriers, debris) and weather.
 
@@ -36,10 +36,27 @@ Waiting for a name: work zones (cones, barriers, debris) and weather.
 
 ## Naming rules
 
-- On screen and in docs: `BaYou Lx v2`. Capital B, capital Y.
-- In file names, spell the word too: `bayou-lx-lanes-v2.onnx`, `bayou-llx-lights-v1.onnx`. Lx and LLx are easy to mix up.
+One pattern, decided by Arnaud on Dec 25, 2026: **brand, department, version.**
+
+> **BaYou-Lx-V4**
+
+| Department | Name | Next version |
+|---|---|---|
+| Lanes | BaYou-Lx | V4 |
+| Cars | BaYou-Cx | V1 |
+| People | BaYou-Px | V1 |
+| Roads | BaYou-Rx | V1 |
+| Signs | BaYou-Sx | V1 |
+| Lights | BaYou-LLx | V1 |
+| All of them together | BaYou | V1 |
+
+- Capital B, capital Y, capital V, with hyphens between the parts. New department codes follow the same pattern.
+- The same name everywhere: on screen, in docs, on notebooks and zips. The model file is the name plus `.onnx`: `BaYou-Lx-V4.onnx`.
+- Do not add the plain word. Lx already means lanes, so never "Lx-lanes".
+- Lx is lanes, LLx is lights. Check which one you typed.
+- Lx v1, v2 and v3 came before this rule. They keep the names and file names they shipped with (`bayou-lx-lanes-v3.onnx`), so the app can still find them.
 - Every department has its own version numbers.
-- A complete "BaYou v1" exists only when the departments ship together. It does not exist yet.
+- A complete "BaYou-V1" exists only when the departments ship together. It does not exist yet.
 - **Never put the BaYou name on boxes that YOLO drew.** Until our own Cx or Px takes over, those boxes are YOLO's.
 - **No BaYou department starts from YOLO** (decided by Arnaud, Dec 25, 2026). No YOLO weights, no YOLO training code, no labels drawn by YOLO. YOLO is the opponent we measure against, never the parent.
 
@@ -47,17 +64,23 @@ Waiting for a name: work zones (cones, barriers, debris) and weather.
 
 Same 20 exam photos every time. BaYou never trains on them.
 
-| BaYou Lx | v1 | v2 |
-|---|---|---|
-| Trained on | 90 photos | 200 photos |
-| **All 20** | 75.5 | **84.3** |
-| Night (5) | 89.2 | 92.4 |
-| Day (15) | 67.2 | 79.5 |
-| New drives only (16) | 77.3 | 85.0 |
-| Share of drawn lines that are real | 75.0% | 88.4% |
-| Crosswalks found | not taught | 16.9% |
+| Lx on the first exam | v1 | v2 | v3 |
+|---|---|---|---|
+| Trained on | 90 photos | 200 photos | 400 photos |
+| **All 20** | 75.5 | 84.3 | **85.5** |
+| Night (5) | 89.2 | **92.4** | 90.0 |
+| Day (15) | 67.2 | 79.5 | **82.8** |
+| New drives only (16) | 77.3 | 85.0 | **86.2** |
+| Share of drawn lines that are real | 75.0% | 88.4% | **91.0%** |
+| Crosswalk paint found (3 photos) | not taught | 16.9% | **45.8%** |
 
-What this does not prove: 20 photos is a small exam, the answer key is still a draft, and nothing here has been tested on a phone in a moving car.
+| Second exam: 20 roads from other cars | v2 | v3 |
+|---|---|---|
+| **All 20** | 84.3 | **88.8** |
+
+Where v3 is weaker: night slipped a little, it sometimes marks a curb as a line, and it still misses most of a faded yellow line on cracked road.
+
+What this does not prove: these are small exams, the answer keys are still drafts, and nothing here has been tested on a phone in a moving car.
 
 **Rule:** a new version replaces the old one only after it beats it on the same exam. Keep the old file so we can go back.
 
@@ -81,7 +104,7 @@ So there are two lines, and they never mix:
 
 | Line | Trained on | Use |
 |---|---|---|
-| Experiment (Lx v1, Lx v2) | Screenshots and anything borrowed | Learning, testing, showing what works |
+| Experiment (Lx v1, v2, v3) | Screenshots and anything borrowed | Learning, testing, showing what works |
 | Owned (starts with our own photos) | Only photos we own or have permission to use | The one that can be offered to others |
 
 The owned line needs its own exam too, made from our own drives.
@@ -106,6 +129,10 @@ What stands in the way now:
 | Lx started from a ResNet-18 already trained on ImageNet photos | Lx, and any department built the same way | Get those terms checked, or train the starting point ourselves once we have enough of our own photos |
 
 What is already ours to reuse: the names, the label rules, the exam method and the way we pick photos. A lawyer should confirm all of this before any deal.
+
+## Credit
+
+200 of v3's training photos and the 20 photos of the second exam come from [comma10k](https://github.com/commaai/comma10k) by comma.ai, under the MIT license. Their license notice travels with any copy of those photos.
 
 ## Files
 

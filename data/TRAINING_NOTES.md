@@ -1,6 +1,8 @@
 # BaYou training notes
 
-Updated Dec 25, 2026. 200 training photos and 20 exam photos.
+Updated Dec 25, 2026. 400 training photos for Lx and two exams of 20.
+
+The working copy of the photos is in Arnaud's Google Drive, and Colab trains from there.
 
 ## Departments
 
@@ -8,12 +10,12 @@ BaYou is Tread's own detection model. Names, scores and versions: `data/bayou.js
 
 | Department | Its one job | Training labels |
 |---|---|---|
-| BaYou Lx | Lane lines, crosswalks and everything painted on the ground | 200 of 200 |
-| BaYou Rx | Any surface a person would drive on, and where it ends | 0 of 200 |
-| BaYou Cx | Every vehicle | 200 of 200 |
-| BaYou Px | People | 200 of 200 |
-| BaYou LLx | Traffic lights and walk signals | 200 of 200 |
-| BaYou Sx | Signs. Boxed as "sign", not sorted by type yet | 200 of 200 |
+| BaYou-Lx | Lane lines, crosswalks and everything painted on the ground | 400 of 400 |
+| BaYou-Rx | Any surface a person would drive on, and where it ends | 0 of 200 |
+| BaYou-Cx | Every vehicle | 200 of 200 |
+| BaYou-Px | People | 200 of 200 |
+| BaYou-LLx | Traffic lights and walk signals | 200 of 200 |
+| BaYou-Sx | Signs. Boxed as "sign", not sorted by type yet | 200 of 200 |
 
 Lx says "I see paint." Rx says "you can drive here, and it ends there." Keep them separate on the screen too: one is seen, the other is judged.
 
@@ -29,7 +31,7 @@ Every photo keeps its picture untouched and has one text file per layer, with th
 
 All labels are drafts until a person reviews them.
 
-## BaYou Rx label rules (draft)
+## BaYou-Rx label rules (draft)
 
 | Number | Name | What it covers |
 |---|---|---|
@@ -51,6 +53,9 @@ All labels are drafts until a person reviews them.
 2. 20 exam photos labeled for paint, objects and road.
 3. BaYou Lx v1 trained on 90 photos: 75.5 out of 100 on the exam.
 4. BaYou Lx v2 trained on all 200: 84.3 out of 100.
+5. 200 more photos for Lx only, from comma10k (MIT license): c1_001 to c1_100, mostly hard ones, and c2_001 to c2_100, about half everyday roads. Labeled across the whole view. The corridor code picks our lane from the home base.
+6. A second exam: ct_01 to ct_20, picked at random, from cars that appear in no training photo. Never train on them.
+7. BaYou Lx v3 trained on all 400: 85.5 on the first exam, 88.8 on the second (v2: 84.3 and 84.3).
 
 For Lx v2, crosswalks that had been outlined line by line were joined into whole crosswalks, in 9 photos: slc_04, b15_1978, b16_1991, b16_1992, b16_1995, b18_2007, b19_2021, b19_2022, b20_2038. The original zips still have the old outlines.
 
@@ -58,8 +63,7 @@ For Lx v2, crosswalks that had been outlined line by line were joined into whole
 
 1. Road labels on the 10 photos of zip 20, guided by Arnaud's red lines. He checks them.
 2. The other 190 photos, same rules, as one small add-on zip. The 20 original zips stay as they are.
-3. The next 100 photos, chosen hard on purpose. Weak spots today: crosswalks, worn yellow lines, marks beside guardrails.
-4. Two ideas to test on those 100: Lx v2 drafts the labels and we fix them, and learning from a public driving set first.
+3. For Lx V4: faded yellow lines on cracked road, night, crosswalks, and curbs that look like lines.
 
 Arnaud's red lines on zip 20: lane splits on 2067, 2068, 2073, 2074, 2075. Road edges on 2065, 2066, 2076 and the right side of 2075.
 
