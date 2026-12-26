@@ -4,10 +4,12 @@ globalThis.TreadCorridor=require('./corridor.js');const B=require('./x/world.js'
 function go(o){const w=B.World(o),e=BXPretend(9),d=BXDriver(),r=B.Referee(w),Q=[];let next=0,beeps=0;
  for(let i=0;i<o.secs*60;i++){const t=w.t;if(t>=next){next=t+.1;Q.push([t+.1,e.look(w),t])}while(Q.length&&Q[0][0]<=t){const q=Q.shift();d.see(q[1].lanes,q[1].boxes,q[2])}
   if(i===600&&o.event)w[o.event]();w.step(1/60,d.drive(t,1/60,w.me.v,w.me.yaw,w.me.dp));r.step(1/60,d.mode)}return {w,d,r}}
-let g=go({seed:11,paint:'good',secs:60});assert(g.r.miles>.6&&g.r.out===0&&g.r.crash===0&&g.d.handovers===0,'holds the lane on good paint');
+let g=go({seed:11,paint:'good',secs:60,traffic:0});assert(g.r.miles>1&&g.r.out===0&&g.r.worst<.6&&g.d.handovers===0,'holds the lane on good paint');
 g=go({seed:22,paint:'good',secs:40,event:'brakeCheck'});assert(g.r.crash===0,'stops for a brake check');
 g=go({seed:33,paint:'good',secs:15.5,traffic:0,event:'fadePaint'});assert(g.d.handovers===1&&g.d.mode!=='auto','no paint: beeps and hands over');
 g=go({seed:33,paint:'good',secs:40,traffic:0,event:'fadePaint'});assert(g.w.me.v<1||g.d.mode==='auto','nobody takes the wheel: it stops, or finds the lane again');
+g=go({seed:44,paint:'good',secs:26,traffic:0,event:'block'});assert(g.r.crash===0&&g.w.me.v<1&&g.d.why==='blocked'&&g.d.handovers===1,'something in the lane: stops short of it and asks for a person');
+{const a=go({seed:9,secs:30}),b=go({seed:9,secs:30});assert(a.w.me.s===b.w.me.s&&a.w.cars.length===b.w.cars.length,'same seed, same road and same traffic')}
 // the driver is blind to the world: its file never mentions it
 const src=fs.readFileSync('x/driver.js','utf8');assert(!/World|\.cars|wear|Referee|\.lat\b/.test(src),'the driver only gets pictures, speed and turning');
 // others never drive through each other for long

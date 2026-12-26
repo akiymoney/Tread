@@ -1,5 +1,5 @@
 """BaYou-X on the server, with fake models: no weights, no network."""
-import os, re
+import re
 import cv2
 import numpy as np
 import bayou_cx, bayou_lx, bayou_x
@@ -19,19 +19,12 @@ def test_cx_reads_one_box():
 
 
 def test_look():
-    bayou_cx._session = Fake(); bayou_lx._mask = lambda im: np.zeros((192, 640), np.uint8)
+    bayou_lx._mask = lambda im: np.zeros((192, 640), np.uint8)
     r = bayou_x.look(cv2.imencode(".jpg", np.zeros((360, 640, 3), np.uint8))[1].tobytes())
-    assert r["lanes"] == [] and len(r["boxes"]) == 1 and r["cx_error"] is None
+    assert r["lanes"] == [] and "boxes" not in r
     for bad in (b"no picture", cv2.imencode(".jpg", np.zeros((90, 90, 3), np.uint8))[1].tobytes()):
         try: bayou_x.look(bad); assert False
         except ValueError: pass
-
-
-def test_look_without_cx():
-    keep, bayou_cx._session = bayou_cx._session, None
-    bayou_lx._mask = lambda im: np.zeros((192, 640), np.uint8); os.environ.pop("LX_MODEL_URL", None); os.environ["CX_MODEL_PATH"] = ""
-    r = bayou_x.look(cv2.imencode(".jpg", np.zeros((360, 640, 3), np.uint8))[1].tobytes()); bayou_cx._session = keep
-    assert r["boxes"] is None and r["cx_error"] == "model_link_missing", r
 
 
 def test_page_is_whole_and_keeps_secrets():

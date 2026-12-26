@@ -1,14 +1,13 @@
-"""BaYou-X: Tread's self-driving department. A toy car on a toy freeway, driven only by what Tread sees. Page: /admin.
+"""BaYou-X: Tread's self-driving department. A toy car on a toy freeway, driven by the real corridor on the real BaYou Lx. Page: /admin.
 
 Nothing here touches the live camera, the clips or Trae. The world, the driver and the drawing run on the phone (folder x/).
-The server hands the page over, hands the owner the BaYou files, and can look at a toy picture for a phone that can't.
+The server hands the page over, hands the owner the BaYou Lx file, and can look at a toy picture for a phone that can't.
 """
 import threading
 import time
 from pathlib import Path
 import cv2
 import numpy as np
-import bayou_cx
 import bayou_lx
 from bayou_lx import ModelError
 
@@ -25,19 +24,15 @@ def page(server=True):
 
 
 def model(which):
-    """(path, name) of a BaYou file: lx or cx."""
-    return {"lx": lambda: bayou_lx.find(bayou_lx.VERSIONS, bayou_lx.os.environ.get("LX_MODEL_PATH")), "cx": bayou_cx.file}[which]()
+    """(path, name) of the BaYou file the toy runs on the phone. Only Lx: the toy knows its own obstacles."""
+    return {"lx": bayou_lx._get}[which]()
 
 
 def look(picture):
     img = cv2.imdecode(np.frombuffer(picture, np.uint8), cv2.IMREAD_COLOR)
-    if img is None or img.shape[:2] != (bayou_cx.H, bayou_cx.W):
+    if img is None or img.shape[:2] != (bayou_lx.H, bayou_lx.W):
         raise ValueError("A 640x360 picture is needed")
     t0 = time.monotonic()
     with _one:
         lanes = bayou_lx.detect_lanes(img)["lanes"]
-        try:
-            boxes, why = bayou_cx.detect(img), None
-        except ModelError as e:
-            boxes, why = None, e.code
-    return {"lanes": [{"color": l["color"], "points": l["points"]} for l in lanes], "boxes": boxes, "cx_error": why, "ms": round((time.monotonic() - t0) * 1000)}
+    return {"lanes": [{"color": l["color"], "points": l["points"]} for l in lanes], "ms": round((time.monotonic() - t0) * 1000)}

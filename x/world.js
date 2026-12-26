@@ -6,7 +6,7 @@ var W=3.7,N=4,DS=2,MPH=2.23694,CAM={h:1.4,f:1.4,vy:.56,z:.3};        // lane wid
 function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function cl(x,a,b){return Math.max(a,Math.min(b,x))}
 function sm(u){u=cl(u,0,1);return u*u*(3-2*u)}
-var KINDS={sedan:{len:4.7,wid:1.84,hi:1.46},suv:{len:4.9,wid:1.96,hi:1.78},pickup:{len:5.7,wid:2.02,hi:1.88},van:{len:6.4,wid:2.1,hi:2.6},semi:{len:19.5,wid:2.56,hi:4.05}};
+var KINDS={sedan:{len:4.7,wid:1.84,hi:1.46},suv:{len:4.9,wid:1.96,hi:1.78},pickup:{len:5.7,wid:2.02,hi:1.88},van:{len:6.4,wid:2.1,hi:2.6},semi:{len:19.5,wid:2.56,hi:4.05},drum:{len:.6,wid:.6,hi:1.05},crate:{len:1.2,wid:1.4,hi:1}};
 var PAINT=['#e9ebec','#dfe2e4','#16191c','#24282c','#8b9096','#a9aeb2','#5a6168','#7c1f24','#1f3f77','#2b5a86','#4a5a45','#b39a6b','#9b2c22','#c7ccd0'];
 
 // ---------------------------------------------------------------- a car as a machine: weight, tires, springs, an engine and brakes
@@ -53,6 +53,8 @@ function World(o){
   c.lat=mid(c);w.cars.push(c);return c};
  function mid(c,s){if(c.lane<N)return W*(c.lane+.5);var r=ramp(s===undefined?c.s:s);return N*W+(r?r.x:W)-W/2}
  w.mid=mid;
+ w.drop=function(s,lane){var k=['drum','crate','sedan','suv'][R()*4|0],c=w.add(s,lane,0,k);c.still=true;c.a=0;c.wob=0;if(k==='drum')c.col='#f07a2a';if(k==='crate')c.col='#b08a55';return c};      // something that should not be there: a drum, a crate, a car that died
+ var trouble=me.s+700+R()*900;
  function near(c,lat,wd){var f=null,fg=1e9,b=null,bg=1e9,all=w.cars.concat([me]);for(var i=0;i<all.length;i++){var q=all[i];if(q===c||q===w.none)continue;var hit=Math.abs(q.lat-lat)<(q.wid+c.wid)/2+(wd||.35)||q!==me&&q.to!==undefined&&Math.abs(q.to-lat)<1;if(!hit)continue;var qs=q===me?q.s+q.len/2:q.s,cs=c===me?c.s+c.len/2:c.s;
    if(qs>=cs){var g=qs-q.len-cs;if(g<fg){fg=g;f=q}}else{g=cs-c.len-qs;if(g<bg){bg=g;b=q}}}return {f:f,fg:fg,b:b,bg:bg}}
  w.ahead=function(){var q=near(me,me.lat);return [q.f,q.fg]};
@@ -62,36 +64,40 @@ function World(o){
   [-1,1].forEach(function(d){var l=c.lane+d;if(l<0||l>N||c.kind==='semi'&&l===0)return;if(l===N&&!(c.exit&&r&&r.r===c.exit&&!r.r.on&&r.x>W*.9&&r.x<W*1.3))return;
    if(c.lane===N&&d>0)return;if(c.lane===N&&!(r&&r.r.on&&r.x<W*1.2&&r.x>W*.7))return;
    var y=l===N?mid({lane:N,s:c.s}):W*(l+.5),q=near(c,y,.2),need=c.lane===N?cl((r.u-90)/160,0,1):c.exit&&d>0?cl(1-(c.exit.b-c.s)/700,0,1):0,room=5+c.v*(.75-.45*c.nerve)*(1-.5*need);
-   if(q.fg<room*.8||q.bg<room+Math.max(0,(q.b?q.b.v:0)-c.v)*(2.6-need))return;
+   if(q.fg<room*.8||q.bg<room+Math.max(0,(q.b?q.b.v:0)-c.v)*(2.6-need)+Math.pow(Math.max(0,(q.b?q.b.v:0)-c.v),2)/8)return;
    var hurt=q.b?follow({v:q.b.v,gap:1.1},q.b.want||29,c,q.bg):0;if(hurt<-2.2-2*need)return;
    var win=follow(c,v0,q.f,q.fg)-now+need*4+(c.exit&&d>0?.8:0)-(c.exit&&d<0?3:0)+(d>0&&!c.exit?.12:0)-(.35+.4*(1-c.nerve));if(win>bs){bs=win;best=l}});
   return best}
  w.step=function(dt,cmd){w.t+=dt;
   roll(me,cmd,dt,(R()-.5)*Math.min(1,me.v/20)*(w.top(me.s)?1.5:1));me.h+=me.yaw*dt;var sv=Math.sin(me.h),cv=Math.cos(me.h);me.x+=(sv*me.v+cv*me.vy)*dt;me.z+=(cv*me.v-sv*me.vy)*dt;
   for(var i=0;i<3;i++){var r=w.road(me.s);me.s+=(me.x-r.x)*Math.sin(r.h)+(me.z-r.z)*Math.cos(r.h)}r=w.road(me.s);me.lat=(me.x-r.x)*Math.cos(r.h)-(me.z-r.z)*Math.sin(r.h);
-  w.cars.forEach(function(c){var q=near(c,c.lat),v0=c.want,rp=ramp(c.s);
+  w.cars.forEach(function(c){c.jam=c.v<.3?(c.jam||0)+dt:0;if(!c.still&&c.jam>30)c.gone=Math.abs(c.s-me.s)>12||c.jam>45;if(c.still){if(me.v<.6&&c.s-c.len>me.s&&c.s-me.s<130&&(c.tow=(c.tow||0)+dt)>25)c.gone=true;return}                       // nobody helped for a while: it gets cleared
+   var q=near(c,c.lat,c.jam>4?-.3:0),v0=c.want,rp=ramp(c.s);
    if((c.mood-=dt)<-20-60*c.tidy&&R()<dt*.12){c.mood=2+R()*3;c.dip=.72+R()*.2}                                   // looks away, eases off, wakes up
    if(c.mood>0)v0*=c.dip;if(c.hard>0){c.hard-=dt;v0=Math.min(v0,c.v*.5)}
    var a=follow(c,v0,q.f,q.fg);if(c.hard>0)a=Math.min(a,-5);
    if(c.lane===N&&rp){if(rp.r.on){v0=Math.min(v0,rp.u<60?22:31);a=Math.min(a,follow(c,v0,q.f,q.fg));if(rp.u>120)a=Math.min(a,follow(c,v0,{v:0},Math.max(1,rp.r.b+300-c.s)))}else if(rp.x>W*1.5)a=Math.min(a,follow(c,20,q.f,q.fg))}   // end of the ramp is a wall
-   if(rp&&rp.r.on&&c.lane===N-1&&rp.u<255&&c.tidy>.5){var m=w.cars.filter(function(z){return z.lane===N&&z.s>c.s-3&&z.s<c.s+28})[0];if(m)a=Math.min(a,cl(follow(c,v0,m,Math.max(4,m.s-m.len-c.s+6)),-1.6,2))}     // the polite ones make room
-   c.a+=cl(cl(a,-8,1.7)-c.a,-14*dt,3*dt);c.v=Math.max(0,c.v+c.a*dt);c.s+=c.v*dt;
+   if(rp&&rp.r.on&&c.lane===N-1&&rp.u<255&&c.tidy>.5&&c.v>5){var m=w.cars.filter(function(z){return z.lane===N&&z.s>c.s-3&&z.s<c.s+28})[0];if(m)a=Math.min(a,cl(follow(c,v0,m,Math.max(4,m.s-m.len-c.s+6)),-1.6,2))}     // the polite ones make room
+   c.a+=cl(cl(a,-8,1.7)-c.a,-14*dt,3*dt);c.v=Math.max(0,c.v+c.a*dt);var was=c.lane===N&&rp?mid(c):null;c.s+=c.v*dt;if(was!==null&&ramp(c.s))c.lat+=mid(c)-was;           // on a ramp the lane itself swings, the car goes with it
+   
    if((c.mull-=dt)<0&&c.go===undefined&&!c.away){c.mull=.6+R()*2.5*(1.3-c.nerve);
     if(!c.exit&&c.lane<N&&R()<.02){var e=ramps.filter(function(z){return !z.on&&z.b>c.s+120&&z.b<c.s+900})[0];if(e)c.exit=e}
     if(c.exit&&c.s>c.exit.b+240&&c.lane<N)c.exit=null;                                                              // missed it, takes the next one
     var l=think(c);if(l!==null){c.next=l;c.go=c.tidy>.25?.7+R()*1.4:.1;c.sig=c.tidy>.25?(l>c.lane?1:-1):0}}
-   if(c.go!==undefined&&c.lane!==c.next&&(c.go-=dt)<0){var y=c.next===N?mid({lane:N,s:c.s}):W*(c.next+.5),z=near(c,y,.2);if(z.fg>3+c.v*.2&&z.bg>3+Math.max(0,(z.b?z.b.v:0)-c.v)*2){c.lane=c.next;c.to=y}else{c.go=undefined;c.sig=0}}
+   if(c.go!==undefined&&c.lane!==c.next&&(c.go-=dt)<0){var y=c.next===N?mid({lane:N,s:c.s}):W*(c.next+.5),z=near(c,y,.2);if(z.fg>3+c.v*.2&&z.bg>3+Math.max(0,(z.b?z.b.v:0)-c.v)*2+Math.pow(Math.max(0,(z.b?z.b.v:0)-c.v),2)/9){c.lane=c.next;c.to=y}else{c.go=undefined;c.sig=0}}
    var tgt=mid(c),dl=tgt+c.wob-c.lat;c.wt-=dt;if(c.wt<0){c.wt=1.5+R()*4;c.wq=gauss()*.16*(c.kind==='semi'?.6:1)*(c.mood>0?2:1)}c.wob+=((c.wq||0)-c.wob)*dt*.7;
    var vm=(.75+.75*c.nerve)*Math.min(1,c.v/8);c.vl+=cl(cl(dl*.9,-vm,vm)-c.vl,-1.6*dt,1.6*dt);c.lat+=c.vl*dt;
    if(c.go!==undefined&&c.lane===c.next&&Math.abs(tgt-c.lat)<.35){c.go=undefined;c.to=undefined;c.sig=0}
    if(c.lane===N&&rp&&!rp.r.on&&rp.x>W*3)c.gone=true;if(c.lane===N&&!rp)c.gone=c.s>30&&true});
   if(traffic){w.cars=w.cars.filter(function(c){return !c.gone&&c.s>me.s-170&&c.s<me.s+520});
    var busy=11+7*Math.sin(me.s/1900+w.seed)*Math.sin(me.s/743);                                                          // the road breathes: quiet stretches, then a crowd
-   if(w.cars.length<busy*traffic*1.35&&R()<dt*2){var f=R()<.62,s=f?me.s+380+R()*120:me.s-120-R()*40,l=Math.min(3,R()*4|0),c={wid:2.6,len:20,lat:W*(l+.5),s:s},q=near(c,c.lat);if(q.fg>30&&q.bg>30)w.add(s,l,f?25+R()*3:32)}
+   if(w.cars.length<busy*traffic*1.35&&R()<dt*2){var f=R()<.62,s=f?me.s+380+R()*120:me.s-120-R()*40,l=Math.min(3,R()*4|0),c={wid:2.6,len:20,lat:W*(l+.5),s:s},q=near(c,c.lat);if(q.fg>30+(f?0:0)&&q.bg>(f?90:30)&&(!q.f||q.fg>40+Math.pow(Math.max(0,30-q.f.v),2)/3))w.add(s,l,f?25+R()*3:32)}
+   if(me.s+430>trouble){var tl=R()<.45?cl(Math.floor(me.lat/W),0,3):R()*4|0;if(!w.cars.some(function(z){return z.s>trouble-12&&z.s-z.len<trouble+12&&Math.abs(z.lat-W*(tl+.5))<2.6}))w.drop(trouble,tl);trouble+=900+R()*1800}
    ramps.forEach(function(r){if(r.on&&r.b-60>me.s-160&&r.b-60<me.s+420&&R()<dt*.16){if(!w.cars.some(function(z){return z.lane===N&&Math.abs(z.s-r.b+60)<45}))w.add(r.b-60,N,19)}})}};
  // ---- a nudge from outside, for testing
- w.cutIn=function(){var ml=cl(Math.floor(me.lat/W),0,3),c=w.cars.filter(function(c){return c.lane<N&&Math.abs(c.lane-ml)===1&&c.kind!=='semi'&&c.s-c.len-me.s>8&&c.s-me.s<45&&Math.abs(c.v-me.v)<5})[0];if(!c){var sd=[ml-1,ml+1].filter(function(l){return l>=0&&l<N&&!w.cars.some(function(z){return z.s>me.s-4&&z.s-z.len<me.s+34&&Math.abs(z.lat-W*(l+.5))<2.6})});if(!sd.length||w.ahead()[1]<32)return null;c=w.add(me.s+me.len/2+15,sd[0],me.v,'sedan')}c.want=Math.max(20,me.v*.92);c.sig=0;c.next=ml;c.lane=ml;c.go=0;c.to=W*(ml+.5);return c};
- w.brakeCheck=function(){var q=w.ahead(),c=q[0];if(!c||q[1]>70){c=w.add(me.s+me.len/2+Math.max(30,me.v*2)+5,cl(Math.floor(me.lat/W),0,3),me.v)}c.hard=2.2;return c};
+ w.cutIn=function(){var ml=cl(Math.floor(me.lat/W),0,3),c=w.cars.filter(function(c){return !c.still&&c.lane<N&&Math.abs(c.lane-ml)===1&&c.kind!=='semi'&&c.s-c.len-me.s>8&&c.s-me.s<45&&Math.abs(c.v-me.v)<5})[0];if(!c){var sd=[ml-1,ml+1].filter(function(l){return l>=0&&l<N&&!w.cars.some(function(z){return z.s>me.s-4&&z.s-z.len<me.s+34&&Math.abs(z.lat-W*(l+.5))<2.6})});if(!sd.length||w.ahead()[1]<32)return null;c=w.add(me.s+me.len/2+15,sd[0],me.v,'sedan')}c.want=Math.max(20,me.v*.92);c.sig=0;c.next=ml;c.lane=ml;c.go=0;c.to=W*(ml+.5);return c};
+ w.brakeCheck=function(){var q=w.ahead(),c=q[0];if(!c||c.still||q[1]>70){if(c&&q[1]<=me.v*2+12)return null;c=w.add(me.s+me.len/2+Math.max(30,me.v*2)+5,cl(Math.floor(me.lat/W),0,3),me.v)}c.hard=2.2;return c};
+  w.block=function(){var l=cl(Math.floor(me.lat/W),0,3),s=me.s+Math.max(60,me.v*4.2),q=w.ahead();if(q[0]&&q[1]<s-me.s+12)return null;return w.drop(s,l)};
  w.fadePaint=function(n){w.fade=[me.s+25,me.s+25+(n||170)];w.fadeId=(w.fadeId||0)+1};
  if(traffic)for(i=0;i<9;i++){var l=i*3%4;w.add(75+i*36,l,25+R()*4)}
  return w}
