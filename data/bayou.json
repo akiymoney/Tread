@@ -4,8 +4,8 @@
   "model_family": "BaYou",
   "updated": "2026-12-25",
   "naming": {
-    "on_screen": "BaYou Lx v2",
-    "in_files": "bayou-lx-lanes-v2.onnx",
+    "on_screen": "BaYou Lx v3",
+    "in_files": "bayou-lx-lanes-v3.onnx",
     "note": "File names spell the word too, because lx and llx are easy to mix up."
   },
   "departments": [
@@ -34,7 +34,7 @@
       "name": "BaYou Lx",
       "masters": "Lane lines, crosswalks and everything painted on the ground",
       "in_app_today": null,
-      "status": "v2 trained, not live yet"
+      "status": "v3 trained on 400 photos"
     },
     {
       "code": "Rx",
@@ -153,6 +153,29 @@
       "sha256": "3d87b5b23f1d390b2405606921c7a6ae4efcc485cdedec6060d1ae9fdc5b8c62",
       "in_app": false,
       "line": "experiment"
+    },
+    {
+      "name": "BaYou Lx v3",
+      "department": "lx",
+      "date": "2026-12-25",
+      "trained_on": 400,
+      "finds": [
+        "white line",
+        "yellow line",
+        "crosswalk"
+      ],
+      "exam": "bayou_exam_20",
+      "overall": 85.5,
+      "found": 80.6,
+      "drawn_right": 91.0,
+      "right_color": 96.5,
+      "night": 90.0,
+      "new_roads_20": 88.8,
+      "new_roads_20_v2": 84.3,
+      "sha256": "b5228f8b8415261a9186574ed483ece37dd94ae52c41e8c5ab87fc7009f54733",
+      "in_app": false,
+      "line": "experiment",
+      "photos_from": "200 screenshots and 200 comma10k photos (MIT, comma.ai)"
     }
   ],
   "rules": [

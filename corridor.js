@@ -72,7 +72,7 @@ function create(opt){
   if(now<0.02&&S.ev.length){var E=S.ev.map(function(e){return [e,e.w*Math.exp((e.t-t)/1.5)]});vp=[med(E.map(function(p){return [p[0].x,p[1]]})),med(E.map(function(p){return [p[0].y,p[1]]}))]}
   if(vp&&S.vp&&!S.vguess&&(Math.abs(vp[0]-S.vp[0])>.16||Math.abs(vp[1]-S.vp[1])>.07)){   // the horizon does not tip over in one look: a second one has to agree
    var c0=S.vcand,same=c0&&t-c0.t<=3&&Math.hypot(c0.x-vp[0],c0.y-vp[1])<=.08;
-   S.vcand={x:vp[0],y:vp[1],t:t,t0:same?c0.t0:t};if(!same||t-c0.t0<TIP)vp=null
+   S.vcand={x:vp[0],y:vp[1],t:t,t0:same?c0.t0:t};if(!same||t-c0.t0<TIP||S.ev.reduce(function(s,e){return s+e.w*Math.exp((e.t-t)/1.5)},0)<0.01)vp=null
   }else if(vp)S.vcand=null;
   if(vp&&S.vp){var far=Math.hypot(vp[0]-S.vp[0],vp[1]-S.vp[1])>.03;S.vodd=far?(S.vodd||0)+dt:0;
    if(S.vodd>.12){S.vp=vp;S.vodd=0}                              // the view really changed: follow it at once
@@ -110,10 +110,12 @@ function create(opt){
    var W2=S.R.x-S.L.x,got=null;
    S.anchor.list.forEach(function(a){C.forEach(function(c){var d=c.x-(S.L.x+a.off*W2);if(c.len>.15&&Math.abs(d)<.3&&c.m.some(function(g){return g.color===a.color})&&(!got||c.len>got.len))got={len:c.len,d:d}})});
    if(got){var g2=1-Math.exp(-dt/.22);['L','R'].forEach(function(z){S[z].x+=got.d*g2*HOLD;S[z].how='carried';S[z].age=0});S.odd=0;return}}
-  if(!nl&&!nr&&(!S.L||!S.R)){                                    // never had both sides: bend the known shape onto the one line we have
+  // the phone swung and our one line is no longer where it was: if a line still makes a well centered lane, that is ours
+  S.lost=S.one&&!best&&!nl&&!nr&&S.L&&S.R?(S.lost||0)+Math.min(dt,1):0;
+  if(!nl&&!nr&&(!S.L||!S.R||S.lost>.35)){                                    // never had both sides: bend the known shape onto the one line we have
    var W=S.w||shape.ratio*H,pick=null;
    C.forEach(function(c){if(c.len<ONE||!c.base)return;var left=c.x<mid,off=Math.abs((left?c.x+W/2:c.x-W/2)-mid);   // the camera must sit inside the lane it makes
-    if(off<W*.35&&home(left?c.x+W/2:c.x-W/2)&&(!pick||off<pick.off))pick={off:off,c:c,left:left}});
+    if(off<W*(S.lost>.35?.25:.35)&&home(left?c.x+W/2:c.x-W/2)&&(!pick||off<pick.off))pick={off:off,c:c,left:left}});
    if(pick){join(pick.left?'L':'R',pick.c);W=S.w||shape.ratio*H;var P=put(null,pick.c),O=other(pick.left?'R':'L',P.x+(pick.left?W:-W));S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;bend(pick.left?pick.c:null,pick.left?null:pick.c);return}}
   if(S.one&&!best){var c1=nl||nr;if(!c1){age(dt);return}
    join(nl?'L':'R',c1);var W1=S.w||shape.ratio*H,p1=put(nl?S.L:S.R,c1),o1=other(nl?'R':'L',p1.x+(nl?W1:-W1));S.L=nl?p1:o1;S.R=nl?o1:p1;bend(nl,nr);return}

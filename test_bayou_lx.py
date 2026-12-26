@@ -46,7 +46,7 @@ def test_crosswalk_is_never_a_lane():
 
 
 def test_names_the_model():
-    fake(two); assert L.detect_lanes(np.zeros((360, 640, 3), np.uint8))["engine"] == "BaYou Lx v2"
+    fake(two); assert L.detect_lanes(np.zeros((360, 640, 3), np.uint8))["engine"] == L.MODEL == "BaYou Lx v3"
 
 
 def test_4x3_maps_back():
@@ -71,8 +71,9 @@ def test_link_and_reasons():
     import io, urllib.error, urllib.request
     os.environ["LX_MODEL_PATH"] = p = "/tmp/lx_test_none.onnx"
     if os.path.exists(p): os.remove(p)
-    os.environ["LX_MODEL_URL"] = "https://pub-x.r2.dev"; assert L._link() == "https://pub-x.r2.dev/bayou-lx-lanes-v2.onnx"
+    os.environ["LX_MODEL_URL"] = "https://pub-x.r2.dev"; assert L._link() == "https://pub-x.r2.dev/bayou-lx-lanes-v3.onnx"
     os.environ["LX_MODEL_URL"] = "https://pub-x.r2.dev/a/b.onnx"; assert L._link().endswith("/a/b.onnx")
+    os.environ["LX_MODEL_URL"] = "https://pub-x.r2.dev/bayou-lx-lanes-v2.onnx"; assert L._link() == "https://pub-x.r2.dev/bayou-lx-lanes-v3.onnx", "an old link finds the new file"
     try: import onnxruntime  # noqa: F401
     except ImportError: import sys, types; sys.modules["onnxruntime"] = types.ModuleType("onnxruntime")
     real = urllib.request.urlopen
@@ -85,10 +86,26 @@ def test_link_and_reasons():
             urllib.request.urlopen = fn; L._mask = REAL; L._session = None; L._failed_at = None
             for _ in range(2):                      # the reason stays the same while it waits to retry
                 try: L.detect_lanes(np.zeros((360, 640, 3), np.uint8)); raise SystemExit("should have raised")
-                except L.ModelError as e: assert e.code == want and e.engine == "BaYou Lx v2", (e.code, want)
+                except L.ModelError as e: assert e.code == want and e.engine == "BaYou Lx", (e.code, want)
             assert not os.path.exists(p), "a wrong download is not kept"
     finally:
         urllib.request.urlopen = real; os.environ.pop("LX_MODEL_PATH"); os.environ.pop("LX_MODEL_URL")
+
+
+def test_falls_back_to_the_version_before():
+    import hashlib, io, urllib.error, urllib.request
+    old, real, asked = L.VERSIONS, urllib.request.urlopen, []
+    L.VERSIONS = [("new", "new-t.onnx", "0" * 64), ("before", "before-t.onnx", hashlib.sha256(b"before").hexdigest())]
+    os.environ.pop("LX_MODEL_PATH", None); os.environ["LX_MODEL_URL"] = "https://pub-x.r2.dev/before-t.onnx"
+
+    def f(req, **k):
+        asked.append(req.full_url)
+        if "new-t" in req.full_url: raise urllib.error.HTTPError("u", 404, "x", {}, None)
+        return io.BytesIO(b"before")
+    try:
+        urllib.request.urlopen = f; assert L._get() == ("/tmp/before-t.onnx", "before"); assert asked == ["https://pub-x.r2.dev/new-t.onnx", "https://pub-x.r2.dev/before-t.onnx"], asked
+    finally:
+        L.VERSIONS, urllib.request.urlopen = old, real; os.environ.pop("LX_MODEL_URL"); os.path.exists("/tmp/before-t.onnx") and os.remove("/tmp/before-t.onnx")
 
 
 def test_switch():

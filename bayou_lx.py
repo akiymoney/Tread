@@ -1,6 +1,6 @@
-"""BaYou Lx v2: Tread's own lane model, behind LANES_ENGINE=bayou-lx. Experimental, display only.
+"""BaYou Lx: Tread's own lane model, behind LANES_ENGINE=bayou-lx. Experimental, display only.
 
-Trained on 200 labeled road photos. Marks white lines, yellow lines and crosswalks on
+v3 is trained on 400 labeled road photos, v2 on 200. Marks white lines, yellow lines and crosswalks on
 the road part of ONE frame, then follows each lane mark into a line. Raw and honest:
 nothing is held, smoothed between frames, joined across gaps or guessed, so every point
 is paint seen in this frame (observed = 1). Crosswalk areas are never returned as lanes.
@@ -15,9 +15,12 @@ import cv2
 import numpy as np
 
 log = logging.getLogger(__name__)
-MODEL = "BaYou Lx v2"
-FILE = "bayou-lx-lanes-v2.onnx"
-SHA256 = "3d87b5b23f1d390b2405606921c7a6ae4efcc485cdedec6060d1ae9fdc5b8c62"
+# Newest first. If the storage does not have the newest file, the one before it is used, so lanes never go dark
+VERSIONS = [
+    ("BaYou Lx v3", "bayou-lx-lanes-v3.onnx", "b5228f8b8415261a9186574ed483ece37dd94ae52c41e8c5ab87fc7009f54733"),
+    ("BaYou Lx v2", "bayou-lx-lanes-v2.onnx", "3d87b5b23f1d390b2405606921c7a6ae4efcc485cdedec6060d1ae9fdc5b8c62"),
+]
+MODEL = VERSIONS[0][0]           # the version that is really running, set when it loads
 W, H, TOP = 640, 360, 168        # trained on 640x360; the model sees rows 168 to 360
 MIN_LEN = 6                      # shorter marks (in 640x360 dots) are specks
 RETRY_S = 60                     # after a failed load, wait before trying again
@@ -35,51 +38,80 @@ def enabled():
 
 class ModelError(RuntimeError):
     """Why the model is not running, in a word the live view can show."""
-    engine = MODEL
+    engine = "BaYou Lx"
 
     def __init__(self, code, text):
         super().__init__(text)
         self.code = code
 
 
-def _link():
-    """LX_MODEL_URL, with the file name added when the link is only the storage address."""
+def _link(file=VERSIONS[0][1]):
+    """LX_MODEL_URL, pointed at this version's file. It may be only the storage address, or name any BaYou file in it."""
     url = os.environ.get("LX_MODEL_URL", "").strip().strip("\"'")
     if not url.startswith("https://"):
         raise ModelError("model_link_missing", "lane weights missing: set LX_MODEL_URL or LX_MODEL_PATH")
     p = urllib.parse.urlsplit(url)
-    return url if p.path.strip("/") else f"https://{p.netloc}/{FILE}"
+    if not p.path.strip("/"):
+        return f"https://{p.netloc}/{file}"
+    folder, last = p.path.rsplit("/", 1)
+    return urllib.parse.urlunsplit(p._replace(path=f"{folder}/{file}")) if last in {v[1] for v in VERSIONS} else url
 
 
-def _load():
-    import onnxruntime as ort
-    got = False                              # True only when this call downloaded the file
-    path = os.environ.get("LX_MODEL_PATH", "/tmp/bayou-lx-lanes-v2.onnx")
-    if not os.path.exists(path):
-        url, part, got = _link(), path + ".part", True
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "tread"}), timeout=60) as r, open(part, "wb") as f:
-                while chunk := r.read(1 << 20):
-                    f.write(chunk)
-        except urllib.error.HTTPError as e:
-            raise ModelError("model_not_found" if e.code == 404 else "model_blocked" if e.code in (401, 403) else "model_download_failed",
-                             f"lane weights: the storage answered {e.code} for {url.rsplit('/', 1)[-1]}") from e
-        except OSError as e:
-            raise ModelError("model_download_failed", f"lane weights: download failed ({type(e).__name__})") from e
-        os.replace(part, path)
+def _fetch(file, path):
+    url, part = _link(file), path + ".part"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "tread"}), timeout=60) as r, open(part, "wb") as f:
+            while chunk := r.read(1 << 20):
+                f.write(chunk)
+    except urllib.error.HTTPError as e:
+        raise ModelError("model_not_found" if e.code == 404 else "model_blocked" if e.code in (401, 403) else "model_download_failed",
+                         f"lane weights: the storage answered {e.code} for {url.rsplit('/', 1)[-1]}") from e
+    except OSError as e:
+        raise ModelError("model_download_failed", f"lane weights: download failed ({type(e).__name__})") from e
+    os.replace(part, path)
+
+
+def _known(path):
+    """The version this file is, by its fingerprint. None if it is not one of ours."""
     digest = hashlib.sha256()
     with open(path, "rb") as f:
         while chunk := f.read(1 << 20):
             digest.update(chunk)
-    if digest.hexdigest() != SHA256:
-        if got:
-            os.remove(path)                      # a wrong download is not kept, so the next try starts fresh
-        raise ModelError("model_wrong_file", "lane weights do not match the expected file")
+    return next((name for name, _, sha in VERSIONS if sha == digest.hexdigest()), None)
+
+
+def _get():
+    """The newest model file we can reach: (path, name)."""
+    first = None
+    for _, file, _ in VERSIONS:
+        path = os.environ.get("LX_MODEL_PATH", "/tmp/" + file)
+        got = not os.path.exists(path)           # True only when this call downloads the file
+        try:
+            if got:
+                _fetch(file, path)
+            name = _known(path)
+            if name:
+                return path, name
+            if got:
+                os.remove(path)                  # a wrong download is not kept, so the next try starts fresh
+            raise ModelError("model_wrong_file", "lane weights do not match the expected file")
+        except ModelError as e:
+            first = first or e
+            log.warning("%s: %s", file, e)
+    raise first
+
+
+def _load():
+    global MODEL
+    import onnxruntime as ort
+    path, name = _get()
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 1            # leave the CPU to the boxes
     opts.inter_op_num_threads = 1
     opts.enable_cpu_mem_arena = False        # keep memory small
-    return ort.InferenceSession(path, opts, providers=["CPUExecutionProvider"])
+    session = ort.InferenceSession(path, opts, providers=["CPUExecutionProvider"])
+    MODEL = name
+    return session
 
 
 def warm():
