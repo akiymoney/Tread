@@ -1,54 +1,22 @@
-"""Perception core: one warmed YOLO model per worker.
+"""Perception core: BaYou Cx finds the vehicles.
 
 Clip mode and live mode both feed frames through PerceptionSession and get
 back the same data-format v1 frame: {corridor, projected, path, boxes}.
-Corridor/projected/path are kept empty/none for shape compatibility only;
-lane recognition was removed (detection reset Phase 1).
+Corridor/projected/path are kept empty/none for shape compatibility only.
 Strictly observational: detection only, no vehicle control.
+
+Cx knows one thing: where a vehicle is. It does not see people, animals or
+signs, so none are ever reported here. No box says nothing about them.
 """
-import os
-import threading
+import bayou_cx
 
-
-MODEL_NAME = "yolov8n"
-CLASSES = {
-    0: ("person", "Person"),
-    2: ("vehicle", "Car"),
-    5: ("vehicle", "Bus"),
-    7: ("vehicle", "Truck"),
-}
-
-_model = None
-_model_lock = threading.Lock()
-_infer_lock = threading.Lock()  # inference is serialized: one frame at a time per worker
-
-
-def _one_thread(model):
-    """Warm the model, then hold it to one thread.
-
-    Ultralytics picks its own thread count on the first predict and ignores
-    OMP_NUM_THREADS, so the limit has to come after that first run.
-    TREAD_THREADS raises it on a bigger server.
-    """
-    import cv2
-    import numpy as np
-    import torch
-    n = max(1, int(os.environ.get("TREAD_THREADS", "1") or 1))
-    model.predict(np.zeros((360, 640, 3), np.uint8), conf=0.25, classes=list(CLASSES), verbose=False)
-    torch.set_num_threads(n)
-    cv2.setNumThreads(n)
+MODEL_NAME = "BaYou-Cx"          # the version that is really running is bayou_cx.MODEL
 
 
 def get_model():
-    """The single warmed model for this worker, loaded on first use."""
-    global _model
-    with _model_lock:
-        if _model is None:
-            from ultralytics import YOLO
-            model = YOLO(f"{MODEL_NAME}.pt")
-            _one_thread(model)
-            _model = model
-        return _model
+    """Fetch and load the vehicle model before the first look."""
+    bayou_cx.warm()
+    return bayou_cx
 
 
 def clamp(v: float) -> float:
@@ -56,41 +24,24 @@ def clamp(v: float) -> float:
 
 
 class PerceptionSession:
-    """Per-stream state; the model is shared and warmed.
+    """Per-stream state; the model is shared.
 
-    IDs from a per-session IoU tracker over model.predict() so concurrent
-    streams keep independent IDs on one shared model.
-    WARNING: this IoU tracker is UNMEASURED vs ByteTrack on real footage;
-    equivalence is not claimed. Validate ID stability on clips before
-    trusting growth/TTC derived from these IDs.
+    IDs come from a per-session IoU tracker, so concurrent streams keep
+    independent IDs on one shared model.
+    WARNING: this tracker is UNMEASURED on real footage. Validate ID stability
+    on clips before trusting growth/TTC derived from these IDs.
     """
 
     def __init__(self, model=None):
-        self.model = model if model is not None else get_model()
+        self.model = model if model is not None else bayou_cx
         self._tracks=[];self._next_id=1;self._lost=[]
 
     def process_frame(self, img):
         """One BGR frame -> one v1 frame dict."""
-        import cv2
-        h, w = img.shape[:2]
-        if w > 640:
-            img = cv2.resize(img, (640, int(h * 640 / w)))
-        with _infer_lock:
-            res = self.model.predict(
-                img, conf=0.25, classes=list(CLASSES), verbose=False,
-            )[0]
-        ih, iw = res.orig_shape
-        boxes = []
-        for b in res.boxes:
-            kind, label = CLASSES[int(b.cls[0])]
-            x1, y1, x2, y2 = (float(v) for v in b.xyxy[0])
-            box = {
-                "kind": kind, "label": label,
-                "conf": round(float(b.conf[0]), 3), "unknown": False,
-                "x": clamp(x1 / iw), "y": clamp(y1 / ih),
-                "w": clamp((x2 - x1) / iw), "h": clamp((y2 - y1) / ih),
-            }
-            boxes.append(box)
+        boxes = [{
+            "kind": "vehicle", "label": "Vehicle", "conf": b["score"], "unknown": False,
+            "x": clamp(b["x"]), "y": clamp(b["y"]), "w": clamp(b["w"]), "h": clamp(b["h"]),
+        } for b in self.model.look(img)]
         boxes=self._assign_ids(boxes)
         return {"corridor": [], "projected": [], "path": {"source": "none", "conf": 0}, "boxes": boxes, "lost": self._lost}
 
@@ -113,10 +64,9 @@ def _disp(a,b):
 
 def _assign(self,boxes):
     # Detection preservation is independent of tracking: every raw box is
-    # emitted immediately; association only adds id/state. Vehicle family
-    # (car/bus/truck, kind="vehicle") may associate across class flicker;
-    # person never associates with vehicle. Frame label/conf/box immutable;
-    # track_label is the track's latest class, a separate field.
+    # emitted immediately; association only adds id/state, and only within one
+    # kind. Frame label/conf/box immutable; track_label is the track's latest
+    # label, a separate field.
     pairs=[]
     for bi,box in enumerate(boxes):
         for t in self._tracks:

@@ -19,9 +19,9 @@
       "word": "cars",
       "name": "BaYou-Cx",
       "masters": "Every vehicle: cars, trucks, buses, motorcycles",
-      "in_app_today": "YOLOv8n (Ultralytics)",
-      "status": "Not trained yet. Starts clean, never from YOLO. An early test model tuned from YOLO lost to it, 70.5 to 74.6, and is retired",
-      "next": "BaYou-Cx-V1"
+      "in_app_today": "BaYou-Cx-V2",
+      "status": "Draws every vehicle box in Tread. Exam on 60 unseen photos: BaYou-Cx-V2 85.5, YOLO 78.5. Started clean, never from YOLO",
+      "next": "BaYou-Cx-V3"
     },
     {
       "code": "Px",
@@ -29,7 +29,7 @@
       "word": "people",
       "name": "BaYou-Px",
       "masters": "People: walking, standing or cycling",
-      "in_app_today": "YOLOv8n (Ultralytics)",
+      "in_app_today": "nothing yet",
       "status": "Labeled, not trained. Starts clean, never from YOLO",
       "next": "BaYou-Px-V1"
     },

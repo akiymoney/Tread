@@ -21,12 +21,14 @@ import statistics
 
 # --- live v2 thresholds: [speak above, drop below] area % ------------------
 AREA_THRESHOLDS = {
+    "vehicle": (3.0, 2.5),
     "car": (3.0, 2.5),
     "truck": (5.0, 4.5),
     "bus": (5.0, 4.5),
     "person": (0.5, 0.4),
 }
 VERY_CLOSE_THRESHOLDS = {   # [above, drop below] area %, as live
+    "vehicle": (13.0, 11.0),
     "car": (13.0, 11.0),
     "truck": (21.0, 18.0),
     "bus": (21.0, 18.0),
@@ -82,7 +84,7 @@ def _noun(kind, label):
     l = str(label or "").lower()
     if kind == "person":
         return "person"
-    return l if l in ("truck", "bus") else "car"
+    return l if l in ("truck", "bus", "vehicle") else "car"
 
 
 def _zone_raw(cx, by):

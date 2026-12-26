@@ -85,3 +85,15 @@ async def fairness_and_slow():
     for c in cs: sch.remove(c)
     print("cap 4 ok")
 asyncio.run(fairness_and_slow())
+
+
+async def lanes_survive_a_missing_vehicle_model():
+    class Missing(RuntimeError): code="model_not_found"
+    def proc(session,data): raise Missing()
+    sch=Scheduler(proc,lambda data,boxes:{"lanes":[1],"engine":"x"}); c=_Conn(FakeWS(),0); sch.add(c)
+    sch.submit(c,({"seq":1,"t_capture":1},b"x")); await asyncio.sleep(.5)
+    a=[m for m in c.ws.sent if m.get("type")!="lanes"][0]; b=[m for m in c.ws.sent if m.get("type")=="lanes"]
+    assert a["detection_error"] and a["frame"]["error"]=="model_not_found" and b and b[0]["lanes"]==[1], c.ws.sent
+    sch.remove(c)
+asyncio.run(lanes_survive_a_missing_vehicle_model())
+print("lanes survive a missing vehicle model ok")

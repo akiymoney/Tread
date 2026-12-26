@@ -1,7 +1,7 @@
 """Scene understanding for Trae: one evolving picture of the road, built from Tread Lab's snapshots.
 
 Pure functions, standard library only, no network. It sits between perception
-(YOLO detections and growth) and the language model. Positions are camera-view
+(BaYou Cx detections and growth) and the language model. Positions are camera-view
 only (where a box appears in the image); lane/path recognition was removed in
 the detection reset, so nothing here places objects relative to a lane or path.
 
@@ -16,7 +16,7 @@ MAX_OBJECTS = 20
 
 PEOPLE = {"person"}
 ANIMALS = {"dog", "cat", "horse", "cow", "sheep", "bird", "bear", "elephant", "zebra", "giraffe"}
-VEHICLES = {"car", "truck", "bus", "train", "van", "suv", "taxi"}
+VEHICLES = {"car", "truck", "bus", "train", "van", "suv", "taxi", "vehicle"}
 
 
 

@@ -67,6 +67,7 @@ Style examples (tone only, not facts about this scene):
 
 # Always appended (even when a rulebook.md replaces the placeholder rules above), so these limits cannot be edited away by accident.
 POSITION_RULES = """
+What you can see. Tread's detection knows vehicles only. It cannot see people, animals or signs yet. Never say or imply that nobody is there; if people come up, say you can't see them yet.
 Where things are. These rules take priority over any looser wording above:
 - situation.detections_by_position is the only source for counts and positions. Each entry has detected, count, where and basis. Use the "where" phrase exactly as given; never invent a different position.
 - Say what is DETECTED, not what is certainly there: "I detect three pedestrians on the right side of our view." Counts are detections in this one look, not confirmed individual people. When detections_are_minimums is true, say there may be more.

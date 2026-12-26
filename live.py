@@ -152,14 +152,15 @@ class Scheduler:
             t0 = time.monotonic()
             try:
                 frame = await asyncio.to_thread(self.process, conn.session, data)
-            except Exception:
-                log.exception("live detection failed (conn %s, seq %s)",
-                              conn.id, header.get("seq"))
+            except Exception as e:
+                code = getattr(e, "code", None)
+                (log.warning if code else log.exception)("live detection failed (conn %s, seq %s): %s",
+                              conn.id, header.get("seq"), code or e)
                 # Never an empty road: flag it so the client shows detection
                 # unavailable instead of presenting zero boxes as a clear scene.
                 frame = {"corridor": [], "projected": [],
                          "path": {"source": "none", "conf": 0}, "boxes": [],
-                         "error": "detection_failed"}
+                         "error": code if isinstance(code, str) else "detection_failed"}
             if conn.alive:
                 conn.outbox = {  # newest result wins; sender task delivers
                     "seq": header.get("seq"),
@@ -171,7 +172,7 @@ class Scheduler:
                 }
                 if conn._send_wake is not None:
                     conn._send_wake.set()
-                if self.lane_process is not None and not frame.get("error"):
+                if self.lane_process is not None and frame.get("error") != "detection_failed":   # a missing vehicle model must not take the lanes down with it
                     conn.lane_pending = (header, data, frame.get("boxes") or [])
                     if conn._lane_task is None or conn._lane_task.done():
                         conn._lane_task = asyncio.create_task(self._lane_run(conn))

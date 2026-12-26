@@ -1,10 +1,9 @@
---extra-index-url https://download.pytorch.org/whl/cpu
-torch
-torchvision
-ultralytics
 fastapi>=0.115
 starlette>=0.40
 uvicorn[standard]
 python-multipart
 psycopg[binary]
 onnxruntime
+numpy
+opencv-python-headless
+httpx
