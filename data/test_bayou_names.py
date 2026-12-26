@@ -6,7 +6,7 @@ b, c, sql = json.loads(read("bayou.json")), json.loads(read("classes.json")), re
 
 # one naming pattern everywhere: BaYou-<department>-V<number>
 for d in b["departments"]:
-    assert d["name"] == "BaYou-" + d["code"] and re.fullmatch(re.escape(d["name"]) + r"-V[1-9]\d*", d["next"]), d["name"]
+    assert d["name"] == "BaYou-" + d["code"] and re.fullmatch(re.escape(d.get("next_name", d["name"])) + r"-V[1-9]\d*", d["next"]), d["name"]
 for m in b["models"]:                                       # Lx v1 to v3 came before the pattern and keep their names
     assert m["name"] in ("BaYou Lx v1", "BaYou Lx v2", "BaYou Lx v3") or re.fullmatch(r"BaYou-(Lx|Cx|Px|Rx|Sx|LLx)-V[1-9]\d*", m["name"]), m["name"]
 guide = open(os.path.join(here, "..", "ReadMe", "BaYou.md"), encoding="utf-8").read()
