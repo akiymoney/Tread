@@ -72,7 +72,7 @@ m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert
 // 6. every size is a Fibonacci number, and rounding picks the nearest
 Object.keys(C.sizes).forEach(k=>assert(C.fib(C.sizes[k])===C.sizes[k],k+' is Fibonacci'));assert(C.fib(6)===5&&C.fib(28)===34&&C.fib(1)===1);
 // 7. drawing works on a plain canvas stand-in, and labels stay inside the picture
-const said=[],ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:k==='measureText'?()=>({width:60}):k==='createLinearGradient'?()=>({addColorStop(){}}):k==='fillText'?(s,x,y)=>said.push([s,x,y]):()=>{},set:(t,k,x)=>{t[k]=x;return true}});
+const said=[],ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:k==='measureText'?()=>({width:60}):/^create.*Gradient$/.test(k)?()=>({addColorStop(){}}):k==='fillText'?(s,x,y)=>said.push([s,x,y]):()=>{},set:(t,k,x)=>{t[k]=x;return true}});
 const map=(u,w)=>[u*1280,w*720];m=C.create();m.look(L.concat(R),0);v=m.view(0);
 C.drawCorridor(ctx,map,v,[{kind:'vehicle',x:.47,y:.55,w:.06,h:.08}],1);
 C.drawBox(ctx,map,{x:0,y:0,w:.02,h:.1},v,1,'Car',1280);C.drawBox(ctx,map,{x:.98,y:.4,w:.02,h:.1},v,1,'Car',1280);
@@ -87,5 +87,10 @@ const js=fs.readFileSync(__dirname+'/corridor.js','utf8');assert(!/^.*\/\/ .*C\.
 // the look: five chevrons on a clear road, fewer when a vehicle is close, nothing drawn past it, and only finite numbers
 {const T='#3fe0ff',draw=boxes=>{let n=0,top=1e9;const x=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='createLinearGradient'?()=>({addColorStop(){}}):(...a)=>{if(k==='moveTo'||k==='lineTo'){a.forEach(q=>assert(Number.isFinite(q),'finite'));top=Math.min(top,a[1])}if(k==='fill'&&o.fillStyle===T)n++}});
 C.drawCorridor(x,(u,v)=>[u*1280,v*720],{l:.3,r:1.45,vx:.88,vy:.55,k:0,j:0,far:.03,ql:1,qr:1,how:['seen','seen']},boxes,1);return [n,top]};
-assert.strictEqual(draw([])[0],5,'five chevrons');const car=draw([{kind:'vehicle',x:.44,y:.6,w:.1,h:.2}]);assert(car[0]>=1&&car[0]<5,'fewer behind a close car');assert(car[1]>.8*720-12,'nothing drawn past the car')}
+assert.strictEqual(draw([])[0],5,'five chevrons');const car=draw([{kind:'vehicle',x:.44,y:.6,w:.1,h:.2}]);assert(car[0]>=1&&car[0]<5,'fewer behind a close car');assert(car[1]>.8*720-12,'nothing drawn past the car');assert.strictEqual(draw([{kind:'vehicle',x:.4,y:.5,w:.2,h:.45}])[0],0,'no chevron painted on a car right in front')}
+// vehicles: two corners and one light underneath. People: four corners, nothing on the road. Tiny far vehicles: just the light underneath
+{const count=b=>{let corners=0,glow=0,n=0;const x=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='measureText'?()=>({width:60}):k==='createRadialGradient'?()=>{glow++;return {addColorStop(){}}}:k==='beginPath'?()=>{n=0}:k==='quadraticCurveTo'?()=>{n++;corners=Math.max(corners,n)}:(...a)=>{if(k==='moveTo'||k==='lineTo')a.forEach(q=>assert(Number.isFinite(q)))}});
+C.drawBox(x,map,b,null,1,'',1280);return [corners,glow]};
+assert.deepStrictEqual(count({kind:'vehicle',x:.4,y:.5,w:.1,h:.1}),[2,1],'vehicle');assert.deepStrictEqual(count({kind:'person',x:.4,y:.5,w:.04,h:.2}),[4,0],'person');
+assert.deepStrictEqual(count({kind:'vehicle',x:.4,y:.5,w:.01,h:.012}),[0,1],'far vehicle');assert.deepStrictEqual(count({kind:'vehicle',unknown:true,x:.4,y:.5,w:.1,h:.1}),[2,1],'unknown object');count({kind:'vehicle',x:.4,y:.5,w:0,h:0})}
 console.log('test_corridor: ok');
