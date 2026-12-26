@@ -11,6 +11,6 @@ assert.strictEqual(aiRel({k:'vehicle',state:'confirmed'}),true);
 assert.strictEqual(aiRel({k:'vehicle',state:null}),true); // legacy/simulated
 assert.ok(!aiRel({k:'obj',state:'confirmed'}));
 // Overlay: live draw loop must not filter by state
-assert.ok(/\(f\.boxes\|\|\[\]\)\.forEach/.test(html),'overlay draws all boxes');
+assert.ok(html.includes('fol.boxes():f.boxes||[]')&&html.includes('bx.forEach(function(b){'),'overlay draws all boxes');
 assert.ok(!/f\.boxes[^\n]*state/.test(html),'overlay not state-gated');
 console.log('test_speech_gate: ok');
