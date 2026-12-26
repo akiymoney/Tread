@@ -19,4 +19,8 @@ const src=fs.readFileSync('x/driver.js','utf8');assert(!/World|\.cars|wear|Refer
  const L=BXEyes.lines(o,h,168);assert.deepStrictEqual(L.map(l=>l.color).sort(),['white','yellow']);const y=L.find(l=>l.color==='yellow').points[0];assert(Math.abs(y[0]-169/640)<.01&&y[1]>.99,'line starts where the paint does')}
 // raw Cx answer -> one box, its double dropped
 {const h=72,W=160,n=h*W,o=new Float32Array(6*n).fill(0);for(let i=0;i<n;i++)o[i]=-9;const put=(x,y,s)=>{const i=y*W+x;o[i]=s;for(let c=1;c<5;c++)o[c*n+i]=Math.log(5)};put(80,30,3);put(82,30,2);const b=BXEyes.vehicles(o,h,W,72,.5);assert(b.length===1&&Math.abs(b[0].w-40/640)<1e-6&&Math.abs(b[0].x-(80.5-5)*4/640)<1e-6)}
-console.log('test_x: ok');
+// leaving the road is a crash on the scoreboard
+{const w=B.World({seed:3,traffic:0}),r=B.Referee(w);w.me.lat=B.LANES*B.W/2;r.step(1/60,'auto');assert(r.crash===0);w.me.lat=-3;r.step(1/60,'stop');r.step(1/60,'stop');assert(r.crash===1,'off the road counts once')}
+// two looks asked at once take turns, and one that fails does not block the next
+(async()=>{let on=0,most=0;const f=BXEyes.inLine(async x=>{most=Math.max(most,++on);await new Promise(r=>setTimeout(r,5));on--;if(x===1)throw Error('x');return x});
+ const a=await Promise.allSettled([f(0),f(1),f(2)]);assert(most===1&&a[0].value===0&&a[1].status==='rejected'&&a[2].value===2);console.log('test_x: ok')})().catch(e=>{console.error(e);process.exit(1)});
