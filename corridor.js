@@ -60,9 +60,16 @@ function create(opt){
   // 1. where the lane sides meet: the far end of the road
   function around(x){var W=S.w||shape.ratio*(1-shape.far);return Math.abs((x<A/2?x+W/2:x-W/2)-A/2)/W}   // 0 = the camera is in the middle of the lane this line would make
   var X=[],Y=[];
-  for(var i=0;i<F.length;i++)for(var j=i+1;j<F.length;j++){var p=F[i],q=F[j];if(p.b*q.b>0&&Math.abs(p.b-q.b)<.8||Math.abs(p.b-q.b)<.5)continue;
-   var y=(q.a-p.a)/(p.b-q.b),x=p.a+p.b*y;if(y<.3||y>.82||!home(x))continue;var wt=p.len*q.len*Math.min(2,Math.abs(p.b-q.b));X.push([x,wt]);Y.push([y,wt])}
-  var vp=X.length?[med(X),med(Y)]:null;
+  function meet2(p,q,g,to){if(p.b*q.b>0&&Math.abs(p.b-q.b)<.8||Math.abs(p.b-q.b)<.5)return;
+   var y=(q.a-p.a)/(p.b-q.b),x=p.a+p.b*y;if(y<.3||y>.82||!home(x))return;to(x,y,p.len*q.len*Math.min(2,Math.abs(p.b-q.b))*g)}
+  for(var i=0;i<F.length;i++)for(var j=i+1;j<F.length;j++)meet2(F[i],F[j],1,function(x,y,w){X.push([x,w]);Y.push([y,w])});
+  // a few short dashes are weak proof of where the road ends. Then the last looks help: their proof counts too, and a line of this look may meet a line of the look before (1 + 1 = 2)
+  var now=X.reduce(function(s,x){return s+x[1]},0),vp=X.length?[med(X),med(Y)]:null;
+  S.ev=(S.ev||[]).filter(function(e){return t-e.t<7.2});S.old=(S.old||[]).filter(function(o){return t-o.t<3.6});
+  X.forEach(function(x,i){S.ev.push({t:t,x:x[0],y:Y[i][0],w:x[1]})});
+  if(dt>.2)S.old.forEach(function(o){F.forEach(function(f){meet2(f,o.f,1*Math.exp((o.t-t)/3.6),function(x,y,w){S.ev.push({t:t,x:x,y:y,w:w})})})});
+  if(dt>.2)F.forEach(function(f){S.old.push({t:t,f:f})});
+  if(now<0.02&&S.ev.length){var E=S.ev.map(function(e){return [e,e.w*Math.exp((e.t-t)/1.5)]});vp=[med(E.map(function(p){return [p[0].x,p[1]]})),med(E.map(function(p){return [p[0].y,p[1]]}))]}
   if(vp&&S.vp&&!S.vguess&&(Math.abs(vp[0]-S.vp[0])>.16||Math.abs(vp[1]-S.vp[1])>.07)){   // the horizon does not tip over in one look: a second one has to agree
    var c0=S.vcand,same=c0&&t-c0.t<=3&&Math.hypot(c0.x-vp[0],c0.y-vp[1])<=.08;
    S.vcand={x:vp[0],y:vp[1],t:t,t0:same?c0.t0:t};if(!same||t-c0.t0<TIP)vp=null
@@ -122,7 +129,7 @@ function create(opt){
   function join(side,c){                                       // remember this line, and let it settle the lane's width with the one last seen on the other side
    var g=c.m.slice().sort(function(a,b){return b.len-a.len})[0].f,o=S.seen[side==='L'?'R':'L'];S.seen[side]={a:g.a,b:g.b,x:c.x,t:t};
    if(best||!o||t-o.t>PAIR||o.t===t)return;var ra=Math.abs(c.x-o.x)/H,off=ra/shape.ratio;
-   if(!home((c.x+o.x)/2)||ra<1.3||ra>3.2||(sure&&(off>1.3||off<.7)))return;shape.n++;shape.ratio+=(ra-shape.ratio)*(sure?.25:1/Math.min(8,shape.n));shape.far+=(vy-shape.far)*(sure?.25:1/Math.min(8,shape.n))}
+   if(!home((c.x+o.x)/2)||ra<1.3||ra>3.2||(sure&&(off>1.3||off<.7)))return;S.joins=(S.joins||0)+1;var qj=sure?.25/6:1/Math.min(8,6+S.joins);shape.n++;shape.ratio+=(ra-shape.ratio)*qj;shape.far+=(vy-shape.far)*qj}
   function other(side,x){var o=S.seen[side],ok=o&&t-o.t<PAIR&&Math.abs(o.x-x)<.2;return {x:ok?x+(o.x-x)*.5:x,color:null,how:ok?'carried':'inferred',age:0}}   // seen a moment ago = joined, not guessed
   function reach(o){return o.how==='inferred'&&S.one&&!sure?.3:.16}            // a guessed side may be further from the real paint
   // 5. the road's curve. It only changes what is drawn: the memory above stays straight, so a bend can never lead it astray
