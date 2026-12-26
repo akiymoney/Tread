@@ -165,11 +165,11 @@ var INK='#030a12',MINT='#94D7C3',TEAL='#3fe0ff',VIO='#8fb0ff',CORE='#e8f3fb',GLO
 // A tie goes to the closer one by proportion.
 var PHI=(1+Math.sqrt(5))/2,FIB=[1,2,3,5,8,13,21,34,55,89];
 function fib(v){return FIB.reduce(function(a,b){var d=Math.abs(b-v)-Math.abs(a-v);return d<-1e-9||(d<1e-9&&b/v<v/a)?b:a})}
-var D={lightW:34,lightEdge:1,lightCore:21,lightLen:55,lightGap:34,lightGlow:34,lightGlowSteps:8,lightGlowOp:8,       // px px, then pct: core width of the light, length and gap as steps down the road; glow px, layers, pct each
+var D={lightW:34,lightEdge:1,lightCore:34,lightLen:55,lightGap:34,lightGlow:13,lightGlowSteps:8,lightGlowOp:8,       // px px, then pct: core width of the light, length and gap as steps down the road; glow px, layers, pct each
  groove:8,grooveOp:34,                                                               // the dark channel the lights sit in: px, pct
  panelNear:3,panelFade:21,panelMin:55,reach:8,                                       // pct ... , reach = steps ahead
  glowW:55,glowOp:34,glowSteps:13,glowFar:55,                                                    // the soft light under the chevrons: pct of the lane, pct, layers from the middle out, pct where it starts to fade ahead
- chevN:5,chevW:55,chevFirst:13,chevStep:55,chevDeep:21,chevThick:8,chevEdge:1,chevOp1:89,chevOp2:55,chevOp3:34,chevOp4:21,chevOp5:13,   // count, pct ..., px, pct ...
+ chevN:5,chevW:34,chevFirst:13,chevStep:55,chevDeep:21,chevThick:8,chevEdge:1,chevOp1:89,chevOp2:55,chevOp3:34,chevOp4:21,chevOp5:13,   // count, pct ..., px, pct ...
  boxLine:1,boxEdge:5,corner:3,cornerEdge:8,cornerLen:21,text:21,textEdge:5,textGap:5};// px, cornerLen pct
 function X(c,f,y){var h=Math.max(.004,y-c.vy),H=1-c.vy,x=c.l+(c.r-c.l)*f;return c.vx+(x-c.vx)/H*h+(c.k?c.k*bow(h,H,c.far):0)+(c.j?c.j*late(h,H,c.far):0)}   // f: 0 left side, 1 right side
 function yz(c,z){return c.vy+(1-c.vy)/z}
