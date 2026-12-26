@@ -1,0 +1,20 @@
+// Clip playback uses the live corridor code, stays in the past, and never hands lanes to Trae.
+const fs=require('fs'),assert=require('assert'),html=fs.readFileSync(__dirname+'/index.html','utf8');
+const TreadCorridor=require('./corridor.js'),window={TreadCorridor};
+const clipLanes=eval('('+html.match(/function clipLanes\(d\)\{[\s\S]*?\n\}/)[0]+')');
+const side=(x,c)=>({color:c,points:[...Array(9)].map((_,k)=>{const y=1-k*.055;return[.5+(x-.5)*(y-.45)/.55,y,1]})});
+const frames=[...Array(40)].map((_,n)=>({boxes:[],lanes:n<20?[side(.2,'yellow'),side(.8,'white')]:[]}));
+const d={fps:10,frames,lanes:{engine:'BaYou Lx test',error:null,window:[.1,0,.8,1]}};
+const a=clipLanes(d);
+assert(a.cor[15],'corridor from the clip\'s lanes');
+assert(a.cor[30],'carried for a moment when the paint is lost');
+const half=clipLanes({...d,frames:frames.slice(0,16)});
+assert.deepStrictEqual(half.cor[15],a.cor[15],'a frame never knows what comes later');
+const long=clipLanes({...d,frames:frames.concat([...Array(40)].map(()=>({boxes:[],lanes:[]})))});
+assert(!long.cor[79],'gone when the paint stays lost');
+assert.strictEqual(clipLanes({frames}),null,'older results: boxes as before');
+const load=html.slice(html.indexOf('function loadJSON'),html.indexOf('$(\'#fj\').onchange'));
+assert(!/lanes:/.test(load.slice(load.indexOf('F=d.frames.map'),load.indexOf('});'))),'F, which Trae reads, holds no lanes');
+const users=[...html.matchAll(/\bCL\b/g)].map(m=>m.index),agent=html.indexOf('var AI={');
+assert(users.every(k=>k<agent),'no lane use after the Trae code starts');
+console.log('test_clip_corridor: ok');
