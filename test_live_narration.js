@@ -527,4 +527,28 @@ assert.ok(!/If you left now/.test(trip), 'preview still only the three facts');
 ROUTE = null;
 assert.strictEqual(tripLine(), '', 'no route, no announcement');
 
+// --- a skipped warning that matters comes up again while it is still there
+const frameNow = (boxes, t) => { LIVE.tCapture = t; const f = liveNarrate(LIVE.narr, boxes, t);
+  if (f.length) { liveSpeak(f[0], t); f.slice(1).forEach(a => liveOwe(LIVE.narr, a, t)); } return f; };   // models liveNarrateFrame
+const freeVoice = () => { VOICE.busy = false; VOICE.curRoad = false; VOICE.curRank = null; VOICE.q = []; };
+const T = Date.now(), closeLeft = car(0.16, 0.9, 0.7, 'L'), walker = person(0.5, 0.9, 0.1, 'P');
+LIVE.narr = liveNarrState(); LIVE.pending = null; voiceSetup(false, false, []); LIVE.narr = LIVE.narr || liveNarrState();
+frameNow([closeLeft, walker], T); assert.strictEqual(spokenTexts.length, 1, 'one sentence at a time'); assert.ok(/very close/i.test(spokenTexts[0]));
+freeVoice(); frameNow([closeLeft, walker], T + 1000);
+assert.strictEqual(spokenTexts.length, 2); assert.ok(/person/i.test(spokenTexts[1]), 'the person ahead is said next: ' + spokenTexts);
+freeVoice(); for (let k = 2; k < 9; k++) { frameNow([closeLeft, walker], T + k * 1000); freeVoice(); }
+assert.strictEqual(spokenTexts.length, 2, 'and only once');
+LIVE.narr = liveNarrState(); LIVE.pending = null; voiceSetup(false, false, []);   // gone in between: not said late
+frameNow([closeLeft, walker], T); freeVoice(); frameNow([closeLeft], T + 1000); frameNow([closeLeft], T + 2000);
+assert.strictEqual(spokenTexts.length, 1, 'the person is gone, nothing is said');
+LIVE.narr = liveNarrState(); LIVE.pending = null; voiceSetup(false, false, []);   // an ordinary car beside us is still dropped, not nagged about
+frameNow([walker, car(0.16, 0.9, 0.2, 'c')], T); freeVoice(); frameNow([walker, car(0.16, 0.9, 0.2, 'c')], T + 1000);
+assert.strictEqual(spokenTexts.length, 1);
+LIVE.narr = liveNarrState(); LIVE.pending = null; voiceSetup(true, false, []);   // a long turn callout: the person waits, then is said
+frameNow([walker], T); LIVE.pending.expires = 0; LIVE.tCapture = Date.now(); LIVE.connected = true; LIVE.error = false; LIVE.on = true; liveTick();
+assert.strictEqual(spokenTexts.length, 0); freeVoice(); frameNow([walker], LIVE.tCapture + 1000);
+assert.ok(/person/i.test(spokenTexts[0] || ''), 'said once the voice is free');
+assert.ok(html.includes("'lower_priority',LIVE.tCapture);liveOwe(LIVE.narr,a,LIVE.tCapture)"), 'wired in the app');
+assert.ok(/var LIVE_QUIET=false;/.test(html) && html.includes('LIVE_QUIET&&liveQuietFrame('), 'Trae never says the road is quiet');
+
 console.log('test_live_narration: ok');
