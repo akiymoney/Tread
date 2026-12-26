@@ -44,7 +44,7 @@ def _load():
             raise _failed[1]
         try:
             path, name = file()
-            _session, MODEL, _failed = bayou_lx.session(path), name, None
+            _session, MODEL, _failed = bayou_lx.session(path, name), name, None
         except Exception as e:
             _failed = (time.monotonic(), e)
             raise

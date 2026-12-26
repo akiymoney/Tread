@@ -113,6 +113,29 @@ def test_switch():
     os.environ["LANES_ENGINE"] = "bayou-lx"; assert L.enabled(); os.environ.pop("LANES_ENGINE")
 
 
+def test_running_names_are_never_kept_by_hand():
+    import gc, glob
+    class M:
+        bad = False
+        def run(self, *a):
+            if self.bad: raise RuntimeError("broken")
+            return 1
+    gc.collect(); assert L.running() == [], "nothing open, nothing listed"
+    lx = L.Running(M(), "BaYou Lx v3"); assert L.running() == [], "open but has not answered yet"
+    lx.run(); assert L.running() == ["BaYou-Lx-V3"], "only Lx"
+    m = M(); cx = L.Running(m, "BaYou Cx V2"); cx.run(); assert L.running() == ["BaYou-Lx-V3", "BaYou-Cx-V2"], "both, the version that really loaded"
+    new = L.Running(M(), "BaYou Vx V4"); new.run(); assert L.running()[-1] == "BaYou-Vx-V4", "a model nobody told the page about"
+    m.bad = True
+    try: cx.run(); assert False
+    except RuntimeError: pass
+    assert L.running() == ["BaYou-Lx-V3", "BaYou-Vx-V4"], "a failing model is not listed"
+    del lx, cx, new; gc.collect(); assert L.running() == [], "gone means gone"
+    here = os.path.dirname(os.path.abspath(__file__))
+    for f in glob.glob(os.path.join(here, "*.py")):
+        if os.path.basename(f) != "bayou_lx.py" and not os.path.basename(f).startswith("test_"):
+            assert "InferenceSession" not in open(f, encoding="utf-8").read(), f + " opens a model by another door, the page would miss it"
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"): f(); print("ok", n)
