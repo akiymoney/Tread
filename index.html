@@ -1699,7 +1699,7 @@ startNote();
   LANE_MAX=laneLimit(Math.max(0,Date.now()-(m.t_capture||Date.now())));laneMem.limits(LANE_MAX/1000-1,LANE_MAX/1000);
   laneMem.look(m.lanes||[],(m.t_capture||Date.now())/1000);
   var sp=laneMem.shape();if(sp.n>=5&&sp.n%5===0)try{localStorage.setItem('tread-lane-shape',JSON.stringify(sp))}catch(e){}   // this phone's own lane shape, for the next drive
-  if(!glideT)glideT=setInterval(function(){if(!stream||!laneShow||Date.now()-laneShow.t>LANE_MAX+200){clearInterval(glideT);glideT=null}if(!folOk)draw()},50)}   // smooth between looks, stops by itself
+  if(!glideT)glideT=setInterval(function(){if(!stream||!laneShow||Date.now()-laneShow.t>LANE_MAX+200){clearInterval(glideT);glideT=null}draw()},50)}   // smooth between looks, stops by itself
  // Between server answers the phone follows the boxes itself (follow.js). Display only: recordings' data and Trae keep the server's own boxes.
  var fol=null,folOk=false,folT=null,folCost=0,folCv=null,folRot=0;
  function folFrame(src,r){                   // one small gray picture into the follower. src: the video, or the picture just sent to the server
@@ -1712,7 +1712,8 @@ startNote();
   fol.frame(g,w,h,t0/1000);folCost+=(performance.now()-t0-folCost)*.13;return true}
  function folStop(){clearTimeout(folT);folT=null;folOk=false;if(fol)fol.clear()}
  function folStart(){folStop();if(!window.TreadFollow)return;fol=TreadFollow.create();folCost=0;
-  (function tick(){folT=setTimeout(function(){if(!stream||!fol)return;try{if(v.readyState>=2&&!document.hidden){folFrame(v,rot);if(folOk)draw()}}catch(e){folStop();fol=null;return}
+  (function tick(){folT=setTimeout(function(){if(!stream||!fol)return;try{if(v.readyState>=2&&!document.hidden){folFrame(v,rot);if(folOk&&!glideT)draw()}   // the corridor's own timer draws the boxes too: following never slows the corridor down
+   }catch(e){folStop();fol=null;return}
    if(folCost>89){folStop();fol=null;return}tick()},Math.max(50,folCost*3))})()}   // a slow phone looks less often, and a very slow one goes back to plain server boxes
  var laneBySeq={},laneShow=null;   // laneShow: newest lane answer, kept on screen until the next one or 3s after its picture was taken
  function segResult(ctx,m,detError){if(laneBySeq[m.seq]&&m.frame){m.frame.lanes=laneBySeq[m.seq].lanes;m.frame.lane_ms=laneBySeq[m.seq].lane_ms;m.frame.lane_engine=laneBySeq[m.seq].engine||null;if(laneBySeq[m.seq].lane_error)m.frame.lane_error=laneBySeq[m.seq].lane_error;delete laneBySeq[m.seq]}var pend=ctx.pending[m.seq];if(!pend)return false;delete ctx.pending[m.seq];var sm=pend.sm||{};var row={seq:m.seq,t_capture:m.t_capture,t_video_ms:ctx.start?m.t_capture-ctx.start:null,processing_ms:m.processing_ms,dropped:m.dropped,error:detError?'detection_failed':null,sent_w:sm.sw||null,sent_h:sm.sh||null,rotation:sm.rot||0,orient_debug:sm.dbg||null,box_space:'full_frame',frame:m.frame};var i=ctx.side.findIndex(function(r){return r.seq===m.seq&&r.error==='no_result'});if(i>=0)ctx.side[i]=row;else ctx.side.push(row);segSort(ctx);segNotify(ctx);return true}

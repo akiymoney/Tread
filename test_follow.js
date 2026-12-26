@@ -24,4 +24,5 @@ f.boxes()[0].x=5;assert.strictEqual(src.x,.2,'the server\'s own box is never cha
 // wiring
 const h=fs.readFileSync(__dirname+'/index.html','utf8'),py=fs.readFileSync(__dirname+'/main.py','utf8');
 assert(py.includes('_read("follow.js")'),'page gets follow.js');assert(!/fol\.boxes\(\)/.test(h.replace(/bx=folOk[^;]*;/,'')),'followed boxes are only drawn: never recorded, never to Trae');
+assert(h.includes('if(folOk&&!glideT)draw()')&&!h.includes('if(!folOk)draw()'),'the corridor keeps its own drawing pace');
 console.log('test_follow: ok (worst '+worst.toFixed(1)+' px, jump '+jump.toFixed(1)+' px of 1280)');
