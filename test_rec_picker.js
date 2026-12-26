@@ -2,7 +2,7 @@
 const fs=require('fs'),assert=require('assert');
 const html=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('mapui.css','utf8');
 function extract(name){const m=html.match(new RegExp(' function '+name+'\\([\\s\\S]*?\\n'));assert(m,name+' present');return m[0]}
-const src=['recSorted','recPick','recSize','recDone','recMeta'].map(extract).join('');
+const src=['recModeOf','recSorted','recPick','recSize','recDone','recMeta'].map(extract).join('');
 const {recPick:pick,recDone:done,recMeta:meta}=eval(src+';({recPick,recDone,recMeta})');
 const all=Array.from({length:15},(_,i)=>({id:i+1,started:(i+1)*1000,duration_ms:125000,size:1048576,frames:[{blob:{size:524288}}]}));
 assert.deepStrictEqual(pick(all).map(r=>r.id),all.map(r=>r.id).reverse(),'every recording, newest first');

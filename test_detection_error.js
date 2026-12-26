@@ -6,7 +6,7 @@ assert.ok(/DETECTION UNAVAILABLE/.test(html),'badge shows unavailable');
 assert.ok(/else if\(detError\)setBadge\('DETECTION UNAVAILABLE'/.test(html),'badge interval keeps it, not LIVE');
 assert.ok(/error:detError\?'detection_failed':null/.test(html),'sidecar records error');
 assert.ok(/not an empty road/.test(html),'diag explains');
-assert.ok(/var btxt=recBanner\(\);if\(btxt\)\{var bh=/.test(html),'recording burns warning banner');
+assert.ok(/var btxt=recPaintsOverlay\(myMode\)\?recBanner\(\):null;if\(btxt\)\{var bh=/.test(html),'Burned recording burns warning banner (Raw skips it)');
 assert.ok(/fillText\(btxt,comp\.width\/2,bh\/2\)/.test(html),'banner text burned into composite, upright after rotation restore');
 assert.ok(/if\(!ws\|\|ws\.readyState!==1\)return 'NOT CONNECTED'/.test(html),'dropped connection burns NOT CONNECTED, same condition as UNAVAILABLE badge');
 assert.ok(/age>=5\)return 'DETECTION STALE'/.test(html),'stale at badge threshold age>=5s');
