@@ -12,7 +12,7 @@ var RULE={narrow:1.3,chain:3,specks:.08,curve:1,snap:1};
 var EASE=.25;                                                // seconds to ease onto new paint
 var TIP=.3;                                                  // seconds a tipped horizon must last before it is believed
 var HOLD=.2;                                                 // it keeps the lane alive, it barely steers: a far line's small wobble is a big one down here
-var ANCHOR=12;                                               // seconds a known neighbour line can hold our lane
+var ANCHOR=5;                                                // seconds a known neighbour line can hold our lane without our own paint; it fades on the way
 var PAIR=2.5;                                                 // seconds a line stays good enough to be joined with one on the other side
 var ONE=.11;                                                  // a lone line must be at least this long: about one close dash
 function med(a){a.sort(function(p,q){return p[0]-q[0]});var s=0,t=0;a.forEach(function(p){s+=p[1]});for(var i=0;i<a.length;i++){t+=a[i][1];if(t>=s/2)return a[i][0]}return null}
@@ -109,14 +109,15 @@ function create(opt){
   if(!best&&!nl&&!nr&&S.L&&S.R&&S.anchor&&t-S.anchor.t<ANCHOR){    // our own lines are missing, but a long line beside us is still there: the lane hangs on it
    var W2=S.R.x-S.L.x,got=null;
    S.anchor.list.forEach(function(a){C.forEach(function(c){var d=c.x-(S.L.x+a.off*W2);if(c.len>.15&&Math.abs(d)<.3&&c.m.some(function(g){return g.color===a.color})&&(!got||c.len>got.len))got={len:c.len,d:d}})});
-   if(got){var g2=1-Math.exp(-dt/.22);['L','R'].forEach(function(z){S[z].x+=got.d*g2*HOLD;S[z].how='carried';S[z].age=0});S.odd=0;return}}
+   if(got){var g2=1-Math.exp(-dt/.22);['L','R'].forEach(function(z){S[z].x+=got.d*g2*HOLD;S[z].how='carried';S[z].age+=dt*Math.min(1,gone/ANCHOR)});S.odd=0;return}}
+  if(nl||nr)S.own=t;                                            // our own paint, not a neighbour's: the honest age of the corridor
   // the phone swung and our one line is no longer where it was: if a line still makes a well centered lane, that is ours
   S.lost=S.one&&!best&&!nl&&!nr&&S.L&&S.R?(S.lost||0)+Math.min(dt,1):0;
   if(!nl&&!nr&&(!S.L||!S.R||S.lost>.35)){                                    // never had both sides: bend the known shape onto the one line we have
    var W=S.w||shape.ratio*H,pick=null;
    C.forEach(function(c){if(c.len<ONE||!c.base)return;var left=c.x<mid,off=Math.abs((left?c.x+W/2:c.x-W/2)-mid);   // the camera must sit inside the lane it makes
     if(off<W*(S.lost>.35?.25:.35)&&home(left?c.x+W/2:c.x-W/2)&&(!pick||off<pick.off))pick={off:off,c:c,left:left}});
-   if(pick){join(pick.left?'L':'R',pick.c);W=S.w||shape.ratio*H;var P=put(null,pick.c),O=other(pick.left?'R':'L',P.x+(pick.left?W:-W));S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;bend(pick.left?pick.c:null,pick.left?null:pick.c);return}}
+   if(pick){join(pick.left?'L':'R',pick.c);W=S.w||shape.ratio*H;var P=put(null,pick.c),O=other(pick.left?'R':'L',P.x+(pick.left?W:-W));S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;S.own=t;bend(pick.left?pick.c:null,pick.left?null:pick.c);return}}
   if(S.one&&!best){var c1=nl||nr;if(!c1){age(dt);return}
    join(nl?'L':'R',c1);var W1=S.w||shape.ratio*H,p1=put(nl?S.L:S.R,c1),o1=other(nl?'R':'L',p1.x+(nl?W1:-W1));S.L=nl?p1:o1;S.R=nl?o1:p1;bend(nl,nr);return}
   if(best){S.one=false;var q1=1/Math.min(8,++shape.n),ra=(nr.x-nl.x)/H;if(!shape.known&&shape.n===1)q1=1;else if(shape.known)q1=Math.min(q1,.25);
@@ -156,7 +157,7 @@ function create(opt){
   var b=S.c&&S.t-S.c.t<2.5?S.c:{vx:0,vy:0,l:0,r:0,k:0,j:0,far:.03},tgt={vx:S.vp[0]+b.vx,vy:S.vp[1]+b.vy,l:S.L.x+b.l,r:S.R.x+b.r,k:b.k,j:b.j,far:b.far},g=opt.glide||0;
   if(!V||!g||Math.abs(tgt.l-V.l)>.3||Math.abs(tgt.r-V.r)>.3)V=tgt;else{var e=1-Math.exp(-Math.max(0,t-V.t)/g);['vx','vy','l','r','k','j','far'].forEach(function(q){V[q]+=(tgt[q]-V[q])*e})}
   V.t=t;var late=Math.max(0,t-S.t);function q(o){return Math.max(.0,Math.min(1,(o.how==='seen'?1:o.how==='inferred'?.62:.8)*(1-Math.max(0,o.age+late-hold)/(gone-hold))))}
-  return {vx:V.vx,vy:V.vy,l:V.l,r:V.r,k:V.k,j:V.j,far:V.far,ql:q(S.L),qr:q(S.R),how:[S.L.how,S.R.how]}}
+  return {vx:V.vx,vy:V.vy,l:V.l,r:V.r,k:V.k,j:V.j,far:V.far,own:S.own,ql:q(S.L),qr:q(S.R),how:[S.L.how,S.R.how]}}
  function limits(h,g){hold=h;gone=g}
  return {look:look,view:view,limits:limits,shape:function(){return {ratio:shape.ratio,far:shape.far,n:shape.n}},state:S}}
 // ---- drawing

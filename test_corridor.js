@@ -49,7 +49,8 @@ m=C.create();m.look([{color:'white',points:[[.40,.72,1],[.39,.735,1]]},{color:'w
 const road=(ox,l)=>l.map(z=>({color:z.color,points:z.points.map(p=>[p[0]+ox*(1-(p[1]-VY)/(1-VY)),p[1],1])}));
 m=C.create({hold:2,gone:3});for(let i=0;i<3;i++)m.look([far(.2),far(.8)],i);const x0=m.view(2).vx;m.look(road(-.16,[far(.2),far(.8)]),3);assert(Math.abs(m.view(3).vx-x0)<.02,'one odd look is not believed');
 m.look(road(-.16,[far(.2),far(.8)]),4);assert(m.view(4).vx<x0-.15,'the second one is');
-m=C.create({hold:2,gone:3});m.look([yel(-.3),far(.2),far(.75)],0);for(let i=1;i<8;i++)m.look([yel(-.3)],i);v=m.view(7.8);assert(v&&v.ql>.7&&v.qr>.7,'held by the yellow line for 7 s');near(v.l,.2*A,.05,'and still in place');
+m=C.create({hold:2,gone:3});m.look([yel(-.3),far(.2),far(.75)],0);for(let i=1;i<4;i++)m.look([yel(-.3)],i);v=m.view(3);assert(v&&v.ql>.5&&v.qr>.5,'held by the yellow line for 3 s');near(v.l,.2*A,.05,'and still in place');assert.strictEqual(v.own,0,'but it says how old our own paint is');
+for(let i=4;i<8;i++)m.look([yel(-.3)],i);v=m.view(7);assert(!v||Math.min(v.ql,v.qr)<.05,'a neighbour line alone cannot keep our lane alive');
 // 4i. the sides are laid on BaYou's lines on straight roads too, and ease onto them when looks come fast
 m=C.create({shape:sh});m.look([far(.2),far(.8)],0);for(let i=1;i<4;i++)m.look([far(.23),far(.8)],i);near(m.view(3).l,.23*A,.012,'left side sits on its line');
 m=C.create({shape:sh});for(let i=0;i<60;i++)m.look([far(.2),far(.8)],i/60);let big=0,p0=m.view(1).l;for(let i=60;i<120;i++){m.look([far(.24),far(.8)],i/60);const l=m.view(i/60).l;big=Math.max(big,Math.abs(l-p0));p0=l}assert(big<.02,'no jump at 60 looks a second: '+big);near(p0,.24*A,.02,'but it gets there');
