@@ -94,4 +94,12 @@ assert.strictEqual(draw([])[0],5,'five chevrons');const car=draw([{kind:'vehicle
 C.drawBox(x,map,b,null,1,'',1280);return [corners,glow]};
 assert.deepStrictEqual(count({kind:'vehicle',x:.4,y:.5,w:.1,h:.1}),[2,1],'vehicle');assert.deepStrictEqual(count({kind:'person',x:.4,y:.5,w:.04,h:.2}),[4,0],'person');
 assert.deepStrictEqual(count({kind:'vehicle',x:.4,y:.5,w:.01,h:.012}),[0,1],'far vehicle');assert.deepStrictEqual(count({kind:'vehicle',unknown:true,x:.4,y:.5,w:.1,h:.1}),[2,1],'unknown object');count({kind:'vehicle',x:.4,y:.5,w:0,h:0})}
+// 9. winding road: each side rides its own line all the way up, and stops where the paint stops
+{const vy=.6,at=(x1,y)=>.62+(x1-.62)*(y-vy)/(1-vy)-.012*(1/(y-vy)-1/(1-vy)),bendy=x1=>({color:x1<.5?'yellow':'white',points:[...Array(25)].map((_,k)=>{const y=1-k*.0135;return[at(x1,y),y,1]})});
+let M=C.create({hold:2,gone:3});for(let i=0;i<20;i++)M.look([bendy(.28),bendy(.76)],i/10);let c=M.view(1.9),worst=0;assert(c.rows,'a real bend');
+for(let y=.7;y<1;y+=.02)worst=Math.max(worst,Math.abs(C.X(c,0,y)/A-at(.28,y)),Math.abs(C.X(c,1,y)/A-at(.76,y)));assert(worst<.012,'both sides on the paint up the bend: '+worst);
+for(let i=20;i<60;i++)M.look(L.concat(R),i/10);assert(!M.view(5.9).rows,'back to the straight lane on a straight road');
+const hp=[...Array(8)].map((_,k)=>{const y=.57+k*.02;return[.5+1.6*(y-VY)/(1-VY),y,1]}).filter(p=>p[0]<.97),hook={color:'white',points:hp.concat([[.985,hp[hp.length-1][1]+.03,1]])};M=C.create({hold:2,gone:3});for(let i=0;i<9;i++)M.look(L.concat(R,[hook]),i/10);const h1=M.view(.8);M=C.create({hold:2,gone:3});for(let i=0;i<9;i++)M.look(L.concat(R),i/10);const h0=M.view(.8);
+assert(!h1.rows&&Math.abs(h1.l-h0.l)<.02&&Math.abs(h1.r-h0.r)<.02,'a hooked road edge far to the side does not bend our lane');
+assert(!C.sizes.groove,'no dark line between the lights')}
 console.log('test_corridor: ok');
