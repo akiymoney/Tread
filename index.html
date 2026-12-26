@@ -318,6 +318,12 @@ details[open]>summary{margin-bottom:5px}
     <section class="fp" id="pn-perc" role="dialog" aria-labelledby="pn-perc-t" tabindex="-1" hidden>
       <div class="fph"><h2 id="pn-perc-t">Perception</h2><button type="button" class="fpx" data-close aria-label="Close Perception panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="fpb"><div class="stack">
+        <section class="card" id="m-models">
+          <div class="hd"><h2>Running now</h2></div>
+          <ul id="md"></ul>
+          <p class="note" id="mdn">Checking…</p>
+        </section>
+
         <section class="card" id="m-stats">
           <div class="hd"><h2>Live interpretation</h2><span class="mod">module: stats</span></div>
           <div class="stats">
@@ -1918,5 +1924,18 @@ window.TreadArrows=function(side,distM,stepIdx){
 };
 })();
 </script>
-<script>document.getElementById('dock-fab').onclick=function(){var d=document.getElementById('dock');if(!d.classList.contains('open')&&window.TreadRecMenuClose)TreadRecMenuClose();d.classList.toggle('open');this.textContent=d.classList.contains('open')?'×':'+';this.setAttribute('aria-expanded',d.classList.contains('open'))};</script></body>
+<script>document.getElementById('dock-fab').onclick=function(){var d=document.getElementById('dock');if(!d.classList.contains('open')&&window.TreadRecMenuClose)TreadRecMenuClose();d.classList.toggle('open');this.textContent=d.classList.contains('open')?'×':'+';this.setAttribute('aria-expanded',d.classList.contains('open'))};</script><script>
+/* Running now: asks the server which BaYou models are really open and answering. No names are written here, so nothing to update when a new model ships. */
+(function(){
+ var p=document.getElementById('pn-perc'),ul=document.getElementById('md'),n=document.getElementById('mdn'),timer=0,ask=0;
+ function show(names,note){ul.textContent='';names.forEach(function(x){var li=document.createElement('li');li.className='pill';li.textContent=x;ul.appendChild(li)});n.textContent=note;n.hidden=!note}
+ function look(){clearTimeout(timer);if(p.hidden||document.hidden)return;var me=++ask,c=new AbortController(),t=setTimeout(function(){c.abort()},8000);
+  fetch('/api/models',{cache:'no-store',signal:c.signal}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){if(!Array.isArray(d.running))throw 0;if(me===ask)show(d.running,d.running.length?'':'No model is running yet.')})
+  .catch(function(){if(me===ask)show([],'Can\u2019t reach the server, so nothing is listed.')})
+  .then(function(){clearTimeout(t);if(me===ask)timer=setTimeout(look,5000)})}
+ function wake(){if(!p.hidden&&!document.hidden){show([],'Checking\u2026');look()}else{ask++;clearTimeout(timer)}}
+ new MutationObserver(wake).observe(p,{attributes:true,attributeFilter:['hidden']});document.addEventListener('visibilitychange',wake);wake();
+})();
+</script>
+</body>
 </html>

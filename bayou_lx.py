@@ -10,7 +10,7 @@ Weights: LX_MODEL_PATH if that file exists, else fetched once from LX_MODEL_URL 
 first lane frame. The sha256 must match either way. Any failure raises; live.py then
 sends lane_error and boxes carry on untouched.
 """
-import hashlib, logging, os, threading, time, urllib.error, urllib.parse, urllib.request
+import hashlib, itertools, logging, os, threading, time, urllib.error, urllib.parse, urllib.request, weakref
 import cv2
 import numpy as np
 
@@ -109,19 +109,52 @@ def find(versions, fixed=None):
 def _load():
     global MODEL
     path, name = _get()
-    loaded = session(path)
+    loaded = session(path, name)
     MODEL = name
     return loaded
 
 
-def session(path):
-    """One BaYou model, ready to look, kept small for a small server."""
+_open, _count, _door = weakref.WeakSet(), itertools.count(), threading.Lock()     # every BaYou model this server has open now
+
+
+class Running:
+    """An open model that remembers whether its last look worked. This is where the names on the Perception panel come from:
+    nobody keeps a list. The name is the one its fingerprint gave it."""
+
+    def __init__(self, model, name):
+        self._model, self.name, self.works, self.order = model, name, False, next(_count)
+        with _door:
+            _open.add(self)
+
+    def run(self, *a, **k):
+        try:
+            answer = self._model.run(*a, **k)
+        except Exception:
+            self.works = False
+            raise
+        self.works = True
+        return answer
+
+    def __getattr__(self, what):
+        return getattr(self._model, what)
+
+
+def running():
+    """Names of the models that are open and answered their last look. A new BaYou model shows up by itself; one that is gone or failing does not."""
+    with _door:
+        now = list(_open)
+    now = sorted((m for m in now if m.works), key=lambda m: m.order)
+    return list(dict.fromkeys("-".join(m.name.split()).replace("-v", "-V") for m in now))
+
+
+def session(path, name):
+    """One BaYou model, ready to look, kept small for a small server. The only door: every BaYou model is opened here."""
     import onnxruntime as ort
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 1            # leave the CPU to the boxes
     opts.inter_op_num_threads = 1
     opts.enable_cpu_mem_arena = False        # keep memory small
-    return ort.InferenceSession(path, opts, providers=["CPUExecutionProvider"])
+    return Running(ort.InferenceSession(path, opts, providers=["CPUExecutionProvider"]), name)
 
 
 def warm():

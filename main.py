@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from perception import MODEL_NAME, PerceptionSession
 from live import make_live_endpoint
 import clip_lanes
+import bayou_lx
 import bayou_x
 import memory_db
 import trip_memory
@@ -241,6 +242,12 @@ async def x_look(request: Request):
 def version():
     """Deployed commit for recording sidecars (Render sets RENDER_GIT_COMMIT)."""
     return {"git_sha": os.environ.get("RENDER_GIT_COMMIT") or "unknown"}
+
+
+@app.get("/api/models")
+def models():
+    """The BaYou models running on this server right now, by name. Never a list someone keeps: see bayou_lx.running."""
+    return JSONResponse({"running": bayou_lx.running()}, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/regressions")
