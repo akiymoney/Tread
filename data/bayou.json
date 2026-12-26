@@ -4,60 +4,52 @@
   "model_family": "BaYou",
   "updated": "2026-12-25",
   "naming": {
-    "pattern": "BaYou-<department>-V<number>",
-    "example": "BaYou-Lx-V4",
-    "model_file": "BaYou-Lx-V4.onnx",
-    "all_departments": "BaYou-V1",
-    "note": "Brand, department, version. No plain word, because Lx already means lanes. Lx is lanes, LLx is lights.",
-    "before_this_rule": "Lx v1, v2 and v3 keep the names they shipped with",
-    "decided": "Arnaud, 2026-12-25"
+    "on_screen": "BaYou Lx v3",
+    "in_files": "bayou-lx-lanes-v3.onnx",
+    "note": "File names spell the word too, because lx and llx are easy to mix up."
   },
   "departments": [
     {
       "code": "Cx",
       "id": "cx",
       "word": "cars",
-      "name": "BaYou-Cx",
+      "name": "BaYou Cx",
       "masters": "Every vehicle: cars, trucks, buses, motorcycles",
       "in_app_today": "YOLOv8n (Ultralytics)",
-      "status": "Not trained yet. Starts clean, never from YOLO. An early test model tuned from YOLO lost to it, 70.5 to 74.6, and is retired",
-      "next": "BaYou-Cx-V1"
+      "status": "Not trained yet. Starts clean, never from YOLO. An early test model tuned from YOLO lost to it, 70.5 to 74.6, and is retired"
     },
     {
       "code": "Px",
       "id": "px",
       "word": "people",
-      "name": "BaYou-Px",
+      "name": "BaYou Px",
       "masters": "People: walking, standing or cycling",
       "in_app_today": "YOLOv8n (Ultralytics)",
-      "status": "Labeled, not trained. Starts clean, never from YOLO",
-      "next": "BaYou-Px-V1"
+      "status": "Labeled, not trained. Starts clean, never from YOLO"
     },
     {
       "code": "Lx",
       "id": "lx",
       "word": "lanes",
-      "name": "BaYou-Lx",
+      "name": "BaYou Lx",
       "masters": "Lane lines, crosswalks and everything painted on the ground",
       "in_app_today": null,
-      "status": "v3 trained on 400 photos and in the app, v2 kept as the backup",
-      "next": "BaYou-Lx-V4"
+      "status": "v3 trained on 400 photos"
     },
     {
       "code": "Rx",
       "id": "rx",
       "word": "roads",
-      "name": "BaYou-Rx",
+      "name": "BaYou Rx",
       "masters": "Any drivable surface and where it ends: curbs, ditches, grass and dirt edges, dirt roads, one-lane roads, roads whose paint is gone",
       "in_app_today": null,
-      "status": "Draft rules. Exam photos drafted, 0 of 200 training photos labeled",
-      "next": "BaYou-Rx-V1"
+      "status": "Draft rules. Exam photos drafted, 0 of 200 training photos labeled"
     },
     {
       "code": "Sx",
       "id": "sx",
       "word": "signs",
-      "name": "BaYou-Sx",
+      "name": "BaYou Sx",
       "masters": "Road signs",
       "groups": [
         "rule_signs",
@@ -65,18 +57,16 @@
         "guide_signs"
       ],
       "in_app_today": null,
-      "status": "Signs are boxed but not sorted by type. Not trained",
-      "next": "BaYou-Sx-V1"
+      "status": "Signs are boxed but not sorted by type. Not trained"
     },
     {
       "code": "LLx",
       "id": "llx",
       "word": "lights",
-      "name": "BaYou-LLx",
+      "name": "BaYou LLx",
       "masters": "Traffic lights and walk signals",
       "in_app_today": null,
-      "status": "Labeled, not trained",
-      "next": "BaYou-LLx-V1"
+      "status": "Labeled, not trained"
     }
   ],
   "reserved": [
@@ -117,35 +107,6 @@
         "t1_2101",
         "t1_2102"
       ]
-    },
-    {
-      "id": "bayou_lx_exam_ct20",
-      "photos": 20,
-      "rule": "Never trained on",
-      "answer_key": "draft, not yet reviewed",
-      "images": [
-        "ct_01",
-        "ct_02",
-        "ct_03",
-        "ct_04",
-        "ct_05",
-        "ct_06",
-        "ct_07",
-        "ct_08",
-        "ct_09",
-        "ct_10",
-        "ct_11",
-        "ct_12",
-        "ct_13",
-        "ct_14",
-        "ct_15",
-        "ct_16",
-        "ct_17",
-        "ct_18",
-        "ct_19",
-        "ct_20"
-      ],
-      "from": "comma10k (MIT, comma.ai), from cars that appear in no training photo"
     }
   ],
   "models": [
@@ -209,19 +170,12 @@
       "drawn_right": 91.0,
       "right_color": 96.5,
       "night": 90.0,
+      "new_roads_20": 88.8,
+      "new_roads_20_v2": 84.3,
       "sha256": "b5228f8b8415261a9186574ed483ece37dd94ae52c41e8c5ab87fc7009f54733",
-      "in_app": true,
+      "in_app": false,
       "line": "experiment",
-      "photos_from": "200 screenshots and 200 comma10k photos (MIT, comma.ai)",
-      "day": 82.8,
-      "new_drives_only": 86.2,
-      "crosswalk_found": 45.8,
-      "crosswalk_drawn_right": 86.3,
-      "second_exam": {
-        "exam": "bayou_lx_exam_ct20",
-        "overall": 88.8,
-        "v2_overall": 84.3
-      }
+      "photos_from": "200 screenshots and 200 comma10k photos (MIT, comma.ai)"
     }
   ],
   "rules": [
