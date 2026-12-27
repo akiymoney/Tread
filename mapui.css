@@ -336,7 +336,7 @@ html[data-up="270"] #driver{transform:translate(-50%,-50%) rotate(270deg)}
 .nvhw .nvopt+.nvopt{border-left:1px solid var(--edge)}
 .nvhw .nvt{flex:none;font-weight:800}
 .nvhw small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8px}
-.nvx{flex:none;width:34px;height:33px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:21px;line-height:1;opacity:.8}
+.nvx{flex:none;width:34px;height:33px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:21px;line-height:1;opacity:.8;box-shadow:none}
 .nvopt:has(.nvx){padding-right:0}
 #nvpanel .nvac{position:static}
 #driver #nvpanel .nvlist{left:50%;right:auto;top:calc(100% + 2px);translate:-50% 0}
@@ -356,7 +356,7 @@ body:not([data-near]) #dock,body:not([data-near]) #dock *{visibility:hidden}
 #driver #nvpl[data-kind="parking"]{--up:60px;--in:89px}
 #m-nav:has(#nvstage.road) #nvpl{display:none}
 #nvvoice,#nvtongue{min-height:34px;padding:5px 13px;border-radius:987px}
-#nvvoice{margin-right:8px}#nvvoice[aria-pressed="false"]{opacity:.55}
+#nvvoice{margin-right:8px}#nvvoice[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}   /* off: just like the language button beside it. On: it lights up */
 #nvtongue{min-width:55px;letter-spacing:.06em}
 /* one line at the top left, the same in both views: GPS. Trae is only written there in the live view, and only while there is a warning */
 #m-nav .pills .trs{display:none!important}
@@ -389,3 +389,8 @@ html.cards body::before,html.cards body::after{display:none}
 html.cards body>:not(#cards){display:none!important}
 html.cards .fp{position:static;width:100%;max-width:none;max-height:100vh!important;margin:0;box-shadow:none;background:var(--pnl)}
 #cardpic{display:block;max-width:100%;max-height:233px;border-radius:13px;margin:0 auto 8px}
+/* the way to the live view wears the live view's camera */
+#nvtg svg{display:block;margin:auto;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* recordings: 5px above their own button, left edges in line, like gas, food and parking */
+#driver #rec-pick{z-index:1250;top:auto;right:auto;left:max(21px,env(safe-area-inset-left));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 60px);animation-name:nvrise}
+#rec-pick .nvopt.sure{color:var(--red,#c33)}#rec-pick .nvopt.sure .nvx{opacity:1;font-weight:800}

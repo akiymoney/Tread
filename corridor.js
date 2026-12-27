@@ -222,13 +222,13 @@ function create(opt){
 var INK='#030a12',MINT='#94D7C3',TEAL='#3fe0ff',VIO='#8fb0ff',CORE='#e8f3fb',GLOW='#0589ab',AMBER='#ffb23e';
 // Every size is a Fibonacci number. px sizes are for a 1280x720 picture (sc = picture width / 1280); pct sizes are percents.
 // A tie goes to the closer one by proportion.
-var PHI=(1+Math.sqrt(5))/2,FIB=[1,2,3,5,8,13,21,34,55,89];
+var PHI=(1+Math.sqrt(5))/2,FIB=[1,2,3,5,8,13,21,34,55,89,144,233];
 function fib(v){return FIB.reduce(function(a,b){var d=Math.abs(b-v)-Math.abs(a-v);return d<-1e-9||(d<1e-9&&b/v<v/a)?b:a})}
 var D={lightW:34,lightEdge:1,lightCore:34,lightLen:55,lightGap:34,lightGlow:13,lightGlowSteps:8,lightGlowOp:8,       // px px, then pct: core width of the light, length and gap as steps down the road; glow px, layers, pct each
  panelNear:3,panelFade:21,panelMin:55,reach:8,                                       // pct ... , reach = steps ahead
- ghosts:89,ghostR:5,ghostOp:13,ghostCore:21,                                                     // hazy little lights under the chevrons, over the same ground as the whole row: count, pct of the lane, pct each, pct of it that is the brighter heart
+ ghosts:233,ghostR:3,ghostOp:13,ghostCore:21,                                                     // hazy little lights under the chevrons, over the same ground as the whole row: count, pct of the lane, pct each, pct of it that is the brighter heart
  sideMemory:55,sideGuess:34,                                                         // pct: a side line only remembered, and one worked out from the other side
- chevN:8,chevW:34,chevFirst:13,chevStep:34,chevDeep:21,chevThick:8,chevNear:55,chevFar:13,chevSoft:55,chevSoftSteps:13,chevOut:34,   // count, pct ... The whole row shares one light: chevNear pct at the car to chevFar pct at the far end. chevSoft: pct of each wing that fades out, in so many steps. chevOut: hundredths of a second they take to go out when it is blind
+ chevN:13,chevW:55,chevFirst:13,chevStep:21,chevDeep:21,chevThick:8,chevNear:55,chevFar:13,chevSoft:55,chevSoftSteps:13,chevOut:34,   // count, pct ... The whole row shares one light: chevNear pct at the car to chevFar pct at the far end. chevSoft: pct of each wing that fades out, in so many steps. chevOut: hundredths of a second they take to go out when it is blind
  boxW:5,boxMin:2,boxMax:8,boxGlow:21,boxRound:13,cornerLen:21,barIn:13,boxTiny:21,       // vehicle and people lights. width: pct of the smaller side, kept between two px sizes; glow px at full width; pct pct pct; px
  underW:89,underH:21,underOp:55,                                                       // soft light on the road under a vehicle: pct pct pct
  text:21,textEdge:3,textGap:8};
@@ -283,7 +283,7 @@ function chevron(ctx,map,c,z,part){var a=[],b=[],h=D.chevW/200,d=D.chevDeep/100,
  a.concat(b.reverse()).forEach(function(q,i){i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.closePath()}
 function ghosts(ctx,map,c,end,q){                                    // almost invisible balls of light, spread by the golden ratio so they never line up. Each one lies still on the road
  var z0=1+D.chevFirst/100,g=ctx.createRadialGradient(0,0,0,0,0,1),h=D.chevW/100;g.addColorStop(0,rgba(TEAL,1));g.addColorStop(D.ghostCore/100,rgba(TEAL,.55));g.addColorStop(.55,rgba(TEAL,.13));g.addColorStop(1,rgba(TEAL,0));ctx.fillStyle=g;
- for(var i=0;i<D.ghosts;i++){var u=(i+.5)/D.ghosts,z=z0*Math.pow(end/z0,u),y=yz(c,z),f=.5+((i*(PHI-1))%1-.5)*h,size=.55+.45*((i*(PHI-1)*(PHI-1)*3)%1),r=(X(c,1,y)-X(c,0,y))*D.ghostR/100*size*(1+D.ghostCore/100),m=map(X(c,f,y)/A,y),e=map(X(c,f,y)/A,y-r),R=Math.hypot(e[0]-m[0],e[1]-m[1]);if(!(R>0))continue;
+ for(var i=0,all=z0+(D.chevStep*(D.chevN-1)+D.chevDeep+D.chevThick)/100;i<D.ghosts;i++){var u=(i+.5)/D.ghosts,z=z0*Math.pow(all/z0,u);if(z>end)break;var y=yz(c,z),f=.5+((i*(PHI-1))%1-.5)*h,size=.55+.45*((i*(PHI-1)*(PHI-1)*3)%1),r=(X(c,1,y)-X(c,0,y))*D.ghostR/100*size*(1+D.ghostCore/100),m=map(X(c,f,y)/A,y),e=map(X(c,f,y)/A,y-r),R=Math.hypot(e[0]-m[0],e[1]-m[1]);if(!(R>0))continue;
   ctx.globalAlpha=q*(D.ghostOp/100)*(1+(1-u))*(1-Math.pow(Math.abs(f-.5)*2/h,3)*.55);ctx.save();ctx.translate(m[0],m[1]);ctx.scale(R,R);ctx.beginPath();ctx.arc(0,0,1,0,7);ctx.fill();ctx.restore()}}
 function light(ctx,map,c,f,hw,z0,z1,grow){   // a rounded light lying on the road. grow: how much longer than the light itself, both ends, seen from right in front
  var H=1-c.vy,n=16,a=[],b=[],y0=yz(c,z0),y1=yz(c,z1);y0+=grow/z0;y1-=grow/z1;if(y1<c.vy+.002)y1=c.vy+.002;if(y0-y1<.0005){ctx.beginPath();return}
