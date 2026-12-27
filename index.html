@@ -131,7 +131,6 @@ details[open]>summary{margin-bottom:5px}
 .msg .sev.critical{color:var(--danger)}
 .msg .sev.notice{color:var(--mut)}
 .msg p{margin:0;line-height:1.5;font-size:13px}
-.aie{margin:0 0 8px;padding:8px 13px;border-left:3px dashed var(--mut);border-radius:8px;background:var(--tile);font-size:13px}
 
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .nvhost{--dockh:55px;position:relative}
@@ -315,9 +314,8 @@ details[open]>summary{margin-bottom:5px}
       <div class="fph"><h2 id="pn-trae-t">Trae</h2><button type="button" class="fpx" data-close aria-label="Close Trae panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="fpb">
         <div class="row" style="margin-bottom:10px"><button type="button" id="vb" aria-pressed="true" aria-label="Turn Trae’s voice off" style="min-height:40px;padding:6px 14px">Voice</button><span class="pill" id="ais">Initializing</span></div>
-        <p class="note aie" id="aie" hidden></p>
         <div class="chat" id="ch" role="log" aria-live="polite"></div>
-        <p class="note">Trae reads Tread Lab’s own measurements and the route you set, not the video. It speaks up on its own, explains what the system reported, and never controls the car. In English it speaks in its own recorded voice, in other languages with your browser’s, after your first tap on the page.</p>
+        <p class="note">Trae speaks from what BaYou finds and from the route you set. On a test clip he says what he would say on a real drive. He never controls the car. In English he speaks in his own recorded voice, in other languages with your browser’s, after your first tap on the page.</p>
       </div>
     </section>
 
@@ -422,7 +420,8 @@ var i=0,timer=null,vid=null,flags=[],src='simulated',labClip=false;
 var detectMode=false,detectJobId=null,detectTimer=null,detectAuto=false,detectEngine=null,detectUploading=false;   // the /admin detection screen, when this page is its cards
 var L={boxes:1,unknown:0,labels:1,lanes:1};   // the boxes are BaYou-Light's own: vehicles only
 window.showsBox=function(b){return !!((b.unknown||b.unk)?L.unknown:L.boxes)};   // one switch for live, recordings and clips: Object boxes and Unknown obstacles in the clip tools
-var T0=0,CL=null;   // T0: where in the video the analyzed minute starts. CL: BaYou lanes and corridor for the loaded clip (never part of F, so never sent to Trae)
+var T0=0,CL=null;   // T0: where in the video the analyzed minute starts. CL: BaYou lanes and corridor for the loaded clip
+var CLIP={narr:null,t:0,done:false};   // Trae on a test clip: his zones, the clip's own time, and whether he has been through it once
 
 var F=[];
 for(var n=0;n<N;n++){
@@ -511,14 +510,24 @@ function drawBox(c,o,x,y,w,h,col,kind,ga){   // hairline frame, slim brackets (h
    Frame n only knows frames 0..n, like a real drive, so jumping around in playback shows the same picture every time. */
 function clipLanes(d){
   var a=d.lanes;if(!a||!Array.isArray(a.window)||!window.TreadCorridor)return null;
-  var out={engine:a.engine,error:a.error,win:a.window,pic:Array.isArray(a.picture)?a.picture:a.window,marks:[],cor:[]},mem=TreadCorridor.create({glide:.35,hold:2,gone:3});
+  var out={engine:a.engine,error:a.error,win:a.window,pic:Array.isArray(a.picture)?a.picture:a.window,marks:[],cor:[],say:[]},mem=TreadCorridor.create({glide:.35,hold:2,gone:3});
   d.frames.forEach(function(fr,n){
     var t=n/(d.fps||10),v=null;
     if(fr.lanes)mem.look(fr.lanes,t);
     v=mem.view(t);if(v&&Math.min(v.ql,v.qr)<.05)v=null;
-    out.marks.push(fr.lanes||null);out.cor.push(v);
+    out.marks.push(fr.lanes||null);out.cor.push(v);out.say.push([mem.view(t,true),mem.beside(t)]);   // say: what Trae needs to name the lanes, the same as in the live view
   });
   return out;
+}
+function clipBoxes(n){   // one clip frame the way the live view hands it to Trae: lane names where the corridor is sure
+  var C=window.TreadCorridor,q=CL&&CL.engine&&!CL.error?CL.win:null,s=q&&CL.say[n]||[];
+  return F[n].b.map(function(o){
+    var b={id:o.id,kind:o.k,label:o.label,state:o.state||'confirmed',conf:o.conf,unknown:o.unk,x:o.x,y:o.y,w:o.w,h:o.h},p=null;if(!q||!C)return b;
+    var w={x:(o.x-q[0])/q[2],y:(o.y-q[1])/q[3],w:o.w/q[2],h:o.h/q[3],kind:o.k};
+    if(s[0])p=C.place(s[0],w,s[1]);
+    if(p&&p.at==='next'&&o.k==='person')p={at:'beside',side:p.side};
+    if(!p&&o.k==='vehicle'&&C.outside(w))p={at:'far',side:w.x+w.w/2<.5?'left':'right'};
+    if(p)b.lane=p;return b});
 }
 function overLanes(c,f){   // clip with BaYou lanes: drawn like the live view
   var q=CL.win,sc=q[2]*W/1280,cor=L.lanes?CL.cor[i]:null,ln=CL.marks[i];
@@ -604,6 +613,7 @@ function dkLive(on){var b=$('#dk-play');if(!b)return;if(on)b.dataset.s='ok';else
   var pth=b.querySelector('path');if(pth)pth.setAttribute('d',on?'M9 5.5v13M15 5.5v13':'M8 5.5v13l10.5-6.5z');
   if(on)b.setAttribute('aria-label','Playback, playing');else b.removeAttribute('aria-label')}
 function setPlay(on){
+  if(on)CLIP.done=false;
   clearInterval(timer);timer=null;$('#pl').textContent=on?'Pause':'Play';cancelAnimationFrame(raf);playing=on;dkLive(on);if(vid&&vid.duration){if(on){vid.play().then(tick).catch(function(){setPlay(false)})}else vid.pause();return}
   if(on)timer=setInterval(function(){go(i+1)},1000/FPS);
 }
@@ -678,34 +688,32 @@ function poll(id,miss){   // a locked phone or a weak signal drops a few checks;
 }
 
 
-var AI={inflight:false,lastSig:null,lastSend:0,failUntil:0,failed:false,recent:[],st:'',scene:null,warn:null,why:''};
+var AI={st:'',warn:null};
 var LIVE={on:false,gen:0,startedAt:0,frame:null,seq:null,tCapture:0,error:true,connected:false,narr:null,pending:null};   // live camera source for Trae; one source at a time (camera on = live only)
 var TR={key:''};   // last Trae status shown on the Navigation card (see trSync)
 function aiStatus(t){if(AI.st===t)return;AI.st=t;$('#ais').textContent=t;trSync()}
 
-/* Two separate facts are shown for Trae. SERVICE: standing by, starting, monitoring, guiding, or unavailable (never shown as healthy).
+/* Two separate facts are shown for Trae. SERVICE: standing by, starting, monitoring or guiding.
    WARNING: a caution or critical message, shown as its own badge. It is "new" for 8 s, then "recent" until the hold ends, so a held caution never reads as the live service state.
-   Overall state (data-s, also used by the dock and the red perimeter): unavailable > critical > caution > ok > idle. */
+   Overall state (data-s, also used by the dock and the red perimeter): critical > caution > ok > idle. */
 function trWarn(){var w=AI.warn;if(!w)return null;var age=Date.now()-w.at;if(age>=(w.level==='critical'?40000:25000))return null;return{level:w.level,phase:age<8000?'new':'held'}}
-function trSvc(){return AI.st==='Unavailable'?'off':(AI.st==='Monitoring'||AI.st==='Guiding')?'ok':'idle'}
+function trSvc(){return (AI.st==='Monitoring'||AI.st==='Guiding')?'ok':'idle'}
 function trState(){
-  if(AI.st==='Unavailable')return'off';
   var w=trWarn();if(w)return w.level;
   return trSvc()==='ok'?'ok':'idle';
 }
 function trSync(){
   var s=trState(),w=trWarn(),svc=trSvc(),
-      lab=AI.st==='Not watching camera'?'Not watching camera':svc==='ok'?AI.st:svc==='off'?'Unavailable':(AI.st==='Initializing'?'Starting':'Standing by'),
+      lab=AI.st==='Not watching camera'?'Not watching camera':svc==='ok'?AI.st:(AI.st==='Initializing'?'Starting':'Standing by'),
       wl=w?(w.phase==='held'?'Recent '+w.level:(w.level==='critical'?'Critical':'Caution')):'',
-      key=s+'|'+svc+'|'+lab+'|'+wl+'|'+(s==='off'?AI.why:'');
+      key=s+'|'+svc+'|'+lab+'|'+wl;
   if(key===TR.key)return;TR.key=key;
-  var p=$('#trs'),b=$('#dk-trae'),n=$('#aie'),bw=$('#trw');
+  var p=$('#trs'),b=$('#dk-trae'),bw=$('#trw');
   p.dataset.s=s;p.dataset.svc=svc;$('#trst').textContent=lab;
   if(w){bw.textContent=wl;bw.dataset.w=w.level;bw.dataset.p=w.phase;bw.hidden=false}else bw.hidden=true;
   if(s==='critical')$('#nvstage').setAttribute('data-trae','critical');else $('#nvstage').removeAttribute('data-trae');
   b.dataset.s=s;if(w)b.dataset.p=w.phase;else delete b.dataset.p;
   b.setAttribute('aria-label','Trae, '+lab.toLowerCase()+(wl?', '+wl.toLowerCase():''));
-  if(s==='off'){n.textContent='Scene monitoring is paused'+(AI.why?' ('+AI.why.replace(/[.\s]+$/,'')+')':'')+'. Video, detection and spoken turns are unaffected. Trae will try again shortly.';n.hidden=false}else n.hidden=true;
 }
 function aiAdd(level,text,n){
   if(level==='caution'||level==='critical'){
@@ -721,7 +729,7 @@ function aiAdd(level,text,n){
   if(st>0)ch.scrollTop=st+(ch.scrollHeight-before);  // keep whatever you were reading in place
 }
 function aiReset(){
-  AI.lastSig=null;AI.recent=[];AI.scene=null;AI.failed=false;AI.failUntil=0;AI.lastSend=0;AI.st='';AI.warn=null;AI.why='';$('#ch').innerHTML='';
+  AI.st='';AI.warn=null;CLIP.narr=null;$('#ch').innerHTML='';
   if(src==='simulated'){aiStatus('Waiting for detections');aiAdd('info','Set a destination and tap GO and I’ll read out your turns. Run detection on a clip, or load a detection file, and I’ll also report what Tread Lab sees.',null)}
   else aiStatus('Initializing');
   if(LIVE.on)aiStatus((LIVE.error||!LIVE.connected)?'Not watching camera':'Monitoring');
@@ -781,43 +789,23 @@ $('#vb').onclick=function(){
   VOICE.blocked=false;vLabel();
   if(VOICE.on){VOICE.unlocked=true;vSay(window.TreadTongue&&TreadTongue.say('on')||'Voice on.',{rec:[['s:on']],now:true})}
 };
-document.addEventListener('pointerdown',function(){
+function vWake(){   // must run inside a tap
   if(!VOICE.ok||!VOICE.on)return;
   if(window.TreadVoice){TreadVoice.wake();if(!window.TreadTongue||TreadTongue.lang()==='en')TreadVoice.load()}
   if(!VOICE.unlocked){VOICE.unlocked=true;try{var u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(x){}}
   if(VOICE.blocked){VOICE.blocked=false;vLabel();vNext()}
-},{passive:true});
+}
+document.addEventListener('pointerdown',vWake,{passive:true});
 if(VOICE.ok){pickVoice();if('onvoiceschanged' in speechSynthesis)speechSynthesis.onvoiceschanged=pickVoice}
 vLabel();
 
-window.TreadAI={speak:function(){   // the next language this phone has a voice for, and a word in it
+window.TreadAI={wake:vWake,speak:function(){   // the next language this phone has a voice for, and a word in it
   var T=window.TreadTongue;if(!T||!VOICE.ok)return;T.set(T.after());TreadAI.hush();vSay(T.about[T.lang()].hello,{rec:[['s:hello']],now:true})},hush:function(){VOICE.chat=0;VOICE.q=[];VOICE.busy=false;VOICE.free=0;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}},quiet:function(){return VOICE.ok&&VOICE.on&&!VOICE.blocked&&!VOICE.busy&&!VOICE.q.length&&!VOICE.chat&&VOICE.free<Date.now()&&!LIVE.pending&&!(window.TreadTongue&&TreadTongue.other())},
   chat:function(text,sound){   // small talk: only into silence, only in his own voice
     var V=window.TreadVoice;if(!V||!TreadAI.quiet())return false;
     var me=VOICE.chat=(VOICE.chats=(VOICE.chats||0)+1);function end(){if(VOICE.chat===me){VOICE.chat=0;VOICE.free=Date.now()+vPause()*1000}}
     V.raw(sound,function(){aiAdd('info',text,null)},end,end);return true},
   say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
-function gInfo(o,n){
-  var g=o.id?growth(track(o.id,n)):null;if(!g)return{trend:'unavailable'};
-  var r={trend:g.g>DZ?'growing':g.g<-DZ?'shrinking':'stable',relative_growth_per_s:+g.g.toFixed(2),growth_confidence:(o.unk||g.res>=.05)?'low':'high'};
-  if(g.g>DZ)r.time_to_contact_s_experimental=+(1/g.g).toFixed(1);
-  return r;
-}
-function aiRel(o){return (o.k==='person'||o.k==='vehicle'||o.unk)&&o.state!=='detected'&&o.state!=='provisional'}/* speech/downstream: confirmed only; legacy no-state passes */
-function aiSnap(n){
-  var f=F[n];
-  function rk(o){return (o.k==='person'||o.unk)?2:0}
-  var all=f.b.filter(aiRel).slice().sort(function(a,b){return (rk(b)-rk(a))||(b.w-a.w)});
-  return{
-    clip:{source:src,frame:n,seconds:+(n/FPS).toFixed(1),playing:!!playing},
-    objects:all.slice(0,12).map(function(o){return{id:o.id||null,label:o.label,unknown_obstacle:!!o.unk,detection_confidence:o.unk?null:+(o.conf||0).toFixed(2),tracking_confidence:o.tc==null?null:+o.tc.toFixed(2),width_percent_of_frame:Math.round(o.w*100),center_x:isFinite(o.x+o.w)?+(o.x+o.w/2).toFixed(3):null,bottom_y:isFinite(o.y+o.h)?+(o.y+o.h).toFixed(3):null,growth:gInfo(o,n)}}),
-    objects_total:f.b.length,
-    flagged_frames:flags.slice(0,20),
-    navigation:(window.TreadNav&&window.TreadNav.facts)?window.TreadNav.facts():null,
-    _rel:f.b.filter(aiRel).map(function(o){var g=o.id?growth(track(o.id,n)):null,c=g&&g.g>DZ&&g.res<.05?(1/g.g<=3?'^^':'^'):'';return (o.id||o.label)+c}).sort().join(',')
-  };
-}
-
 // live-narration-begin: pure fixed-phrase live narration logic (extracted by test_live_narration.js).
 function liveRel(o){return (o.kind==='person'||o.kind==='vehicle'||o.unknown)&&o.state==='confirmed'}   // live speech: confirmed only, no legacy pass
 function liveGate(st,now){   // null = may narrate; bad data is never an empty road
@@ -836,10 +824,13 @@ function liveNoun(o){var l=String(o.label||'').toLowerCase();return o.kind==='pe
 function liveSize(o){return Math.round(o.w*o.h*100*10000)/10000}   // box area % of frame, same value as the label (areaPct)
 // One vehicle size set, picked by kind not label: BaYou-Light calls
 // everything "Vehicle", and older Car/Truck/Bus recordings use it too.
-// Fibonacci 2,3,5,8: near speaks above 3, lets go below 2;
-// very close warns above 8, lets go below 5. Person sizes unchanged.
-var LIVE_AREA={vehicle:[3,2],person:[0.5,0.4]};   // [speak above, drop below] area %
-var LIVE_VC_AREA={vehicle:[8,5],person:[3,2.5]};   // very-close tier [above, drop below] area %
+// Three Fibonacci steps, in order of intensity: above 3 he mentions it, above 5 it is
+// "heads up" or "eyes up", above 8 it is very close. Each lets go one step lower, the
+// first at its own size. Person sizes are their own. Move the whole set here.
+var LIVE_STEPS=[3,5,8];
+var LIVE_AREA={vehicle:[LIVE_STEPS[0],LIVE_STEPS[0]],person:[0.5,0.4]};   // [speak above, drop below] area %
+var LIVE_HEADS_AREA={vehicle:[LIVE_STEPS[1],LIVE_STEPS[0]]};
+var LIVE_VC_AREA={vehicle:[LIVE_STEPS[2],LIVE_STEPS[1]],person:[3,2.5]};   // very-close tier [above, drop below] area %
 function liveQualifies(o,stay){
   if(!liveRel(o)||(o.kind!=='person'&&o.kind!=='vehicle'))return false;
   var t=LIVE_AREA[o.kind],a=liveSize(o);
@@ -850,13 +841,14 @@ function liveVeryClose(o,stay){
   var t=LIVE_VC_AREA[o.kind],a=liveSize(o);
   return a>t[0]||(!!stay&&a>=t[1]);
 }
+function liveHeads(o,stay){var t=LIVE_HEADS_AREA[o.kind],a=liveSize(o);return !!t&&(a>t[0]||(!!stay&&a>=t[1]))}   // the middle step, vehicles only
 var LIVE_ZONE_KEYS=['person-ahead','vehicle-ahead','person-left','person-right','vehicle-left','vehicle-right'];   // generation order; priority rank applied later
 function liveOccupied(boxes,state){   // zone-kind -> count + biggest qualifying box + biggest very-close box; per-track hysteresis stops flicker
   var occ={},tracks={};
   (boxes||[]).forEach(function(o){
     if(!liveRel(o)||(o.kind!=='person'&&o.kind!=='vehicle'))return;
     var prev=o.id?state.tracks[o.id]:null;
-    var qual=liveQualifies(o,!!(prev&&prev.qual)),vc=qual&&liveVeryClose(o,!!(prev&&prev.vc));
+    var qual=liveQualifies(o,!!(prev&&prev.qual)),vc=qual&&liveVeryClose(o,!!(prev&&prev.vc)),hd=vc||qual&&liveHeads(o,!!(prev&&prev.hd));
     var cx=o.x+o.w/2,by=o.y+o.h,raw=liveZoneRaw(o),zone=raw;
     if(prev&&prev.zone){   // switch zones only 4% of the frame past a grid line; top row only 4% past its line
       if(by<1/3-.04)zone=null;
@@ -868,12 +860,12 @@ function liveOccupied(boxes,state){   // zone-kind -> count + biggest qualifying
     // the lane beats the grid: in our lane is ahead, wherever it is in the picture. One unsure look keeps the last word
     var ln=o.lane||(prev&&prev.lane&&!prev.stale?prev.lane:null);
     if(ln&&zone)zone=ln.at==='own'?'ahead':ln.side;
-    if(o.id)tracks[o.id]={zone:qual?zone:null,qual:qual,vc:vc&&!!zone,lane:ln,stale:!o.lane};
+    if(o.id)tracks[o.id]={zone:qual?zone:null,qual:qual,vc:vc&&!!zone,hd:hd&&!!zone,lane:ln,stale:!o.lane};
     if(!qual||!zone)return;
     var key=o.kind+'-'+zone,cur=occ[key],noun=liveNoun(o);
-    if(!cur)cur=occ[key]={zone:zone,kind:o.kind,label:noun,box:o,size:liveSize(o),count:0,nouns:{},vc:null,vcCount:0,at:{}};
+    if(!cur)cur=occ[key]={zone:zone,kind:o.kind,label:noun,box:o,size:liveSize(o),count:0,nouns:{},vc:null,vcCount:0,hd:false,at:{}};
     var at=ln?ln.at:'?';cur.at[at]=true;
-    cur.count++;cur.nouns[noun]=true;
+    cur.count++;cur.nouns[noun]=true;if(hd)cur.hd=true;
     if(liveSize(o)>cur.size){cur.box=o;cur.size=liveSize(o);cur.label=noun}
     if(vc){cur.vcCount++;if(!cur.vc||liveSize(o)>cur.vc.size)cur.vc={box:o,size:liveSize(o),label:noun,at:at}}
   });
@@ -940,7 +932,7 @@ var LIVE_QUIET=false;   // off: the detector misses vehicles, so saying the road
 var LIVE_QUIET_OPEN=['Smooth, quiet drive so far.','Nice and quiet out there.','Quiet stretch of road.'];
 var LIVE_QUIET_MID=['No crazy traffic.','Not much happening around us.','Traffic is behaving itself.'];
 var LIVE_QUIET_END=['Good job.','Keep it up.','Nice driving.'];   // never safe / clear / all good: silence is not a safety claim
-function liveNarrState(){return{occ:{},emptySince:{},vcOcc:{},vcEmptySince:{},shape:0,tracks:{},sideCount:0,tagIdx:0,
+function liveNarrState(){return{occ:{},emptySince:{},vcOcc:{},vcEmptySince:{},shape:0,tracks:{},hdOcc:{},hdEmptySince:{},calm:0,sideCount:0,tagIdx:0,
   quiet:{since:null,lastAt:null,saw:false,lastLineAt:null,combo:0}}}
 function liveQuietReset(state){   // bad data or a warning restarts the quiet clock; the 10-minute cap and wording cycle survive
   if(!state)return;if(!state.quiet)state.quiet={since:null,lastAt:null,saw:false,lastLineAt:null,combo:0};
@@ -959,10 +951,15 @@ function liveQuietFrame(state,now,o){   // one healthy live frame; returns a low
   return{type:'quiet',tier:'quiet',zone:'quiet',kind:'none',label:'quiet',count:0,rank:9,level:'info',box:{w:0,h:0},
     text:LIVE_QUIET_OPEN[c%3]+' '+LIVE_QUIET_MID[Math.floor(c/3)%3]+' '+LIVE_QUIET_END[Math.floor(c/9)%3]};
 }
+function liveShape(state,a){   // a vehicle's wording follows its size: the first step takes the two calm sentences in turn, the second always the "heads up" one
+  if(a.kind!=='vehicle'||a.tier==='very_close'||a.type!=='single'&&a.type!=='group')return state.shape;
+  var up=!a.where&&a.zone==='ahead'&&a.type==='single'?0:1;
+  return a.heads?up:[0,1,2].filter(function(k){return k!==up})[state.calm||0];
+}
 function liveMarkSpoken(state,a){   // assign the next shape at speak time; skipped/expired sentences never consume one
   if(!state||!a||!a.type)return a;
   if(a.type==='quiet')return a;   // quiet line text is final when generated; it is only generated when it will speak
-  a.shape=state.shape;a.text=livePhrase(a,a.shape);state.shape=(state.shape+1)%3;
+  a.shape=liveShape(state,a);a.text=livePhrase(a,a.shape);state.shape=(state.shape+1)%3;if(!a.heads)state.calm=state.calm?0:1;
   if(liveJokeEligible(a)){   // serious first, funny sometimes: a light tag after about 1 in 5, counted only when spoken
     state.sideCount=(state.sideCount||0)+1;
     if(state.sideCount%5===0){a.text+=' '+LIVE_TAGS[state.tagIdx%LIVE_TAGS.length];state.tagIdx=(state.tagIdx+1)%LIVE_TAGS.length}
@@ -976,7 +973,7 @@ function liveRank(a){   // very close ahead, very close sides, then the existing
   return a.zone==='ahead'?(a.kind==='person'?2:3):a.kind==='person'?4:5;
 }
 function liveAnnounce(info,tier){
-  var a={zone:info.zone,kind:info.kind,count:info.count,nouns:info.nouns,tier:tier,
+  var a={zone:info.zone,kind:info.kind,count:info.count,nouns:info.nouns,tier:tier,heads:info.kind==='vehicle'&&tier!=='very_close'&&info.hd,step:info.kind!=='vehicle'?null:tier==='very_close'?3:info.hd?2:1,
     groupLabel:liveGroupLabel(info)};
   if(tier==='very_close'&&info.vc){a.box=info.vc.box;a.size=info.vc.size;a.label=info.vc.label;a.vcLabel=info.vc.label}
   else{a.box=info.box;a.size=info.size;a.label=info.label}
@@ -999,17 +996,21 @@ function liveNarrate(state,boxes,now){   // returns new announcements in priorit
     if(info){
       var normalFresh=!state.occ[key]&&(state.emptySince[key]==null||now-state.emptySince[key]>=3000);
       var vcFresh=!!info.vc&&!state.vcOcc[key]&&(state.vcEmptySince[key]==null||now-state.vcEmptySince[key]>=3000);
+      var hdFresh=key==='vehicle-ahead'&&info.hd&&!state.hdOcc[key]&&(state.hdEmptySince[key]==null||now-state.hdEmptySince[key]>=3000);   // in our own lane he speaks again when it grows a step. To the sides once is enough
       var owe=state.owed&&state.owed[key];if(owe){delete state.owed[key];if(now>owe.until)owe=null}   // skipped before, and still there: say it now
       if(owe&&owe.vc&&info.vc)vcFresh=true;else if(owe)normalFresh=true;
-      var out=vcFresh?liveAnnounce(info,'very_close'):normalFresh?liveAnnounce(info,'normal'):null;   // escalation speaks even if the zone was already announced
+      var out=vcFresh?liveAnnounce(info,'very_close'):normalFresh||hdFresh?liveAnnounce(info,'normal'):null;   // escalation speaks even if the zone was already announced
       if(out){if(owe){out.oweUntil=owe.until;out.shown=owe.shown}fresh.push(out)}
       state.occ[key]=true;delete state.emptySince[key];
       if(info.vc){state.vcOcc[key]=true;delete state.vcEmptySince[key]}
       else if(state.vcOcc[key]){state.vcOcc[key]=false;state.vcEmptySince[key]=now}
+      if(info.hd){state.hdOcc[key]=true;delete state.hdEmptySince[key]}
+      else if(state.hdOcc[key]){state.hdOcc[key]=false;state.hdEmptySince[key]=now}
     }else{
       if(state.owed)delete state.owed[key];   // gone: nothing left to warn about
       if(state.occ[key]){state.occ[key]=false;state.emptySince[key]=now}
       if(state.vcOcc[key]){state.vcOcc[key]=false;state.vcEmptySince[key]=now}
+      if(state.hdOcc[key]){state.hdOcc[key]=false;state.hdEmptySince[key]=now}
     }
   });
   // Same kind newly on both sides, same tier, nothing ahead: one sentence.
@@ -1030,15 +1031,14 @@ function liveNarrate(state,boxes,now){   // returns new announcements in priorit
   });
   fresh.sort(function(a,b){return liveRank(a)-liveRank(b)});   // stable: person before vehicle within a rank
   fresh.forEach(function(a){
-    a.shape=state.shape;   // provisional only: shape advances when a sentence is actually spoken (liveMarkSpoken)
+    a.shape=liveShape(state,a);   // provisional only: shape advances when a sentence is actually spoken (liveMarkSpoken)
     a.text=livePhrase(a,a.shape);
     a.level=(a.zone==='ahead'||a.tier==='very_close')?'caution':'info';
     a.rank=liveRank(a);
   });
   return fresh;
 }
-function aiSourceReset(){   // on every source switch: forget scene/recent/signature, live zones and queued road narration (turn callouts stay)
-  AI.scene=null;AI.recent=[];AI.lastSig=null;
+function aiSourceReset(){   // on every source switch: forget the zones and queued road narration (turn callouts stay)
   if(typeof LIVE!=='undefined'&&LIVE){var _old=LIVE.narr||{};LIVE.narr=liveNarrState();
     LIVE.narr.shape=_old.shape||0;LIVE.narr.sideCount=_old.sideCount||0;LIVE.narr.tagIdx=_old.tagIdx||0;
     if(_old.quiet){LIVE.narr.quiet.lastLineAt=_old.quiet.lastLineAt;LIVE.narr.quiet.combo=_old.quiet.combo||0}
@@ -1049,7 +1049,7 @@ function aiSourceReset(){   // on every source switch: forget scene/recent/signa
 // live-narration-end
 function liveTrace(a,spoken,reason,tCap){
   var sink=(window.TreadLive&&TreadLive.traceSink)?TreadLive.traceSink():null;
-  if(sink)try{sink({text:a.text,spoken:!!spoken,discarded_reason:reason||null,t_capture:tCap,zone:a.zone,where:a.where||null,kind:a.kind,label:a.label,tier:a.tier||'normal',count:a.count||1,
+  if(sink)try{sink({text:a.text,spoken:!!spoken,discarded_reason:reason||null,t_capture:tCap,zone:a.zone,where:a.where||null,kind:a.kind,label:a.label,tier:a.tier||'normal',step:a.step||null,count:a.count||1,
     box_width_percent:Math.round((a.box.w||0)*100),box_height_percent:Math.round((a.box.h||0)*100),box_area_percent:+((a.box.w||0)*(a.box.h||0)*100).toFixed(2)})}catch(x){}
 }
 function liveSayNow(a,tCap){   // actually spoken: only now does the sentence shape advance
@@ -1057,7 +1057,7 @@ function liveSayNow(a,tCap){   // actually spoken: only now does the sentence sh
   var T=window.TreadTongue,l=T&&T.other();vSay(l?T.road(l,a):a.text,{road:true,rank:a.rank==null?null:a.rank,now:a.tier==='very_close'});liveTrace(a,true,null,tCap);
 }
 function liveSpeak(a,tCap){   // one sentence at a time; turn callouts finish first; very close cuts only lower-priority road speech
-  if(!a.shown)aiAdd(a.level,a.text,null);a.shown=true;
+  if(!a.shown)aiAdd(a.level,a.text,a.clip==null?null:a.clip);a.shown=true;
   if(!VOICE.ok||!VOICE.on){liveTrace(a,false,'voice_off',tCap);return}
   if(VOICE.busy||VOICE.q.length||(VOICE.free>Date.now()&&a.tier!=='very_close')){
     var turnActive=(VOICE.busy&&!VOICE.curRoad)||VOICE.q.some(function(e){return!e.road});
@@ -1094,6 +1094,9 @@ function liveTick(){   // stale status + pending-ahead retry; narration itself r
   if(!LIVE.on)return;
   var now=Date.now(),gate=liveGate({on:LIVE.on,connected:LIVE.connected,error:LIVE.error,tCapture:LIVE.tCapture},now);
   if(gate){aiStatus('Not watching camera');LIVE.pending=null;if(LIVE.narr)liveQuietReset(LIVE.narr);return}
+  livePending(now);
+}
+function livePending(now){
   var p=LIVE.pending;
   if(p){
     if(p.gen!==LIVE.gen||now>p.expires){liveTrace(p.a,false,p.gen!==LIVE.gen?'camera_stopped_or_restarted':'voice_busy',p.tCap);if(p.gen===LIVE.gen)liveOwe(LIVE.narr,p.a,LIVE.tCapture);LIVE.pending=null}
@@ -1105,13 +1108,14 @@ function liveMoving(){   // GPS shows the car is moving: fresh fix with real spe
   var g=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;
   return !!(g&&g.pos&&g.ts&&Date.now()-g.ts<30000&&(g.speed||0)>1);
 }
-function liveNarrateFrame(){   // fixed phrases on the phone; live mode never calls the agent
+function liveNarrateFrame(){   // fixed phrases on the phone, nothing is asked of a server
   var now=Date.now(),gate=liveGate({on:LIVE.on,connected:LIVE.connected,error:LIVE.error,tCapture:LIVE.tCapture},now);
   if(gate){if(gate!=='camera_off')aiStatus('Not watching camera');if(LIVE.narr)liveQuietReset(LIVE.narr);return}   // silence never means clear; zone state freezes on bad data
   aiStatus('Monitoring');
   if(!LIVE.narr)LIVE.narr=liveNarrState();
   var boxes=(LIVE.frame&&LIVE.frame.boxes)||[];
   var fresh=liveNarrate(LIVE.narr,boxes,LIVE.tCapture);
+  if(window.TreadTrip)TreadTrip.saw(boxes.filter(function(o){return o&&o.kind==='vehicle'&&o.state==='confirmed'}).length,fresh.some(function(a){return a.step===3}),now);   // for his small talk, on this phone only
   var quiet=LIVE_QUIET&&liveQuietFrame(LIVE.narr,LIVE.tCapture,{warned:!!fresh.length,
     confirmed:boxes.some(function(o){return o&&o.state==='confirmed'}),
     moving:liveMoving(),
@@ -1125,28 +1129,18 @@ function aiTick(){
   trSync();   // lets a caution or critical indicator expire on time
   if(LIVE.on){liveTick();return}   // camera on: live frames only; a loaded clip never drives Trae
   if(src==='simulated'){var nf=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();aiStatus(nf&&nf.active?'Guiding':'Waiting for detections');return}
-  if(AI.inflight)return;
-  var now=Date.now();if(now<AI.failUntil||now-AI.lastSend<5000)return;
-  var n=i,s=aiSnap(n),sig=s._rel;delete s._rel;
-  var periodic=playing&&AI.lastSig!==null&&now-AI.lastSend>30000;
-  if(AI.lastSig!==null&&sig===AI.lastSig&&!periodic)return;
-  var trig=AI.lastSig===null?'first_look':sig!==AI.lastSig?'scene_change':'periodic_check';
-  AI.lastSig=sig;AI.lastSend=now;AI.inflight=true;
-  var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},25000);
-  fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({trigger:trig,snapshot:s,recent:AI.recent.slice(-6),previous_scene:AI.scene,journey_id:window.__journeyId||null})})
-  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.detail||('server '+r.status));return j})})
-  .then(function(j){
-    if(LIVE.on)return;   // camera took over while this clip reply was in flight
-    AI.failed=false;AI.why='';aiStatus('Monitoring');if(j.scene)AI.scene=j.scene;
-    if(j.speak&&j.text){var lv=j.level==='caution'||j.level==='critical'?j.level:'info';AI.recent.push({level:lv,text:j.text,clip_seconds:+(n/FPS).toFixed(1)});aiAdd(lv,j.text,n);vSay(j.text,{urgent:lv==='critical',road:true,lang:'en'})}
-  })
-  .catch(function(e){
-    if(LIVE.on)return;
-    var why=(e.name==='AbortError'?'timed out':e.message);
-    AI.failUntil=Date.now()+30000;AI.lastSig=null;AI.why=why;aiStatus('Unavailable');trSync();
-    if(!AI.failed){AI.failed=true;aiAdd('notice','Trae is unavailable ('+why+'). Video and detection are unaffected.',null)}
-  })
-  .then(function(){clearTimeout(to);AI.inflight=false});
+  clipTick();
+}
+function clipTick(){   // a test clip is narrated by the live rules, in the clip's own time. Once through: a looping clip does not repeat itself until Play is pressed again
+  aiStatus('Monitoring');if(!playing||(VOICE.on&&!VOICE.unlocked))return;   // no sound before the first touch, so his lap waits for it
+  var n=i,t=n/FPS*1000;
+  if(CLIP.narr&&t<CLIP.t-500){CLIP.done=true;CLIP.narr=null;LIVE.pending=null}   // back at the start
+  if(CLIP.done)return;
+  if(!CLIP.narr){CLIP.narr=LIVE.narr=liveNarrState();LIVE.pending=null}
+  CLIP.t=LIVE.tCapture=t;livePending(Date.now());
+  var fresh=liveNarrate(LIVE.narr,clipBoxes(n),t);if(!fresh.length)return;
+  fresh.forEach(function(a){a.clip=n});liveSpeak(fresh[0],t);
+  fresh.slice(1).forEach(function(a){liveOwe(LIVE.narr,a,t)});
 }
 
 
@@ -1612,7 +1606,7 @@ var OFF_MS=5000,AGAIN_MS=21000;   // off the route this long before we act; neve
 function reroute(){   // from where the car is now to the same place. The old route stays on screen until the new one is here
   var old=ROUTE,a={lat:G.pos[0],lon:G.pos[1]};old.asking=true;old.next=Date.now()+AGAIN_MS;
   fetchRoute(a,old.b).then(function(r){if(ROUTE!==old)return;
-    var rt=buildRoute(r);ROUTE={rt:rt,mode:'gps',hint:null,dest:old.dest,b:old.b,from:[a.lat,a.lon],next:old.next,say:'New route. '};
+    var rt=buildRoute(r);ROUTE={rt:rt,mode:'gps',hint:null,dest:old.dest,b:old.b,from:[a.lat,a.lon],next:old.next,say:'New route. '};if(window.TreadTrip)TreadTrip.detour();
     msg('');drawRoute(rt,a,old.b,true,true);update();syncMe();
   }).catch(function(e){if(ROUTE!==old)return;old.asking=false;var m=String(e&&e.message||'');
     if(m.indexOf('say:')===0){old.next=Date.now()+300000;$('#nvman').textContent='Off route.';msg(m.slice(4))}   // used up for now: do not keep asking
@@ -2088,22 +2082,13 @@ startNote();
  var origFetch=window.fetch;
  window.fetch=function(url,opts){
   return origFetch(url,opts).then(function(r){
-   if(r.status===401&&typeof url==='string'&&/^\/api\/(upload|agent|jobs)/.test(url)&&!(window.TREAD_CARDS&&url==='/api/upload'))showLogin();   // in the /admin cards the upload login is the password box on /admin itself: this sheet would sit inside the hidden #driver
+   if(r.status===401&&typeof url==='string'&&/^\/api\/(upload|jobs)/.test(url)&&!(window.TREAD_CARDS&&url==='/api/upload'))showLogin();   // in the /admin cards the upload login is the password box on /admin itself: this sheet would sit inside the hidden #driver
    return r;
   });
  };
 })();
 </script>
-<script>
-(function(){try{
-  var id=localStorage.getItem('tread_journey_id');
-  if(!id){id=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c=='x'?r:(r&0x3|0x8)).toString(16)}));localStorage.setItem('tread_journey_id',id)}
-  window.__journeyId=id;
-  function beat(){fetch('/api/journey/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({journey_id:window.__journeyId})})
-    .then(function(r){return r.json()}).then(function(d){if(d.journey_id&&d.journey_id!==window.__journeyId){window.__journeyId=d.journey_id;localStorage.setItem('tread_journey_id',d.journey_id);window.__journeyContext=null}}).catch(function(){})}
-  var wasLive=false;setInterval(function(){var live=window.TreadLive&&TreadLive.active();if(live&&!wasLive)beat();wasLive=!!live},5000);setInterval(function(){if(window.TreadLive&&TreadLive.active())beat()},60000);
-}catch(e){}})();
-</script>
+<script>try{localStorage.removeItem('tread_journey_id')}catch(e){}</script>
 <script>
 
 (function(){var lastKey=null;
@@ -2130,7 +2115,7 @@ box.addEventListener('click',function(e){var p=now();if(p&&e.target.closest('[da
 function size(){var p=now(),h=p?p.querySelector('.fph').offsetHeight+p.querySelector('.fpb').scrollHeight+2:0;if(h!==last){last=h;try{parent.BXCard(h)}catch(e){}}}
 setInterval(size,200);
 var detect=false;
-window.TreadCards={show:function(k){var p=now(),id='pn-'+k;if(k?!p||p.id!==id:p)press(k?id:p.id);last=-1;size()},
+window.TreadCards={wake:function(){TreadAI.wake()},show:function(k){var p=now(),id='pn-'+k;if(k?!p||p.id!==id:p)press(k?id:p.id);last=-1;size()},
  detect:function(on){detect=!!on;pic.style.display=detect?'none':'';TreadLab.detect(detect);last=-1},   // on the detection screen the picture is the big one on /admin, never a second small video in the card
  resume:function(id){TreadLab.resume(id)},retryUpload:function(){TreadLab.retryUpload()},
  play:function(){TreadLab.play()},stop:function(){TreadLab.stop()},

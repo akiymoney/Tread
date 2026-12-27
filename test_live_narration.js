@@ -1,4 +1,4 @@
-// Live Trae narration: fixed phrases on the phone, no /api/agent for live
+// Live Trae narration: fixed phrases on the phone, no server for live or for test clips
 // frames. Grid zones by bottom-center, size thresholds with hysteresis,
 // zone-occupancy announcements (once, re-arm after 3s empty), grouping
 // counts, very-close tier escalation, sentence-shape variety, priority,
@@ -7,7 +7,7 @@ const fs = require('fs'), assert = require('assert');
 const html = fs.readFileSync('index.html', 'utf8');
 const m = html.match(/\/\/ live-narration-begin[\s\S]*?\/\/ live-narration-end/);
 assert(m, 'live narration block present');
-var AI = {scene: {x: 1}, recent: [{text: 'old'}], lastSig: 'sig'};
+var AI = {st: '', warn: null};
 var LIVE = {narr: null, pending: {a: 1}};
 var VOICE = {q: [{t: 'turn left', road: false}, {t: 'car ahead', road: true}], busy: true, curRoad: true};
 var speechSynthesis = {cancelled: false, cancel() { this.cancelled = true; }};
@@ -29,8 +29,9 @@ for (const [cx, zone] of [[0.16, 'left'], [0.5, 'ahead'], [0.83, 'right']]) {
 }
 assert.deepStrictEqual(say(liveNarrState(), [car(0.5, 0.2)], 0), [], 'top-row car silent');
 assert.deepStrictEqual(say(liveNarrState(), [car(0.16, 0.9)], 0), ["There's a car on your left."]);
-assert.deepStrictEqual(say(liveNarrState(), [car(0.5, 0.9)], 0), ['Watch out for the car ahead.']);
-assert.deepStrictEqual(say(liveNarrState(), [car(0.83, 0.9, 0.3, 'o', 'Truck')], 0), ["There's a truck on your right."]);
+assert.deepStrictEqual(say(liveNarrState(), [car(0.5, 0.9)], 0), ['Car up ahead, stay alert.'], '4%: first step, calm');
+assert.deepStrictEqual(say(liveNarrState(), [car(0.5, 0.9, 0.3)], 0), ['Watch out for the car ahead.'], '6%: second step');
+assert.deepStrictEqual(say(liveNarrState(), [car(0.83, 0.9, 0.3, 'o', 'Truck')], 0), ['Heads up, truck to your right.'], '6% to the side: heads up');
 assert.deepStrictEqual(say(liveNarrState(), [person(0.5, 0.9)], 0), ['Watch out, person ahead.']);
 assert.deepStrictEqual(say(liveNarrState(), [person(0.16, 0.9)], 0), ['Person on your left.']);
 
@@ -61,14 +62,14 @@ st = liveNarrState();
 assert.deepStrictEqual(say(st, [car(0.32, 0.9)], 0), ["There's a car on your left."]);
 assert.deepStrictEqual(say(st, [car(0.35, 0.9)], 1000), [], '2% past line: still left');
 assert.deepStrictEqual(say(st, [car(0.32, 0.9)], 2000), [], 'flicker back: silent');
-assert.deepStrictEqual(say(st, [car(0.38, 0.9)], 3000), ['Car up ahead, stay alert.'], '4%+ past line: ahead, next shape');
+assert.deepStrictEqual(say(st, [car(0.38, 0.9)], 3000), ['Eyes on that car in front.'], '4%+ past line: ahead, the other calm sentence');
 
 st = liveNarrState();
 assert.strictEqual(say(st, [car(0.5, 0.9, 0.155)], 0).length, 1, 'vehicle 3.1% enters');
-assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.1)], 1000), [], 'vehicle 2.0% holds, silent');
-assert.strictEqual(liveQualifies(car(0.5, 0.9, 0.1), true), true, 'holds at exactly 2.0');
-assert.strictEqual(liveQualifies(car(0.5, 0.9, 0.095), true), false, 'lets go at 1.9');
-assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.095)], 2000), [], 'vehicle 1.9%: dropped');
+assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.15)], 1000), [], 'vehicle 3.0% holds, silent');
+assert.strictEqual(liveQualifies(car(0.5, 0.9, 0.15), true), true, 'holds at exactly 3.0');
+assert.strictEqual(liveQualifies(car(0.5, 0.9, 0.145), true), false, 'lets go at 2.9');
+assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.145)], 2000), [], 'vehicle 2.9%: dropped');
 assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.13)], 3000), [], 'vehicle 2.6% cannot re-enter');
 st = liveNarrState();   // wobble 2.2-3.4 speaks once
 assert.deepStrictEqual([0.11, 0.17, 0.11, 0.17, 0.11, 0.17].map((w, i) =>
@@ -94,7 +95,7 @@ assert.deepStrictEqual(
 
 st = liveNarrState(); const texts = [];
 for (let t = 0; t < 3; t++) { texts.push(say(st, [car(0.5, 0.9)], t * 10000)[0]); say(st, [], t * 10000 + 1000); }
-assert.strictEqual(new Set(texts).size, 3, 'three wordings rotate: ' + texts);
+assert.strictEqual(new Set(texts).size, 2, 'the two calm wordings take turns: ' + texts); assert.notStrictEqual(texts[1], texts[0]); assert.notStrictEqual(texts[2], texts[1]);
 texts.forEach(x => assert.ok(!/view|frame|third|detect|\d/i.test(x), x));
 
 // --- grouping: count confirmed above threshold per zone-kind; count change alone is silent
@@ -106,7 +107,7 @@ assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.2, 'b'
 assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a')], 2000), [], 'count drop alone silent');
 assert.deepStrictEqual(say(liveNarrState(),
   [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.3, 'b', 'Truck'), car(0.12, 0.9, 0.3, 'c', 'Bus')], 0),
-  ['Three vehicles on your left.'], 'mixed car/truck/bus are vehicles');
+  ['Pay attention to the three vehicles to your left.'], 'mixed car/truck/bus are vehicles');
 assert.deepStrictEqual(say(liveNarrState(),
   [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.2, 'b'), car(0.12, 0.9, 0.2, 'c'), car(0.24, 0.9, 0.2, 'd')], 0),
   ['Several cars on your left.'], 'four or more is several');
@@ -135,28 +136,30 @@ assert.deepStrictEqual(say(liveNarrState(), [person(0.5, 0.9, 0.3)], 0),
 assert.deepStrictEqual(say(liveNarrState(), [person(0.5, 0.9, 0.31)], 0),
   ['Watch out, that person ahead is very close.'], 'person 3.1% very close');
 
-// live numbers must match significance.py (the replay copy): parse both
+// live steps must match significance.py (the replay copy)
 {
-  const py = fs.readFileSync('significance.py', 'utf8');
-  const pyRow = name => {
-    const block = py.match(new RegExp(name + ' = \\{([^}]*)\\}'))[1];
-    const out = {};
-    for (const mm of block.matchAll(/"(\w+)": \(([\d.]+), ([\d.]+)\)/g))
-      out[mm[1]] = [+mm[2], +mm[3]];
-    return out;
-  };
-  assert.deepStrictEqual(LIVE_AREA, pyRow('AREA_THRESHOLDS'), 'LIVE_AREA == AREA_THRESHOLDS');
-  assert.deepStrictEqual(LIVE_VC_AREA, pyRow('VERY_CLOSE_THRESHOLDS'), 'LIVE_VC_AREA == VERY_CLOSE_THRESHOLDS');
+  const py = fs.readFileSync('significance.py', 'utf8').match(/\nSTEPS = \(([\d., ]+)\)/)[1].split(',').map(Number);
+  assert.deepStrictEqual(LIVE_STEPS, py, 'LIVE_STEPS == STEPS'); assert.deepStrictEqual(LIVE_STEPS, [3, 5, 8]);
+  assert.deepStrictEqual([LIVE_AREA.vehicle, LIVE_HEADS_AREA.vehicle, LIVE_VC_AREA.vehicle], [[3, 3], [5, 3], [8, 5]], 'each step lets go one lower, the first at its own size');
+  assert.deepStrictEqual([LIVE_AREA.person, LIVE_VC_AREA.person], [[0.5, 0.4], [3, 2.5]], 'people keep their own sizes');
+}
+// in order of intensity. One vehicle growing in our own lane: three sentences, each stronger. To the side: heads-up is not said twice
+{
+  const grow = (x, lane) => { const st = liveNarrState(); return [0.14, 0.16, 0.2, 0.26, 0.3, 0.41, 0.5].map((w, i) => { const f = liveNarrate(st, [{...car(x, 0.9, w, 'a', 'Vehicle'), lane}], i * 1000); if (f.length) liveMarkSpoken(st, f[0]); return f.length ? f[0].step + ' ' + f[0].text : ''; }).filter(Boolean); };
+  assert.deepStrictEqual(grow(0.5, {at: 'own', side: null}), ['1 Vehicle in your lane.', '2 Eyes up, vehicle in your lane.', '3 That vehicle in your lane is very close.'], 'own lane');
+  assert.deepStrictEqual(grow(0.83, {at: 'next', side: 'right'}).map(t => t[0]), ['1', '3'], 'to the side');
+  const st = liveNarrState(), n = [0.16, 0.26, 0.2, 0.26, 0.2, 0.26].filter((w, i) => { const f = liveNarrate(st, [car(0.5, 0.9, w, 'a', 'Vehicle')], i * 1000); if (f.length) liveMarkSpoken(st, f[0]); return f.length; }).length;
+  assert.strictEqual(n, 2, 'a size wobbling around 5 says it once');
 }
 // same recording as test_significance.py: areas 3.0, 3.1, 8.0, 8.1, 5.0,
-// 4.9, 2.0, 1.9 ahead, one frame a second -- normal at frame 1,
-// very-close at frame 3, nothing else, in both engines
+// 4.9, 2.0, 1.9 ahead, one frame a second -- first step at frame 1,
+// second at frame 2, very close at frame 3, nothing else, in both engines
 st = liveNarrState();
 assert.deepStrictEqual([0.15, 0.155, 0.4, 0.405, 0.25, 0.245, 0.1, 0.095].map((w, i) => {
   const fresh = liveNarrate(st, [car(0.5, 0.9, w, 'a', 'Vehicle')], i * 1000);
   if (fresh.length) liveMarkSpoken(st, fresh[0]);
   return fresh.map(a => a.tier);
-}), [[], ['normal'], [], ['very_close'], [], [], [], []], 'same recording as significance.py');
+}), [[], ['normal'], ['normal'], ['very_close'], [], [], [], []], 'same recording as significance.py');
 
 st = liveNarrState();   // escalation inside an already-announced zone, once
 assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a')], 0), ["There's a car on your left."]);
@@ -252,7 +255,7 @@ for (let t = 0; t < 6; t++) {   // alternate zones; shape must still never repea
   liveMarkSpoken(st, a[0]);   // actually spoken
   shapes.push(a[0].shape); say(st, [], t * 10000 + 1000);
 }
-assert.deepStrictEqual(shapes, [0, 1, 2, 0, 1, 2], 'shape cycle across zones');
+assert.deepStrictEqual(shapes, [0, 2, 0, 2, 0, 2], 'calm shapes take turns across zones');
 assert.deepStrictEqual(
   say(liveNarrState(), [car(0.16, 0.9, 0.7, 'a'), car(0.83, 0.9, 0.7, 'b')], 0),
   ['Cars very close on both sides.'], 'very close both sides, one sentence');
@@ -267,7 +270,6 @@ assert.strictEqual(liveGate(base, 103001), 'stale');
 assert.strictEqual(liveGate({...base, tCapture: 0}, 102000), 'stale');
 
 aiSourceReset();
-assert.strictEqual(AI.scene, null); assert.deepStrictEqual(AI.recent, []); assert.strictEqual(AI.lastSig, null);
 assert.deepStrictEqual(LIVE.narr.occ, {}); assert.strictEqual(LIVE.pending, null);
 assert.deepStrictEqual(VOICE.q, [{t: 'turn left', road: false}], 'turn callout survives');
 assert.strictEqual(VOICE.busy, false); assert.strictEqual(speechSynthesis.cancelled, true);
@@ -276,9 +278,9 @@ const liveFns = html.match(/function liveTrace[\s\S]*?\nfunction aiTick/)[0];
 assert.ok(!/fetch|\/api\/agent/.test(liveFns), 'no agent call in live narration');
 assert.ok(!/fetch|\/api\/agent/.test(m[0]), 'no agent call in pure live logic');
 const tick = html.match(/function aiTick\(\)\{[\s\S]*?\n\}/)[0];
-assert.ok(tick.indexOf('if(LIVE.on){liveTick();return}') > -1 && tick.indexOf('if(LIVE.on)') < tick.indexOf('aiSnap(n)'),
-  'clip never leaks into live; live branch before clip snapshot');
-assert.ok(/fetch\('\/api\/agent'/.test(tick), 'clip narration unchanged');
+assert.ok(tick.indexOf('if(LIVE.on){liveTick();return}') > -1 && tick.indexOf('if(LIVE.on)') < tick.indexOf('clipTick()'),
+  'clip never leaks into live; live branch before the clip');
+assert.ok(!/\/api\/(agent|journey)/.test(html), 'the old narrator and its trip memory are gone');
 assert.ok(!/\bF\[|aiSnap|growth\(/.test(m[0]), 'live logic never touches clip frames/growth');
 assert.ok(/TreadAI\.liveFrame\(detError\?forTrae:lanePlaces\(forTrae\),detError\)/.test(html)&&/var forTrae=myWs\.local\?ev\.slow:m;/.test(html), 'ws result bridged to Trae');
 assert.ok(html.indexOf('draw();if(detError)') < html.indexOf('TreadAI.liveFrame(detError?forTrae'), 'bridge after box drawing');
@@ -398,7 +400,7 @@ assert.deepStrictEqual(spokenTexts, ['Watch out, person ahead.']);
 assert.strictEqual(st.shape, 1, 'only the spoken sentence advanced the shape');
 say(st, [], 1000);
 assert.deepStrictEqual(say(st, [car(0.83, 0.9, 0.2, 'd')], 10000),
-  ['Heads up, car to your right.'], 'next spoken sentence uses shape 1, skipped one consumed nothing');
+  ['On your right, a car.'], 'the calm sentence whose turn it is');
 
 st = liveNarrState();   // dropped (voice busy) sentence must not use a shape
 fresh = liveNarrate(st, [car(0.16, 0.9, 0.2, 'c')], 0);
@@ -593,9 +595,9 @@ assert.ok(/var LIVE_QUIET=false;/.test(html) && html.includes('LIVE_QUIET&&liveQ
 // ---- the corridor's names. A box may carry one word: which lane it stands in
 {const at = (o, a, side) => ({...o, lane: {at: a, side: side || null}}), go = (boxes) => { const s = liveNarrState(); return liveNarrate(s, boxes, 0); };
  const V = (cx, id = 'v1', w = .3, h = .2) => ({kind: 'vehicle', label: 'Vehicle', state: 'confirmed', id, conf: .8, unknown: false, x: cx - w / 2, y: .7 - h, w, h});
- let a = go([at(V(.55), 'next', 'right')])[0]; assert.strictEqual(a.zone, 'right', 'middle of the picture, but in the lane beside us'); assert.strictEqual(a.text, 'Vehicle in the lane to your right.'); assert.strictEqual(a.level, 'info');
+ let a = go([at(V(.55), 'next', 'right')])[0]; assert.strictEqual(a.zone, 'right', 'middle of the picture, but in the lane beside us'); assert.strictEqual(a.text, 'Heads up, vehicle one lane over on your right.'); assert.strictEqual(a.level, 'info');
  a = go([at(V(.25), 'own')])[0]; assert.strictEqual(a.zone, 'ahead', 'on a bend our lane is not in the middle'); assert(/your lane/.test(a.text)); assert.strictEqual(a.level, 'caution');
- a = go([at(V(.2), 'next', 'left'), at(V(.3, 'v2'), 'next', 'left')])[0]; assert.strictEqual(a.text, 'Two vehicles in the lane to your left.');
+ a = go([at(V(.2), 'next', 'left'), at(V(.3, 'v2'), 'next', 'left')])[0]; assert.strictEqual(a.text, 'Heads up, two vehicles in the lane to your left.');
  a = go([at(V(.2), 'next', 'left'), at(V(.3, 'v2'), 'beside', 'left')])[0]; assert.strictEqual(a.where, null, 'not true for both: not said'); assert(!/lane/.test(a.text));
  a = go([V(.5)])[0]; assert(!a.where && !/lane/.test(a.text), 'no word from the corridor: the old sentence');
  a = go([at(V(.9), 'far', 'right'), at(V(.5, 'v2'), 'own')]); assert(/your lane/.test(a[0].text) && a[1].where === 'far', 'far off comes last');

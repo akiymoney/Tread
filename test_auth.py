@@ -22,7 +22,7 @@ def test_endpoints():
     assert c.get("/api/auth").json() == {"required": False, "authenticated": True}  # password gate removed by owner decision 2026-12-20
     r = c.get("/api/models"); assert r.json() == {"running": []} and r.headers["cache-control"] == "no-store"  # nothing loaded in a test, so nothing listed
     assert c.post("/api/upload").status_code != 401  # gate removed: reaches handler validation
-    assert c.post("/api/agent", json={}).status_code != 401
+    assert c.post("/api/agent", json={}).status_code in (404, 405) and c.post("/api/journey/heartbeat", json={}).status_code in (404, 405)   # the old narrator and its trip memory are gone
     assert c.get("/api/jobs/" + "0" * 32).status_code == 404
     assert c.post("/api/login", json={"password": "wrong"}).status_code == 401
     r = c.post("/api/login", json={"password": os.environ["TREAD_PASSWORD"]})

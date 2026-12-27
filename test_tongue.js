@@ -31,7 +31,7 @@ const V=(...a)=>a.map(lang=>({lang,name:'x'}));
 assert.strictEqual(T.after([]),'fr');assert.strictEqual(T.after(V('en-US','es-MX')),'es');assert.strictEqual(T.pick('zh',V('zh-HK','zh-TW')),null);assert(T.pick('zh',V('zh-HK','zh_CN')));assert.strictEqual(T.after(V('en-US')),'en');
 T.set('fr');assert.strictEqual(kept['trae-lang'],'fr');assert.strictEqual(T.other(),'fr');T.set('klingon');assert.strictEqual(T.lang(),'fr');T.set('en');assert.strictEqual(T.other(),null);
 // the page
-const h=r('index.html'),css=r('mapui.css');assert(r('main.py').includes('_read("tongue.js")')&&r('mapui.js').includes('id="nvtongue"'));assert(h.includes("urgent:lv==='critical',road:true,lang:'en'"),'sentences that the server writes are English, and are read by an English voice');
+const h=r('index.html'),css=r('mapui.css');assert(r('main.py').includes('_read("tongue.js")')&&r('mapui.js').includes('id="nvtongue"'));
 assert(h.includes("$('#nvtg').onclick=function(){msg('')"),'a message does not follow into the other view');
 // the camera button says what the pill said
 {const w=h.match(/function camWord\(txt,s\)\{.*\}/)[0],f=(stream,t,s)=>eval('('+w.replace('function camWord','function')+')')(t,s);

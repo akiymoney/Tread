@@ -23,12 +23,7 @@ import chatter
 import directions
 import recording_rules
 import memory_db
-import trip_memory
 
-try:  # the AI interpreter is optional and separate from perception
-    import agent
-except ImportError:
-    agent = None
 
 BASE = Path(__file__).parent
 DATA = Path(os.environ.get("DATA_DIR", BASE / "data"))
@@ -42,7 +37,7 @@ TARGET_FPS = 10     # analyzed frames per second of video
 # Single-user security boundary: set TREAD_PASSWORD in the server environment to require login.
 # Login issues a signed, HttpOnly, Secure session cookie (no secret in URLs or local storage, which
 # also lets the future live WebSocket authenticate by cookie). This stops casual abuse of the
-# upload/agent endpoints; it is not multi-user auth and must be replaced before any public launch.
+# upload endpoint; it is not multi-user auth and must be replaced before any public launch.
 # Without TREAD_PASSWORD the API is open, as before, for local development.
 PASSWORD = os.environ.get("TREAD_PASSWORD", "")
 SECRET = os.environ.get("TREAD_SECRET", "")
@@ -433,35 +428,6 @@ def result(job_id: str):
 @app.get("/api/jobs/{job_id}/video")
 def video(job_id: str):
     return FileResponse(job_dir(job_id) / "video.mp4", media_type="video/mp4")
-
-
-@app.post("/api/journey/start")
-def journey_start(payload: dict = Body(...)):
-    """Idempotent journey start by client UUID; returns bounded PAST context for resume."""
-    jid = payload.get("journey_id")
-    trip_memory.start_journey(jid)
-    return {"ok": True, "journey_context": trip_memory.journey_context(jid)}
-
-
-@app.post("/api/journey/heartbeat")
-def journey_heartbeat(payload: dict = Body(...)):
-    return {"ok": True, "journey_id": trip_memory.heartbeat(payload.get("journey_id"))}
-
-@app.post("/api/journey/end")
-def journey_end(payload: dict = Body(...)):
-    trip_memory.end_journey(payload.get("journey_id"))
-    return {"ok": True, "summary": trip_memory.summarize_journey(payload.get("journey_id"))}
-
-
-@app.post("/api/agent")
-def agent_message(payload: dict = Body(...)):
-    """Tread AI: interpret one scene snapshot. The OpenAI key never leaves the server."""
-    if agent is None:
-        raise HTTPException(503, "The AI module (agent.py) is not installed.")
-    try:
-        return agent.interpret(payload)
-    except agent.AgentError as e:
-        raise HTTPException(e.status, e.message)
 
 
 def _ws_authenticated(ws) -> bool:

@@ -75,14 +75,17 @@ function frame(){if(cards)return;cards=document.createElement('iframe');cards.id
 function show(k){frame();card=k;[].forEach.call(document.querySelectorAll('[data-card]'),function(b){b.setAttribute('aria-expanded',String(b.dataset.card===k))});if(!k)cards.className='';if(cards.ready){sit();cards.contentWindow.TreadCards.show(k)}}
 function sit(){   // 5px above the arch, right edges in line; on a low screen beside the arch instead
  if(!cards||!card)return;var s=cards.style,wide=card==='perc'||card==='tools'?610:377;
- if(detectMode){var w=Math.min(wide,innerWidth-16),h=Math.min(tall||233,Math.max(160,innerHeight-105));s.width=w+'px';s.left=Math.round((innerWidth-w)/2)+'px';s.height=h+'px';s.top=Math.max(8,innerHeight-97-h)+'px';return}   // over the video, clear of the three circles
+ if(detectMode){   // over the top of the video, so the road and all the circles stay in sight. On a low screen: between the circles
+  var f=$('fab').getBoundingClientRect(),over=f.bottom-191,low2=over-47<233,w=Math.min(wide,low2?f.right-191-89:innerWidth-16),top=low2?8:47,h=Math.min(tall||233,(low2?innerHeight-8:over)-top);
+  s.width=w+'px';s.left=(low2?89:Math.round((innerWidth-w)/2))+'px';s.height=h+'px';s.top=top+'px';return}
  var m=$('menu').getBoundingClientRect(),up=m.bottom-191,side=up-8<233&&m.right>610;
  var right=side?m.right-191:m.right,low=side?innerHeight-8:up;s.width=Math.min(wide,right-8)+'px';s.left=right-Math.min(wide,right-8)+'px';s.height=Math.min(tall||233,low-8)+'px';s.top=low-Math.min(tall||233,low-8)+'px'}
 window.BXCard=function(h){if(!h){if(card&&cards.ready)show('');return}tall=h;sit();if(card)cards.className='on'};   // a frame still loading reports no height: that must not close the card it is about to open
 window.addEventListener('resize',function(){sit();detectDraw()});
 $('fab').onclick=function(){var on=$('menu').className!=='open';if(card)show('');menu(on);if(on)frame()};
 $('menu').addEventListener('click',function(ev){var b=ev.target.closest('[data-card]');if(!b)return;if(b.dataset.card==='play'&&card!=='play'&&!playPressed())return;show(card===b.dataset.card?'':b.dataset.card)});
-document.addEventListener('pointerdown',function(ev){if($('menu').contains(ev.target))return;if(ev.target.closest&&ev.target.closest('#detectback,#detectdummy,#detectmsg,#ask'))return;if(card)show('');else menu(false)});
+document.addEventListener('pointerdown',function(ev){if(cards&&cards.ready)cards.contentWindow.TreadCards.wake();   // a tap on this page lets Trae speak in the frame
+ if($('menu').contains(ev.target))return;if(ev.target.closest&&ev.target.closest('#detectback,#detectdummy,#detectmsg,#ask'))return;if(card)show('');else menu(false)});
 cardShow=show;cardEnsure=frame;cardName=function(){return card};cardFrame=function(){return cards}})();
 // ---- the detection screen: one big picture, the cards over it, and the toy's memory given back first
 var detectBusy=false,detectDone=false,detectRetry='',detectPic=null,detectResume=null,detectWantPlay=false,loopId=0;
