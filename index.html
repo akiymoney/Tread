@@ -815,16 +815,20 @@ function liveZoneRaw(o){   // bottom-center in the upright 3x3 grid; top row sil
 }
 function liveNoun(o){var l=String(o.label||'').toLowerCase();return o.kind==='person'?'person':(l==='truck'||l==='bus'||l==='vehicle'?l:'car')}
 function liveSize(o){return Math.round(o.w*o.h*100*10000)/10000}   // box area % of frame, same value as the label (areaPct)
-var LIVE_AREA={vehicle:[3,2.5],car:[3,2.5],truck:[5,4.5],bus:[5,4.5],person:[0.5,0.4]};   // [speak above, drop below] area %
-var LIVE_VC_AREA={vehicle:[13,11],car:[13,11],truck:[21,18],bus:[21,18],person:[3,2.5]};   // very-close tier [above, drop below] area %
+// One vehicle size set, picked by kind not label: BaYou-Light calls
+// everything "Vehicle", and older Car/Truck/Bus recordings use it too.
+// Fibonacci 2,3,5,8: near speaks above 3, lets go below 2;
+// very close warns above 8, lets go below 5. Person sizes unchanged.
+var LIVE_AREA={vehicle:[3,2],person:[0.5,0.4]};   // [speak above, drop below] area %
+var LIVE_VC_AREA={vehicle:[8,5],person:[3,2.5]};   // very-close tier [above, drop below] area %
 function liveQualifies(o,stay){
   if(!liveRel(o)||(o.kind!=='person'&&o.kind!=='vehicle'))return false;
-  var t=LIVE_AREA[liveNoun(o)],a=liveSize(o);
+  var t=LIVE_AREA[o.kind],a=liveSize(o);
   return a>t[0]||(!!stay&&a>=t[1]);
 }
 function liveVeryClose(o,stay){
   if(!liveRel(o)||(o.kind!=='person'&&o.kind!=='vehicle'))return false;
-  var t=LIVE_VC_AREA[liveNoun(o)],a=liveSize(o);
+  var t=LIVE_VC_AREA[o.kind],a=liveSize(o);
   return a>t[0]||(!!stay&&a>=t[1]);
 }
 var LIVE_ZONE_KEYS=['person-ahead','vehicle-ahead','person-left','person-right','vehicle-left','vehicle-right'];   // generation order; priority rank applied later

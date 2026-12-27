@@ -19,19 +19,18 @@ heuristic), and never suppresses a detection: boxes render regardless.
 """
 import statistics
 
-# --- live v2 thresholds: [speak above, drop below] area % ------------------
+# --- live thresholds: [speak above, drop below] area % ---------------------
+# One vehicle size set, picked by kind not label: BaYou-Light calls
+# everything "Vehicle", and older Car/Truck/Bus recordings use it too.
+# Fibonacci 2,3,5,8: near speaks above 3, lets go below 2; very close
+# warns above 8, lets go below 5. Person sizes unchanged. These numbers
+# must match index.html LIVE_AREA / LIVE_VC_AREA (test compares them).
 AREA_THRESHOLDS = {
-    "vehicle": (3.0, 2.5),
-    "car": (3.0, 2.5),
-    "truck": (5.0, 4.5),
-    "bus": (5.0, 4.5),
+    "vehicle": (3.0, 2.0),
     "person": (0.5, 0.4),
 }
 VERY_CLOSE_THRESHOLDS = {   # [above, drop below] area %, as live
-    "vehicle": (13.0, 11.0),
-    "car": (13.0, 11.0),
-    "truck": (21.0, 18.0),
-    "bus": (21.0, 18.0),
+    "vehicle": (8.0, 5.0),
     "person": (3.0, 2.5),
 }
 ZONE_EDGE = 0.04          # fraction of frame past a grid line to switch zones
@@ -183,8 +182,9 @@ def evaluate(frames):
             ratio, sustained = _growth(t["areas"])
 
             confirmed = b.get("state") == "confirmed"
-            speak, drop = AREA_THRESHOLDS[noun]
-            vc_speak, vc_drop = VERY_CLOSE_THRESHOLDS[noun]
+            row = kind if kind in AREA_THRESHOLDS else "vehicle"
+            speak, drop = AREA_THRESHOLDS[row]
+            vc_speak, vc_drop = VERY_CLOSE_THRESHOLDS[row]
             qual = bool(confirmed and kind in ("person", "vehicle")
                         and (area > speak or (t["qual"] and area >= drop)))
             vc = bool(qual and (area > vc_speak

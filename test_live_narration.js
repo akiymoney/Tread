@@ -34,11 +34,12 @@ assert.deepStrictEqual(say(liveNarrState(), [car(0.83, 0.9, 0.3, 'o', 'Truck')],
 assert.deepStrictEqual(say(liveNarrState(), [person(0.5, 0.9)], 0), ['Watch out, person ahead.']);
 assert.deepStrictEqual(say(liveNarrState(), [person(0.16, 0.9)], 0), ['Person on your left.']);
 
-// area % thresholds (w*h*100, the label value): car >3, truck/bus >5, person >0.5
-assert.deepStrictEqual(say(liveNarrState(), [car(0.5, 0.9, 0.15)], 0), [], 'car exactly 3% silent');
-assert.strictEqual(say(liveNarrState(), [car(0.5, 0.9, 0.151)], 0).length, 1, 'car 3.02% speaks');
-assert.deepStrictEqual(say(liveNarrState(), [car(0.5, 0.9, 0.25, 'o', 'Truck')], 0), [], 'truck exactly 5% silent');
-assert.strictEqual(say(liveNarrState(), [car(0.5, 0.9, 0.251, 'o', 'Bus')], 0).length, 1, 'bus 5.02% speaks');
+// area % thresholds (w*h*100, the label value): one vehicle row by kind,
+// not label -- Vehicle/Car/Truck/Bus near >3, person >0.5 unchanged
+for (const label of ['Vehicle', 'Car', 'Truck', 'Bus']) {
+  assert.deepStrictEqual(say(liveNarrState(), [car(0.5, 0.9, 0.15, 'o', label)], 0), [], label + ' exactly 3.0% silent (far, box only)');
+  assert.strictEqual(say(liveNarrState(), [car(0.5, 0.9, 0.155, 'o', label)], 0).length, 1, label + ' 3.1% speaks');
+}
 assert.deepStrictEqual(say(liveNarrState(), [person(0.5, 0.9, 0.05)], 0), [], 'person exactly 0.5% silent');
 assert.strictEqual(say(liveNarrState(), [person(0.5, 0.9, 0.051)], 0).length, 1, 'person 0.51% speaks');
 for (const st of ['detected', 'provisional', null])
@@ -63,14 +64,19 @@ assert.deepStrictEqual(say(st, [car(0.32, 0.9)], 2000), [], 'flicker back: silen
 assert.deepStrictEqual(say(st, [car(0.38, 0.9)], 3000), ['Car up ahead, stay alert.'], '4%+ past line: ahead, next shape');
 
 st = liveNarrState();
-assert.strictEqual(say(st, [car(0.5, 0.9, 0.16)], 0).length, 1, 'car 3.2% enters');
-assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.13)], 1000), [], 'car 2.6% (>=2.5 drop): still occupied, silent');
-assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.12)], 2000), [], 'car 2.4% (<2.5): dropped');
-assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.13)], 3000), [], 'car 2.6% cannot re-enter');
+assert.strictEqual(say(st, [car(0.5, 0.9, 0.155)], 0).length, 1, 'vehicle 3.1% enters');
+assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.1)], 1000), [], 'vehicle 2.0% holds, silent');
+assert.strictEqual(liveQualifies(car(0.5, 0.9, 0.1), true), true, 'holds at exactly 2.0');
+assert.strictEqual(liveQualifies(car(0.5, 0.9, 0.095), true), false, 'lets go at 1.9');
+assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.095)], 2000), [], 'vehicle 1.9%: dropped');
+assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.13)], 3000), [], 'vehicle 2.6% cannot re-enter');
+st = liveNarrState();   // wobble 2.2-3.4 speaks once
+assert.deepStrictEqual([0.11, 0.17, 0.11, 0.17, 0.11, 0.17].map((w, i) =>
+  say(st, [car(0.5, 0.9, w)], i * 1000).length), [0, 1, 0, 0, 0, 0], 'wobble speaks once');
 st = liveNarrState();
-assert.strictEqual(say(st, [car(0.5, 0.9, 0.26, 'o', 'Truck')], 0).length, 1, 'truck 5.2% enters');
-assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.23, 'o', 'Truck')], 1000), [], 'truck 4.6% (>=4.5 drop): still occupied');
-assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.22, 'o', 'Truck')], 2000), [], 'truck 4.4% (<4.5): dropped');
+assert.strictEqual(say(st, [car(0.5, 0.9, 0.155, 'o', 'Truck')], 0).length, 1, 'truck 3.1% enters (vehicle row)');
+assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.1, 'o', 'Truck')], 1000), [], 'truck 2.0% holds');
+assert.deepStrictEqual(say(st, [car(0.5, 0.9, 0.095, 'o', 'Truck')], 2000), [], 'truck 1.9%: dropped');
 st = liveNarrState();
 assert.strictEqual(say(st, [person(0.5, 0.9, 0.06)], 0).length, 1, 'person 0.6% enters');
 assert.deepStrictEqual(say(st, [person(0.5, 0.9, 0.045)], 1000), [], 'person 0.45% (>=0.4 drop): still occupied');
@@ -113,37 +119,62 @@ assert.strictEqual(liveNarrate(liveNarrState(),
   [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.2, 'b', 'Car', 'detected')], 0)[0].count, 1,
   'unconfirmed not counted');
 
-// --- very-close tier: area person >3, car >13, truck/bus >21 (h=0.2 => area = w*20)
-assert.deepStrictEqual(say(liveNarrState(), [car(0.5, 0.9, 0.65)], 0),
-  ['Watch out for the car ahead.'], 'car exactly 13% is normal tier');
-assert.deepStrictEqual(say(liveNarrState(), [car(0.5, 0.9, 0.66)], 0),
-  ['Watch out, that car ahead is very close.'], 'car 13.2% very close');
-assert.deepStrictEqual(say(liveNarrState(), [car(0.16, 0.9, 1.05, 'o', 'Truck')], 0),
-  ["There's a truck on your left."], 'truck exactly 21% normal');
-assert.deepStrictEqual(say(liveNarrState(), [car(0.16, 0.9, 1.06, 'o', 'Truck')], 0),
-  ['That truck on your left is very close.'], 'truck 21.2% very close');
+// --- very-close tier: vehicle >8 same for every label, person >3
+// unchanged (h=0.2 => area = w*20)
+for (const label of ['Vehicle', 'Car', 'Truck', 'Bus']) {
+  const at8 = liveNarrate(liveNarrState(), [car(0.5, 0.9, 0.4, 'o', label)], 0);
+  assert.strictEqual(at8.length, 1, label + ' 8.0% speaks');
+  assert.strictEqual(at8[0].tier, 'normal', label + ' exactly 8.0% is not very close');
+  const at81 = liveNarrate(liveNarrState(), [car(0.5, 0.9, 0.405, 'o', label)], 0);
+  assert.strictEqual(at81[0].tier, 'very_close', label + ' 8.1% very close');
+}
+assert.strictEqual(liveVeryClose(car(0.5, 0.9, 0.25), true), true, 'very close holds at exactly 5.0');
+assert.strictEqual(liveVeryClose(car(0.5, 0.9, 0.245), true), false, 'very close lets go at 4.9');
 assert.deepStrictEqual(say(liveNarrState(), [person(0.5, 0.9, 0.3)], 0),
   ['Watch out, person ahead.'], 'person exactly 3% normal');
 assert.deepStrictEqual(say(liveNarrState(), [person(0.5, 0.9, 0.31)], 0),
   ['Watch out, that person ahead is very close.'], 'person 3.1% very close');
 
+// live numbers must match significance.py (the replay copy): parse both
+{
+  const py = fs.readFileSync('significance.py', 'utf8');
+  const pyRow = name => {
+    const block = py.match(new RegExp(name + ' = \\{([^}]*)\\}'))[1];
+    const out = {};
+    for (const mm of block.matchAll(/"(\w+)": \(([\d.]+), ([\d.]+)\)/g))
+      out[mm[1]] = [+mm[2], +mm[3]];
+    return out;
+  };
+  assert.deepStrictEqual(LIVE_AREA, pyRow('AREA_THRESHOLDS'), 'LIVE_AREA == AREA_THRESHOLDS');
+  assert.deepStrictEqual(LIVE_VC_AREA, pyRow('VERY_CLOSE_THRESHOLDS'), 'LIVE_VC_AREA == VERY_CLOSE_THRESHOLDS');
+}
+// same recording as test_significance.py: areas 3.0, 3.1, 8.0, 8.1, 5.0,
+// 4.9, 2.0, 1.9 ahead, one frame a second -- normal at frame 1,
+// very-close at frame 3, nothing else, in both engines
+st = liveNarrState();
+assert.deepStrictEqual([0.15, 0.155, 0.4, 0.405, 0.25, 0.245, 0.1, 0.095].map((w, i) => {
+  const fresh = liveNarrate(st, [car(0.5, 0.9, w, 'a', 'Vehicle')], i * 1000);
+  if (fresh.length) liveMarkSpoken(st, fresh[0]);
+  return fresh.map(a => a.tier);
+}), [[], ['normal'], [], ['very_close'], [], [], [], []], 'same recording as significance.py');
+
 st = liveNarrState();   // escalation inside an already-announced zone, once
 assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a')], 0), ["There's a car on your left."]);
-assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.7, 'a')], 1000),
-  ['Careful, car very close on your left.'], 'very-close escalation speaks');
-assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.7, 'a')], 2000), [], 'very close said once');
-assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.56, 'a')], 3000), [],
-  'car 11.2% (>=11 drop): still very close, silent');
-assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.54, 'a')], 4000), [],
-  'car 10.8% (<11): very-close tier dropped, zone still occupied');
-assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.6, 'a')], 5000), [],
-  'car 12% cannot re-enter very close');
-assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.7, 'a')], 6000), [],
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.45, 'a')], 1000),
+  ['Careful, car very close on your left.'], 'very-close escalation speaks (9%)');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.45, 'a')], 2000), [], 'very close said once');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.26, 'a')], 3000), [],
+  'car 5.2% (>=5 drop): still very close, silent');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.24, 'a')], 4000), [],
+  'car 4.8% (<5): very-close tier dropped, zone still occupied');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.3, 'a')], 5000), [],
+  'car 6% cannot re-enter very close');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.45, 'a')], 6000), [],
   'back very close before 3s without: silent');
 assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a')], 7000), [], 'very close gone at 7s');
-assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.7, 'a')], 9999), [], '2.999s without very close: not yet');
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.45, 'a')], 9999), [], '2.999s without very close: not yet');
 assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.2, 'a')], 11000), []);
-assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.7, 'a')], 14000),
+assert.deepStrictEqual(say(st, [car(0.16, 0.9, 0.45, 'a')], 14000),
   ['Very close on your left, a car.'], 'very close re-armed after 3s without (shape 2)');
 st = liveNarrState();   // person / truck drop hysteresis
 assert.strictEqual(say(st, [person(0.5, 0.9, 0.31, 'p')], 0).length, 1);
@@ -151,20 +182,21 @@ assert.deepStrictEqual(say(st, [person(0.5, 0.9, 0.26, 'p')], 1000), [], 'person
 assert.deepStrictEqual(say(st, [person(0.5, 0.9, 0.24, 'p')], 2000), [], 'person 2.4% drops very close');
 assert.deepStrictEqual(say(st, [person(0.5, 0.9, 0.28, 'p')], 3000), [], 'person 2.8% cannot re-enter');
 st = liveNarrState();
-assert.strictEqual(say(st, [car(0.83, 0.9, 1.06, 't', 'Truck')], 0).length, 1);
-assert.deepStrictEqual(say(st, [car(0.83, 0.9, 0.91, 't', 'Truck')], 1000), [], 'truck 18.2% stays very close');
-assert.deepStrictEqual(say(st, [car(0.83, 0.9, 0.89, 't', 'Truck')], 2000), [], 'truck 17.8% drops very close');
+assert.strictEqual(say(st, [car(0.83, 0.9, 0.405, 't', 'Truck')], 0).length, 1);
+assert.deepStrictEqual(say(st, [car(0.83, 0.9, 0.25, 't', 'Truck')], 1000), [], 'truck 5.0% stays very close');
+assert.deepStrictEqual(say(st, [car(0.83, 0.9, 0.245, 't', 'Truck')], 2000), [], 'truck 4.9% drops very close');
+assert.deepStrictEqual(say(st, [car(0.83, 0.9, 0.3, 't', 'Truck')], 3000), [], 'truck 6% cannot re-enter very close');
 
 // group with one very close: largest named, others not called far
 fresh = liveNarrate(liveNarrState(),
-  [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.2, 'b'), car(0.12, 0.9, 1.06, 'c', 'Truck')], 0);
+  [car(0.16, 0.9, 0.2, 'a'), car(0.2, 0.9, 0.2, 'b'), car(0.12, 0.9, 0.5, 'c', 'Truck')], 0);
 assert.deepStrictEqual(fresh.map(a => a.text),
   ['Three vehicles on your left, especially that truck, very close.']);
 assert.strictEqual(fresh[0].tier, 'very_close'); assert.strictEqual(fresh[0].count, 3);
 assert.strictEqual(fresh[0].label, 'truck');
 // several very close: largest named
 fresh = liveNarrate(liveNarrState(),
-  [car(0.16, 0.9, 0.7, 'a'), car(0.2, 0.9, 1.1, 'b', 'Truck')], 0);
+  [car(0.16, 0.9, 0.45, 'a'), car(0.2, 0.9, 0.55, 'b', 'Truck')], 0);
 assert.deepStrictEqual(fresh.map(a => a.text),
   ['Two vehicles on your left, especially that truck, very close.']);
 
