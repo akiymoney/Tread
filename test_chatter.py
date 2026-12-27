@@ -45,6 +45,17 @@ for no in ("The road looks clear.", "Traffic is light today.", "Ten minutes and 
            "There's a car on your left.", "How was work?", "Look at that sunset.", "x" * 200, "", "We'll be there in half an hour."):
     assert not C.fine(no, f), no
 
+# the trip so far: true, past, one thing at a time, and only then may he use its words
+S = lambda **k: C.facts({**TRIP, "kind": k.pop("kind", "middle"), "sofar": k})
+assert S(busy=1)["so_far"] == "traffic has been busy since we left" and S(trips=3)["so_far"] == "this is our third trip today"
+assert S(kind="arrived", pace=-1)["so_far"] == "we got here earlier than planned" and "so_far" not in S(pace=-1), "how long it took is only known at the end"
+for junk in ({}, [], "x", {"busy": "1"}, {"close": 99}, {"trips": 1}, {"busy": True}, {"place": "123 Main Street"}):
+    assert "so_far" not in C.facts({**TRIP, "sofar": junk}), junk
+assert "so_far" not in C.facts({**HELLO, "sofar": {"busy": 1}})
+b = S(busy=1)
+assert C.fine("Traffic's been busy since we left, but good company.", b) and not C.fine("Traffic's been busy since we left.", f), "only when it is true"
+assert not C.fine("Traffic's been busy, but it looks clear ahead.", b) and not C.fine("A few cars came close.", b) and C.fine("A few cars got close back there. I saw it too.", S(close=3))
+
 SENT = []
 def fake(lines, sound=b"SOUND", fail=None):
     it = iter(lines)
@@ -63,6 +74,7 @@ assert r["text"] == "About twenty minutes and we're home." and r["sound"] == "U0
 o, e = SENT[0], SENT[-1]
 assert o[2]["store"] is False and "ELEVEN-SECRET" not in repr(o) and "OPENAI-SECRET" not in repr(e) and "SECRET" not in repr(r)
 assert e[0].startswith("https://api.elevenlabs.io/v1/text-to-speech/" + C.VOICE) and e[2]["model_id"] == "eleven_v4_turbo"
+assert "_about" not in repr(SENT[0][2])
 assert C._day[1] == len(r["text"]) * .5 and not C._kept, "half a credit a letter; a line with a time in it is not kept"
 
 fresh(); SENT.clear(); fake(["Drive safe out there."] * 9); quiet(lambda: C.line(HELLO, "p", "a")); assert C._day[1] == 0 and len(SENT) == 2, "nothing good: no voice is paid for"

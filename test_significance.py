@@ -2,7 +2,7 @@
 Run: python3 test_significance.py"""
 import re
 
-from significance import evaluate, events, AREA_THRESHOLDS, VERY_CLOSE_THRESHOLDS
+from significance import evaluate, events, AREA_THRESHOLDS, VERY_CLOSE_THRESHOLDS, STEPS
 
 
 def box(oid="obj_001", label="Car", kind="vehicle", state="confirmed",
@@ -36,11 +36,11 @@ def test_area_thresholds_one_vehicle_row_by_kind():
 
 
 def test_drop_hysteresis():
-    # Near: 3.0 silent, 3.1 speaks, holds at 2.0, lets go at 1.9;
+    # Near: 3.0 silent, 3.1 speaks, holds at 3.0, lets go at 2.9;
     # 2.6 after letting go cannot re-enter (must pass 3 again).
-    d = evaluate(frames([box(w=0.15)], [box(w=0.155)], [box(w=0.1)],
-                        [box(w=0.095)], [box(w=0.13)]))
-    assert [x["area_percent"] for x in d] == [3.0, 3.1, 2.0, 1.9, 2.6]
+    d = evaluate(frames([box(w=0.15)], [box(w=0.155)], [box(w=0.15)],
+                        [box(w=0.145)], [box(w=0.13)]))
+    assert [x["area_percent"] for x in d] == [3.0, 3.1, 3.0, 2.9, 2.6]
     assert [x["narration_eligible"] for x in d] == \
         [False, True, True, False, False]
     assert [x["narration_event"] for x in d] == \
@@ -48,14 +48,14 @@ def test_drop_hysteresis():
 
 
 def test_wobble_speaks_once():
-    # 2.2-3.4 wobble: far/quiet first, speaks once at 3.4, then the
-    # 2.0 let-go line holds it through every dip to 2.2.
+    # 2.2-3.4 wobble: speaks once at 3.4. Each dip empties the zone for
+    # under 3 s, so it is not announced again.
     d = evaluate(frames(*[[box(w=w)] for w in
                           (0.11, 0.17, 0.11, 0.17, 0.11, 0.17)]))
     assert [x["narration_event"] for x in d] == \
         [False, True, False, False, False, False]
     assert [x["narration_eligible"] for x in d] == \
-        [False, True, True, True, True, True]
+        [False, True, False, True, False, True]
 
 
 def test_grid_bottom_center_top_silent():
@@ -114,9 +114,9 @@ def test_malformed_ignored():
 def test_thresholds_recorded():
     d = evaluate(frames([box()]))[0]
     th = d["thresholds"]["area_thresholds_percent"]
-    assert th == {"vehicle": {"speak_above": 3.0, "drop_below": 2.0},
+    assert th == {"vehicle": {"speak_above": 3.0, "drop_below": 3.0},
                   "person": {"speak_above": 0.5, "drop_below": 0.4}}
-    assert AREA_THRESHOLDS == {"vehicle": (3.0, 2.0), "person": (0.5, 0.4)}
+    assert AREA_THRESHOLDS == {"vehicle": (3.0, 3.0), "person": (0.5, 0.4)}
     vc = d["thresholds"]["very_close_thresholds_percent"]
     assert vc == {"vehicle": {"speak_above": 8.0, "drop_below": 5.0},
                   "person": {"speak_above": 3.0, "drop_below": 2.5}}
@@ -142,33 +142,26 @@ def test_very_close_thresholds_one_vehicle_row():
 
 
 def test_live_and_significance_numbers_match():
-    # The two copies of the numbers (index.html live, significance.py
-    # replay) must stay identical: parse the live rows and compare.
-    html = open("index.html").read()
-
-    def live_row(name):
-        m = re.search(r"var %s=\{([^}]*)\}" % name, html)
-        assert m, name
-        return {k: (float(a), float(b)) for k, a, b in
-                re.findall(r"(\w+):\[([\d.]+),([\d.]+)\]", m.group(1))}
-
-    assert live_row("LIVE_AREA") == AREA_THRESHOLDS
-    assert live_row("LIVE_VC_AREA") == VERY_CLOSE_THRESHOLDS
+    # The two copies of the steps (index.html live, significance.py
+    # replay) must stay identical.
+    m = re.search(r"var LIVE_STEPS=\[([\d.,]+)\];", open("index.html").read())
+    assert tuple(float(v) for v in m.group(1).split(",")) == STEPS == (3.0, 5.0, 8.0)
 
 
 def test_same_recording_as_live():
     # Same recording as test_live_narration.js: areas 3.0, 3.1, 8.0,
     # 8.1, 5.0, 4.9, 2.0, 1.9 ahead, one frame a second. Live and
-    # significance must agree: normal event at frame 1, very-close
-    # event at frame 3, nothing else.
+    # significance must agree: first step at frame 1, second at frame 2,
+    # very close at frame 3, nothing else.
     widths = (0.15, 0.155, 0.4, 0.405, 0.25, 0.245, 0.1, 0.095)
     d = evaluate(frames(*[[box(label="Vehicle", w=w)] for w in widths]))
     assert [x["area_percent"] for x in d] == \
         [3.0, 3.1, 8.0, 8.1, 5.0, 4.9, 2.0, 1.9]
     assert [(x["frame_index"], x["tier"]) for x in d
-            if x["narration_event"]] == [(1, "normal"), (3, "very_close")]
+            if x["narration_event"]] == [(1, "normal"), (2, "normal"), (3, "very_close")]
+    assert [x["step"] for x in d] == [None, 1, 2, 3, 3, 2, None, None]
     assert [x["narration_eligible"] for x in d] == \
-        [False, True, True, True, True, True, True, False]
+        [False, True, True, True, True, True, False, False]
     assert [x["very_close"] for x in d] == \
         [False, False, False, True, True, False, False, False]
 

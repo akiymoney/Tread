@@ -1,4 +1,4 @@
-// Clip playback uses the live corridor code, stays in the past, and never hands lanes to Trae.
+// Clip playback uses the live corridor code, stays in the past, and tells Trae what the live view would.
 const fs=require('fs'),assert=require('assert'),html=fs.readFileSync(__dirname+'/index.html','utf8');
 const TreadCorridor=require('./corridor.js'),window={TreadCorridor};
 const clipLanes=eval('('+html.match(/function clipLanes\(d\)\{[\s\S]*?\n\}/)[0]+')');
@@ -14,7 +14,13 @@ const long=clipLanes({...d,frames:frames.concat([...Array(40)].map(()=>({boxes:[
 assert(!long.cor[79],'gone when the paint stays lost');
 assert.strictEqual(clipLanes({frames}),null,'older results: boxes as before');
 const load=html.slice(html.indexOf('function loadJSON'),html.indexOf('$(\'#fj\').onchange'));
-assert(!/lanes:/.test(load.slice(load.indexOf('F=d.frames.map'),load.indexOf('});'))),'F, which Trae reads, holds no lanes');
-const users=[...html.matchAll(/\bCL\b/g)].map(m=>m.index),agent=html.indexOf('var AI={');
-assert(users.every(k=>k<agent),'no lane use after the Trae code starts');
+assert(!/lanes:/.test(load.slice(load.indexOf('F=d.frames.map'),load.indexOf('});'))), 'F holds no lanes');
+// Trae on a clip: the live rules, on this phone, once through
+{const src=html.match(/function clipBoxes\(n\)\{[\s\S]*?\n\}/)[0],B=(x,y,w,h,o)=>({id:'a',k:'vehicle',label:'Vehicle',conf:.9,unk:false,state:'confirmed',x,y,w,h,...o});
+ const run=(CL,b)=>Function('window','CL','F','n','return ('+src+')(n)')(window,CL,b,0);
+ const full=clipLanes({...d,lanes:{...d.lanes,window:[0,0,1,1]},frames:frames.slice(0,16)}),at=n=>({...full,say:[full.say[n]]});
+ const own=run(at(15),[{b:[B(.4,.55,.2,.2)]}])[0];assert.strictEqual(own.lane&&own.lane.at,'own','in our lane');assert.strictEqual(own.kind,'vehicle');
+ const cut=run({...at(15),win:[.1,0,.8,1]},[{b:[B(.42,.55,.16,.2)]}])[0];assert.strictEqual(cut.lane&&cut.lane.at,'own','the same car in a picture with black bars');assert.strictEqual(cut.w,.16,'its size stays the size in the whole picture');
+ assert(!run(null,[{b:[B(.4,.55,.2,.2)]}])[0].lane,'no lanes: no lane words');assert.strictEqual(run(null,[{b:[B(.4,.55,.2,.2,{state:null})]}])[0].state,'confirmed','older results without a state still count');
+ const tick=html.match(/function clipTick\(\)\{[\s\S]*?\n\}/)[0];assert(!/fetch|XMLHttp/.test(tick)&&/liveNarrate\(/.test(tick)&&/CLIP\.done=true/.test(tick)&&/VOICE\.on&&!VOICE\.unlocked/.test(tick));assert(/if\(on\)CLIP\.done=false/.test(html));}
 console.log('test_clip_corridor: ok');

@@ -1,10 +1,11 @@
 """Trae's small talk: OpenAI writes one short line, ElevenLabs says it in Trae's own voice.
 
 Only a hello and trip talk. Turns, distances and warnings are recordings on the phone (voice.js) and never come from here.
-Render settings: OPENAI_API_KEY (already used by agent.py) and ELEVENLABS_API_KEY. Without both this is simply off.
+Render settings: OPENAI_API_KEY and ELEVENLABS_API_KEY. Without both this is simply off.
 Optional: ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL, TRAE_DAY_CREDITS.
 
-The phone sends the kind of moment, its hour and weekday, the minutes left and whether the trip goes to home or work.
+The phone sends the kind of moment, its hour and weekday, the minutes left, whether the trip goes to home or work,
+and a few small counts from the trip so far, which it keeps itself.
 No address, no position, no words of its own, so nobody can use this to make Trae say things. Nothing is stored about a driver.
 """
 import base64
@@ -24,6 +25,9 @@ PHONE_DAY = 13                     # lines one phone may ask for in a day
 ADDRESS_DAY = 89                   # and everyone behind one internet address
 LONGEST = 120                      # letters in one line
 KINDS = ("hello", "start", "middle", "arrived")
+NTH = {2: "second", 3: "third", 4: "fourth", 5: "fifth"}
+# so_far: what he may be told about the trip, and the words that fact allows him, which are off limits otherwise
+FREE = {"busy": r"traffic|roads?", "close": r"cars?|vehicles?|trucks?", "turns": r"roads?|turn\w*"}
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 RULES = """You are Trae, the voice of Treadrive, a maps app. You ride along like a good friend in the passenger seat: calm, warm, brief, a little dry humor.
@@ -31,6 +35,7 @@ Write ONE thing to say out loud right now. At most 14 words, one or two short se
 
 You know only what is in the JSON. You do not know the weather, the traffic, the road, the turns, the other cars, the driver's name or their plans: never mention or guess any of them, and never claim anything is safe, clear or easy.
 Never tell the driver how to drive, never hurry them, never ask a question (they cannot answer you) and never ask them to look at or touch the phone.
+If there is a "so_far", it is true about this trip and already past: you may mention it lightly, in the past tense, as someone who was there. Never say what it means for the road ahead, never blame or praise the driving.
 Times: use the words in "time_left" exactly as given or leave time out. Never say another number.
 If "to" is home or work you may say so. Otherwise do not guess where they are going.
 
@@ -129,6 +134,28 @@ def left(minutes):
     return "about an hour" if h == 1 else "about " + ONES[h] + " hours"
 
 
+def so_far(p):
+    """One true thing about the trip, picked at random from the phone's own counts."""
+    s = p.get("sofar")
+    if not isinstance(s, dict):
+        return "", ""
+    def n(k):
+        v = s.get(k)
+        return v if isinstance(v, int) and not isinstance(v, bool) and -9 <= v <= 9 else 0
+    out = []
+    if n("busy") > 0:
+        out.append(("busy", "traffic has been busy since we left"))
+    if n("close") > 0:
+        out.append(("close", "a vehicle came very close earlier" if n("close") == 1 else "a few vehicles came very close along the way"))
+    if n("turns") > 0:
+        out.append(("turns", "we took a new route along the way" if n("turns") == 1 else "we changed routes a few times"))
+    if n("trips") > 1:
+        out.append(("trips", "this is our %s trip today" % NTH[n("trips")] if n("trips") in NTH else "we have been on the go all day"))
+    if p.get("kind") == "arrived" and n("pace"):
+        out.append(("pace", "we got here earlier than planned" if n("pace") < 0 else "it took longer than planned"))
+    return random.choice(out) if out else ("", "")
+
+
 def facts(p):
     if not isinstance(p, dict) or p.get("kind") not in KINDS:
         raise ValueError("kind")
@@ -140,6 +167,9 @@ def facts(p):
         raise ValueError("facts")
     if t:
         f["time_left"] = t
+    kind, words = so_far(p) if p["kind"] != "hello" else ("", "")
+    if words:
+        f["so_far"], f["_about"] = words, kind
     if p["kind"] != "hello" and p.get("to") in ("home", "work"):
         f["to"] = p["to"]
     return f
@@ -147,7 +177,8 @@ def facts(p):
 
 def fine(text, f):
     """May he say this? Every number and unit in it must come from time_left, word for word."""
-    if not 3 <= len(text) <= LONGEST or NO.search(text):
+    free = FREE.get(f.get("_about", ""))
+    if not 3 <= len(text) <= LONGEST or NO.search(re.sub(r"\b(?:%s)\b" % free, " ", text, flags=re.I) if free else text):
         return False
     t = f.get("time_left", "")
     rest = re.sub(re.escape(t), " ", text, flags=re.I) if t else text
@@ -174,7 +205,7 @@ def _refused(who, e):
 def write(f):
     base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
     for _ in range(2):
-        ask = {**f, "flavor": random.choice(FLAVORS), "do_not_repeat": list(_said)}
+        ask = {**{k: v for k, v in f.items() if k[0] != "_"}, "flavor": random.choice(FLAVORS), "do_not_repeat": list(_said)}
         try:
             d = json.loads(_post(base + "/responses", {"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"].strip()},
                                  {"model": os.environ.get("OPENAI_MODEL", "gpt-4o-mini"), "instructions": RULES, "input": "JSON:\n" + json.dumps(ask), "max_output_tokens": 1000,
@@ -223,6 +254,6 @@ def line(payload, phone="", address=""):
         text, sound = random.choice(old)
         return {"text": text, "sound": sound}
     _said.append(text)
-    if not NUMBER.search(text) and "to" not in f and not any(d in text for d in DAYS):
+    if not NUMBER.search(text) and "to" not in f and "so_far" not in f and not any(d in text for d in DAYS):
         _kept.setdefault(keep, deque(maxlen=5)).append((text, sound))
     return {"text": text, "sound": sound}

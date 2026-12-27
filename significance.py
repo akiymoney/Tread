@@ -22,15 +22,17 @@ import statistics
 # --- live thresholds: [speak above, drop below] area % ---------------------
 # One vehicle size set, picked by kind not label: BaYou-Light calls
 # everything "Vehicle", and older Car/Truck/Bus recordings use it too.
-# Fibonacci 2,3,5,8: near speaks above 3, lets go below 2; very close
-# warns above 8, lets go below 5. Person sizes unchanged. These numbers
-# must match index.html LIVE_AREA / LIVE_VC_AREA (test compares them).
+# Three Fibonacci steps, in order of intensity: 3 near, 5 heads up, 8 very
+# close. Each lets go one step lower, the first at its own size. Person
+# sizes are their own. STEPS must match index.html LIVE_STEPS (a test compares).
+STEPS = (3.0, 5.0, 8.0)
+HEADS = (STEPS[1], STEPS[0])
 AREA_THRESHOLDS = {
-    "vehicle": (3.0, 2.0),
+    "vehicle": (STEPS[0], STEPS[0]),
     "person": (0.5, 0.4),
 }
 VERY_CLOSE_THRESHOLDS = {   # [above, drop below] area %, as live
-    "vehicle": (8.0, 5.0),
+    "vehicle": (STEPS[2], STEPS[1]),
     "person": (3.0, 2.5),
 }
 ZONE_EDGE = 0.04          # fraction of frame past a grid line to switch zones
@@ -172,7 +174,7 @@ def evaluate(frames):
             t = tracks.get(oid)
             if t is None or lf - t["last_frame"] > GAP_RESET_FRAMES:
                 t = tracks[oid] = {"areas": [], "last_frame": lf,
-                                   "zone": None, "qual": False, "vc": False}
+                                   "zone": None, "qual": False, "vc": False, "hd": False}
                 absent_before = 0
             else:
                 absent_before = lf - t["last_frame"] - 1
@@ -189,10 +191,12 @@ def evaluate(frames):
                         and (area > speak or (t["qual"] and area >= drop)))
             vc = bool(qual and (area > vc_speak
                                 or (t.get("vc") and area >= vc_drop)))
+            hd = bool(vc or (qual and kind != "person" and (area > HEADS[0] or (t.get("hd") and area >= HEADS[1]))))
             zone = _zone(t["zone"] if t["qual"] else None, cx, by)
             t["zone"] = zone if qual else None
             t["qual"] = qual
             t["vc"] = vc and bool(zone)
+            t["hd"] = hd and bool(zone)
             eligible = bool(qual and zone)
             very_close = bool(vc and zone)
             rapid = bool(ratio is not None and ratio >= GROWTH_RATIO
@@ -236,6 +240,7 @@ def evaluate(frames):
                 "very_close": very_close,
                 "tier": ("very_close" if very_close
                          else "normal" if eligible else None),
+                "step": (None if not eligible or kind == "person" else 3 if very_close else 2 if hd else 1),
                 "count": 0,
                 "narration_event": False,
                 "reason": None,
@@ -246,8 +251,9 @@ def evaluate(frames):
                 cur = occupied_now.get(key)
                 if cur is None:
                     cur = occupied_now[key] = {"count": 0, "biggest": d,
-                                               "vc_biggest": None}
+                                               "vc_biggest": None, "hd": False}
                 cur["count"] += 1
+                cur["hd"] = cur["hd"] or hd
                 if area > cur["biggest"]["area_percent"]:
                     cur["biggest"] = d
                 if very_close and (cur["vc_biggest"] is None
@@ -263,20 +269,24 @@ def evaluate(frames):
         for key, info in occupied_now.items():
             z = zones.setdefault(key, {"occupied": False, "empty_since": None,
                                        "vc_occupied": False,
-                                       "vc_empty_since": None})
+                                       "vc_empty_since": None, "hd_occupied": False,
+                                       "hd_empty_since": None})
             normal_fresh = (not z["occupied"] and (z["empty_since"] is None
                             or now - z["empty_since"] >= REARM_EMPTY_MS))
             vc_fresh = (info["vc_biggest"] is not None
                         and not z["vc_occupied"]
                         and (z["vc_empty_since"] is None
                              or now - z["vc_empty_since"] >= REARM_EMPTY_MS))
+            hd_fresh = (key == "vehicle-ahead" and info["hd"] and not z["hd_occupied"]
+                        and (z["hd_empty_since"] is None
+                             or now - z["hd_empty_since"] >= REARM_EMPTY_MS))
             if vc_fresh:
                 d = info["vc_biggest"]
                 d["narration_event"] = True
                 d["tier"] = "very_close"
                 d["count"] = info["count"]
                 d["reason"] = f"{d['noun']}_{d['zone']}_very_close"
-            elif normal_fresh:
+            elif normal_fresh or hd_fresh:
                 d = info["biggest"]
                 d["narration_event"] = True
                 d["tier"] = "normal"
@@ -290,11 +300,20 @@ def evaluate(frames):
             elif z["vc_occupied"]:
                 z["vc_occupied"] = False
                 z["vc_empty_since"] = now
+            if info["hd"]:
+                z["hd_occupied"] = True
+                z["hd_empty_since"] = None
+            elif z["hd_occupied"]:
+                z["hd_occupied"] = False
+                z["hd_empty_since"] = now
         for key, z in zones.items():
             if key not in occupied_now:
                 if z["occupied"]:
                     z["occupied"] = False
                     z["empty_since"] = now
+                if z["hd_occupied"]:
+                    z["hd_occupied"] = False
+                    z["hd_empty_since"] = now
                 if z["vc_occupied"]:
                     z["vc_occupied"] = False
                     z["vc_empty_since"] = now
@@ -303,6 +322,7 @@ def evaluate(frames):
             if oid not in seen:  # live keeps hysteresis only for present tracks
                 t["qual"] = False
                 t["vc"] = False
+                t["hd"] = False
                 t["zone"] = None
         decisions.extend(frame_decisions)
     return decisions
