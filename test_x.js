@@ -20,6 +20,13 @@ const src=fs.readFileSync('x/driver.js','utf8');assert(!/World|\.cars|wear|Refer
  const L=BXEyes.trace(m,h,168);assert.deepStrictEqual(L.map(l=>l.color).sort(),['white','yellow']);const y=L.find(l=>l.color==='yellow').points[0];assert(Math.abs(y[0]-169/640)<.01&&y[1]>.99,'line starts where the paint does')}
 // raw vehicle answer -> one box, its double dropped
 {const h=72,W=160,n=h*W,o=new Float32Array(6*n).fill(0);for(let i=0;i<n;i++)o[i]=-9;const put=(x,y,s)=>{const i=y*W+x;o[i]=s;for(let c=1;c<5;c++)o[c*n+i]=Math.log(5)};put(80,30,3);put(82,30,2);const b=BXEyes.vehicles(o,h,W,72,.5);assert(b.length===1&&Math.abs(b[0].w-40/640)<1e-6&&Math.abs(b[0].x-(80.5-5)*4/640)<1e-6)}
+// bad paint: stretches where 70 to 90 percent of every line is gone. Good and mixed paint never have them
+{let gone=0,have=0,n=0,road=0;for(let k=1;k<9;k++){const w=B.World({seed:k,paint:'bad'});for(let s=0;s<3000;s++){road++;if(!w.faded(s))continue;assert(s>=250,'the first stretch of road is always whole');gone++;for(let l=0;l<=B.LANES;l++){n++;if(w.wear(l,s)>0)have++}}}
+ assert(gone/road>.2&&gone/road<.5,'part of the road, not all of it '+gone/road);assert(have/n>.1&&have/n<.3,'10 to 30 percent of the paint is left there: '+have/n);
+ for(const paint of ['good','mixed']){const w=B.World({seed:3,paint});for(let s=0;s<4000;s+=5)assert(!w.faded(s),paint)}}
+// the page: erase is part of bad paint now, sound moved up, the menu sits last and its four buttons open the live view's panels
+{const h=fs.readFileSync('x/admin.html','utf8'),i=fs.readFileSync('index.html','utf8'),at=q=>h.indexOf('id="'+q+'"');assert(at('fade')<0);const o=['cut','brk','block','snd','fps','paint','road','fab'].map(at);assert(o.every((v,k)=>v>0&&(!k||v>o[k-1])),'buttons in order');
+ for(const k of ['play','trae','perc','tools'])assert(h.includes('href="/#'+k+'"')&&i.includes('id="dk-'+k+'"'),k);assert(i.includes('/^#(play|trae|perc|tools)$/'),'the main page opens the panel it is asked for')}
 // leaving the road is a crash on the scoreboard
 {const w=B.World({seed:3,traffic:0}),r=B.Referee(w);w.me.lat=B.LANES*B.W/2;r.step(1/60,'auto');assert(r.crash===0);w.me.lat=-3;r.step(1/60,'stop');r.step(1/60,'stop');assert(r.crash===1,'off the road counts once')}
 // two looks asked at once take turns, and one that fails does not block the next

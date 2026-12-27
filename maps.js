@@ -29,8 +29,7 @@ function places(store,far){
     add:function(p){var j=read();if(!ok(p)||same(p,j.home)||same(p,j.work))return;
       j.recent=[slim(p)].concat(j.recent.filter(function(q){return!same(p,q)})).slice(0,MAX);write(j)},
     set:function(what,p){var j=read();j[what]=ok(p)?slim(p):null;if(j[what])j.recent=j.recent.filter(function(q){return!same(p,q)});return write(j)},
-    drop:function(k){var j=read();if(k==='home'||k==='work')j[k]=null;else j.recent.splice(+k,1);write(j)},
-    clear:function(){try{store().removeItem(KEY)}catch(e){}}
+    drop:function(k){var j=read();if(k==='home'||k==='work')j[k]=null;else j.recent.splice(+k,1);write(j)}
   };
 }
 

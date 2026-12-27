@@ -36,6 +36,13 @@ button small{display:block;font-size:13px;font-weight:500;color:var(--dim)}
 #ask input{width:100%;font-size:16px;font-weight:500}#ask p{color:var(--dim)}#ask .bad{color:var(--red)}
 @media (min-aspect-ratio:1/1){#stage{display:block}#eye{position:absolute;z-index:2;right:8px;top:8px;width:38%;max-height:none;border:2px solid var(--ink);border-radius:8px;overflow:hidden}#world{position:absolute;inset:0}#say{right:calc(38% + 21px)}#dash{grid-template-columns:1.35fr .8fr 1.4fr 1.5fr;align-items:center}}
 @media (min-aspect-ratio:1/1) and (max-width:1000px){#dash{grid-template-columns:1fr 1fr;gap:5px;padding:5px}#pads button{width:64px;height:60px}#alarm{font-size:17px;padding:5px;right:40%}#tag{display:none}#mph{font-size:21px}}
+/* the live view's menu: same four circles, same arc, opening up and to the left over the other buttons */
+#menu{position:relative;display:grid}#menu #fab{position:relative;z-index:3}
+.mk{position:absolute;right:0;bottom:0;width:55px;height:55px;border-radius:50%;background:var(--mint);color:var(--ink);display:grid;place-items:center;opacity:0;visibility:hidden;transform:scale(.5);transition:transform .25s ease,opacity .2s ease,visibility .2s;z-index:4;box-shadow:0 8px 21px -8px #000}
+.mk svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mk:focus-visible{outline:3px solid var(--sun);outline-offset:1px}
+#menu.open .mk{opacity:1;visibility:visible}
+#menu.open #mk-play{transform:translate(0,-131px)}#menu.open #mk-trae{transform:translate(-66px,-114px)}#menu.open #mk-perc{transform:translate(-114px,-66px)}#menu.open #mk-tools{transform:translate(-131px,0)}
+@media(prefers-reduced-motion:reduce){.mk{transition:none}}
 </style></head><body>
 <div id="app">
  <div id="stage"><canvas id="gl" role="img" aria-label="The toy car on the freeway"></canvas>
@@ -49,8 +56,8 @@ button small{display:block;font-size:13px;font-weight:500;color:var(--dim)}
  <div id="dash">
   <div id="score"><div><b id="s1">0</b><span>miles alone</span></div><div><b id="s2">0</b><span>off center</span></div><div><b id="s3">0</b><span>handovers</span></div><div><b id="s4">0</b><span>crashes</span></div></div>
   <button id="wheel">Take the wheel</button>
-  <div class="row"><button id="cut">Cut me off</button><button id="brk">Brake check</button><button id="fade">Erase paint</button><button id="block">Block lane</button></div>
-  <div class="row"><button id="fps"></button><button id="paint"></button><button id="road"></button><button id="snd"></button></div>
+  <div class="row"><button id="cut">Cut me off</button><button id="brk">Brake check</button><button id="block">Block lane</button><button id="snd"></button></div>
+  <div class="row"><button id="fps"></button><button id="paint"></button><button id="road"></button><nav id="menu" aria-label="Instruments"><a class="mk" id="mk-play" href="/#play" aria-label="Playback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></a><a class="mk" id="mk-trae" href="/#trae" aria-label="Trae"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5v3M17 18h3"/></svg></a><a class="mk" id="mk-perc" href="/#perc" aria-label="Perception"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg></a><a class="mk" id="mk-tools" href="/#tools" aria-label="Tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></a><button id="fab" aria-label="Instruments" aria-expanded="false"></button></nav></div>
  </div>
 </div>
 <div id="ask" hidden><form><input name="username" value="tread" autocomplete="username" hidden><label for="pw">Your Tread password</label><input id="pw" type="password" name="password" autocomplete="current-password"><p id="why">This browser can’t run BaYou itself, so the server would look. That is only for you.</p><div class="row"><button type="button" id="no">Not now</button><button type="submit">Open</button></div></form></div>
