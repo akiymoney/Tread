@@ -248,8 +248,8 @@ assert.ok(tick.indexOf('if(LIVE.on){liveTick();return}') > -1 && tick.indexOf('i
   'clip never leaks into live; live branch before clip snapshot');
 assert.ok(/fetch\('\/api\/agent'/.test(tick), 'clip narration unchanged');
 assert.ok(!/\bF\[|aiSnap|growth\(/.test(m[0]), 'live logic never touches clip frames/growth');
-assert.ok(/TreadAI\.liveFrame\(m,detError\)/.test(html), 'ws result bridged to Trae');
-assert.ok(html.indexOf('draw();if(detError)') < html.indexOf('TreadAI.liveFrame(m,detError)'), 'bridge after box drawing');
+assert.ok(/TreadAI\.liveFrame\(forTrae,detError\)/.test(html)&&/var forTrae=myWs\.local\?ev\.slow:m;/.test(html), 'ws result bridged to Trae');
+assert.ok(html.indexOf('draw();if(detError)') < html.indexOf('TreadAI.liveFrame(forTrae,detError)'), 'bridge after box drawing');
 assert.ok(/liveNarrateFrame\(\)/.test(html), 'narration runs on live frame arrival');
 assert.ok(/zone:a\.zone/.test(html) && /box_width_percent/.test(html) && /box_height_percent/.test(html) && /box_area_percent/.test(html));
 assert.ok(/tier:a\.tier\|\|'normal'/.test(html) && /count:a\.count\|\|1/.test(html), 'sidecar trace logs tier and count');

@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from perception import MODEL_NAME, PerceptionSession
 from live import make_live_endpoint
 import clip_lanes
+import bayou_light
 import bayou_lx
 import bayou_x
 import directions
@@ -189,12 +190,12 @@ def _read(name: str) -> str:
 
 @app.get("/")
 def home():
-    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js) and maps.js added when those files are present."""
+    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js) and maps.js added when those files are present."""
     html = (BASE / "index.html").read_text(encoding="utf-8")
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("maps.js"), _read("mapui.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("mapui.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -223,6 +224,17 @@ def x_model(which: str, request: Request):
     except bayou_x.ModelError as e:
         raise HTTPException(424, e.code)
     return FileResponse(path, media_type="application/octet-stream", headers={"X-Model": name, "Cache-Control": "private, max-age=86400"})
+
+
+@app.get("/api/light")
+def light_model(request: Request):
+    """BaYou-Light, only for the signed-in owner: with it the phone looks at the road itself and this server does not."""
+    _owner(request)
+    try:
+        path, name, least = bayou_light.file()
+    except bayou_light.bayou_lx.ModelError as e:
+        raise HTTPException(424, e.code)
+    return FileResponse(path, media_type="application/octet-stream", headers={"X-Model": "-".join(name.split()), "X-Least": str(least), "Cache-Control": "private, no-cache"})
 
 
 @app.post("/api/x/look")

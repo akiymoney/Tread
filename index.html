@@ -1630,7 +1630,7 @@ function applyMode(){
   $('#nvmap').hidden=road;$('#nvroad').hidden=!lab;$('#nvrc').hidden=road;$('#nvpanel').hidden=road;$('#nvattr').hidden=road;$('#nvstage').classList.toggle('road',road);
   $('#nvtg').textContent=road?'MAP':'LIVE';
   $('#nvtg').setAttribute('aria-label',road?'Switch to map view':'Switch to road view');
-  $('#nvnote').textContent=lab?'Test playback: analyzed clip in Live View. Camera is off; use Playback controls, or tap start for the real camera.':road?'Live View: real camera, ~1 fps analyzed on server. Overlay age is shown. Lanes are experimental.':'Map view. Trae reads out your turns as you drive. Navigation does not steer the car.';
+  $('#nvnote').textContent=lab?'Test playback: analyzed clip in Live View. Camera is off; use Playback controls, or tap start for the real camera.':road?'Live View: real camera. Overlay age is shown. Lanes are experimental.':'Map view. Trae reads out your turns as you drive. Navigation does not steer the car.';
   if(lab){if(window.TreadLive)TreadLive.detachNav();var bc=$('#nv-cam');if(bc){bc.hidden=false;bc.textContent='start';bc.setAttribute('aria-label','Start camera');bc.setAttribute('aria-pressed','false')}if(window.TreadLab)TreadLab.repaint()}
   else if(road){rc.clearRect(0,0,$('#nvroad').width,$('#nvroad').height);if(window.TreadLab)TreadLab.pause();if(window.TreadLive){TreadLive.attachNav();TreadLive.start()}}
   else{if(window.TreadLab)TreadLab.pause();if(window.TreadLive)TreadLive.detachNav();if(map)setTimeout(function(){map.invalidateSize()},0)}
@@ -1749,7 +1749,7 @@ startNote();
   if(stream){stream.getTracks().forEach(function(tr){tr.stop()});stream=null}
   folStop();v.srcObject=null;applyDispRot(0);lastFrame=null;laneShow=null;lastResultAt=0;detError=false;draw();if(window.TreadAI&&TreadAI.liveCamera)TreadAI.liveCamera(false);
   setBadge('CAMERA OFF','off');syncCam();
-  diag.textContent='Camera off. About 1 frame per second is analyzed on the server when live.';var rb=document.getElementById('lv-rec');if(rb)rb.disabled=true;
+  diag.textContent='Camera off.';var rb=document.getElementById('lv-rec');if(rb)rb.disabled=true;
  }
 
  function idb(){return new Promise(function(res,rej){var r=indexedDB.open('tread-rec',1);r.onupgradeneeded=function(){r.result.createObjectStore('recs',{keyPath:'id'})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
@@ -1762,7 +1762,7 @@ startNote();
  function segSent(ctx,seq,tc,sm){ctx.pending[seq]={seq:seq,t_capture:tc,sm:sm||{}};pendingOwner[seq]=ctx}
  function segSort(ctx){ctx.side.sort(function(a,b){return a.seq-b.seq})}
  function segNotify(ctx){if(Object.keys(ctx.pending).length)return;var w=ctx.waiters;ctx.waiters=[];w.forEach(function(f){f(true)})}
- var LANE_MAX=8000;               // how old a lane may get. Follows the server's own delay: 3 s when answers are quick, up to 8 s when they are slow
+ var keptAt=0,LANE_MAX=8000;               // how old a lane may get. Follows the server's own delay: 3 s when answers are quick, up to 8 s when they are slow
  function laneShape(){try{return JSON.parse(localStorage.getItem('tread-lane-shape')||'null')}catch(e){return null}}
  function laneLimit(d){return Math.round(Math.max(3000,Math.min(8000,d*2+1000)))}
  var laneMem=null,glideT=null;   // corridor memory for this connection and phone rotation; display only
@@ -1884,18 +1884,19 @@ startNote();
    if(myToken!==startToken||!camWanted||document.hidden){s.getTracks().forEach(function(tr){tr.stop()});throw new Error('camera-cancelled')}
    stream=s;syncCam();if(window.TreadAI&&TreadAI.liveCamera)TreadAI.liveCamera(true);var _rb=document.getElementById('lv-rec');if(_rb)_rb.disabled=false;var _tr=s.getVideoTracks()[0];if(_tr){_tr.onended=function(){if(window.TreadAI&&TreadAI.liveCamera)TreadAI.liveCamera(false);if(!camWanted)return;var wasRec=!!rec;if(rec){alertRec('Camera lost — saving, trying to restart');stopRec(false)}stream=null;setTimeout(function(){startCam();if(wasRec){var iv=setInterval(function(){if(stream){clearInterval(iv);if(!rec&&driveId)startRec(true)}},500);setTimeout(function(){clearInterval(iv)},15000)}},1000)};_tr.onmute=function(){if(rec)alertRec('Camera muted — check recording')}}v.srcObject=s;return v.play();
   }).then(function(){
+   var light=window.TreadLight?Promise.race([TreadLight.load(),new Promise(function(f){setTimeout(f,8000)})]):Promise.resolve();   // BaYou-Light on this phone if it can, else the server
    connectWs=function(){
    var proto=location.protocol==='https:'?'wss:':'ws:';
-   ws=new WebSocket(proto+'//'+location.host+'/api/live');
+   ws=window.TreadLight&&TreadLight.ready()?TreadLight.socket():new WebSocket(proto+'//'+location.host+'/api/live');
    var myWs=ws;ws.onmessage=function(ev){if(ws!==myWs)return;
     var m;try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.type==='lanes'){laneBySeq[m.seq]=m;laneLook(m);laneShow={seq:m.seq,t:m.t_capture||Date.now(),lanes:m.lanes||[],error:m.lane_error||null,engine:m.engine||null};if(lastFrame&&lastFrame.seq===m.seq){lastFrame.frame.lanes=m.lanes;lastFrame.frame.lane_ms=m.lane_ms;lastFrame.frame.lane_error=m.lane_error||null;lastFrame.frame.lane_engine=m.engine||null}draw();
      var lo=pendingOwner[m.seq];if(!lo){/* sidecar row may already exist in a segment: attach by seq */[curSeg,globalThis._lanePrevSeg].forEach(function(c){if(c){var r=c.side.find(function(r){return r.seq===m.seq});if(r&&r.frame){r.frame.lanes=m.lanes;r.frame.lane_ms=m.lane_ms;r.frame.lane_engine=m.engine||null;if(m.lane_error)r.frame.lane_error=m.lane_error;delete laneBySeq[m.seq]}}})}
      return}   // lanes never go to Trae, never touch box state
     if(m.error){if(window.TreadAI&&TreadAI.liveConn)TreadAI.liveConn(false);setBadge('UNAVAILABLE','sim');diag.textContent=m.detail||'Live stream unavailable — recording continues.';try{ws.close()}catch(e){}return}
-    detError=!!(m.detection_error||(m.frame&&m.frame.error));lastFrame=detError?null:m;lastResultAt=m.t_capture||Date.now();processed++;folOk=!!fol&&!detError&&fol.answer(m.seq,m.frame.boxes);draw();if(detError)setBadge('DETECTION UNAVAILABLE','sim');var owner=pendingOwner[m.seq];if(owner){delete pendingOwner[m.seq];segResult(owner,m,detError)}if(window.TreadAI&&TreadAI.liveFrame)TreadAI.liveFrame(m,detError);
+    detError=!!(m.detection_error||(m.frame&&m.frame.error));lastFrame=detError?null:m;lastResultAt=m.t_capture||Date.now();processed++;folOk=!!fol&&!detError&&fol.answer(m.seq,m.frame.boxes);draw();if(detError)setBadge('DETECTION UNAVAILABLE','sim');var owner=pendingOwner[m.seq];if(owner){delete pendingOwner[m.seq];segResult(owner,m,detError)}var forTrae=myWs.local?ev.slow:m;if(forTrae&&window.TreadAI&&TreadAI.liveFrame)TreadAI.liveFrame(forTrae,detError);   // the phone looks 8 times a second, Trae still hears about one
     var lat=Date.now()-m.t_capture,eff=processed/Math.max(1,(Date.now()-startedAt)/1000);
-    if(detError){if(!saveError)diag.textContent='Detection unavailable — server failed on this frame; not an empty road. Recording continues.'}else if(!saveError)diag.textContent='Server processing '+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
+    if(detError){if(!saveError)diag.textContent='Detection unavailable — server failed on this frame; not an empty road. Recording continues.'}else if(!saveError)diag.textContent=(myWs.local?'This phone, ':'Server processing ')+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
    };
    ws.onclose=function(){if(ws!==myWs)return;if(window.TreadAI&&TreadAI.liveConn)TreadAI.liveConn(false);lastFrame=null;lastResultAt=0;detError=false;draw();if(stream&&camWanted){setBadge('UNAVAILABLE','sim');if(!saveError)diag.textContent='Live connection closed — recording continues, retrying.';scheduleWs()}};
    ws.onerror=function(){if(window.TreadAI&&TreadAI.liveConn)TreadAI.liveConn(false);if(stream){setBadge('UNAVAILABLE','sim')}};
@@ -1904,7 +1905,7 @@ startNote();
     wsRetry=0;wsOpenedAt=Date.now();lastResultAt=0;lastFrame=null;laneShow=null;detError=false;folStart();draw();startedAt=Date.now();processed=0;if(timer)clearInterval(timer);var rb=document.getElementById('lv-rec');if(rb)rb.disabled=false;setBadge('LIVE · waiting','wait');
     var cap=document.createElement('canvas');
     timer=setInterval(function(){
-     if(!camWanted||!ws||ws.readyState!==1||v.readyState<2)return;if(ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
+     if(!camWanted||!ws||ws.readyState!==1||v.readyState<2)return;if(ws.local?!ws.free():ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
      syncHint();
      var vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return;
      var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc);var U=window.TreadUp?TreadUp.get():0;autoRot=(360-U)%360;var r=rot=(autoRot+manualRot)%360;if(r!==dispRot){applyDispRot(r);draw()}if(rec&&recRot!==null&&r!==recRot){stopRec(false);startRec(true)}
@@ -1912,6 +1913,9 @@ startNote();
      var c=cap.getContext('2d');c.save();c.translate(cap.width/2,cap.height/2);c.rotate(r*Math.PI/180);c.drawImage(v,-sw/2,-sh/2,sw,sh);c.restore();
      if(fol)try{folFrame(cap,r);fol.key(seq)}catch(e){folStop();fol=null}
      var mySeq=seq;sentMeta[mySeq]={rot:r,vw:vw,vh:vh,sw:cap.width,sh:cap.height,dbg:{stream_w:vw,stream_h:vh,inner_w:window.innerWidth,inner_h:window.innerHeight,screen_angle:(window.screen&&screen.orientation)?screen.orientation.angle:null,grav_x:window.TreadUp&&TreadUp.grav()?+TreadUp.grav().x.toFixed(2):null,grav_y:window.TreadUp&&TreadUp.grav()?+TreadUp.grav().y.toFixed(2):null,auto_rot:autoRot,manual_rot:manualRot,up:U,held:window.TreadUp?TreadUp.held():null}};if(rec&&recOrient!=null&&(vw>vh)!==recOrient){recOrient=vw>vh;stopRec(false);startRec(true)}Object.keys(sentMeta).forEach(function(k){if(mySeq-k>10)delete sentMeta[k]});
+     if(ws.local){var tl=Date.now(),keep=rec&&curSeg&&!curSeg.closed&&tl-keptAt>=1000?curSeg:null;   // on this phone: every look is drawn, one a second is kept with a recording, as before
+      if(keep){keptAt=tl;segSent(keep,mySeq,tl,sentMeta[mySeq]);cap.toBlob(function(b){if(b)keep.frames.push({seq:mySeq,t_capture:tl,width:cap.width,height:cap.height,rotation:r,blob:b})},'image/jpeg',.8)}
+      ws.look(cap,mySeq,tl);seq++;return}
      var sendSeg=rec?curSeg:null;(function send(q){cap.toBlob(function(blob){
       if(!blob||!ws||ws.readyState!==1)return;
       if(blob.size>256*1024&&q>0.45){send(q-0.2);return}
@@ -1919,10 +1923,10 @@ startNote();
       var tc=Date.now();ws.send(JSON.stringify({seq:mySeq,t_capture:tc}));segRecordFrame(sendSeg,{seq:mySeq,t_capture:tc,width:cap.width,height:cap.height,rotation:r,blob:blob},sentMeta[mySeq]);seq++;
       blob.arrayBuffer().then(function(buf){if(ws&&ws.readyState===1)ws.send(buf)});
      },'image/jpeg',q)})(0.8);
-    },1000);
+    },ws.local?25:1000);
    };
    };
-   connectWs();
+   light.then(function(){if(myToken===startToken&&stream&&camWanted&&!ws)connectWs()});
   }).catch(function(e){
    if(e&&e.message==='camera-cancelled'){setBadge('CAMERA OFF','off');syncCam();return}
    camWanted=false;syncCam();setBadge('UNAVAILABLE','sim');
@@ -1988,7 +1992,7 @@ window.TreadArrows=function(side,distM,stepIdx){
  var p=document.getElementById('pn-perc'),ul=document.getElementById('md'),n=document.getElementById('mdn'),timer=0,ask=0;
  function show(names,note){ul.textContent='';names.forEach(function(x){var li=document.createElement('li');li.className='pill';li.textContent=x;ul.appendChild(li)});n.textContent=note;n.hidden=!note}
  function look(){clearTimeout(timer);if(p.hidden||document.hidden)return;var me=++ask,c=new AbortController(),t=setTimeout(function(){c.abort()},8000);
-  fetch('/api/models',{cache:'no-store',signal:c.signal}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){if(!Array.isArray(d.running))throw 0;if(me===ask)show(d.running,d.running.length?'':'No model is running yet.')})
+  fetch('/api/models',{cache:'no-store',signal:c.signal}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){if(!Array.isArray(d.running))throw 0;if(me===ask){var here=window.TreadLight&&TreadLight.running();show((here?[here+' · on this phone']:[]).concat(d.running),d.running.length||here?'':'No model is running yet.')}})
   .catch(function(){if(me===ask)show([],'Can\u2019t reach the server, so nothing is listed.')})
   .then(function(){clearTimeout(t);if(me===ask)timer=setTimeout(look,5000)})}
  function wake(){if(!p.hidden&&!document.hidden){show([],'Checking\u2026');look()}else{ask++;clearTimeout(timer)}}

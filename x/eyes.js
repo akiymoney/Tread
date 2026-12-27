@@ -29,7 +29,7 @@ async function device(){
  var f16=a.features.has('shader-f16'),L=a.limits,dev=await a.requestDevice({requiredFeatures:f16?['shader-f16']:[],requiredLimits:{maxStorageBufferBindingSize:Math.min(L.maxStorageBufferBindingSize,268435456),maxBufferSize:Math.min(L.maxBufferSize,268435456)}});
  return {dev:dev,f16:f16,name:(a.info&&(a.info.description||a.info.architecture||a.info.vendor))||'graphics chip'}}
 async function load(gpu,file){                                       // half size numbers are faster. If this chip gets them wrong, use whole ones
- if(gpu.f16)try{var m=await build(gpu,file,true),t=await m.run(new Uint8Array(640*360*4).fill(120));if(t.every(isFinite)&&t.some(function(v){return v!==0}))return m;m.free()}catch(_){}
+ if(gpu.f16)try{var m=await build(gpu,file,true),t=[].concat(await m.run(new Uint8Array(640*360*4).fill(120)));if(t.every(function(q){return q.every(isFinite)&&q.some(function(v){return v!==0})}))return m;m.free()}catch(_){}
  return build(gpu,file,false)}
 function inLine(f){var last=Promise.resolve();return function(x){var p=last.then(function(){return f(x)});last=p.catch(function(){});return p}}        // one look at a time: a new road can ask while the old look is still on the chip
 async function build(gpu,file,f16){
@@ -63,18 +63,20 @@ async function build(gpu,file,f16){
    add(IN(0)+OUT(1)+HEAD+'if(x>='+o.w+'||y>='+o.h+'){return;}'+(n.a.mode==='nearest'?'let s='+at('y/2','x/2')+';':'let y0=clamp((y+1)/2-1,0,'+(A.h-1)+');let y1=min((y+1)/2,'+(A.h-1)+');let x0=clamp((x+1)/2-1,0,'+(A.w-1)+');let x1=min((x+1)/2,'+(A.w-1)+');let fy=F(select(.25,.75,(y&1)==0));let fx=F(select(.25,.75,(x&1)==0));let s=mix(mix('+at('y0','x0')+','+at('y0','x1')+',fx),mix('+at('y1','x0')+','+at('y1','x1')+',fx),fy);')+'o.d[(c*'+o.h+'+y)*'+o.w+'+x]=s;}',[A.b,o.b],o.w,o.h,four(o.c));val[n.o[0]]=o}
   else if(n.op==='Concat'){if(!A)return;var Z=val[n.i[1]];if(A.c%4||n.i.length!==2)throw Error('model file: layer not known');o=make(A.c+Z.c,A.h,A.w);add(IN(0)+IN(1)+OUT(2)+HEAD+'if(x>='+o.w+'||y>='+o.h+'){return;}let p=y*'+o.w+'+x;if(c<'+A.c/4+'){o.d[c*'+o.w*o.h+'+p]=a0.d[c*'+o.w*o.h+'+p];}else{o.d[c*'+o.w*o.h+'+p]=a1.d[(c-'+A.c/4+')*'+o.w*o.h+'+p];}}',[A.b,Z.b,o.b],o.w,o.h,four(o.c));val[n.o[0]]=o}
   else throw Error('model file: layer '+n.op+' not known')});
- var end=val[g.outputs[0].name],e4=four(end.c),out=buf(end.c*end.h*end.w*4,U.STORAGE|U.COPY_SRC),back=buf(end.c*end.h*end.w*4,U.MAP_READ|U.COPY_DST);
- add(IN(0)+'@group(0) @binding(1) var<storage,read_write> r:array<f32>;'+HEAD+'if(x>='+end.w+'||y>='+end.h+'){return;}let v=vec4<f32>(a0.d[(c*'+end.h+'+y)*'+end.w+'+x]);for(var i=0;i<4;i++){let k=c*4+i;if(k<'+end.c+'){r[(k*'+end.h+'+y)*'+end.w+'+x]=v[i];}}}',[end.b,out],end.w,end.h,e4);
+ var ends=g.outputs.map(function(t){var end=val[t.name],n=end.c*end.h*end.w*4,out=buf(n,U.STORAGE|U.COPY_SRC),back=buf(n,U.MAP_READ|U.COPY_DST);
+  add(IN(0)+'@group(0) @binding(1) var<storage,read_write> r:array<f32>;'+HEAD+'if(x>='+end.w+'||y>='+end.h+'){return;}let v=vec4<f32>(a0.d[(c*'+end.h+'+y)*'+end.w+'+x]);for(var i=0;i<4;i++){let k=c*4+i;if(k<'+end.c+'){r[(k*'+end.h+'+y)*'+end.w+'+x]=v[i];}}}',[end.b,out],end.w,end.h,four(end.c));return {name:t.name,c:end.c,h:end.h,w:end.w,n:n,out:out,back:back}}),end=ends[0];
  await Promise.all(want);var e1=await dev.popErrorScope(),e2=await dev.popErrorScope();if(e1||e2)throw Error((e1||e2).message);
  async function once(rgba){       // rgba: the whole 640x360 picture, top row first
-   dev.queue.writeBuffer(px,0,rgba,(360-ih)*iw*4,ih*iw*4);var en=dev.createCommandEncoder(),p=en.beginComputePass();steps.forEach(function(s){p.setPipeline(s.p);p.setBindGroup(0,s.g);p.dispatchWorkgroups(s.x,s.y,s.z)});p.end();en.copyBufferToBuffer(out,0,back,0,end.c*end.h*end.w*4);dev.queue.submit([en.finish()]);
-   await back.mapAsync(GPUMapMode.READ);var r=new Float32Array(back.getMappedRange().slice(0));back.unmap();return r}
- return {top:360-ih,c:end.c,h:end.h,w:end.w,run:inLine(once),free:function(){keep.forEach(function(b){b.destroy()})}}}
+   dev.queue.writeBuffer(px,0,rgba,(360-ih)*iw*4,ih*iw*4);var en=dev.createCommandEncoder(),p=en.beginComputePass();steps.forEach(function(s){p.setPipeline(s.p);p.setBindGroup(0,s.g);p.dispatchWorkgroups(s.x,s.y,s.z)});p.end();ends.forEach(function(e){en.copyBufferToBuffer(e.out,0,e.back,0,e.n)});dev.queue.submit([en.finish()]);
+   var all=await Promise.all(ends.map(async function(e){await e.back.mapAsync(GPUMapMode.READ);var r=new Float32Array(e.back.getMappedRange().slice(0));e.back.unmap();return r}));return all.length>1?all:all[0]}       // one answer, or a list when the model gives several
+ return {top:360-ih,c:end.c,h:end.h,w:end.w,outs:ends.map(function(e){return {name:e.name,c:e.c,h:e.h,w:e.w}}),run:inLine(once),free:function(){keep.forEach(function(b){b.destroy()})}}}
 
 // ---- from raw answers to lines and boxes: the same steps as bayou_lx.py and bayou_cx.py
 var W=640,H=360;
 function lines(o,h,top){                                             // Lx: 0 road, 1 white line, 2 yellow line, 3 crosswalk
  var n=W*h,m=new Uint8Array(n);for(var i=0;i<n;i++){var b=0,v=o[i];for(var c=1;c<4;c++)if(o[c*n+i]>v){v=o[c*n+i];b=c}m[i]=b===3?0:b}
+ return trace(m,h,top)}
+function trace(m,h,top){                                             // a mask, 1 white and 2 yellow -> lines
  var live=[],done=[],out=[];
  for(var y=h-1;y>=0;y--){var runs=[],s=-1;for(var x=0;x<=W;x++){var on=x<W&&m[y*W+x];if(on&&s<0)s=x;else if(!on&&s>=0){runs.push([s,x-1]);s=-1}}
   var pairs=[],ti={},rj={};live.forEach(function(t,i){var l=t[t.length-1];runs.forEach(function(r,j){if(r[0]<=l[2]+2&&r[1]>=l[1]-2)pairs.push([Math.abs(r[0]+r[1]-l[1]-l[2]),i,j])})});pairs.sort(function(a,b){return a[0]-b[0]||a[1]-b[1]||a[2]-b[2]});
@@ -91,5 +93,5 @@ function vehicles(o,h,w,top,least){                                  // Cx: how 
   f.push([Math.max(0,(x+.5-e(1,i))*4),Math.max(0,(y+.5-e(2,i))*4+top),Math.min(W,(x+.5+e(3,i))*4),Math.min(H,(y+.5+e(4,i))*4+top),sg(v)])}
  f.sort(function(a,b){return b[4]-a[4]});var out=[];f.forEach(function(q){if(!out.some(function(p){var i=Math.max(0,Math.min(q[2],p[2])-Math.max(q[0],p[0]))*Math.max(0,Math.min(q[3],p[3])-Math.max(q[1],p[1]));return i/((q[2]-q[0])*(q[3]-q[1])+(p[2]-p[0])*(p[3]-p[1])-i)>=.5}))out.push(q)});
  return out.map(function(q){return {kind:'vehicle',x:q[0]/W,y:q[1]/H,w:(q[2]-q[0])/W,h:(q[3]-q[1])/H,score:q[4]}})}
-root.BXEyes={inLine:inLine,device:device,load:load,lines:lines,vehicles:vehicles};
+root.BXEyes={inLine:inLine,device:device,load:load,lines:lines,trace:trace,vehicles:vehicles};
 })(typeof window!=='undefined'?window:globalThis);
