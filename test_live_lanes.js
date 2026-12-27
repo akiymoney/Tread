@@ -21,3 +21,4 @@ assert(f[0]({kind:'vehicle'})&&!f[0]({unknown:true})&&!f[0]({unk:true}),'vehicle
 assert.strictEqual(html.split('if(!window.showsBox(').length,4,'live view and both kinds of clip obey it');assert(html.includes('data-k="boxes" aria-pressed="true"'),'the button says so')}
 console.log('ok live lanes');
 assert(html.includes('<title>Treadrive</title>'),'tab name');assert(fs.readFileSync(__dirname+'/mapui.css','utf8').includes('#bd[data-s="sim"]{display:none!important}'),'no simulated label for a visitor');
+{const css=fs.readFileSync(__dirname+'/mapui.css','utf8');assert(/#nv-cam,#nv-cam-ph\{right:auto;left:/.test(css)&&css.includes('#m-nav:has(#nvstage.road) #dock,'),'live view: start and download bottom left, no menu button')}

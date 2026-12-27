@@ -14,7 +14,7 @@ assert.deepStrictEqual(S.all().recent.map(x=>x.label),['p7','p6','p5','p4','p3']
 S.add(P('p5',5,5));assert.deepStrictEqual(S.all().recent.map(x=>x.label),['p5','p7','p6','p4','p3'],'again: moves to the top, not twice');
 S.set('home',P('p5',5,5));assert.strictEqual(S.all().home.label,'p5');assert(!S.all().recent.some(x=>x.label==='p5'));S.add(P('p5',5,5));assert.strictEqual(S.all().recent.length,4,'home is not listed twice');
 S.drop(0);assert(!box['tread.places'].includes('p7'),'delete really deletes');S.drop('home');assert.strictEqual(S.all().home,null);
-S.clear();assert.deepStrictEqual(box,{},'clear all leaves nothing');
+assert(!S.clear&&!/Clear all/.test(fs.readFileSync(__dirname+'/index.html','utf8')),'no one-tap way to lose every place');
 box['tread.places']='{"recent":[{"label":5},null],"home":{"label":"x"}}';assert.deepStrictEqual(S.all(),{home:null,work:null,recent:[]},'damaged storage is not a crash');
 assert.deepStrictEqual(M.places(()=>{throw new Error('blocked')},far).all().recent,[]);
 // recording rule

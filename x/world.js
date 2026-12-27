@@ -39,7 +39,12 @@ function World(o){
  w.ramp=ramp;w.rampList=function(){return ramps};
  // ---- the paint
  var S=[];for(var i=0;i<=N;i++)S.push([]);
- w.wear=function(line,s){if(w.fade&&s>w.fade[0]&&s<w.fade[1])return 0;if(s<0)return 1;
+ var patch=[],pr=rng((o.seed||7)*97+5),salt=(o.seed||7)*131;            // bad paint has stretches where 70 to 90 percent of every line is gone, and only specks are left. f: how much is still there
+ function remains(s){while(!patch.length||patch[patch.length-1].e<s){var p=patch[patch.length-1],b=p?p.e:0,bad=w.paint==='bad'&&b>=250;patch.push(!bad?{e:b+(b<250?250:55),f:1}:p.f<1||!p.bad?{e:b+89+pr()*144,f:1,bad:true}:{e:b+55+pr()*89,f:.1+pr()*.2,bad:true})}
+  for(var i=patch.length-1;i>0;i--)if(patch[i-1].e<=s)return patch[i].f;return patch[0].f}
+ function speck(line,s){var k=Math.sin((Math.floor(s/.89)*12.9898+line*78.233+salt)*1.7)*43758.5453;return k-Math.floor(k)}
+ w.faded=function(s){return remains(s)<1};
+ w.wear=function(line,s){if(w.fade&&s>w.fade[0]&&s<w.fade[1])return 0;if(s<0)return 1;var f=remains(s);if(f<1)return speck(line,s)<f?.55+.4*speck(line+9,s):0;
   var L=S[line];while(!L.length||L[L.length-1].e<s){var b=L.length?L[L.length-1].e:0,r=R(),m=w.paint,q=b<250?1:m==='good'?.9+r*.1:m==='bad'?(r<.35?.9:r<.72?.5:0):(r<.62?.95:r<.93?.6:0);L.push({e:b+(q===0?20+R()*(m==='bad'?65:35):60+R()*140),q:q})}
   var a=0,z=L.length-1;while(a<z){var c=a+z>>1;if(L[c].e<s)a=c+1;else z=c}return L[a].q};
  w.dash=function(line,s){if(line===0)return true;if(line===N){var r=ramp(s);return !r||r.x>W*1.04||r.x<W*.96||s%3.66<1.2}return s%12.2<3.05};
@@ -98,7 +103,7 @@ function World(o){
  w.cutIn=function(){var ml=cl(Math.floor(me.lat/W),0,3),c=w.cars.filter(function(c){return !c.still&&c.lane<N&&Math.abs(c.lane-ml)===1&&c.kind!=='semi'&&c.s-c.len-me.s>8&&c.s-me.s<45&&Math.abs(c.v-me.v)<5})[0];if(!c){var sd=[ml-1,ml+1].filter(function(l){return l>=0&&l<N&&!w.cars.some(function(z){return z.s>me.s-4&&z.s-z.len<me.s+34&&Math.abs(z.lat-W*(l+.5))<2.6})});if(!sd.length||w.ahead()[1]<32)return null;c=w.add(me.s+me.len/2+15,sd[0],me.v,'sedan')}c.want=Math.max(20,me.v*.92);c.sig=0;c.next=ml;c.lane=ml;c.go=0;c.to=W*(ml+.5);return c};
  w.brakeCheck=function(){var q=w.ahead(),c=q[0];if(!c||c.still||q[1]>70){if(c&&q[1]<=me.v*2+12)return null;c=w.add(me.s+me.len/2+Math.max(30,me.v*2)+5,cl(Math.floor(me.lat/W),0,3),me.v)}c.hard=2.2;return c};
   w.block=function(){var l=cl(Math.floor(me.lat/W),0,3),s=me.s+Math.max(60,me.v*4.2),q=w.ahead();if(q[0]&&q[1]<s-me.s+12)return null;return w.drop(s,l)};
- w.fadePaint=function(n){w.fade=[me.s+25,me.s+25+(n||170)];w.fadeId=(w.fadeId||0)+1};
+ /* for the tests: every line gone at once */ w.fadePaint=function(n){w.fade=[me.s+25,me.s+25+(n||170)];w.fadeId=(w.fadeId||0)+1};
  if(traffic)for(i=0;i<9;i++){var l=i*3%4;w.add(75+i*36,l,25+R()*4)}
  return w}
 
