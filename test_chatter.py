@@ -16,7 +16,7 @@ def quiet(f):
 
 
 def fresh():
-    C._day[:] = [None, 0.0, {}]; C._rest[0] = 0; C._said.clear(); C._kept.clear()
+    C._day[:] = [None, 0.0, {}]; C._rest.clear(); C._said.clear(); C._kept.clear()
 
 
 assert quiet(lambda: C.line(HELLO)).off, "no keys: off"
@@ -95,13 +95,30 @@ for i in range(60):
         C.line(HELLO, "phone%d" % i, "10.0.0.%d" % i)
     except C.Quiet:
         pass
+    # still talking: past the credits the line comes without sound
 paid = [x for x in SENT if "eleven" in x[0]]
 assert C._day[1] <= 60 and len(paid) == 2, (C._day, len(paid))
-n = len(SENT); assert C.line(HELLO, "late", "9.9.9.9")["text"].startswith("Morning."), "credits gone: he says an earlier hello again"
-assert len(SENT) == n, "and that costs nothing"
+n = len(SENT); r = C.line(HELLO, "late", "9.9.9.9")
+assert r["text"].startswith("Morning.") and r["sound"] == "" and len(SENT) == n + 1 and "openai" in SENT[-1][0], "credits gone: a new line, for the phone's own voice, and ElevenLabs is not asked"
+C._rest["OpenAI"] = __import__("time").time() + 99; r = C.line(HELLO, "later", "9.9.9.8")
+assert r["sound"] and len(SENT) == n + 1, "nothing new to say: an earlier hello in his own voice, and that costs nothing"
 del os.environ["TRAE_DAY_CREDITS"]
 
-for who, code, rest in (("elevenlabs", 401, 3000), ("openai", 429, 30)):
+# ElevenLabs says no (credits used up): the phone's voice takes over, and his own comes back by itself
+import time
+fresh(); SENT.clear(); fake(["Good morning, %s." % w for w in ("friend", "captain", "boss", "chief", "legend")], fail=("elevenlabs", 401))
+assert C.line(HELLO, "p", "a") == {"text": "Good morning, friend.", "sound": ""} and C._rest["ElevenLabs"] - time.time() > 3000 and "OpenAI" not in C._rest
+n = len([x for x in SENT if "eleven" in x[0]]); assert C.line(HELLO, "p", "a")["sound"] == "" and len([x for x in SENT if "eleven" in x[0]]) == n, "left alone for an hour"
+assert not C._kept, "a line without sound is not kept"
+fake(["Good morning, sunshine.", "Good morning, rockstar."]); assert C.line(HELLO, "p", "a")["sound"] == ""
+C._rest["ElevenLabs"] = time.time() - 1; assert C.line(HELLO, "p", "a")["sound"], "the hour is over and it works again: his own voice, nobody had to do anything"
+k = os.environ.pop("ELEVENLABS_API_KEY"); fresh(); fake(["Good morning, friend."]); assert C.on() and C.line(HELLO, "p", "a")["sound"] == "", "no ElevenLabs key at all"
+os.environ["ELEVENLABS_API_KEY"] = k
+fresh(); C.DAY, d = 3, C.DAY; fake(["Good morning, %s." % w for w in ("friend", "captain", "boss", "chief")])
+for i in range(3): C.line(HELLO, "p%d" % i, "a%d" % i)
+quiet(lambda: C.line(HELLO, "p9", "a9")); C.DAY = d
+
+for who, code, rest in (("openai", 429, 30),):
     fresh(); SENT.clear(); fake(["Good morning, friend."] * 5, fail=(who, code)); quiet(lambda: C.line(HELLO, "p", "a"))
-    n = len(SENT); quiet(lambda: C.line(HELLO, "q", "b")); assert len(SENT) == n and C._rest[0] - __import__("time").time() > rest, "after a no he leaves them alone"
+    n = len(SENT); quiet(lambda: C.line(HELLO, "q", "b")); assert len(SENT) == n and C._rest["OpenAI"] - time.time() > rest, "after a no he leaves them alone"
 print("chatter: ok")
