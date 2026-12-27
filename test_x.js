@@ -14,9 +14,9 @@ g=go({seed:44,paint:'good',secs:26,traffic:0,event:'block'});assert(g.r.crash===
 const src=fs.readFileSync('x/driver.js','utf8');assert(!/World|\.cars|wear|Referee|\.lat\b/.test(src),'the driver only gets pictures, speed and turning');
 // others never drive through each other for long
 {const w=B.World({seed:5});let bad=0;for(let i=0;i<60*90;i++){w.step(1/60,{wheel:0,gas:0,brake:1});if(i%30===0)for(const a of w.cars)for(const b of w.cars)if(a.id<b.id&&a.s-a.len<b.s&&b.s-b.len<a.s&&Math.abs(a.lat-b.lat)<1)bad++}assert(bad<4,'traffic keeps apart '+bad)}
-// raw Lx answer -> lines: one yellow on the left, one white on the right
-{const h=192,n=640*h,o=new Float32Array(4*n);for(let i=0;i<n;i++)o[i]=1;for(let y=60;y<h;y++){const a=300-(y-60),b=340+(y-60);for(let k=-2;k<3;k++){o[2*n+y*640+a+k]=5;o[n+y*640+b+k]=5}}
- const L=BXEyes.lines(o,h,168);assert.deepStrictEqual(L.map(l=>l.color).sort(),['white','yellow']);const y=L.find(l=>l.color==='yellow').points[0];assert(Math.abs(y[0]-169/640)<.01&&y[1]>.99,'line starts where the paint does')}
+// a mask -> lines: one yellow on the left, one white on the right
+{const h=192,m=new Uint8Array(640*h);for(let y=60;y<h;y++){const a=300-(y-60),b=340+(y-60);for(let k=-2;k<3;k++){m[y*640+a+k]=2;m[y*640+b+k]=1}}
+ const L=BXEyes.trace(m,h,168);assert.deepStrictEqual(L.map(l=>l.color).sort(),['white','yellow']);const y=L.find(l=>l.color==='yellow').points[0];assert(Math.abs(y[0]-169/640)<.01&&y[1]>.99,'line starts where the paint does')}
 // raw Cx answer -> one box, its double dropped
 {const h=72,W=160,n=h*W,o=new Float32Array(6*n).fill(0);for(let i=0;i<n;i++)o[i]=-9;const put=(x,y,s)=>{const i=y*W+x;o[i]=s;for(let c=1;c<5;c++)o[c*n+i]=Math.log(5)};put(80,30,3);put(82,30,2);const b=BXEyes.vehicles(o,h,W,72,.5);assert(b.length===1&&Math.abs(b[0].w-40/640)<1e-6&&Math.abs(b[0].x-(80.5-5)*4/640)<1e-6)}
 // leaving the road is a crash on the scoreboard

@@ -71,11 +71,8 @@ async function build(gpu,file,f16){
    var all=await Promise.all(ends.map(async function(e){await e.back.mapAsync(GPUMapMode.READ);var r=new Float32Array(e.back.getMappedRange().slice(0));e.back.unmap();return r}));return all.length>1?all:all[0]}       // one answer, or a list when the model gives several
  return {top:360-ih,c:end.c,h:end.h,w:end.w,outs:ends.map(function(e){return {name:e.name,c:e.c,h:e.h,w:e.w}}),run:inLine(once),free:function(){keep.forEach(function(b){b.destroy()})}}}
 
-// ---- from raw answers to lines and boxes: the same steps as bayou_lx.py and bayou_cx.py
+// ---- from raw answers to lines and boxes: the same steps as bayou_light.py
 var W=640,H=360;
-function lines(o,h,top){                                             // Lx: 0 road, 1 white line, 2 yellow line, 3 crosswalk
- var n=W*h,m=new Uint8Array(n);for(var i=0;i<n;i++){var b=0,v=o[i];for(var c=1;c<4;c++)if(o[c*n+i]>v){v=o[c*n+i];b=c}m[i]=b===3?0:b}
- return trace(m,h,top)}
 function trace(m,h,top){                                             // a mask, 1 white and 2 yellow -> lines
  var live=[],done=[],out=[];
  for(var y=h-1;y>=0;y--){var runs=[],s=-1;for(var x=0;x<=W;x++){var on=x<W&&m[y*W+x];if(on&&s<0)s=x;else if(!on&&s>=0){runs.push([s,x-1]);s=-1}}
@@ -87,11 +84,11 @@ function trace(m,h,top){                                             // a mask, 
   if(Math.hypot(z[L-1]-z[0],y[L-1]-y[0])<6)return;var ye=0,wh=0;t.forEach(function(q){var v=m[q[0]*W+Math.max(0,Math.min(W-1,Math.round((q[1]+q[2])/2)))];if(v===2)ye++;else if(v===1)wh++});
   var P=[];(function cut(a,b){var d=0,at=-1,ux=z[b]-z[a],uy=y[b]-y[a],l=Math.hypot(ux,uy)||1;for(var i=a+1;i<b;i++){var e=Math.abs((z[i]-z[a])*uy-(y[i]-y[a])*ux)/l;if(e>d){d=e;at=i}}if(d>1){cut(a,at);P.pop();cut(at,b)}else P.push(a,b)})(0,L-1);
   out.push({color:ye>wh?'yellow':'white',points:P.map(function(i){return [z[i]/W,y[i]/H,1]})})});return out}
-function vehicles(o,h,w,top,least){                                  // Cx: how surely a middle is here, how far each side is
+function vehicles(o,h,w,top,least){                                  // how surely a middle is here, how far each side is
  var n=w*h,sg=function(v){return 1/(1+Math.exp(-v))},f=[],cut=Math.log(least/(1-least)),e=function(c,i){return Math.exp(Math.max(-4,Math.min(6,o[c*n+i])))};
  for(var y=0;y<h;y++)for(var x=0;x<w;x++){var i=y*w+x,v=o[i];if(v<cut)continue;var best=true;for(var a=-1;a<2&&best;a++)for(var b=-1;b<2;b++){var yy=y+a,xx=x+b;if(yy>=0&&yy<h&&xx>=0&&xx<w&&o[yy*w+xx]>v){best=false;break}}if(!best)continue;
   f.push([Math.max(0,(x+.5-e(1,i))*4),Math.max(0,(y+.5-e(2,i))*4+top),Math.min(W,(x+.5+e(3,i))*4),Math.min(H,(y+.5+e(4,i))*4+top),sg(v)])}
  f.sort(function(a,b){return b[4]-a[4]});var out=[];f.forEach(function(q){if(!out.some(function(p){var i=Math.max(0,Math.min(q[2],p[2])-Math.max(q[0],p[0]))*Math.max(0,Math.min(q[3],p[3])-Math.max(q[1],p[1]));return i/((q[2]-q[0])*(q[3]-q[1])+(p[2]-p[0])*(p[3]-p[1])-i)>=.5}))out.push(q)});
  return out.map(function(q){return {kind:'vehicle',x:q[0]/W,y:q[1]/H,w:(q[2]-q[0])/W,h:(q[3]-q[1])/H,score:q[4]}})}
-root.BXEyes={inLine:inLine,device:device,load:load,lines:lines,trace:trace,vehicles:vehicles};
+root.BXEyes={inLine:inLine,device:device,load:load,trace:trace,vehicles:vehicles};
 })(typeof window!=='undefined'?window:globalThis);

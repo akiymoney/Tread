@@ -1,5 +1,5 @@
 /* What stands on the toy road, as boxes: only what the dash picture shows, with misses and wobble, so the driver still has to react.
-   Its lane marks are only the stand-in for when the real BaYou Lx is not loaded. */
+   Its lane marks are only the stand-in for when the real BaYou-Light is not loaded. */
 (function(root){
 'use strict';
 var B=root.BX,cl=B.clamp;

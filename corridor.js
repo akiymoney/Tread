@@ -1,4 +1,4 @@
-/* Tread corridor. BaYou Lx gives marks; this works out the whole lane and draws our own clean version.
+/* Tread corridor. BaYou gives marks; this works out the whole lane and draws our own clean version.
    Display only. seen = paint in this picture, carried = memory, inferred = from the other side and the lane width. */
 (function(root){
 'use strict';

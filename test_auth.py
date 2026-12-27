@@ -32,24 +32,30 @@ def test_endpoints():
     assert c.get("/api/auth").json()["authenticated"] is True
     assert c.get("/api/jobs/" + "0" * 32).status_code == 404  # past the gate, unknown job
 
-def test_bayou_x_is_open_but_the_models_are_not():
+def test_bayou_x_is_open_but_the_server_look_is_not():
     from fastapi.testclient import TestClient
     import bayou_x
     c = TestClient(main.app, base_url="https://test")
     page = c.get("/admin")
     assert page.status_code == 200 and "BXDriver" in page.text
-    assert c.get("/api/x/model/lx").status_code == 401 
+    assert c.get("/api/x/model/lx").status_code == 404                 # that door is gone
     assert c.post("/api/x/look", content=b"x").status_code == 401
     c.cookies.set("tread_session", main._sign(int(time.time()) + 3600))
-    assert c.get("/api/x/model/yolo").status_code == 404
-    keep, bayou_x.model = bayou_x.model, lambda which: (__file__, which)
-    r = c.get("/api/x/model/lx"); bayou_x.model = keep
-    assert r.status_code == 200 and r.headers["x-model"] == "lx" and "private" in r.headers["cache-control"]
     assert c.post("/api/x/look", content=b"not a picture").status_code == 400
     assert c.post("/api/x/look", content=b"x" * 600000).status_code == 413
-    keep, main.PASSWORD = main.PASSWORD, ""
-    assert c.get("/api/x/model/lx").status_code == 503                 # no password set: never hand a model out
-    main.PASSWORD = keep
+
+
+def test_light_is_for_every_phone():
+    from fastapi.testclient import TestClient
+    import bayou_light
+    c = TestClient(main.app, base_url="https://test"); keep = bayou_light.file
+    bayou_light.file = lambda: (__file__, "BaYou Light V1", 0.45, "a" * 64)
+    try:
+        r = c.get("/api/light"); assert r.status_code == 200 and r.headers["x-model"] == "BaYou-Light-V1" and r.headers["x-least"] == "0.45"   # no sign-in
+        assert c.get("/api/light", headers={"If-None-Match": r.headers["etag"]}).status_code == 304, "a phone that has it does not fetch it again"
+        def gone(): raise bayou_light.ModelError("model_not_found", "x")
+        bayou_light.file = gone; assert c.get("/api/light").status_code == 424
+    finally: bayou_light.file = keep
 
 
 def test_login_rate_limit():
@@ -60,5 +66,5 @@ def test_login_rate_limit():
 
 if __name__ == "__main__":
     test_token_roundtrip(); test_expired_token_rejected(); test_tampered_token_rejected()
-    test_endpoints(); test_login_rate_limit()
+    test_endpoints(); test_bayou_x_is_open_but_the_server_look_is_not(); test_light_is_for_every_phone(); test_login_rate_limit()
     print("test_auth: all passed")

@@ -183,13 +183,11 @@ class Scheduler:
 def _lane_process(jpeg_bytes, boxes):
     import cv2
     import numpy as np
-    import bayou_lx
-    import lanes as lanes_mod
+    import bayou_light
     img = cv2.imdecode(np.frombuffer(jpeg_bytes, np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         raise ValueError("undecodable frame")
-    engine = bayou_lx if bayou_lx.enabled() else lanes_mod
-    return engine.detect_lanes(img, boxes)
+    return bayou_light.detect_lanes(img, boxes)      # the same look that found the vehicles, not a second one
 
 
 def _make_scheduler():
@@ -207,18 +205,12 @@ _scheduler = _make_scheduler()
 
 
 def warm_models():
-    """Load both models when the server starts, so the first look is not the slow one."""
+    """Load the model when the server starts, so the first look is not the slow one."""
     try:
         from perception import get_model
         get_model()
     except Exception:
-        log.exception("warm-up: boxes not ready, they load on the first frame")
-    try:
-        import bayou_lx
-        if _scheduler.lane_process is not None and bayou_lx.enabled():
-            bayou_lx.warm()
-    except Exception:
-        log.exception("warm-up: lanes not ready, they retry on a live frame")
+        log.exception("warm-up: the model is not ready, it loads on the first frame")
 
 
 if os.environ.get("RENDER"):      # set by Render; tests and local runs stay lazy

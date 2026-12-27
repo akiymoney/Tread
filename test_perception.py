@@ -1,6 +1,5 @@
-"""PerceptionSession and BaYou Cx's frame handling, with a fake model: v1 frame shape, ids, no weights, no network."""
+"""PerceptionSession with a fake model: v1 frame shape, ids, no weights, no network."""
 import numpy as np
-import bayou_cx
 import perception
 
 
@@ -31,16 +30,6 @@ def test_ids_follow_and_are_never_reused():
     assert len({f["boxes"][0]["id"] for f in fs}) == 1
     a, b = run([car(x=0, w=.1)], [car(x=.156, w=.1)]); assert a["boxes"][0]["id"] == b["boxes"][0]["id"]      # moved, no overlap
     fs = run([car()], [], [], [], [], [car()]); assert fs[4]["lost"][0]["state"] == "lost" and fs[5]["boxes"][0]["id"] != fs[0]["boxes"][0]["id"]
-
-
-def test_look_maps_any_frame():
-    keep, bayou_cx.detect = bayou_cx.detect, lambda view, least: [dict(car(x=.5, y=.5, w=.1, h=.2), n=view.shape)]
-    try:
-        for h, w, want in ((360, 640, (.5, .5, .1, .2)), (480, 640, (.5, .5, .1, .15)), (640, 360, (.5, .5, .1, .0633)), (360, 960, (.5, .5, .0667, .2))):
-            (b,) = bayou_cx.look(np.zeros((h, w, 3), np.uint8)); assert b["n"] == (360, 640, 3)
-            assert all(abs(b[k] - v) < 2e-3 for k, v in zip("xywh", want)), (h, w, b)
-    finally:
-        bayou_cx.detect = keep
 
 
 def test_no_yolo_left():

@@ -318,12 +318,6 @@ details[open]>summary{margin-bottom:5px}
     <section class="fp" id="pn-perc" role="dialog" aria-labelledby="pn-perc-t" tabindex="-1" hidden>
       <div class="fph"><h2 id="pn-perc-t">Perception</h2><button type="button" class="fpx" data-close aria-label="Close Perception panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="fpb"><div class="stack">
-        <section class="card" id="m-models">
-          <div class="hd"><h2>Running now</h2></div>
-          <ul id="md"></ul>
-          <p class="note" id="mdn">Checking…</p>
-        </section>
-
         <section class="card" id="m-stats">
           <div class="hd"><h2>Live interpretation</h2><span class="mod">module: stats</span></div>
           <div class="stats">
@@ -419,7 +413,7 @@ var $=function(s){return document.querySelector(s)};
 var pro=$('#pro'),px=pro.getContext('2d');
 function setDims(w,h){if(!w||!h){W=640;H=360}else{var sc=640/Math.max(w,h);W=Math.max(2,Math.round(w*sc));H=Math.max(2,Math.round(h*sc))}pro.width=W*2;pro.height=H*2;px.setTransform(2,0,0,2,0,0);pro.style.aspectRatio=W+'/'+H}   // drawn at twice the size so the corridor stays sharp on a phone
 var i=0,timer=null,vid=null,flags=[],src='simulated',labClip=false;
-var L={boxes:1,unknown:0,labels:1,lanes:1};   // the boxes are BaYou-Cx's own: vehicles only
+var L={boxes:1,unknown:0,labels:1,lanes:1};   // the boxes are BaYou-Light's own: vehicles only
 window.showsBox=function(b){return !!((b.unknown||b.unk)?L.unknown:L.boxes)};   // one switch for live, recordings and clips: Object boxes and Unknown obstacles in the clip tools
 var T0=0,CL=null;   // T0: where in the video the analyzed minute starts. CL: BaYou lanes and corridor for the loaded clip (never part of F, so never sent to Trae)
 
@@ -531,7 +525,7 @@ function overLanes(c,f){   // clip with BaYou lanes: drawn like the live view
     var tag=L.labels&&(b.unknown||b.kind==='person'||b.w>=.09||(cor&&TreadCorridor.inside(cor,b)));
     TreadCorridor.drawBox(c,map,b,cor,sc,tag?b.label:'',W);
   });
-  plate(c,10,10,CL.engine?'Lanes: '+CL.engine+' experimental':CL.error==='landscape_only'?'Lanes need a sideways video':'Lanes unavailable','rgba(8,18,30,.8)','rgba(40,214,255,.5)','rgba(40,214,255,.95)');
+  if(!CL.engine)plate(c,10,10,CL.error==='landscape_only'?'Lanes need a sideways video':'Lanes unavailable','rgba(8,18,30,.8)','rgba(40,214,255,.5)','rgba(40,214,255,.95)');
 }
 function over(c,f){
   if(CL&&(CL.engine||CL.error)){overLanes(c,f);return}
@@ -1707,6 +1701,7 @@ startNote();
   var aspectBad=meta&&v.videoWidth&&Math.abs(meta.vw/meta.vh-v.videoWidth/v.videoHeight)>0.02;
   if(!lastFrame||!meta||aspectBad||(lastResultAt&&Date.now()-lastResultAt>5000)){nc.getContext('2d').clearRect(0,0,nc.width,nc.height);return}
   var f=lastFrame.frame,bx=folOk&&fol&&folRot===meta.rot?fol.boxes():f.boxes||[];
+  function laneSay(ctx,t){ctx.save();ctx.font='800 13px system-ui,sans-serif';ctx.fillStyle=/^LANES/.test(t)?'rgba(184,64,60,.92)':'rgba(8,16,26,.82)';ctx.fillRect(8,55,ctx.measureText(t).width+21,34);ctx.fillStyle='#fff';ctx.fillText(t,18,76);ctx.restore()}   // below the LIVE badge, never on it
   function render(ctx,map,clampW){   // LANES experimental first (under boxes), same map transform as boxes, portrait+landscape
    var L=laneShow,lm=L&&sentMeta[L.seq],cor=null;
    var m0=map(0,0),m1=map(1,1),sc=Math.max(Math.abs(m1[0]-m0[0]),Math.abs(m1[1]-m0[1]))/1280;   // sizes are for a picture 1280 on its long side
@@ -1718,10 +1713,10 @@ startNote();
     [[1/3,1],[2/3,1],[.5,.5],[1/3,1]].forEach(function(p,i){var q=map(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke();ctx.setLineDash([])}
     TreadCorridor.drawMarks(ctx,map,L.lanes);
     ctx.restore()}
-    ctx.save();ctx.font='800 13px system-ui,sans-serif';var lt=L.error?({landscape_only:'LANES: turn phone sideways',model_not_found:'LANES: model file not found',model_blocked:'LANES: model storage refused',model_link_missing:'LANES: model link missing',model_wrong_file:'LANES: wrong model file',model_download_failed:'LANES: model download failed'}[L.error]||'LANES UNAVAILABLE'):L.engine?L.engine+' experimental · '+Math.max(0,Math.round((Date.now()-(cor&&cor.own?Math.min(L.t,cor.own*1000):L.t))/1000))+'s old':'LANES experimental',lw=ctx.measureText(lt).width+20;
-    ctx.fillStyle=L.error?'rgba(184,64,60,.92)':'rgba(8,16,26,.82)';ctx.fillRect(8,8,lw,26);ctx.fillStyle='#fff';ctx.fillText(lt,18,25);ctx.restore();
+    var lt=L.error&&({landscape_only:'Turn the phone sideways for lanes',model_not_found:'LANES: model file not found',model_blocked:'LANES: model storage refused',model_link_missing:'LANES: model link missing',model_wrong_file:'LANES: wrong model file',model_download_failed:'LANES: model download failed'}[L.error]||'LANES UNAVAILABLE');
+    if(lt)laneSay(ctx,lt);   // the model's name and version live behind the info button, not on the road
    }
-   // boxes: same family as the corridor. Mint = in our lane, blue = other lanes, amber = unknown. Every box is BaYou-Cx's.
+   // boxes: same family as the corridor. Mint = in our lane, blue = other lanes, amber = unknown. Every box is BaYou-Light's.
    bx.forEach(function(b){if(!window.showsBox(b))return;
     var tag=b.unknown||b.kind==='person'||b.w>=.09||(cor&&TreadCorridor.inside(cor,b));   // declutter: far cars in other lanes get brackets only
     TreadCorridor.drawBox(ctx,map,b,cor,sc,tag?b.label:'',clampW||ctx.canvas.width)});
@@ -1986,18 +1981,5 @@ window.TreadArrows=function(side,distM,stepIdx){
 };
 })();
 </script>
-<script>document.getElementById('dock-fab').onclick=function(){var d=document.getElementById('dock');if(!d.classList.contains('open')&&window.TreadRecMenuClose)TreadRecMenuClose();d.classList.toggle('open');this.textContent=d.classList.contains('open')?'×':'+';this.setAttribute('aria-expanded',d.classList.contains('open'))};</script><script>
-/* Running now: asks the server which BaYou models are really open and answering. No names are written here, so nothing to update when a new model ships. */
-(function(){
- var p=document.getElementById('pn-perc'),ul=document.getElementById('md'),n=document.getElementById('mdn'),timer=0,ask=0;
- function show(names,note){ul.textContent='';names.forEach(function(x){var li=document.createElement('li');li.className='pill';li.textContent=x;ul.appendChild(li)});n.textContent=note;n.hidden=!note}
- function look(){clearTimeout(timer);if(p.hidden||document.hidden)return;var me=++ask,c=new AbortController(),t=setTimeout(function(){c.abort()},8000);
-  fetch('/api/models',{cache:'no-store',signal:c.signal}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){if(!Array.isArray(d.running))throw 0;if(me===ask){var here=window.TreadLight&&TreadLight.running();show((here?[here+' · on this phone']:[]).concat(d.running),d.running.length||here?'':'No model is running yet.')}})
-  .catch(function(){if(me===ask)show([],'Can\u2019t reach the server, so nothing is listed.')})
-  .then(function(){clearTimeout(t);if(me===ask)timer=setTimeout(look,5000)})}
- function wake(){if(!p.hidden&&!document.hidden){show([],'Checking\u2026');look()}else{ask++;clearTimeout(timer)}}
- new MutationObserver(wake).observe(p,{attributes:true,attributeFilter:['hidden']});document.addEventListener('visibilitychange',wake);wake();
-})();
-</script>
-</body>
+<script>document.getElementById('dock-fab').onclick=function(){var d=document.getElementById('dock');if(!d.classList.contains('open')&&window.TreadRecMenuClose)TreadRecMenuClose();d.classList.toggle('open');this.textContent=d.classList.contains('open')?'×':'+';this.setAttribute('aria-expanded',d.classList.contains('open'))};</script></body>
 </html>

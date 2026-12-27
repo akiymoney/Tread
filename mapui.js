@@ -6,12 +6,22 @@ if(!stage)return;
 if(inp)inp.placeholder='Where to?';
 /* information sheet: the explanations that used to sit under the map */
 var b=document.createElement('button');b.type='button';b.className='nvinfo';b.id='nvinfo';
-b.setAttribute('aria-label','About this map');b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','nvsheet');
+b.setAttribute('aria-label','About Treadrive');b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','nvsheet');
 b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>';
-var s=document.createElement('section');s.className='nvsheet';s.id='nvsheet';s.hidden=true;s.setAttribute('role','dialog');s.setAttribute('aria-label','About this map');
-s.innerHTML='<h2>About this map</h2><p><b>NAVIGATION</b>Trae reads out your turns as you drive. Navigation does not steer the car.</p><p><b>MAP SOURCES</b>Map data © OpenStreetMap contributors. Search by Photon, routes by <span class="rtby">OSRM</span>.</p><p><b>ROAD VIEW</b>Live view shows the real camera with detections. Trae does not watch the camera yet.</p>';
+var s=document.createElement('section');s.className='nvsheet';s.id='nvsheet';s.hidden=true;s.setAttribute('role','dialog');s.setAttribute('aria-label','About Treadrive');
+s.innerHTML='<h2>About Treadrive</h2><p><b>NAVIGATION</b>Trae reads out your turns as you drive. Navigation does not steer the car.</p><p><b>MAP SOURCES</b>Map data © OpenStreetMap contributors. Search by Photon, routes by <span class="rtby">OSRM</span>.</p><p><b>ROAD VIEW</b>Live view finds lanes and vehicles in the camera picture, and Trae can tell you about the vehicles. It can miss things, so your eyes stay on the road.</p><p><b>RUNNING NOW</b><span id="mdl" aria-live="polite">Checking…</span></p><p><b>MADE BY</b>AakiymoLabs</p>';
 var drv=document.getElementById('driver')||stage;drv.appendChild(b);drv.appendChild(s);
-function sheet(on){s.hidden=!on;b.setAttribute('aria-expanded',String(on))}
+/* Running now: which BaYou model is really looking, and where. The phone knows about itself, the server answers for itself.
+   No names are written here, so nothing to update when a new model ships. */
+var mdT=0,mdAsk=0;
+function md(t){var e=$('#mdl');if(e&&e.textContent!==t)e.textContent=t}
+function models(){clearTimeout(mdT);if(s.hidden)return;var me=++mdAsk,here=window.TreadLight&&TreadLight.running();
+ function again(){if(me===mdAsk)mdT=setTimeout(models,5000)}
+ if(here){md(here+', on this phone. Camera pictures stay here.');again();return}
+ var c=new AbortController(),t=setTimeout(function(){c.abort()},8000);
+ fetch('/api/models',{cache:'no-store',signal:c.signal}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){if(!Array.isArray(d.running))throw 0;if(me===mdAsk)md(d.running.length?d.running.join(', ')+', on the server':'No model is running yet.')})
+ .catch(function(){if(me===mdAsk)md('Can\u2019t reach the server, so nothing is listed.')}).then(function(){clearTimeout(t);again()})}
+function sheet(on){s.hidden=!on;b.setAttribute('aria-expanded',String(on));if(on)models();else{mdAsk++;clearTimeout(mdT)}}
 b.onclick=function(){sheet(s.hidden)};
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!s.hidden){sheet(false);b.focus()}});
 document.addEventListener('pointerdown',function(e){if(!s.hidden&&!e.target.closest('#nvsheet,#nvinfo'))sheet(false)},true);

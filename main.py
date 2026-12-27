@@ -12,13 +12,12 @@ from pathlib import Path
 
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from perception import MODEL_NAME, PerceptionSession
 from live import make_live_endpoint
 import clip_lanes
 import bayou_light
-import bayou_lx
 import bayou_x
 import directions
 import recording_rules
@@ -213,28 +212,17 @@ def _owner(request: Request):
     require_auth(request)
 
 
-@app.get("/api/x/model/{which}")
-def x_model(which: str, request: Request):
-    """A BaYou model file, only for the signed-in owner, so the phone can run it itself."""
-    _owner(request)
-    try:
-        path, name = bayou_x.model(which)
-    except KeyError:
-        raise HTTPException(404, "No such model")
-    except bayou_x.ModelError as e:
-        raise HTTPException(424, e.code)
-    return FileResponse(path, media_type="application/octet-stream", headers={"X-Model": name, "Cache-Control": "private, max-age=86400"})
-
-
 @app.get("/api/light")
 def light_model(request: Request):
-    """BaYou-Light, only for the signed-in owner: with it the phone looks at the road itself and this server does not."""
-    _owner(request)
+    """BaYou-Light for every phone: with it the phone looks at the road itself and this server does not. Fetched once, then only checked."""
     try:
-        path, name, least = bayou_light.file()
-    except bayou_light.bayou_lx.ModelError as e:
+        path, name, least, sha = bayou_light.file()
+    except bayou_light.ModelError as e:
         raise HTTPException(424, e.code)
-    return FileResponse(path, media_type="application/octet-stream", headers={"X-Model": "-".join(name.split()), "X-Least": str(least), "Cache-Control": "private, no-cache"})
+    h = {"X-Model": "-".join(name.split()), "X-Least": str(least), "Cache-Control": "public, no-cache", "ETag": '"%s"' % sha[:34]}
+    if request.headers.get("if-none-match", "").removeprefix("W/") == h["ETag"]:
+        return Response(status_code=304, headers=h)
+    return FileResponse(path, media_type="application/octet-stream", headers=h)
 
 
 @app.post("/api/x/look")
@@ -260,8 +248,8 @@ def version():
 
 @app.get("/api/models")
 def models():
-    """The BaYou models running on this server right now, by name. Never a list someone keeps: see bayou_lx.running."""
-    return JSONResponse({"running": bayou_lx.running()}, headers={"Cache-Control": "no-store"})
+    """The BaYou models running on this server right now, by name. Never a list someone keeps: see bayou_light.running."""
+    return JSONResponse({"running": bayou_light.running()}, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/regressions")
