@@ -1,22 +1,22 @@
-"""Perception core: BaYou Cx finds the vehicles.
+"""Perception core: BaYou-Light finds the vehicles.
 
 Clip mode and live mode both feed frames through PerceptionSession and get
 back the same data-format v1 frame: {corridor, projected, path, boxes}.
 Corridor/projected/path are kept empty/none for shape compatibility only.
 Strictly observational: detection only, no vehicle control.
 
-Cx knows one thing: where a vehicle is. It does not see people, animals or
+It knows where vehicles are. It does not see people, animals or
 signs, so none are ever reported here. No box says nothing about them.
 """
-import bayou_cx
+import bayou_light
 
-MODEL_NAME = "BaYou-Cx"          # the version that is really running is bayou_cx.MODEL
+MODEL_NAME = "BaYou-Light"       # the version that is really running is bayou_light.MODEL
 
 
 def get_model():
-    """Fetch and load the vehicle model before the first look."""
-    bayou_cx.warm()
-    return bayou_cx
+    """Fetch and load the model before the first look."""
+    bayou_light.warm()
+    return bayou_light
 
 
 def clamp(v: float) -> float:
@@ -33,7 +33,7 @@ class PerceptionSession:
     """
 
     def __init__(self, model=None):
-        self.model = model if model is not None else bayou_cx
+        self.model = model if model is not None else bayou_light
         self._tracks=[];self._next_id=1;self._lost=[]
 
     def process_frame(self, img):

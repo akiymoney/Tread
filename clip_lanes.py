@@ -71,10 +71,10 @@ class ClipLanes:
         self.engine = self.error = None
         self.on = False
         try:
-            import bayou_lx
+            import bayou_light
             import lanes
-            self.model = bayou_lx
-            self.on = bool(lanes.lanes_enabled() and bayou_lx.enabled())
+            self.model = bayou_light
+            self.on = bool(lanes.lanes_enabled())
         except Exception:
             log.exception("lanes unavailable for clips; boxes unaffected")
 

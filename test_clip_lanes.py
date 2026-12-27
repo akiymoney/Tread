@@ -14,14 +14,14 @@ def frame(w, h, bars=(0, 0, 0, 0)):
 
 
 def fake(engine=None, on=True):
-    b = types.ModuleType("bayou_lx"); b.enabled = lambda: on
+    b = types.ModuleType("bayou_light"); pass
     def detect(img, boxes=None):
         b.seen = img.shape
         if engine: raise engine
-        return {"engine": "BaYou Lx test", "lanes": [{"side": "left", "color": "white", "bottom_x": .3, "points": [[.3, 1, 1], [.45, .5, 1]]}]}
+        return {"engine": "BaYou Light test", "lanes": [{"side": "left", "color": "white", "bottom_x": .3, "points": [[.3, 1, 1], [.45, .5, 1]]}]}
     b.detect_lanes = detect
     l = types.ModuleType("lanes"); l.lanes_enabled = lambda: on
-    sys.modules["bayou_lx"], sys.modules["lanes"] = b, l
+    sys.modules["bayou_light"], sys.modules["lanes"] = b, l
     return b
 
 
@@ -52,7 +52,7 @@ def test_label_inside_the_bar():
 def test_look_and_boxes():
     b = fake(); img = frame(414, 186, (42, 0, 42, 0)); r = C.ClipLanes((414, 186), C.picture([img]))
     marks = r.look(img)
-    assert b.seen[:2] == (186, 330) and marks[0]["color"] == "white" and r.about()["engine"] == "BaYou Lx test"
+    assert b.seen[:2] == (186, 330) and marks[0]["color"] == "white" and r.about()["engine"] == "BaYou Light test"
     f = r.boxes_back({"boxes": [{"x": 0, "y": .5, "w": 1, "h": .5}]})["boxes"][0]
     assert abs(f["x"] - 42 / 414) < 1e-3 and abs(f["w"] - 330 / 414) < 1e-3 and f["y"] == .5
     wide = C.ClipLanes((1000, 400), (0, 0, 1000, 400))

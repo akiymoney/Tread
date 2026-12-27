@@ -4,7 +4,7 @@ const TreadCorridor=require('./corridor.js'),window={TreadCorridor};
 const clipLanes=eval('('+html.match(/function clipLanes\(d\)\{[\s\S]*?\n\}/)[0]+')');
 const side=(x,c)=>({color:c,points:[...Array(9)].map((_,k)=>{const y=1-k*.055;return[.5+(x-.5)*(y-.45)/.55,y,1]})});
 const frames=[...Array(40)].map((_,n)=>({boxes:[],lanes:n<20?[side(.2,'yellow'),side(.8,'white')]:[]}));
-const d={fps:10,frames,lanes:{engine:'BaYou Lx test',error:null,window:[.1,0,.8,1]}};
+const d={fps:10,frames,lanes:{engine:'BaYou Light test',error:null,window:[.1,0,.8,1]}};
 const a=clipLanes(d);
 assert(a.cor[15],'corridor from the clip\'s lanes');
 assert(a.cor[30],'carried for a moment when the paint is lost');
