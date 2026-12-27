@@ -291,6 +291,14 @@ def maps_find(request: Request, payload: dict = Body(...)):
         return _no(e)
 
 
+@app.post("/api/nearby")
+def maps_nearby(request: Request, payload: dict = Body(...)):
+    try:
+        return {"places": directions.nearby(payload.get("kind"), payload.get("near"), **_who(request))}
+    except directions.Refused as e:
+        return _no(e)
+
+
 @app.post("/api/recording-rule")
 def recording_rule(payload: dict = Body(...)):
     try:

@@ -2,18 +2,22 @@
 const fs=require('fs'),assert=require('assert'),M=require('./maps.js');
 const far=(a,b)=>Math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*96500);
 (async()=>{
-// near to far, no distance limit, at most 5, and the search's best match is never pushed out
+// near to far, no distance limit, at most 13, and the search's best match is never pushed out
 const me=[29.76,-95.37],P=(label,lat,lon)=>({label,lat,lon}),d=it=>far(me,[it.lat,it.lon]);
 const got=M.near([P('Dallas, Texas',32.78,-96.8),P('B',29.9,-95.6),P('A',29.76,-95.36),P('A',29.76,-95.36),P('C',30.2,-95.5),P('D',30.5,-95.5),P('E',30.9,-95.5),P('Far',45,-90)],d);
 assert.deepStrictEqual(got.map(x=>x.label),['A','B','C','D','Dallas, Texas']);
+{const st=n=>Array.from({length:n},(_,i)=>P('S'+i,29.77+i/100,-95.37)),D=P('Dallas, Texas',32.78,-96.8),far1=P('Waco',31.5,-97.1),names=l=>M.near(l,d).map(x=>x.label);
+ let r=names([D].concat(st(20)));assert(r.length===13&&r[4]==='Dallas, Texas'&&r[0]==='S0'&&r[5]==='S4','the best match is always among the 5 in sight');
+ assert.deepStrictEqual(names([P('S9',29.78,-95.37),far1].concat(st(5))),names([P('S9',29.78,-95.37)].concat(st(5))),'5 or more within 30 miles: nothing farther');assert(!names([P('S9',29.78,-95.37),far1].concat(st(5))).includes('Waco'));
+ assert.deepStrictEqual(names([P('S0',29.77,-95.37),far1,D]),['S0','Waco','Dallas, Texas'],'too few close by: farther ones fill the card')}
 assert.deepStrictEqual(M.near([P('x',1,1),P('y',2,2)],null).map(x=>x.label),['x','y'],'no location: the order it came in');
 // saved places
 const box={};const store=()=>({getItem:k=>k in box?box[k]:null,setItem:(k,v)=>{box[k]=v},removeItem:k=>{delete box[k]}});
-const S=M.places(store,far);for(let i=1;i<=7;i++)S.add(P('p'+i,i,i));
-assert.deepStrictEqual(S.all().recent.map(x=>x.label),['p7','p6','p5','p4','p3'],'last 5, newest first');
-S.add(P('p5',5,5));assert.deepStrictEqual(S.all().recent.map(x=>x.label),['p5','p7','p6','p4','p3'],'again: moves to the top, not twice');
-S.set('home',P('p5',5,5));assert.strictEqual(S.all().home.label,'p5');assert(!S.all().recent.some(x=>x.label==='p5'));S.add(P('p5',5,5));assert.strictEqual(S.all().recent.length,4,'home is not listed twice');
-S.drop(0);assert(!box['tread.places'].includes('p7'),'delete really deletes');S.drop('home');assert.strictEqual(S.all().home,null);
+const S=M.places(store,far);for(let i=1;i<=15;i++)S.add(P('p'+i,i,i));
+assert.deepStrictEqual(S.all().recent.map(x=>x.label),[15,14,13,12,11,10,9,8,7,6,5,4,3].map(i=>'p'+i),'last 13, newest first');
+S.add(P('p5',5,5));assert.deepStrictEqual(S.all().recent.map(x=>x.label),['p5','p15','p14','p13','p12','p11','p10','p9','p8','p7','p6','p4','p3'],'again: moves to the top, not twice');
+S.set('home',P('p5',5,5));assert.strictEqual(S.all().home.label,'p5');assert(!S.all().recent.some(x=>x.label==='p5'));S.add(P('p5',5,5));assert.strictEqual(S.all().recent.length,12,'home is not listed twice');
+S.drop(0);assert(!box['tread.places'].includes('p15'),'delete really deletes');S.drop('home');assert.strictEqual(S.all().home,null);
 assert(!S.clear&&!/Clear all/.test(fs.readFileSync(__dirname+'/index.html','utf8')),'no one-tap way to lose every place');
 box['tread.places']='{"recent":[{"label":5},null],"home":{"label":"x"}}';assert.deepStrictEqual(S.all(),{home:null,work:null,recent:[]},'damaged storage is not a crash');
 assert.deepStrictEqual(M.places(()=>{throw new Error('blocked')},far).all().recent,[]);
@@ -44,5 +48,7 @@ const f=h.slice(h.indexOf('function compass('),h.indexOf('function label('));con
 assert.strictEqual(mtxt({name:'I 10',exits:'5A',maneuver:{type:'off ramp',modifier:'right'}}),'Take the exit on the right onto I 10');
 assert.strictEqual(mtxt({name:'',exit_no:'763',toward:'Galveston',maneuver:{type:'off ramp',modifier:'right'}}),'Take exit 763 on the right toward Galveston');
 assert.strictEqual(mtxt({name:'',maneuver:{type:'ferry'}}),'Take the ferry');
+{const css=fs.readFileSync(__dirname+'/mapui.css','utf8'),dock=h.slice(h.indexOf('id="dock"'),h.indexOf('</nav>',h.indexOf('id="dock"')));for(const k of ['gas','food','parking'])assert(dock.includes('data-near="'+k+'"'),k+' is behind the +');
+ assert(css.includes('#dock .dk[data-panel]{display:none}')&&css.includes('body:not([data-near]) #dock,'),'the old four are not shown, and no + without our own service');assert(fs.readFileSync(__dirname+'/mapui.js','utf8').includes('id="nvvoice"'),'the voice switch is in the info card')}
 console.log('maps: ok');
 })().catch(e=>{console.error(e);process.exit(1)});

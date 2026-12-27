@@ -2,18 +2,21 @@
    Saved places live in this phone's own storage and are never sent anywhere. */
 (function(root){
 'use strict';
-var MAX=5;
+var MAX=13,FEW=5,CLOSE=48280;      // a card shows 5 of at most 13. 48280 m is 30 miles
 
-/* ---- addresses: at most 5, nearest first. The search's own best match always stays in the list,
+/* ---- addresses: nearest first, those within 30 miles. Farther ones only fill the card up to 5 when there are not enough close by.
+        The search's own best match always stays, and among the 5 in sight,
         or typing "Dallas" in Houston would show five Dallas Streets and no Dallas ---- */
 function near(items,far){
   var seen={};items=items.filter(function(it){return seen[it.label]?false:(seen[it.label]=1)});
   if(!far||!items.length)return items.slice(0,MAX);
-  var by=function(a,b){return far(a)-far(b)};
-  return[items[0]].concat(items.slice(1).sort(by).slice(0,MAX-1)).sort(by);
+  var best=items[0],all=items.slice().sort(function(a,b){return far(a)-far(b)}),here=all.filter(function(it){return far(it)<=CLOSE});
+  var out=here.length<FEW?all.slice(0,FEW):here.slice(0,MAX),at=out.indexOf(best);
+  if(at>=FEW||at<0){if(at>0)out.splice(at,1);else if(out.length===MAX||here.length<FEW)out.pop();out.splice(FEW-1,0,best)}
+  return out;
 }
 
-/* ---- saved places: home, work and the last 5 destinations, newest first ---- */
+/* ---- saved places: home, work and the last 13 destinations, newest first ---- */
 function places(store,far){
   var KEY='tread.places';
   function ok(p){return p&&typeof p.label==='string'&&isFinite(p.lat)&&isFinite(p.lon)}
@@ -75,9 +78,10 @@ function answer(r){return r.json().catch(function(){return{}}).then(function(j){
   throw new Error(j.code==='noroute'?'noroute':r.status===429&&j.text?'say:'+j.text:'http')})}
 api.route=function(a,b,signal){return post('/api/route',{from:[a.lat,a.lon],to:[b.lat,b.lon]},signal).then(answer)};
 api.find=function(q,pos){return post('/api/find',{q:q,near:pos||null}).then(answer).then(function(j){return j.place})};
+api.nearby=function(kind,pos){return post('/api/nearby',{kind:kind,near:pos}).then(answer).then(function(j){return j.places||[]})};
 api.askRule=function(pos,acc){return post('/api/recording-rule',{lat:pos[0],lon:pos[1],acc:acc||0}).then(answer)};
 root.TreadMaps=api;
-api.own().then(function(yes){if(!yes)return;
+api.own().then(function(yes){if(!yes)return;document.body.dataset.near='1';      // gas, food and parking need our own service
   document.querySelectorAll('.rtby').forEach(function(e){e.textContent='Geoapify'});
   var at=document.getElementById('nvattr');if(!at)return;
   var l=document.createElement('a');l.href='https://www.geoapify.com/';l.target='_blank';l.rel='noopener';l.textContent='Powered by Geoapify';l.style.color='inherit';

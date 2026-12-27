@@ -1,4 +1,4 @@
-"""Directions and address lookup for the app, through Geoapify.
+"""Directions, address lookup and places nearby for the app, through Geoapify.
 
 The key is GEOAPIFY_KEY in Render's settings. It is used here and nowhere else: never in the page, an answer or a log.
 Without it the app keeps using the public servers it uses today.
@@ -15,10 +15,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-BASE = "https://api.geoapify.com/v1/"
+BASE = "https://api.geoapify.com/"
 DAY_CREDITS = 2700            # the free plan gives 3,000 a day
 PHONE_HOUR = 34               # routes one phone may ask for in an hour
 ADDRESS_HOUR = 377            # and everyone behind one internet address (phone companies put many people behind one)
+BREATH = 0.55                 # seconds
 FULL = "Directions are full for today. The map and live view still work."
 SLOW = "That is a lot of new routes in one hour. Try again in a few minutes."
 
@@ -64,7 +65,7 @@ def allow(who, limit, now=None):
         _hits[who] = t
 
 
-def _get(path, args):
+def _get(path, args, again=True):
     """One question to Geoapify. The address holds the key, so it must never end up in an error or a log."""
     q = urllib.parse.urlencode({**args, "apiKey": key()}, safe=",|:")
     try:
@@ -74,9 +75,12 @@ def _get(path, args):
         status = e.code
     except Exception:
         status = 0
+    if status == 429 and again:                    # the free plan takes 5 questions a second: wait a moment and ask once more
+        time.sleep(BREATH)
+        return _get(path, args, again=False)
     if status == 429:
         raise Refused(429, "full", FULL)
-    if status == 400 and path == "routing":        # how it says that no road joins the two places
+    if status == 400 and path == "v1/routing":        # how it says that no road joins the two places
         raise Refused(404, "noroute", "No driving route found between those places.")
     if status in (401, 403):
         print("directions: Geoapify refused the key")
@@ -171,7 +175,7 @@ def route(a, b, phone="", address=""):
     allow("a:" + address, ADDRESS_HOUR)
     allow("p:" + (phone or address), PHONE_HOUR)
     spend(1)
-    j = _get("routing", {"waypoints": f"{a[0]:.6f},{a[1]:.6f}|{b[0]:.6f},{b[1]:.6f}", "mode": "drive",
+    j = _get("v1/routing", {"waypoints": f"{a[0]:.6f},{a[1]:.6f}|{b[0]:.6f},{b[1]:.6f}", "mode": "drive",
                          "details": "instruction_details", "units": "metric", "lang": "en", "format": "geojson"})
     try:
         r = to_app(j)
@@ -203,7 +207,59 @@ def find(q, near=None, phone="", address=""):
         lat, lon = point(near)
         args["bias"] = f"proximity:{lon:.3f},{lat:.3f}"
     spend(1)
-    got = (_get("geocode/search", args).get("results") or [None])[0]
+    got = (_get("v1/geocode/search", args).get("results") or [None])[0]
     if not got or got.get("lat") is None or got.get("lon") is None:
         return None
     return {k: got.get(k) for k in ("lat", "lon", "name", "housenumber", "street", "city", "county", "state", "country")}
+
+
+NEAR = {                      # what the driver taps -> Geoapify's names for it
+    "gas": "service.vehicle.fuel",
+    "food": "catering.restaurant,catering.fast_food,catering.cafe",
+    "parking": "parking.cars",
+}
+NEAR_M = 48_280               # how far around the car we look: 30 miles
+WIDE_M = 233_000              # and this far when that finds too few
+NEAR_FEW = 5                  # too few: not enough to fill the card
+NEAR_N = 13                   # how many the driver gets (5 in sight, the rest by scrolling)
+CLOSED = ("no_access", "access_limited.private", "access_limited.with_permit")
+
+
+def nearby(kind, near, phone="", address=""):
+    """The nearest gas, food or parking, closest first. 20 places cost one credit, so we ask for 20 and keep the 13 closest that are any use."""
+    if not isinstance(kind, str) or kind not in NEAR:
+        raise Refused(400, "bad", "I can look for gas, food or parking.")
+    lat, lon = point(near)
+    if not key():
+        raise Refused(503, "nokey", "Places are not set up on this server.")
+    allow("a:" + address, ADDRESS_HOUR)
+    allow("n:" + (phone or address), 2 * PHONE_HOUR)
+    here = lat, lon
+    spend(1)
+    found, all_of_them = _places(kind, here, NEAR_M)
+    if len(found) >= NEAR_FEW or not all_of_them:
+        return found[:NEAR_N]
+    try:                                                   # not enough close by: look farther, only to fill the card
+        spend(1)
+        return _places(kind, here, WIDE_M)[0][:NEAR_FEW]
+    except Refused:
+        if found:
+            return found
+        raise
+
+
+def _places(kind, here, around):
+    """What is within so many meters, closest first, and whether that is everything there is."""
+    lat, lon = here
+    got = _get("v2/places", {"categories": NEAR[kind], "filter": f"circle:{lon:.4f},{lat:.4f},{around}",
+                             "bias": f"proximity:{lon:.4f},{lat:.4f}", "limit": 20, "lang": "en"}).get("features") or []
+    out = []
+    for f in got:
+        p = f.get("properties") or {}
+        if p.get("lat") is None or p.get("lon") is None or any(str(c).startswith(CLOSED) for c in p.get("categories") or []):
+            continue
+        if kind == "food" and not p.get("name"):
+            continue                                       # a nameless restaurant is no help
+        out.append({k: p.get(k) for k in ("lat", "lon", "name", "housenumber", "street", "city", "county", "state", "country")})
+    out.sort(key=lambda p: meters(here, (p["lat"], p["lon"])))
+    return out, len(got) < 20
