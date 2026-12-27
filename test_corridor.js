@@ -73,7 +73,7 @@ m=C.create();m.look([],0);m.look(null,1);m.look([{points:[[.5,.5,1]]}],2);assert
 // 6. every size is a Fibonacci number, and rounding picks the nearest
 Object.keys(C.sizes).forEach(k=>assert(C.fib(C.sizes[k])===C.sizes[k],k+' is Fibonacci'));assert(C.fib(6)===5&&C.fib(28)===34&&C.fib(1)===1);
 // 7. drawing works on a plain canvas stand-in, and labels stay inside the picture
-const said=[],ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:k==='measureText'?()=>({width:60}):/^create.*Gradient$/.test(k)?()=>({addColorStop(){}}):k==='fillText'?(s,x,y)=>said.push([s,x,y]):()=>{},set:(t,k,x)=>{t[k]=x;return true}});
+const said=[],ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:k==='measureText'?()=>({width:60}):/^create.*Gradient$/.test(String(k))?()=>({addColorStop(){}}):k==='fillText'?(s,x,y)=>said.push([s,x,y]):()=>{},set:(t,k,x)=>{t[k]=x;return true}});
 const map=(u,w)=>[u*1280,w*720];m=C.create();m.look(L.concat(R),0);v=m.view(0);
 C.drawCorridor(ctx,map,v,[{kind:'vehicle',x:.47,y:.55,w:.06,h:.08}],1);
 C.drawBox(ctx,map,{x:0,y:0,w:.02,h:.1},v,1,'Car',1280);C.drawBox(ctx,map,{x:.98,y:.4,w:.02,h:.1},v,1,'Car',1280);
@@ -85,10 +85,16 @@ assert(h.includes('laneLook(m);laneShow={seq:m.seq'),'memory is fed before the n
 assert(h.includes('if(!m.engine||m.lane_error'),'only BaYou lanes, never a failed look');
 assert(h.includes('a.rot!==b.rot'),'turning the phone starts a new memory');
 const js=fs.readFileSync(__dirname+'/corridor.js','utf8');assert(!/^.*\/\/ .*C\.forEach/m.test(js),'no code hidden in a comment');assert(!/<\/script|fetch\(|localStorage|TreadAI/.test(js),'draws only: no network, storage or Trae');
-// the look: five chevrons on a clear road, fewer when a vehicle is close, nothing drawn past it, and only finite numbers
-{const T='#3fe0ff',draw=boxes=>{let n=0,top=1e9;const x=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='createLinearGradient'?()=>({addColorStop(){}}):(...a)=>{if(k==='moveTo'||k==='lineTo'){a.forEach(q=>assert(Number.isFinite(q),'finite'));top=Math.min(top,a[1])}if(k==='fill'&&o.fillStyle===T)n++}});
-C.drawCorridor(x,(u,v)=>[u*1280,v*720],{l:.3,r:1.45,vx:.88,vy:.55,k:0,j:0,far:.03,ql:1,qr:1,how:['seen','seen']},boxes,1);return [n,top]};
-assert.strictEqual(draw([])[0],5,'five chevrons');const car=draw([{kind:'vehicle',x:.44,y:.6,w:.1,h:.2}]);assert(car[0]>=1&&car[0]<5,'fewer behind a close car');assert(car[1]>.8*720-12,'nothing drawn past the car');assert.strictEqual(draw([{kind:'vehicle',x:.4,y:.5,w:.2,h:.45}])[0],0,'no chevron painted on a car right in front')}
+// the look: eight chevrons on a clear road we really see, fewer when a vehicle is close, nothing drawn past it, and only finite numbers
+{const draw=(boxes,more)=>{let n=0,k0=0,top=1e9,ghosts=0;const G={addColorStop(){}},side=[];const x=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='createLinearGradient'?()=>G:k==='createRadialGradient'?()=>({addColorStop(){}}):(...a)=>{if(k==='beginPath')k0=0;if(k==='arc')ghosts++;if(k==='moveTo'||k==='lineTo'){a.forEach(q=>assert(Number.isFinite(q),'finite'));top=Math.min(top,a[1]);if(k==='moveTo')k0++}if(k==='fill'&&o.fillStyle===G)n+=k0;if(k==='fill'&&o.fillStyle==='#e8f3fb')side.push(+o.globalAlpha.toFixed(2))}});
+C.drawCorridor(x,(u,v)=>[u*1280,v*720],Object.assign({l:.3,r:1.45,vx:.88,vy:.55,k:0,j:0,far:.03,ql:1,qr:1,how:['seen','seen']},more),boxes,1);return {n:n/C.sizes.chevSoftSteps,top,ghosts,side}};
+assert.strictEqual(draw([]).n,8,'eight chevrons');assert.strictEqual(draw([]).ghosts,C.sizes.ghosts,'and the haze under them');
+const car=draw([{kind:'vehicle',x:.44,y:.6,w:.1,h:.2}]);assert(car.n>=1&&car.n<8,'fewer behind a close car');assert(car.top>.8*720-12,'nothing drawn past the car');
+const right=draw([{kind:'vehicle',x:.4,y:.5,w:.2,h:.45}]);assert(right.n===0&&right.ghosts===0,'no chevron painted on a car right in front');
+assert(draw([],{see:2.2,blind:0}).n===3,'none past the last paint really seen');assert(draw([],{see:9,blind:.5}).n===0,'none on memory alone');assert(draw([],{see:9,blind:0}).n===8);
+const s1=draw([],{how:['inferred','seen'],ql:.62}).side,s2=draw([],{how:['carried','seen'],ql:.8}).side;assert(Math.min(...s1)===.34&&Math.min(...s2)===.55&&Math.max(...s1)===1,'only the unsure side dims: remembered 55, worked out 34')}
+// how long it has been blind: a gap between dashes is not, an empty road is, and paint far to the side does not count
+{const M=C.create({hold:2,gone:3});for(let i=0;i<20;i++)M.look(L.concat(R),i/10);assert.strictEqual(M.view(1.9).blind,0);assert(M.view(1.9).see>4,'sees well up the road');M.look([],2);M.look([],2.1);assert.strictEqual(M.view(2.1).blind,0,'two empty looks are only a gap');for(let i=22;i<30;i++)M.look([],i/10);const v=M.view(2.9);assert(v.blind>.4&&v.ql>.7,'the memory still holds the lane, but it says it is blind');M.look(L.concat(R),3);assert.strictEqual(M.view(3).blind,0)}
 // vehicles: two corners and one light underneath. People: four corners, nothing on the road. Tiny far vehicles: just the light underneath
 {const count=b=>{let corners=0,glow=0,n=0;const x=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='measureText'?()=>({width:60}):k==='createRadialGradient'?()=>{glow++;return {addColorStop(){}}}:k==='beginPath'?()=>{n=0}:k==='quadraticCurveTo'?()=>{n++;corners=Math.max(corners,n)}:(...a)=>{if(k==='moveTo'||k==='lineTo')a.forEach(q=>assert(Number.isFinite(q)))}});
 C.drawBox(x,map,b,null,1,'',1280);return [corners,glow]};

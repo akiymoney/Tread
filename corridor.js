@@ -151,15 +151,15 @@ function create(opt){
   if(!best&&!nl&&!nr&&S.L&&S.R&&S.anchor&&t-S.anchor.t<ANCHOR){    // our own lines are missing, but a long line beside us is still there: the lane hangs on it
    var W2=S.R.x-S.L.x,got=null;
    S.anchor.list.forEach(function(a){C.forEach(function(c){var d=c.x-(S.L.x+a.off*W2);if(c.len>.15&&Math.abs(d)<.3&&c.m.some(function(g){return g.color===a.color})&&(!got||c.len>got.len))got={len:c.len,d:d}})});
-   if(got){var g2=1-Math.exp(-dt/.22);['L','R'].forEach(function(z){S[z].x+=got.d*g2*HOLD;S[z].how='carried';S[z].age+=dt*Math.min(1,gone/ANCHOR)});S.odd=0;return}}
-  if(nl||nr)S.own=t;                                            // our own paint, not a neighbour's: the honest age of the corridor
+   if(got){var g2=1-Math.exp(-dt/.22);['L','R'].forEach(function(z){S[z].x+=got.d*g2*HOLD;S[z].how='carried';S[z].age+=dt*Math.min(1,gone/ANCHOR)});S.odd=0;S.road=t;return}}
+  if(nl||nr)S.own=S.road=t;                                            // our own paint, not a neighbour's: the honest age of the corridor
   // the phone swung and our one line is no longer where it was: if a line still makes a well centered lane, that is ours
   S.lost=S.one&&!best&&!nl&&!nr&&S.L&&S.R?(S.lost||0)+Math.min(dt,1):0;
   if(!nl&&!nr&&(!S.L||!S.R||S.lost>.35)){                                    // never had both sides: bend the known shape onto the one line we have
    var W=S.w||shape.ratio*H,pick=null;
    C.forEach(function(c){if(c.len<ONE||!c.base)return;var left=c.x<mid,off=Math.abs((left?c.x+W/2:c.x-W/2)-mid);   // the camera must sit inside the lane it makes
     if(off<W*(S.lost>.35?.25:.35)&&home(left?c.x+W/2:c.x-W/2)&&(!pick||off<pick.off))pick={off:off,c:c,left:left}});
-   if(pick){join(pick.left?'L':'R',pick.c);W=S.w||shape.ratio*H;var P=put(null,pick.c),O=other(pick.left?'R':'L',P.x+(pick.left?W:-W));S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;S.own=t;bend(pick.left?pick.c:null,pick.left?null:pick.c);return}}
+   if(pick){join(pick.left?'L':'R',pick.c);W=S.w||shape.ratio*H;var P=put(null,pick.c),O=other(pick.left?'R':'L',P.x+(pick.left?W:-W));S.L=pick.left?P:O;S.R=pick.left?O:P;S.one=true;S.odd=0;S.own=S.road=t;bend(pick.left?pick.c:null,pick.left?null:pick.c);return}}
   if(S.one&&!best){var c1=nl||nr;if(!c1){age(dt);return}
    join(nl?'L':'R',c1);var W1=S.w||shape.ratio*H,p1=put(nl?S.L:S.R,c1),o1=other(nl?'R':'L',p1.x+(nl?W1:-W1));S.L=nl?p1:o1;S.R=nl?o1:p1;bend(nl,nr);return}
   if(best){S.one=false;var q1=1/Math.min(8,++shape.n),ra=(nr.x-nl.x)/H;if(!shape.known&&shape.n===1)q1=1;else if(shape.known)q1=Math.min(q1,.25);
@@ -203,16 +203,20 @@ function create(opt){
  function age(dt){['L','R'].forEach(function(s){if(S[s]){S[s].age+=dt;if(S[s].how==='seen')S[s].how='carried';if(S[s].age>gone)S[s]=null}})}
  function quick(dt,d){return 1-Math.exp(-dt/(EASE-(EASE-.07)*Math.min(1,d/.04)))}            // small wobbles are smoothed, a real move is followed fast
  function mix(a,b,g){for(var i=0;i<ROWS;i++){a.l[i]+=(b.l[i]-a.l[i])*g;a.r[i]+=(b.r[i]-a.r[i])*g}a.vy+=(b.vy-a.vy)*g;a.top+=(b.top-a.top)*g}
- function view(t){                                            // what to draw now; glides between answers
+ function view(t,peek){                                       // what to draw now; glides between answers
+  var V0=V;try{return see(t)}finally{if(peek)V=V0}}
+ function see(t){
   if(!S.vp||!S.L||!S.R){V=null;return null}
   var b=S.c&&S.t-S.c.t<2.5?S.c:{vx:0,vy:0,l:0,r:0,k:0,j:0,far:.03},tgt={vx:S.vp[0]+b.vx,vy:S.vp[1]+b.vy,l:S.L.x+b.l,r:S.R.x+b.r,k:b.k,j:b.j,far:b.far},g=Math.min(opt.glide||0,(S.every||9)*.35),e=1;
   if(!V||!g||Math.abs(tgt.l-V.l)>.3||Math.abs(tgt.r-V.r)>.3)V=tgt;else{e=1-Math.exp(-Math.max(0,t-V.t)/g);['vx','vy','l','r','k','j','far'].forEach(function(q){V[q]+=(tgt[q]-V[q])*e})}
   V.t=t;var N=S.rows&&t-S.rows.t<2.5&&(S.rows.bend||V.rows)?S.rows:null;                          // rows only while the road bends, and while it eases back to straight
   if(!N)V.rows=null;else if(!V.rows||!g)V.rows={l:N.l.slice(),r:N.r.slice(),vy:N.vy,top:N.top};else{mix(V.rows,N,e||0);if(!N.bend&&Math.abs(V.rows.l[20]-laneX(V,0,rowY(20)))+Math.abs(V.rows.r[20]-laneX(V,1,rowY(20)))<.006)V.rows=null}
   var late=Math.max(0,t-S.t);function q(o){return Math.max(.0,Math.min(1,(o.how==='seen'?1:o.how==='inferred'?.62:.8)*(1-Math.max(0,o.age+late-hold)/(gone-hold))))}
-  return {rows:V.rows,vx:V.vx,vy:V.rows?V.rows.vy:V.vy,l:V.rows?V.rows.l[ROWS-1]:V.l,r:V.rows?V.rows.r[ROWS-1]:V.r,k:V.k,j:V.j,far:V.far,own:S.own,ql:q(S.L),qr:q(S.R),how:[S.L.how,S.R.how]}}
+  return {rows:V.rows,vx:V.vx,vy:V.rows?V.rows.vy:V.vy,l:V.rows?V.rows.l[ROWS-1]:V.l,r:V.rows?V.rows.r[ROWS-1]:V.r,k:V.k,j:V.j,far:V.far,own:S.own,blind:blind(t),see:(S.tops||[]).reduce(function(a,q){return Math.max(a,q[1])},0),ql:q(S.L),qr:q(S.R),how:[S.L.how,S.R.how]}}
+ function blind(t){return S.road===undefined?9:Math.max(0,S.t-S.road+Math.max(0,t-S.t-1-2*(S.every||0))-.3-(S.every||0))}   // seconds without any paint that places our lane beyond what a gap between dashes explains. 0 = it still sees the road
  function limits(h,g){hold=h;gone=g}
- return {look:look,view:view,limits:limits,shape:function(){return {ratio:shape.ratio,far:shape.far,n:shape.n}},state:S}}
+ function look2(lanes,t){look(lanes,t);var c=S.L&&S.R&&S.vp?view(t,true):null,y=c&&S.own===t?sight(c,lanes):null;S.tops=(S.tops||[]).filter(function(q){return t-q[0]<1+(S.every||0)});if(y!==null)S.tops.push([t,(1-c.vy)/(y-c.vy)])}   // a missed dash or two is normal, so the best of the last second counts
+ return {look:look2,view:view,limits:limits,shape:function(){return {ratio:shape.ratio,far:shape.far,n:shape.n}},state:S}}
 // ---- drawing
 var INK='#030a12',MINT='#94D7C3',TEAL='#3fe0ff',VIO='#8fb0ff',CORE='#e8f3fb',GLOW='#0589ab',AMBER='#ffb23e';
 // Every size is a Fibonacci number. px sizes are for a 1280x720 picture (sc = picture width / 1280); pct sizes are percents.
@@ -221,8 +225,9 @@ var PHI=(1+Math.sqrt(5))/2,FIB=[1,2,3,5,8,13,21,34,55,89];
 function fib(v){return FIB.reduce(function(a,b){var d=Math.abs(b-v)-Math.abs(a-v);return d<-1e-9||(d<1e-9&&b/v<v/a)?b:a})}
 var D={lightW:34,lightEdge:1,lightCore:34,lightLen:55,lightGap:34,lightGlow:13,lightGlowSteps:8,lightGlowOp:8,       // px px, then pct: core width of the light, length and gap as steps down the road; glow px, layers, pct each
  panelNear:3,panelFade:21,panelMin:55,reach:8,                                       // pct ... , reach = steps ahead
- glowW:55,glowOp:34,glowSteps:13,glowFar:55,                                                    // the soft light under the chevrons: pct of the lane, pct, layers from the middle out, pct where it starts to fade ahead
- chevN:5,chevW:34,chevFirst:13,chevStep:55,chevDeep:21,chevThick:8,chevEdge:1,chevOp1:89,chevOp2:55,chevOp3:34,chevOp4:21,chevOp5:13,   // count, pct ..., px, pct ...
+ ghosts:89,ghostR:5,ghostOp:13,ghostCore:21,                                                     // hazy little lights under the chevrons, over the same ground as the whole row: count, pct of the lane, pct each, pct of it that is the brighter heart
+ sideMemory:55,sideGuess:34,                                                         // pct: a side line only remembered, and one worked out from the other side
+ chevN:8,chevW:34,chevFirst:13,chevStep:34,chevDeep:21,chevThick:8,chevNear:55,chevFar:13,chevSoft:55,chevSoftSteps:13,chevOut:34,   // count, pct ... The whole row shares one light: chevNear pct at the car to chevFar pct at the far end. chevSoft: pct of each wing that fades out, in so many steps. chevOut: hundredths of a second they take to go out when it is blind
  boxW:5,boxMin:2,boxMax:8,boxGlow:21,boxRound:13,cornerLen:21,barIn:13,boxTiny:21,       // vehicle and people lights. width: pct of the smaller side, kept between two px sizes; glow px at full width; pct pct pct; px
  underW:89,underH:21,underOp:55,                                                       // soft light on the road under a vehicle: pct pct pct
  text:21,textEdge:3,textGap:8};
@@ -233,21 +238,29 @@ function lean(c,f,y){                                          // how much the r
 function yz(c,z){return c.vy+(1-c.vy)/z}
 function strip(ctx,map,c,f,hw,z0,z1){var a=[],b=[],n=8;for(var i=0;i<=n;i++){var y=yz(c,z0*Math.pow(z1/z0,i/n)),w=hw*(y-c.vy)/(1-c.vy),x=X(c,f,y);a.push(map((x-w)/A,y));b.push(map((x+w)/A,y))}
  ctx.beginPath();a.concat(b.reverse()).forEach(function(p,i){i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])});ctx.closePath()}
+function sight(c,lanes){                                      // how far up the road the paint of our own two sides was really seen in this picture: its height, or null. A mark is ours by its near end, and then all of it counts
+ var top=null,W=(X(c,1,1)-X(c,0,1))/(1-c.vy);(lanes||[]).forEach(function(l){var P=l.points||[];if(P.length<2)return;
+  var low=P.reduce(function(a,p){return p[1]>a[1]?p:a}),far=P.reduce(function(a,p){return p[1]<a[1]?p:a}),h=low[1]-c.vy;if(h<.012)return;var x=low[0]*A,w=.013+.21*W*h;
+  if(Math.abs(x-X(c,0,low[1]))<w||Math.abs(x-X(c,1,low[1]))<w){var y=Math.max(far[1],c.vy+.012);if(top===null||y<top)top=y}});return top}
 function inside(c,b){var y=Math.min(.999,b.y+b.h),x=(b.x+b.w/2)*A;return y>c.vy+.012&&x>X(c,0,y)&&x<X(c,1,y)}
 function drawCorridor(ctx,map,c,boxes,sc){
  if(!c)return;var stop=D.reach;                                     // end the lane at the vehicle ahead
  (boxes||[]).forEach(function(b){if(b.kind!=='person'&&inside(c,b))stop=Math.min(stop,(1-c.vy)/(b.y+b.h-c.vy))});var free=stop;stop=Math.max(1+D.panelMin/100,Math.min(stop,c.rows?(1-c.vy)/Math.max(.02,c.rows.top-c.vy):stop));   // free: clear road up to the vehicle, for the chevrons
  var q=Math.min(c.ql,c.qr);ctx.save();ctx.lineJoin='round';ctx.lineCap='butt';
- // the glow underneath: many thin layers, each a little wider, so it is brightest in the middle and gone at the edge
- var near=1+D.panelNear/100,far=stop,top=map(X(c,.5,yz(c,far))/A,yz(c,far)),bot=map(X(c,.5,1)/A,1),g=ctx.createLinearGradient(bot[0],bot[1],top[0],top[1]);
- g.addColorStop(0,rgba(GLOW,0));g.addColorStop(D.panelFade/100,rgba(GLOW,1));g.addColorStop(D.glowFar/100,rgba(GLOW,1));g.addColorStop(1,rgba(GLOW,0));
- ctx.fillStyle=g;ctx.globalAlpha=q*(1-Math.pow(1-D.glowOp/100,1/D.glowSteps));
- for(var i=1;i<=D.glowSteps;i++){var hw=D.glowW/200*i/D.glowSteps;band(ctx,map,c,near,far,function(){return [.5-hw,.5+hw]});ctx.fill()}
- // chevrons pointing down the road, laid on it, evenly spaced; one that would reach past the vehicle ahead is left out
- for(i=0;i<D.chevN;i++){var z0=1+(D.chevFirst+i*D.chevStep)/100,end=z0+(D.chevDeep+D.chevThick)/100,room=Math.min(1,(free-end)/.13);if(room<=0)break;
-  chevron(ctx,map,c,z0);ctx.globalAlpha=q*room*D['chevOp'+(i+1)]/100;ctx.lineWidth=2*D.chevEdge*sc;ctx.strokeStyle=rgba(INK,.55);ctx.stroke();ctx.fillStyle=TEAL;ctx.fill()}
+ var far=stop,op=D.chevFirst/100+D.chevStep/100*(D.chevN-1)+(D.chevDeep+D.chevThick)/100;
+ // chevrons count road we may use: none past the vehicle ahead, none past the last paint really seen, none on memory alone
+ var see=c.see===undefined?9:c.see,awake=c.blind===undefined?1:Math.max(0,1-c.blind/(D.chevOut/100)),lim=Math.min(free,see),row=[],i;
+ for(i=0;i<D.chevN;i++){var z0=1+(D.chevFirst+i*D.chevStep)/100,room=Math.min(1,(lim-z0-(D.chevDeep+D.chevThick)/100)/.13);if(room<=0)break;row.push([z0,room])}
+ if(row.length&&awake>0){
+  ghosts(ctx,map,c,row[row.length-1][0]+(D.chevDeep+D.chevThick)/100,q*awake);
+  // one light for the whole row, laid along the road, and the wings laid over each other a little shorter each time: full in the middle, gone at the tips
+  var n=D.chevSoftSteps,p0=map(X(c,.5,yz(c,1+D.chevFirst/100))/A,yz(c,1+D.chevFirst/100)),p1=map(X(c,.5,yz(c,1+op))/A,yz(c,1+op)),y0=yz(c,1+D.chevFirst/100),y1=yz(c,1+op),g=ctx.createLinearGradient(p0[0],p0[1],p1[0],p1[1]);
+  for(i=0;i<=8;i++){var u=i/8,z=(1-c.vy)/(y0+(y1-y0)*u-c.vy),f=(z-1-D.chevFirst/100)/(op-D.chevFirst/100),o=(D.chevNear+(D.chevFar-D.chevNear)*f)/100;g.addColorStop(u,rgba(TEAL,1-Math.pow(1-o,1/n)))}
+  ctx.fillStyle=g;
+  [1,0].forEach(function(whole){var set=row.filter(function(r){return (r[1]===1)===!!whole});if(!set.length)return;ctx.globalAlpha=q*awake*(whole?1:set[0][1]);
+   for(var k=1;k<=n;k++){ctx.beginPath();set.forEach(function(r){chevron(ctx,map,c,r[0],1-D.chevSoft/100*(1-k/n))});ctx.fill()}})}
  // lane sides: lights set in the road. Our own even spacing down the full line, not the paint's breaks
- [[0,c.ql],[1,c.qr]].forEach(function(s){
+ [0,1].forEach(function(f){var h=c.how&&c.how[f],s=[f,(f?c.qr:c.ql)*(h==='inferred'?D.sideGuess/62:h==='carried'?D.sideMemory/80:1)];      // the surer the brighter: seen, remembered, worked out
   for(var z=1,q=1;z<far;z+=(D.lightLen+D.lightGap)/100/q){q=lean(c,s[0],yz(c,z+.2));var e=Math.min(far,z+D.lightLen/100/q);if(e-z<D.lightLen/200/q)break;
    ctx.fillStyle=MINT;ctx.globalAlpha=s[1]*D.lightGlowOp/100;for(var w=D.lightGlowSteps;w>0;w-=z<2?1:2){var r=D.lightGlow*Math.pow(w/D.lightGlowSteps,PHI)/720;light(ctx,map,c,s[0],D.lightW/2/720+r,z,e,r);ctx.fill()}   // tight and bright at the light, gone a little way out
    light(ctx,map,c,s[0],(D.lightW/2+D.lightEdge)/720,z,e,D.lightEdge/720);ctx.globalAlpha=s[1]*.55;ctx.fillStyle=INK;ctx.fill();
@@ -255,8 +268,12 @@ function drawCorridor(ctx,map,c,boxes,sc){
    light(ctx,map,c,s[0],D.lightW*D.lightCore/200/720,z,e,-D.lightW*(1-D.lightCore/100)/2/720);ctx.fillStyle=CORE;ctx.fill()}});
  ctx.restore()}
 function outline(ctx,p){ctx.beginPath();p.forEach(function(q,i){i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.closePath()}
-function band(ctx,map,c,z0,z1,f){var a=[],b=[];for(var i=0;i<=16;i++){var y=yz(c,z0*Math.pow(z1/z0,i/16)),w=f(i/16);a.push(map(X(c,w[0],y)/A,y));b.push(map(X(c,w[1],y)/A,y))}outline(ctx,a.concat(b.reverse()))}
-function chevron(ctx,map,c,z){var a=[],b=[],h=D.chevW/200,d=D.chevDeep/100,t=D.chevThick/100;for(var i=-8;i<=8;i++){var u=i/8,y=yz(c,z+d*(1-Math.abs(u))),w=yz(c,z+t+d*(1-Math.abs(u)));a.push(map(X(c,.5+u*h,y)/A,y));b.push(map(X(c,.5+u*h,w)/A,w))}outline(ctx,a.concat(b.reverse()))}
+function chevron(ctx,map,c,z,part){var a=[],b=[],h=D.chevW/200,d=D.chevDeep/100,t=D.chevThick/100;for(var i=-8;i<=8;i++){var u=i/8*part,y=yz(c,z+d*(1-Math.abs(u))),w=yz(c,z+t+d*(1-Math.abs(u)));a.push(map(X(c,.5+u*h,y)/A,y));b.push(map(X(c,.5+u*h,w)/A,w))}   // part: how much of the wings
+ a.concat(b.reverse()).forEach(function(q,i){i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.closePath()}
+function ghosts(ctx,map,c,end,q){                                    // almost invisible balls of light, spread by the golden ratio so they never line up. Each one lies still on the road
+ var z0=1+D.chevFirst/100,g=ctx.createRadialGradient(0,0,0,0,0,1),h=D.chevW/100;g.addColorStop(0,rgba(TEAL,1));g.addColorStop(D.ghostCore/100,rgba(TEAL,.55));g.addColorStop(.55,rgba(TEAL,.13));g.addColorStop(1,rgba(TEAL,0));ctx.fillStyle=g;
+ for(var i=0;i<D.ghosts;i++){var u=(i+.5)/D.ghosts,z=z0*Math.pow(end/z0,u),y=yz(c,z),f=.5+((i*(PHI-1))%1-.5)*h,size=.55+.45*((i*(PHI-1)*(PHI-1)*3)%1),r=(X(c,1,y)-X(c,0,y))*D.ghostR/100*size*(1+D.ghostCore/100),m=map(X(c,f,y)/A,y),e=map(X(c,f,y)/A,y-r),R=Math.hypot(e[0]-m[0],e[1]-m[1]);if(!(R>0))continue;
+  ctx.globalAlpha=q*(D.ghostOp/100)*(1+(1-u))*(1-Math.pow(Math.abs(f-.5)*2/h,3)*.55);ctx.save();ctx.translate(m[0],m[1]);ctx.scale(R,R);ctx.beginPath();ctx.arc(0,0,1,0,7);ctx.fill();ctx.restore()}}
 function light(ctx,map,c,f,hw,z0,z1,grow){   // a rounded light lying on the road. grow: how much longer than the light itself, both ends, seen from right in front
  var H=1-c.vy,n=16,a=[],b=[],y0=yz(c,z0),y1=yz(c,z1);y0+=grow/z0;y1-=grow/z1;if(y1<c.vy+.002)y1=c.vy+.002;if(y0-y1<.0005){ctx.beginPath();return}
  for(var i=0;i<=n;i++){var t=(1-Math.cos(Math.PI*i/n))/2,y=y0+(y1-y0)*t,k=(y-c.vy)/H,r=Math.min(hw*k,(y0-y1)/2),e=Math.min(y0-y,y-y1),w=hw*k*(e<r?Math.sqrt(Math.max(0,1-Math.pow(1-e/r,2))):1)*lean(c,f,y),x=X(c,f,y);
@@ -292,6 +309,6 @@ function drawMarks(ctx,map,lanes){
   function flush(){if(run.length>=2)path(run);run=[]}
   l.points.forEach(function(p){if(p[2])run.push(p);else flush()});flush()});
  ctx.restore()}
-root.TreadCorridor={create:create,rails:rails,drawCorridor:drawCorridor,drawBox:drawBox,drawMarks:drawMarks,inside:inside,X:X,sizes:D,fib:fib};
+root.TreadCorridor={create:create,rails:rails,drawCorridor:drawCorridor,drawBox:drawBox,drawMarks:drawMarks,inside:inside,sight:sight,X:X,sizes:D,fib:fib};
 if(typeof module!=='undefined')module.exports=root.TreadCorridor;
 })(typeof window!=='undefined'?window:globalThis);

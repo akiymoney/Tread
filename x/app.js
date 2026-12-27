@@ -25,8 +25,9 @@ function tick(dt){if(waiting())return false;var t=w.t;
  if(r.crash>bump){bump=r.crash;shake=.5;beep(110,.35)}if(r.crash<bump)bump=r.crash;return true}
 // ---- pictures
 function mark(c){var m=new D.Mesh(),p=d.path();if(!p||d.mode==='you')return m;var me=w.me,k=Math.cos(me.h),s=Math.sin(me.h),at=function(z){for(var i=0;i<p.length-1;i++)if(p[i][1]<=z&&p[i+1][1]>z)return p[i][0]+(p[i+1][0]-p[i][0])*(z-p[i][1])/(p[i+1][1]-p[i][1]);return null};
- var G=function(x,z){return [me.x-c.x+x*k+z*s,.03,me.z-c.z-x*s+z*k]},col=d.mode!=='auto'?[1,.42,.33]:d.free<2?[1,.77,.42]:[.25,.88,1];
- for(var i=0;i<Math.min(5,d.free);i++){var z=2.4+d.chev*(i+.35),x=at(z);if(x===null)continue;var L=Math.min(5,d.chev*.3),t=1.7,a=d.mode==='auto'?.92-i*.13:.9;[-1,1].forEach(function(q){var A=G(x,z+L),P=G(x,z+L-t),Q=G(x+q*1.15,z-t),R=G(x+q*1.15,z);m.quad(A,P,Q,R,col,10,[0,0,a],[0,0,a],[0,0,a],[0,0,a])})}return m}
+ var G=function(x,z){return [me.x-c.x+x*k+z*s,.03,me.z-c.z-x*s+z*k]},col=d.mode!=='auto'?[1,.42,.33]:d.tight?[1,.77,.42]:[.25,.88,1];
+ for(var i=0;i<Math.min(8,d.free);i++){var z=2.4+d.chev*(i+.35),x=at(z);if(x===null)continue;var L=Math.min(5,d.chev*.3),t=1.7,a0=.89-i*.076,a1=a0-.076;   // one light over the whole row, and wings that fade out at the tips
+  [-1,1].forEach(function(q){var A=G(x,z+L),P=G(x,z+L-t),Q=G(x+q*1.15,z-t),R=G(x+q*1.15,z);m.quad(A,P,Q,R,col,10,[0,0,a1],[0,0,a0],[0,0,0],[0,0,0])})}return m}
 var scale=Math.min(1.75,window.devicePixelRatio||1),slow=0;
 function draw(){var sb=$('stage').getBoundingClientRect(),eb=$('eye').getBoundingClientRect(),cw=Math.round(sb.width*scale),ch=Math.round(sb.height*scale);if(glc.width!==cw||glc.height!==ch){glc.width=cw;glc.height=ch}
  var ex=Math.round((eb.left-sb.left)*scale),ew=Math.round(eb.width*scale),eh=Math.round(eb.height*scale),ey=ch-Math.round((eb.top-sb.top)*scale)-eh,tall=eb.width>sb.width*.9,m=w.me;
@@ -39,8 +40,8 @@ function text(n,s){if(n.textContent!==s)n.textContent=s}
 var told='',toldAt=0,note='',noteAt=-1e9,rate=1;function tell(s){note=s;noteAt=performance.now()}
 function words(){var m=d.mode,b,s,t=performance.now()/1000;
  if(m==='you'){b='You are driving';s=d.conf>.6?'BaYou-X sees the lane':'BaYou-X has no lane'}
- else if(m==='auto'){var a=d.want;b=w.me.v<.3&&d.gap?'Stopped, waiting':d.gap&&d.free<2&&a<-.8?'Braking':a<-.7?'Easing off':d.gap&&d.gap<w.me.v*3.2?'Following':'Holding the lane';s=d.free+(d.free===5?'+':'')+(d.free===1?' chevron':' chevrons')+' free, lane '+Math.round(d.conf*100)+'%'}
- else if(m==='beep'){b=d.why==='lane'?'Lane lost':'Lane blocked';s=d.why==='lane'?'Slowing on memory':'It can\u2019t go around by itself yet'}else{b=w.me.v<.3?'Stopped':'Stopping';s='Nobody took the wheel'}
+ else if(m==='auto'){var a=d.want;b=w.me.v<.3&&d.gap?'Stopped, waiting':d.blind>0?'No fresh paint':d.gap&&d.tight&&a<-.8?'Braking':a<-.7?'Easing off':d.gap&&d.gap<w.me.v*3.2?'Following':'Holding the lane';s=d.free+(d.free===8?'+':'')+(d.free===1?' chevron':' chevrons')+' free, lane '+Math.round(d.conf*100)+'%'}
+ else if(m==='beep'){b=d.why==='lane'?'Lane lost':'Lane blocked';s=d.why==='lane'?'Slowing down':'It can\u2019t go around by itself yet'}else{b=w.me.v<.3?'Stopped':'Stopping';s='Nobody took the wheel'}
  if(b!==told&&(t-toldAt>.8||m!=='auto')){told=b;toldAt=t;text($('doing').firstChild,b)}text($('doing').lastChild,s);text($('mph').firstChild,''+Math.round(w.me.v*B.MPH));
  var al=m==='beep'||m==='stop';$('alarm').hidden=!al;if(al)text($('alarm').lastChild,d.why==='blocked'?'Something is blocking the lane':m==='beep'?'BaYou-X lost the lane':'BaYou-X is stopping the car');$('pads').hidden=m!=='you';text($('wheel'),m==='you'?(d.conf>.6?'Give it to BaYou-X':'Find the lines first'):'Take the wheel');
  text($('s1'),r.auto.toFixed(1));text($('s2'),r.now===undefined?'\u2013':Math.round(Math.abs(r.now)*39.37)+' in');text($('s3'),''+d.handovers);text($('s4'),''+r.crash);
