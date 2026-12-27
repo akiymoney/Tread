@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>BaYou-X</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<script>if(/[?&]detect(?:&|$)/.test(location.search))document.documentElement.className='detect'</script>
 <meta name="claude:search" content="BaYou-X toy self-driving world: an endless freeway, a toy car, and a driver that only sees what Tread sees">
 <style>
 :root{--ink:#0c1a22;--panel:#12252f;--line:#29424f;--text:#eaf3f2;--dim:#a3b9bf;--mint:#94D7C3;--sun:#ffc46b;--red:#ff6a55}
@@ -43,6 +44,22 @@ button small{display:block;font-size:13px;font-weight:500;color:var(--dim)}
 #menu .mk[aria-expanded="true"]{box-shadow:0 0 0 2px var(--ink),0 0 0 5px var(--mint)}#cards{position:fixed;z-index:4;border:0;visibility:hidden;color-scheme:light}#cards.on{visibility:visible}#menu.open .mk{opacity:1;visibility:visible}
 #menu.open #mk-play{transform:translate(0,-131px)}#menu.open #mk-trae{transform:translate(-66px,-114px)}#menu.open #mk-perc{transform:translate(-114px,-66px)}#menu.open #mk-tools{transform:translate(-131px,0)}
 @media(prefers-reduced-motion:reduce){.mk{transition:none}}
+/* the detection screen: the whole video on black, three mint circles, the same menu arc */
+#detect{display:none;position:fixed;inset:0;z-index:1;background:#000;overflow:hidden}
+html.detect #app{display:none}html.detect #detect{display:block}
+#detectpic{position:absolute;inset:0;width:100%;height:100%;display:block;background:#000}
+#detectengine{position:absolute;left:calc(13px + env(safe-area-inset-left,0px));top:calc(13px + env(safe-area-inset-top,0px));z-index:3;background:rgba(12,26,34,.78);color:var(--mint);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700}
+#detectmsg{position:absolute;left:50%;top:calc(13px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:3;max-width:min(377px,calc(100% - 144px));text-align:center;background:rgba(12,26,34,.82);border-radius:13px;padding:8px 13px;font-size:15px}
+#detectretry{display:block;margin:8px auto 0;background:var(--mint);color:var(--ink);border-color:var(--mint);border-radius:999px;padding:5px 21px;min-height:34px}
+.round{position:absolute;z-index:3;width:55px;height:55px;min-height:55px;padding:0;border:0;border-radius:50%;background:var(--mint);color:var(--ink);display:grid;place-items:center;font-size:21px;font-weight:800;box-shadow:0 8px 21px -8px #000}
+.round svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.round:active{background:var(--mint);transform:scale(.94)}
+#detectback{left:calc(21px + env(safe-area-inset-left,0px));bottom:calc(21px + env(safe-area-inset-bottom,0px))}
+#detectdummy{left:calc(21px + env(safe-area-inset-left,0px));bottom:calc(89px + env(safe-area-inset-bottom,0px))}
+html.detect #menu{position:absolute;z-index:3;right:calc(21px + env(safe-area-inset-right,0px));bottom:calc(21px + env(safe-area-inset-bottom,0px));width:55px;height:55px}
+html.detect #fab{width:55px;height:55px;min-height:55px;padding:0;border:0;border-radius:50%;background:var(--mint);color:var(--ink);font-size:21px;font-weight:800;box-shadow:0 8px 21px -8px #000}
+html.detect #fab small{display:none}
+html.detect #ask{z-index:6}
 </style></head><body>
 <div id="app">
  <div id="stage"><canvas id="gl" role="img" aria-label="The toy car on the freeway"></canvas>
@@ -60,6 +77,7 @@ button small{display:block;font-size:13px;font-weight:500;color:var(--dim)}
   <div class="row"><button id="fps"></button><button id="paint"></button><button id="road"></button><nav id="menu" aria-label="Instruments"><button class="mk" id="mk-play" data-card="play" aria-label="Playback" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button><button class="mk" id="mk-trae" data-card="trae" aria-label="Trae" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5v3M17 18h3"/></svg></button><button class="mk" id="mk-perc" data-card="perc" aria-label="Perception" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button><button class="mk" id="mk-tools" data-card="tools" aria-label="Tools" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></button><button id="fab" aria-label="Instruments" aria-expanded="false"></button></nav></div>
  </div>
 </div>
+<div id="detect"><canvas id="detectpic" role="img" aria-label="Your video with the detections on it"></canvas><span id="detectengine" hidden></span><div id="detectmsg" role="status" aria-live="polite" hidden><span id="detecttext"></span><button type="button" id="detectretry" hidden>Try again</button></div><button type="button" class="round" id="detectback" aria-label="Back to the toy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="round" id="detectdummy" aria-label="Unused">&#8230;</button></div>
 <div id="ask" hidden><form><input name="username" value="tread" autocomplete="username" hidden><label for="pw">Your Tread password</label><input id="pw" type="password" name="password" autocomplete="current-password"><p id="why">This browser can’t run BaYou itself, so the server would look. That is only for you.</p><div class="row"><button type="button" id="no">Not now</button><button type="submit">Open</button></div></form></div>
 <!--SCRIPTS-->
 </body></html>

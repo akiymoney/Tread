@@ -366,7 +366,7 @@ details[open]>summary{margin-bottom:5px}
           <div class="row"><input type="file" id="du" accept="video/*" aria-label="Choose a clip to analyze"><button id="db">Detect objects</button></div>
           <div class="row"><input type="text" id="dl" placeholder="Regression label (optional, e.g. foggy-highway)" aria-label="Regression label" style="flex:1 1 180px;min-width:0"><input type="text" id="dc" placeholder="Conditions (optional)" aria-label="Road conditions" style="flex:1 1 180px;min-width:0"></div>
           <div class="row"><label class="note" style="margin:0" for="ds">Start at (optional, e.g. 6:00):</label><input type="text" id="ds" inputmode="text" placeholder="0:00" style="flex:0 1 96px;min-width:0"></div>
-          <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles and lanes in one minute of it, then plays the results in the Playback card with the corridor. Allow about 5 minutes for a full minute of video. It needs the server from the repo and won’t work in a preview.</p>
+          <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles and lanes in one minute of it, then plays the results with the corridor. Allow about 5 minutes for a full minute of video. It needs the server from the repo and won’t work in a preview.</p>
         </section>
 
 <section class="card" id="m-load">
@@ -419,6 +419,7 @@ var $=function(s){return document.querySelector(s)};
 var pro=$('#pro'),px=pro.getContext('2d');
 function setDims(w,h){if(!w||!h){W=640;H=360}else{var sc=640/Math.max(w,h);W=Math.max(2,Math.round(w*sc));H=Math.max(2,Math.round(h*sc))}pro.width=W*2;pro.height=H*2;px.setTransform(2,0,0,2,0,0);pro.style.aspectRatio=W+'/'+H}   // drawn at twice the size so the corridor stays sharp on a phone
 var i=0,timer=null,vid=null,flags=[],src='simulated',labClip=false;
+var detectMode=false,detectJobId=null,detectTimer=null,detectAuto=false,detectEngine=null,detectUploading=false;   // the /admin detection screen, when this page is its cards
 var L={boxes:1,unknown:0,labels:1,lanes:1};   // the boxes are BaYou-Light's own: vehicles only
 window.showsBox=function(b){return !!((b.unknown||b.unk)?L.unknown:L.boxes)};   // one switch for live, recordings and clips: Object boxes and Unknown obstacles in the clip tools
 var T0=0,CL=null;   // T0: where in the video the analyzed minute starts. CL: BaYou lanes and corridor for the loaded clip (never part of F, so never sent to Trae)
@@ -630,7 +631,7 @@ function bdSet(t,st){var e=$('#bd');e.textContent=t;e.dataset.s=st}   // detecti
 function loadJSON(d){
   if(!d||d.version!==1||!Array.isArray(d.frames)||!d.frames.length)throw new Error('expected version 1 with a frames list');
   F=d.frames.map(function(fr){return{b:(fr.boxes||[]).map(function(o){return{id:o.id||null,tc:o.track_conf==null?null:o.track_conf,k:o.kind||'obj',state:o.state||null,label:o.label||'Object',conf:o.conf||0,unk:!!o.unknown,x:o.x,y:o.y,w:o.w,h:o.h}})}});
-  N=F.length;FPS=d.fps||10;src=d.source||'unknown';T0=+d.start||0;CL=clipLanes(d);
+  N=F.length;FPS=d.fps||10;src=d.source||'unknown';T0=+d.start||0;CL=clipLanes(d);detectEngine=d.lanes&&d.lanes.engine||null;   // the real version, from the result itself
   $('#sl').max=N-1;bdSet('From '+src,'ok');$('#hp').textContent='Real detections';aiReset();setPlay(false);go(0);
 }
 $('#fj').onchange=function(e){
@@ -639,23 +640,41 @@ $('#fj').onchange=function(e){
 };
 $('#rs').onclick=function(){labClip=false;vid=null;setDims(0,0);$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';T0=0;CL=null;$('#sl').max=N-1;bdSet('Simulated overlay','sim');$('#hp').textContent='Simulated data';aiReset();$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
 
-function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onloadeddata=function(){vid=v;setDims(v.videoWidth,v.videoHeight);go(0)};v.loop=true;v.onseeked=draw;v.src=u}
-function enterTest(){labClip=true;pnClose(false);if(window.TREAD_CARDS)pnOpen('pn-play');if(window.TreadNav&&TreadNav.showLab)TreadNav.showLab();draw()}
-window.TreadLab={hasClip:function(){return labClip},pause:function(){if(playing)setPlay(false)},repaint:function(){draw()}};
+function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onloadeddata=function(){vid=v;setDims(v.videoWidth,v.videoHeight);go(0);if(detectAuto){detectAuto=false;setPlay(true)}};v.onerror=function(){if(detectMode)dStatus('error','That video could not be played here. Pick your video again.','pick')};v.loop=true;v.onseeked=draw;v.src=u}
+function enterTest(){labClip=true;pnClose(false);if(detectMode){detectAuto=true;draw();return}if(window.TREAD_CARDS)pnOpen('pn-play');if(window.TreadNav&&TreadNav.showLab)TreadNav.showLab();draw()}
+window.TreadLab={hasClip:function(){return labClip},pause:function(){if(playing)setPlay(false)},repaint:function(){draw()},
+ detect:function(on){detectMode=!!on},
+ resume:function(id){detectJobId=id;poll(id)},
+ retryUpload:function(){startUpload()},
+ play:function(){if(labClip&&!playing)setPlay(true)},
+ stop:function(){clearTimeout(detectTimer);detectTimer=null;detectAuto=false;if(playing)setPlay(false);if(vid)vid.pause()}};
 function say(t){$('#dm').textContent=t}
-$('#db').onclick=function(){
-  var f=$('#du').files[0];if(!f){say('Choose a clip first.');return}
-  var fd=new FormData();fd.append('file',f);var lb=$('#dl').value.trim(),cd=$('#dc').value.trim();if(lb)fd.append('label',lb);if(cd)fd.append('conditions',cd);var st=$('#ds').value.trim();if(st)fd.append('start',st);say('Uploading…');$('#db').disabled=true;
-  fetch('/api/upload',{method:'POST',body:fd}).then(function(r){if(!r.ok)return r.json().catch(function(){return{}}).then(function(e){throw new Error(e.detail||'upload failed ('+r.status+')')});return r.json()}).then(function(j){poll(j.id)}).catch(function(e){say('Upload did not go through: '+e.message);$('#db').disabled=false});
-};
+function toParent(name,arg){if(window.TREAD_CARDS&&parent[name])try{parent[name](arg)}catch(e){}}
+function dStatus(kind,text,retry){if(text)say(text);toParent('BXDetectStatus',{kind:kind,text:text,retry:retry,engine:detectEngine})}
+$('#du').addEventListener('click',function(){if(detectMode&&playing)setPlay(false);toParent('BXDetectPick')});   // the tap itself: /admin gives the toy's memory back before the picker opens, and this frame stays alive so the choice is not lost
+function startUpload(){
+  if(detectUploading)return;
+  var f=$('#du').files[0];if(!f){say('Choose a clip first.');if(detectMode)dStatus('error','Pick your video again.','pick');return}
+  var fd=new FormData();fd.append('file',f);var lb=$('#dl').value.trim(),cd=$('#dc').value.trim();if(lb)fd.append('label',lb);if(cd)fd.append('conditions',cd);var st=$('#ds').value.trim();if(st)fd.append('start',st);
+  detectUploading=true;$('#db').disabled=true;dStatus('uploading','Uploading…');
+  if(detectMode){pnClose(false);toParent('BXDetectToolsClosed')}
+  fetch('/api/upload',{method:'POST',body:fd}).then(function(r){
+    if(r.status===401){detectUploading=false;$('#db').disabled=false;dStatus('login','Log in to run detection on your video.');toParent('BXDetectLogin',function(){startUpload()});return null}   // the same file, once the password box on /admin is answered
+    if(!r.ok)return r.json().catch(function(){return{}}).then(function(e){throw new Error(e.detail||(r.status===413?'That clip is too big.':r.status===429?'Too many clips waiting. Try again in a bit.':'Upload did not go through ('+r.status+').'))});
+    return r.json()}).then(function(j){if(!j)return;detectUploading=false;detectJobId=j.id;toParent('BXDetectJob',j.id);poll(j.id)}).catch(function(e){detectUploading=false;$('#db').disabled=false;dStatus('error',e&&e.message?e.message:'Upload did not go through. Check your connection and try again.','upload')});
+}
+$('#db').onclick=function(){if(window.TREAD_CARDS&&!detectMode)toParent('BXDetectPick');startUpload()};
 function poll(id,miss){   // a locked phone or a weak signal drops a few checks; the server keeps working, so keep asking
+  clearTimeout(detectTimer);detectTimer=null;
   fetch('/api/jobs/'+id).then(function(r){if(r.status===404)throw{gone:1};if(!r.ok)throw new Error('server '+r.status);return r.json()}).then(function(s){
-    if(s.state==='done'){return fetch('/api/jobs/'+id+'/result').then(function(r){return r.json()}).then(function(d){setVideo('/api/jobs/'+id+'/video');loadJSON(d);say('Done. '+N+' frames analyzed by '+src+'.');$('#db').disabled=false;enterTest()})}
-    if(s.state==='error'){say('Detection failed: '+s.message);$('#db').disabled=false;return}
-    say(s.state==='queued'?'Waiting in line…':'Analyzing… '+Math.round((s.progress||0)*100)+'%');setTimeout(function(){poll(id)},1500);
+    if(s.state==='done'){return fetch('/api/jobs/'+id+'/result').then(function(r){if(!r.ok)throw new Error('result '+r.status);return r.json()}).then(function(d){setVideo('/api/jobs/'+id+'/video');loadJSON(d);$('#db').disabled=false;enterTest();dStatus('done','');say('Done. '+N+' frames analyzed by '+src+'.')})}
+    if(s.state==='error'){dStatus('error','Detection failed: '+s.message,$('#du').files[0]?'upload':'pick');$('#db').disabled=false;return}
+    if(s.state==='queued')dStatus('queued','Waiting in line…');else dStatus('running','Analyzing '+Math.round((s.progress||0)*100)+'%');
+    detectTimer=setTimeout(function(){poll(id)},1500);
   }).catch(function(e){
-    if(e.gone||(miss||0)>=40){say(e.gone?'The server restarted and dropped this clip. Please send it again.':'Lost contact with the server: '+e.message);$('#db').disabled=false;return}
-    say('Reconnecting…');setTimeout(function(){poll(id,(miss||0)+1)},3000)});
+    if(e.gone){toParent('BXDetectJob',null);dStatus('error','The server dropped this video. Pick your video again.','pick');$('#db').disabled=false;return}
+    if((miss||0)>=40){dStatus('error','Lost contact with the server. Your video may still be analyzing.','poll');$('#db').disabled=false;return}
+    say('Reconnecting…');detectTimer=setTimeout(function(){poll(id,(miss||0)+1)},3000)});
 }
 
 
@@ -2069,7 +2088,7 @@ startNote();
  var origFetch=window.fetch;
  window.fetch=function(url,opts){
   return origFetch(url,opts).then(function(r){
-   if(r.status===401&&typeof url==='string'&&/^\/api\/(upload|agent|jobs)/.test(url))showLogin();
+   if(r.status===401&&typeof url==='string'&&/^\/api\/(upload|agent|jobs)/.test(url)&&!(window.TREAD_CARDS&&url==='/api/upload'))showLogin();   // in the /admin cards the upload login is the password box on /admin itself: this sheet would sit inside the hidden #driver
    return r;
   });
  };
@@ -2110,6 +2129,11 @@ function press(id){document.getElementById('dk-'+id.slice(3)).click()}
 box.addEventListener('click',function(e){var p=now();if(p&&e.target.closest('[data-close]'))press(p.id)});
 function size(){var p=now(),h=p?p.querySelector('.fph').offsetHeight+p.querySelector('.fpb').scrollHeight+2:0;if(h!==last){last=h;try{parent.BXCard(h)}catch(e){}}}
 setInterval(size,200);
+var detect=false;
 window.TreadCards={show:function(k){var p=now(),id='pn-'+k;if(k?!p||p.id!==id:p)press(k?id:p.id);last=-1;size()},
- frame:function(c){if(pic.width!==c.width||pic.height!==c.height){pic.width=c.width;pic.height=c.height}pic.getContext('2d').drawImage(c,0,0)}};TreadLab.repaint()})();</script></body>
+ detect:function(on){detect=!!on;pic.style.display=detect?'none':'';TreadLab.detect(detect);last=-1},   // on the detection screen the picture is the big one on /admin, never a second small video in the card
+ resume:function(id){TreadLab.resume(id)},retryUpload:function(){TreadLab.retryUpload()},
+ play:function(){TreadLab.play()},stop:function(){TreadLab.stop()},
+ frame:function(c){if(detect){if(TreadLab.hasClip()&&parent.BXDetectFrame)try{parent.BXDetectFrame(c)}catch(e){}return}   // the same picture the card would show, handed to the one big canvas
+  if(pic.width!==c.width||pic.height!==c.height){pic.width=c.width;pic.height=c.height}pic.getContext('2d').drawImage(c,0,0)}};TreadLab.repaint()})();</script></body>
 </html>
