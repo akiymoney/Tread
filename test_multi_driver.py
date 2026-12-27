@@ -78,12 +78,12 @@ async def fairness_and_slow():
     print("slow phone isolation ok")
     # cap
     from live import MAX_CONNECTIONS
-    assert MAX_CONNECTIONS==4
-    sch=Scheduler(proc); cs=[_Conn(FakeWS(),i) for i in range(4)]
+    assert MAX_CONNECTIONS==8
+    sch=Scheduler(proc); cs=[_Conn(FakeWS(),i) for i in range(8)]
     for c in cs: sch.add(c)
     assert sch.full
     for c in cs: sch.remove(c)
-    print("cap 4 ok")
+    print("cap 8 ok")
 asyncio.run(fairness_and_slow())
 
 
