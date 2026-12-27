@@ -9,12 +9,15 @@ var b=document.createElement('button');b.type='button';b.className='nvinfo';b.id
 b.setAttribute('aria-label','About Treadrive');b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','nvsheet');
 b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>';
 var s=document.createElement('section');s.className='nvsheet';s.id='nvsheet';s.hidden=true;s.setAttribute('role','dialog');s.setAttribute('aria-label','About Treadrive');
-s.innerHTML='<h2>About Treadrive</h2><p><b>NAVIGATION</b>Trae reads out your turns as you drive. Navigation does not steer the car.</p><p><b>TRAE\'S VOICE</b><button type="button" id="nvvoice"></button></p><p><b>MAP SOURCES</b>Map data © OpenStreetMap contributors. Search by Photon, routes by <span class="rtby">OSRM</span>.</p><p><b>ROAD VIEW</b>Live view finds lanes and vehicles in the camera picture, and Trae can tell you about the vehicles. It can miss things, so your eyes stay on the road.</p><p><b>RUNNING NOW</b><span id="mdl" aria-live="polite">Checking…</span></p><p><b>MADE BY</b>AakiymoLabs</p>';
+s.innerHTML='<h2>About Treadrive</h2><p><b>NAVIGATION</b>Trae reads out your turns as you drive. Navigation does not steer the car.</p><p><b>TRAE\'S VOICE</b><button type="button" id="nvvoice"></button><button type="button" id="nvtongue"></button></p><p><b>MAP SOURCES</b>Map data © OpenStreetMap contributors. Search by Photon, routes by <span class="rtby">OSRM</span>.</p><p><b>ROAD VIEW</b>Live view finds lanes and vehicles in the camera picture, and Trae can tell you about the vehicles. It can miss things, so your eyes stay on the road.</p><p><b>RUNNING NOW</b><span id="mdl" aria-live="polite">Checking…</span></p><p><b>MADE BY</b>AakiymoLabs</p>';
 var drv=document.getElementById('driver')||stage;drv.appendChild(b);drv.appendChild(s);
 /* Trae's voice: the switch in Trae's panel does the work, this one shows it and presses it */
-var vb=$('#vb'),vc=$('#nvvoice');
-if(vb&&vc){var vsame=function(){vc.textContent=vb.textContent;vc.disabled=vb.disabled;['aria-pressed','aria-label'].forEach(function(k){vc.setAttribute(k,vb.getAttribute(k)||'')})};
- vc.onclick=function(){vb.click()};new MutationObserver(vsame).observe(vb,{childList:true,characterData:true,subtree:true,attributes:true});vsame()}
+var vb=$('#vb'),vc=$('#nvvoice'),vt=$('#nvtongue');
+if(vb&&vc){var vsame=function(){vc.textContent=vb.textContent;vc.disabled=vt.disabled=vb.disabled;['aria-pressed','aria-label'].forEach(function(k){vc.setAttribute(k,vb.getAttribute(k)||'')})};
+ vc.onclick=function(){vb.click()};new MutationObserver(vsame).observe(vb,{childList:true,characterData:true,subtree:true,attributes:true});vsame();
+ /* the language beside it: one tap, the next one. Languages this phone has no voice for are passed over */
+ var vlang=function(){var T=window.TreadTongue;vt.hidden=!T;if(!T)return;var a=T.about;vt.textContent=a[T.lang()].code;vt.setAttribute('aria-label','Trae speaks '+a[T.lang()].name+'. Change to '+a[T.after()].name)};
+ vt.onclick=function(){TreadAI.speak();vlang()};vlang();b.addEventListener('click',vlang)}
 /* Running now: which BaYou model is really looking, and where. The phone knows about itself, the server answers for itself.
    No names are written here, so nothing to update when a new model ships. */
 var mdT=0,mdAsk=0;
