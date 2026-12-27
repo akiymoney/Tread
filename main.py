@@ -184,9 +184,21 @@ def _read(name: str) -> str:
     return p.read_text(encoding="utf-8") if p.exists() else ""
 
 
+SITE = "https://www.treadrive.com/"
+
+
+def _moved(request: Request):
+    """Someone opened the page at its old address, the one Render gives. Not for previews, not for checks and programs, and /?old still opens it there (recordings and saved places stay with the address they were made on)."""
+    old = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").lower()
+    return bool(old) and request.headers.get("host", "").split(":")[0].lower() == old and os.environ.get("IS_PULL_REQUEST") != "true" \
+        and "old" not in request.query_params and "text/html" in request.headers.get("accept", "")
+
+
 @app.get("/")
-def home():
+def home(request: Request):
     """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js), maps.js, Trae's languages (tongue.js) his recorded voice (voice.js) his small talk (chat.js) and the teaching pictures (stills.js) added when those files are present."""
+    if _moved(request):
+        return Response(status_code=302, headers={"Location": SITE, "Cache-Control": "no-store"})
     html = (BASE / "index.html").read_text(encoding="utf-8")
     css = _read("mapui.css")
     if css:
@@ -301,6 +313,14 @@ def maps_route(request: Request, payload: dict = Body(...)):
 def maps_find(request: Request, payload: dict = Body(...)):
     try:
         return {"place": directions.find(payload.get("q"), payload.get("near"), **_who(request))}
+    except directions.Refused as e:
+        return _no(e)
+
+
+@app.post("/api/suggest")
+def maps_suggest(request: Request, payload: dict = Body(...)):
+    try:
+        return {"places": directions.suggest(payload.get("q"), payload.get("near"), **_who(request))}
     except directions.Refused as e:
         return _no(e)
 

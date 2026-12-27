@@ -269,7 +269,7 @@ details[open]>summary{margin-bottom:5px}
 
   </div>
   <div id="driver">
-  <div class="hd"><h2>Tread Navigation</h2><span class="pills"><span class="pill" id="bd" data-s="sim">Simulated overlay</span><span class="pill" id="nvst" data-s="off">GPS off</span><span class="pill trs" id="trs" data-s="idle" data-svc="idle" role="status">Trae · <span id="trst">Standing by</span><span class="trw" id="trw" hidden></span></span></span></div>
+  <div class="hd"><h2>Tread Navigation</h2><span class="pills"><span class="pill" id="bd" data-s="sim">Simulated overlay</span><span class="pill" id="nvst" data-s="off" aria-label="GPS off">GPS</span><span class="pill trs" id="trs" data-s="idle" data-svc="idle" role="status">Trae · <span id="trst">Standing by</span><span class="trw" id="trw" hidden></span></span></span></div>
       <div class="turnzone l" aria-hidden="true"><span class="turnarrow" id="turn-l">⬅</span></div>
       <div class="turnzone r" aria-hidden="true"><span class="turnarrow" id="turn-r">➡</span></div>
       <button type="button" id="nv-rec" aria-label="Record" hidden>●</button><button type="button" id="nv-cam" aria-label="Start camera" aria-pressed="false" data-s="off" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.500 8h3l1.500-2.500h6L16.500 8h3A1.500 1.500 0 0 1 21 9.500v8a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500v-8A1.500 1.500 0 0 1 4.500 8z"/><circle cx="12" cy="13" r="3.200"/><path class="sl" d="M4 21L20 4"/></svg><small id="nv-cam-w"></small></button><button type="button" id="nv-cam-ph" aria-label="Download a recording" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v10"/><path d="M7 10l5 5 5-5"/><path d="M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg></button><p id="lv-diag" hidden></p><button type="button" id="nv-rot" aria-label="Rotate frame" hidden style="position:absolute;right:13px;bottom:81px;z-index:1200;width:55px;height:55px;border-radius:50%;background:rgba(8,18,30,.55);color:#fff;border:1px solid rgba(148,215,195,.6);font-size:21px">↻</button>
@@ -284,7 +284,7 @@ details[open]>summary{margin-bottom:5px}
       </div>
       <div class="nvlist" id="nvpl" role="listbox" aria-label="Nearby places" hidden></div>
       <div class="nvattr" id="nvattr">© OpenStreetMap</div>
-    <nav class="dock" id="dock" aria-label="Places nearby"><button type="button" id="dock-fab" aria-label="Places nearby" aria-expanded="false">+</button>
+    <nav class="dock" id="dock" aria-label="Places nearby"><button type="button" id="dock-fab" aria-label="Places nearby" aria-expanded="false"><b aria-hidden="true">×</b></button>
       <button type="button" class="dk" data-near="gas" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M4 20h11M7 9h5M14 12h1.5a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg><span>Gas</span></button>
       <button type="button" class="dk" data-near="food" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3v7M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10v11M17 21v-7M17 14c-2 0-2.5-2-2.5-5S15.500 3 17 3z"/></svg><span>Food</span></button>
       <button type="button" class="dk" data-near="parking" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 17V7.500h3a2.750 2.750 0 0 1 0 5.500h-3"/></svg><span>Parking</span></button>
@@ -1246,7 +1246,7 @@ apply();
 <script>
 
 (function(){
-var PHOTON='https://photon.komoot.io/api/';            // address search with autocomplete (public, fair use)
+var photonOut=0,PHOTON='https://photon.komoot.io/api/';            // address search with autocomplete (public, fair use)
 var OSRM='https://router.project-osrm.org/route/v1/driving/';   // routing (public demo: about 1 request per second, non-commercial)
 var IMP=/^en-US/i.test(navigator.language||'');
 
@@ -1319,8 +1319,8 @@ function parsePhoton(j){
 var $=function(s){return document.querySelector(s)};
 var W=640,H=360,mode='map',displaySource='camera',rc=$('#nvroad').getContext('2d');
 var hintT=0,hintOn=false;function msg(t){clearTimeout(hintT);hintOn=false;var e=$('#nvmsg');e.textContent=t||'';e.hidden=!t}
-function setSt(t){var e=$('#nvst'),m=/± ?(\d+)/.exec(t),n=m?+m[1]:0;e.setAttribute('aria-label',t);e.title=t;   // a circle: GPS, and how many metres it may be off
-  e.textContent='GPS';var i=document.createElement('i');i.textContent=!m?'–':'±'+(n<1000?n:Math.min(99,Math.round(n/1000))+'k');e.appendChild(i);e.dataset.s=/^GPS ready/.test(t)?'ok':/^(Locating|GPS is slow)/.test(t)?'wait':/^Route preview/.test(t)?'sim':'off'}   
+function setSt(t){var e=$('#nvst'),m=/± ?(\d+)/.exec(t),n=m?+m[1]:0;e.setAttribute('aria-label',t);e.title=t;   // a circle: GPS, and how many metres it may be off. Without a position the red ring says it all
+  e.textContent='GPS';if(m){var i=document.createElement('i');i.textContent='±'+(n<1000?n:Math.min(99,Math.round(n/1000))+'k');e.appendChild(i)}e.dataset.s=/^GPS ready/.test(t)?'ok':/^(Locating|GPS is slow)/.test(t)?'wait':/^Route preview/.test(t)?'sim':'off'}   
 var NAVF={active:false};                  
 function tell(t,o){if(window.TreadAI)window.TreadAI.say('info',t,o)}
 
@@ -1510,11 +1510,13 @@ function ac(inp,box,onChange,onEnter){
     if(st.ctl)st.ctl.abort();st.ctl=new AbortController();
     var sig=st.ctl.signal,h=fresh()?TreadMaps.house(q):null;
     function ask(u){return fetch(PHOTON+u+'&limit=21&lang=en'+bias(),{signal:sig}).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(parsePhoton)}
-    var whole=ask('?q='+encodeURIComponent(q)),L=!h?whole.then(function(W){return TreadMaps.near(W,fresh()?farOf:null)})
+    // the public search first. No answer in 3.4 seconds, or an error: our own server asks Geoapify, and is asked first for the next 5 minutes
+    function spare(){return TreadMaps.suggest(q,fresh()?G.pos:null,sig).then(function(P){return P.map(function(p){return{lat:+p.lat,lon:+p.lon,label:label(p),num:p.housenumber}}).filter(function(p){return p.label})})}
+    var whole=Date.now()<photonOut?spare():Promise.race([ask('?q='+encodeURIComponent(q)),new Promise(function(_,no){setTimeout(no,3400,new Error('slow'))})]).catch(function(e){if(e.name==='AbortError'||sig.aborted)throw e;photonOut=Date.now()+300000;return spare()}),L=!h?whole.then(function(W){return TreadMaps.near(W,fresh()?farOf:null)})
       :Promise.all([ask('?q='+encodeURIComponent(h.street)+'&layer=street&bbox='+TreadMaps.box(G.pos)).catch(function(e){if(e.name==='AbortError')throw e;return[]}),whole.catch(function(e){if(e.name==='AbortError')throw e;return[]})])
         .then(function(A){var M=mapStreets();if(!A[0].length&&!A[1].length&&!M.length)throw new Error('http');return TreadMaps.numbered(h,A[0],M,A[1],farOf)});
-    L.then(render)
-      .catch(function(e){if(e&&e.name==='AbortError')return;close();msg('Address search is unavailable right now. Try again in a moment.')});
+    L.then(function(M){if(document.activeElement===inp)render(M)})   // he already pressed go: too late for a list
+      .catch(function(e){if((e&&e.name==='AbortError')||document.activeElement!==inp)return;close();msg('Address search is unavailable right now. Try again in a moment.')});
   }
   inp.addEventListener('input',function(){msg('');st.pick=null;onChange();clearTimeout(st.t);var q=inp.value.trim();if(!q&&!st.set){if(st.ctl)st.ctl.abort();own();return}if(q.length<3){close();return}st.t=setTimeout(function(){search(q)},350)});
   inp.addEventListener('keydown',function(e){
@@ -1789,7 +1791,7 @@ startNote();
  fetch('/api/version').then(function(r){return r.json()}).then(function(d){if(d&&d.git_sha)detectorCommit=d.git_sha}).catch(function(){});
  var recNote='';
  function recModeOf(r){return r&&(r.mode==='raw'||(r.sidecar&&r.sidecar.mode==='raw'))?'raw':'burned'}   // older recordings have no mode: they were burned
- function closeDock(){var d=document.getElementById('dock'),f=document.getElementById('dock-fab');if(d)d.classList.remove('open');if(f){f.textContent='+';f.setAttribute('aria-expanded','false')}}
+ function closeDock(){var d=document.getElementById('dock'),f=document.getElementById('dock-fab');if(d)d.classList.remove('open');if(f){f.setAttribute('aria-expanded','false')}}
  function setBadge(txt,s){if(badge){badge.textContent=rec&&recNote&&s==='live'?recNote:txt;   // while recording and all is well: the clock, and whether GPS is being saved. Trouble always shows first
  badge.dataset.s=s}
  camLook(txt,s)}
@@ -2130,7 +2132,7 @@ window.TreadArrows=function(side,distM,stepIdx){
 };
 })();
 </script>
-<script>document.getElementById('dock-fab').onclick=function(){var d=document.getElementById('dock');d.classList.toggle('open');this.textContent=d.classList.contains('open')?'×':'+';this.setAttribute('aria-expanded',d.classList.contains('open'))};
+<script>document.getElementById('dock-fab').onclick=function(){var d=document.getElementById('dock');d.classList.toggle('open');this.setAttribute('aria-expanded',d.classList.contains('open'))};
 /* The /admin page shows the four instruments as cards of its own: it opens this page as /?cards in a small frame. Here nothing but the cards is on: no map, no GPS, no camera. */
 (function(){if(!window.TREAD_CARDS)return;
 var box=document.createElement('div'),pic=document.createElement('canvas'),last=-1;box.id='cards';pic.id='cardpic';document.body.appendChild(box);

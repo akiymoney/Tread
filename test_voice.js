@@ -22,12 +22,17 @@ if(fs.existsSync(F)){
     if(where==='far'&&/very/.test(type))continue;
     for(const count of /group/.test(type)?[2,3,4,9]:[1])for(const s of [0,1,2]){has('r:'+livePhrase({where,zone,type,count,label:'vehicle',vcLabel:'vehicle',kind:'vehicle',groupLabel:'vehicles'},s));n++}}
   console.log('voice: ok,',Object.keys(L).length,'recordings,',n,'warnings looked up')}
-else {const h=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('mapui.css','utf8');
+else console.log('voice: ok, no recordings here');
+{const h=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('mapui.css','utf8');
  const go=h.slice(h.indexOf('ROUTE.hold=true;update();syncMe();'),h.indexOf('// then where to, when and how far'));
  assert(go.indexOf("'s:ready'")>0&&go.indexOf("'s:ready'")<go.indexOf('sayTrip({now:true})')&&/R\.hold=false;if\(ROUTE===R\)update\(\)/.test(go),'a new trip: ready, then the trip, then the first turn');
  assert(/onclick=function\(\)\{var b=this;[^\n]*sayTrip\(\{urgent:true\}\)/.test(h)&&/setTimeout\(no,5000\)/.test(h),'SAY ETA in his own voice, and never a long wait');
  assert(/if\(_e\.sound&&V\)V\.raw\(_e\.sound,function\(\)\{\},done,phone\)/.test(h)&&/if\(tries\+\+\)\{done\(\);return\}/.test(h),'a phone voice that stays silent is asked once more and then let go');
+ // search: the public one first, our own when it is out, never after the driver typed on
+ assert(/Date\.now\(\)<photonOut\?spare\(\):Promise\.race/.test(h)&&/if\(e\.name==='AbortError'\|\|sig\.aborted\)throw e;photonOut=Date\.now\(\)\+300000;return spare\(\)/.test(h),'search has a spare');
+ // the button for places nearby: its icons take turns, the x closes it
+ assert(h.includes('<b aria-hidden="true">×</b></button>')&&!/textContent='\+'/.test(h)&&/setInterval\(function\(\)\{n=\(n\+1\)%all\.length;show\(\)\},21000\)/.test(fs.readFileSync('mapui.js','utf8')),'icons, 21 seconds each');
  const st=h.match(/function setSt\(t\)\{[\s\S]*?\n[^\n]*\n/)[0],e={dataset:{},setAttribute(k,v){this[k]=v},appendChild(i){this.i=i.textContent}};const set=Function('$','document',st+';return setSt')(()=>e,{createElement:()=>({})});
- for(const [t,i,s] of [['GPS ready · ±3 m','±3','ok'],['GPS ready · ±1840 m','±2k','ok'],['Locating…','–','wait'],['Location blocked','–','off']]){set(t);assert.deepStrictEqual([e.textContent,e.i,e.dataset.s,e['aria-label']],['GPS',i,s,t])}
+ for(const [t,i,s] of [['GPS ready · ±3 m','±3','ok'],['GPS ready · ±1840 m','±2k','ok'],['Locating…','','wait'],['Location blocked','','off'],['GPS off','','off']]){e.i='';set(t);assert.deepStrictEqual([e.textContent,e.i,e.dataset.s,e['aria-label']],['GPS',i,s,t])}
  assert(h.includes('>© OpenStreetMap</div>')&&fs.readFileSync('maps.js','utf8').includes('Powered by Geoapify')&&!/nvattr\{[^}]*display:none/.test(css),'both names stay on the map');}
-console.log('voice: ok, no recordings here');
+console.log('voice: ok, trip and screen');

@@ -55,4 +55,9 @@ inp.addEventListener('focus',function(){panel.classList.remove('collapsed')});
 inp.addEventListener('blur',function(e){if(e.relatedTarget&&panel.contains(e.relatedTarget))return;setTimeout(function(){if(!navLock&&!panel.contains(document.activeElement))panel.classList.add('collapsed')},150)});
 document.addEventListener('pointerdown',function(e){if(!panel.classList.contains('collapsed')&&!panel.contains(e.target)&&document.activeElement===inp)inp.blur()},true);}
 setInterval(function(){var nav=document.getElementById('m-nav');if(nav)nav.classList.toggle('live-on',!!(stage.classList.contains('road')&&window.TreadLive&&TreadLive.active()))},500);}catch(e){console.error('Tread map enhancement failed:',e)}
+/* the button for places nearby wears its own icons, one after the other, 21 seconds each. Open, it wears the x (mapui.css) */
+(function(){var f=document.getElementById('dock-fab'),n=0,all;if(!f)return;
+  document.querySelectorAll('#dock [data-near] svg').forEach(function(s){f.appendChild(s.cloneNode(true))});all=f.querySelectorAll('svg');if(!all.length)return;
+  function show(){all.forEach(function(s,i){s.classList.toggle('on',i===n)})}
+  show();setInterval(function(){n=(n+1)%all.length;show()},21000)})();
 })();
