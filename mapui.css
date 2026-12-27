@@ -328,3 +328,6 @@ html[data-up="270"] #driver{transform:translate(-50%,-50%) rotate(270deg)}
 .nvhw .nvx{grid-column:2;grid-row:1/3}
 .nvx{flex:none;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:21px;line-height:1;opacity:.8}
 .nvclr{min-height:34px;padding:8px 13px;font-size:13px;opacity:.8}
+/* the "Simulated overlay" label is only news when a clip is loaded: a visitor on the map does not see it */
+#m-nav .pills #bd[data-s="sim"]{display:none!important}
+#m-nav .pills #bd[data-s="sim"]+.pill{border-left:0}

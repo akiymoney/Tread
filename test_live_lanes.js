@@ -20,3 +20,4 @@ assert(lim(700)===3000&&lim(3600)===8000&&lim(1500)===4000,'quick server: old la
 assert(f[0]({kind:'vehicle'})&&!f[0]({unknown:true})&&!f[0]({unk:true}),'vehicles show to start with');f[1].boxes=0;assert(!f[0]({kind:'vehicle'}),'the switch hides them');
 assert.strictEqual(html.split('if(!window.showsBox(').length,4,'live view and both kinds of clip obey it');assert(html.includes('data-k="boxes" aria-pressed="true"'),'the button says so')}
 console.log('ok live lanes');
+assert(html.includes('<title>Treadrive</title>'),'tab name');assert(fs.readFileSync(__dirname+'/mapui.css','utf8').includes('#bd[data-s="sim"]{display:none!important}'),'no simulated label for a visitor');

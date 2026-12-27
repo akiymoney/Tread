@@ -4,7 +4,7 @@ Protocol (WS /api/live):
   client -> text JSON header {"seq": n, "t_capture": <client ms>}, then one binary JPEG
   server -> text JSON {"seq", "t_capture" (echoed), "processing_ms", "dropped", "frame"}
 
-Small cap (4) instead of one-stream lock: each connection has its own
+Small cap (8) instead of one-stream lock: each connection has its own
 session/tracker and a newest-frame-only pending slot. One shared detector
 model is fed by a fair round-robin scheduler (one frame per connection per
 round), so a busy server delays everyone equally instead of locking anyone
@@ -23,7 +23,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 MAX_FRAME_BYTES = 256 * 1024
 MAX_SESSION_S = 30 * 60
-MAX_CONNECTIONS = 4
+MAX_CONNECTIONS = 8      # phones that cannot look for themselves. BaYou-Light needs one short look a second for each
 IDLE_TIMEOUT_S = 30
 
 _ids = itertools.count(1)
