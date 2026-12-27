@@ -102,5 +102,5 @@ api.own().then(function(yes){if(!yes)return;document.body.dataset.near='1';     
   document.querySelectorAll('.rtby').forEach(function(e){e.textContent='Geoapify'});
   var at=document.getElementById('nvattr');if(!at)return;
   var l=document.createElement('a');l.href='https://www.geoapify.com/';l.target='_blank';l.rel='noopener';l.textContent='Powered by Geoapify';l.style.color='inherit';
-  at.appendChild(document.createTextNode(' | '));at.appendChild(l)});
+  at.appendChild(document.createElement('br'));at.appendChild(l)});
 })(typeof window!=='undefined'?window:globalThis);

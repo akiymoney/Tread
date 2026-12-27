@@ -2,13 +2,14 @@
 When ElevenLabs is out of credits, down, or not set up, the line goes out without sound and the phone's own free
 voice says it. ElevenLabs is asked again by itself after the rest below, so his own voice comes back on its own.
 
-Only a hello and trip talk. Turns, distances and warnings are recordings on the phone (voice.js) and never come from here.
+A hello, trip talk, and the trip itself: where to, when we get there and how far. Turns and warnings are recordings on the phone (voice.js) and never come from here.
 Render settings: OPENAI_API_KEY (without it this is simply off) and ELEVENLABS_API_KEY.
 Optional: ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL, TRAE_DAY_CREDITS.
 
 The phone sends the kind of moment, its hour and weekday, the minutes left, whether the trip goes to home or work,
 and a few small counts from the trip so far, which it keeps itself.
-No address, no position, no words of its own, so nobody can use this to make Trae say things. Nothing is stored about a driver.
+For the trip itself it also sends the name of the place, never a house number. OpenAI is not asked then, only ElevenLabs gets the finished sentence.
+No position. Nothing is stored about a driver, and no name of a place is written to a log.
 """
 import base64
 import json
@@ -24,6 +25,8 @@ from collections import deque
 VOICE = "vTbKs2Em7QTWNOxgX8DT"     # Trae M.
 MODEL = "eleven_v4_turbo"          # the quick one, half a credit a letter
 PHONE_DAY = 13                     # lines one phone may ask for in a day
+TRIP_DAY = 34                      # and how often it may hear where the trip goes and when it gets there
+TALK = .68                         # small talk may use this much of the day's credits. The rest is kept for the trips
 ADDRESS_DAY = 89                   # and everyone behind one internet address
 DAY = 987                          # and all phones together: what OpenAI may be asked, whoever does the talking
 LONGEST = 120                      # letters in one line
@@ -86,21 +89,21 @@ def _today():
         _day[:] = [d, 0.0, {}]
 
 
-def allow(phone, address):
+def allow(phone, address, kind="", most=PHONE_DAY):
     with _lock:
         _today()
-        for who, most in (("p:" + (phone or address), PHONE_DAY), ("a:" + address, ADDRESS_DAY), ("all", DAY)):
+        for who, most in ((kind + "p:" + (phone or address), most), ("a:" + address, ADDRESS_DAY), ("all", DAY)):
             if _day[2].get(who, 0) >= most:
                 raise Quiet("enough for today")
-        for who in ("p:" + (phone or address), "a:" + address, "all"):
+        for who in (kind + "p:" + (phone or address), "a:" + address, "all"):
             _day[2][who] = _day[2].get(who, 0) + 1
 
 
-def spend(letters):
+def spend(letters, share=1):
     cost = letters * (.5 if re.search("turbo|flash", _model()) else 1)
     with _lock:
         _today()
-        if _day[1] + cost > _limit():
+        if _day[1] + cost > _limit() * share:
             raise Quiet("the day's credits are used")
         _day[1] += cost
 
@@ -231,12 +234,12 @@ def write(f):
     raise Quiet("nothing good to say")
 
 
-def speak(text):
+def speak(text, share=1):
     if not os.environ.get("ELEVENLABS_API_KEY", "").strip():
         raise Quiet("no ElevenLabs")
     _resting("ElevenLabs")
     voice = os.environ.get("ELEVENLABS_VOICE_ID", "").strip() or VOICE
-    spend(len(text))
+    spend(len(text), share)
     try:
         return _post("https://api.elevenlabs.io/v1/text-to-speech/" + voice + "?output_format=mp3_44100_64", {"xi-api-key": os.environ["ELEVENLABS_API_KEY"].strip()},
                      {"text": text, "model_id": _model()}, 8)
@@ -244,7 +247,49 @@ def speak(text):
         _refused("ElevenLabs", e)
 
 
+WHEN = re.compile(r"(?:(?:tomorrow|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day) )?at \d{1,2}:\d\d(?: ?[AP]M)?")
+
+
+def far(m, miles):
+    if miles:
+        if m < 305:
+            return "%d feet" % max(50, round(m * 3.28084 / 50) * 50)
+        n, unit = m / 1609.344, "mile"
+    else:
+        if m < 1000:
+            return "%d meters" % max(10, round(m / 10) * 10)
+        n, unit = m / 1000, "kilometer"
+    n = "%d" % round(n) if n >= 10 else ("%.1f" % n).replace(".0", "")
+    return n + " " + unit + ("" if n == "1" else "s")
+
+
+def place(name):
+    """The name of the place, first part only. Nothing when it is a house number and street, or when it is not a name."""
+    s = " ".join(str(name or "").split(",")[0].split())
+    return "" if len(s) > 55 or re.match(r"\d+\w?\s", s) or not re.fullmatch(r"[^\W_][\w &'’.()/+-]*", s) else s
+
+
+def trip(p, phone="", address=""):
+    """Where to, when, how far, in his own voice. Without sound when ElevenLabs is out: the phone says it."""
+    try:
+        m, when = float(p["m"]), " ".join(str(p["when"]).split())
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("trip")
+    if not 0 <= m <= 9e6 or not WHEN.fullmatch(when):
+        raise ValueError("trip")
+    to = {"home": "home", "work": "to work"}.get(p.get("where")) or ("to " + place(p.get("to")) if place(p.get("to")) else "")
+    text = " ".join(([random.choice(("Heading %s.", "We're headed %s.", "We're on our way %s.")) % to] if to else []) + [
+        random.choice(("We'll be there %s.", "We should get there %s.", "You'll arrive %s.")) % when, random.choice(("%s to go.", "That's %s to go.")) % far(m, p.get("imp") is not False)])
+    allow(phone, address, "trip ", TRIP_DAY)
+    try:
+        return {"text": text, "sound": base64.b64encode(speak(text)).decode()}
+    except Quiet:
+        return {"text": text, "sound": ""}
+
+
 def line(payload, phone="", address=""):
+    if isinstance(payload, dict) and payload.get("kind") == "trip":
+        return trip(payload, phone, address)
     if not on():
         raise Quiet("off", off=True)
     f = facts(payload)
@@ -260,7 +305,7 @@ def line(payload, phone="", address=""):
         return {"text": text, "sound": sound}
     _said.append(text)
     try:
-        sound = base64.b64encode(speak(text)).decode()
+        sound = base64.b64encode(speak(text, TALK)).decode()
     except Quiet:
         return {"text": text, "sound": ""}     # the phone's own voice says it
     if not NUMBER.search(text) and "to" not in f and "so_far" not in f and not any(d in text for d in DAYS):

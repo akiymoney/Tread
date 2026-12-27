@@ -283,7 +283,7 @@ details[open]>summary{margin-bottom:5px}
         </div>
       </div>
       <div class="nvlist" id="nvpl" role="listbox" aria-label="Nearby places" hidden></div>
-      <div class="nvattr" id="nvattr">Leaflet | © OpenStreetMap contributors</div>
+      <div class="nvattr" id="nvattr">© OpenStreetMap</div>
     <nav class="dock" id="dock" aria-label="Places nearby"><button type="button" id="dock-fab" aria-label="Places nearby" aria-expanded="false">+</button>
       <button type="button" class="dk" data-near="gas" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M4 20h11M7 9h5M14 12h1.5a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg><span>Gas</span></button>
       <button type="button" class="dk" data-near="food" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3v7M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10v11M17 21v-7M17 14c-2 0-2.5-2-2.5-5S15.500 3 17 3z"/></svg><span>Food</span></button>
@@ -755,7 +755,7 @@ function vNext(hurry){
   if(!VOICE.ok||!VOICE.on||VOICE.busy||!VOICE.q.length)return;
   var rest=VOICE.free-Date.now();clearTimeout(VOICE.wait);
   if(rest>0&&hurry!==true&&!VOICE.q[0].now){VOICE.wait=setTimeout(function(){vNext()},rest);return}   // a breath between sentences; a warning or a turn right here takes none
-  var _e=VOICE.q.shift(),T=window.TreadTongue,L=_e.lang||(T?T.lang():'en'),V=window.TreadVoice,rec=V&&L==='en'?V.find(_e.rec,_e.t):null,u={},tm=0,edge=rec?.25:0;   // edge: the quiet already inside a recording's own ends
+  var _e=VOICE.q.shift(),T=window.TreadTongue,L=_e.lang||(T?T.lang():'en'),V=window.TreadVoice,rec=V&&L==='en'&&!_e.sound?V.find(_e.rec,_e.t):null,u={},tm=0,edge=rec?.25:0;   // edge: the quiet already inside a recording's own ends
   VOICE.curRoad=!!_e.road;VOICE.curRank=_e.rank==null?null:_e.rank;VOICE.cur=u;VOICE.busy=true;
   function done(e){
     clearTimeout(tm);if(u._d)return;u._d=true;
@@ -767,17 +767,20 @@ function vNext(hurry){
   function phone(){   // the phone's own voice
     if(VOICE.cur!==u||u._d)return;edge=0;
     var s=new SpeechSynthesisUtterance(L==='en'?spoken(_e.t):_e.t),pv=L==='en'?VOICE.v:T.pick(L);s.lang=pv?pv.lang.replace('_','-'):T?T.about[L].tag:'en-US';if(pv)s.voice=pv;
-    u.s=s;s.onend=done;s.onerror=done;
-    try{speechSynthesis.speak(s)}catch(x){done()}
+    var began=false,tries=0;u.s=s;s.onstart=function(){began=true};s.onend=done;s.onerror=done;
+    (function go(){   // some phones swallow a sentence without a word: ask once more, then move on instead of waiting in silence
+      if(VOICE.cur!==u||u._d)return;try{speechSynthesis.speak(s)}catch(x){done();return}
+      setTimeout(function(){if(began||VOICE.cur!==u||u._d)return;s.onend=s.onerror=null;try{speechSynthesis.cancel()}catch(x){}if(tries++){done();return}s.onend=s.onerror=done;setTimeout(go,340)},2100)})();
   }
   tm=setTimeout(function(){if(VOICE.cur===u)try{VOICE.cut();speechSynthesis.cancel()}catch(x){}done()},20000);   // a stuck utterance must not silence Trae for good
-  if(rec)V.play(rec,_e.now?function(){return .3}:function(){return vPause()-edge},done,phone);else phone();
+  if(_e.sound&&V)V.raw(_e.sound,function(){},done,phone);
+  else if(rec)V.play(rec,_e.now?function(){return .3}:function(){return vPause()-edge},done,phone);else phone();
 }
 function vSay(t,o){
   if(!VOICE.ok||!VOICE.on||!t)return;o=o||{};
   var cutIn=!!VOICE.chatU;if(VOICE.chat){VOICE.chat=0;VOICE.chatU=null;VOICE.free=0;VOICE.cut();if(cutIn)try{speechSynthesis.cancel()}catch(x){}}else cutIn=false;   // anything real cuts small talk off, in either voice
   if(o.urgent){VOICE.q=[];VOICE.busy=false;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}}   // a critical warning cuts in
-  var _en={t:t,road:!!o.road,rank:o.rank==null?null:o.rank,lang:o.lang||(window.TreadTongue?TreadTongue.lang():'en'),rec:o.rec||null,now:!!(o.now||o.urgent||o.front)};if(o.front)VOICE.q.unshift(_en);else VOICE.q.push(_en);
+  var _en={t:t,road:!!o.road,rank:o.rank==null?null:o.rank,lang:o.lang||(window.TreadTongue?TreadTongue.lang():'en'),rec:o.rec||null,sound:o.sound||null,now:!!(o.now||o.urgent||o.front)};if(o.front)VOICE.q.unshift(_en);else VOICE.q.push(_en);
   while(VOICE.q.length>3){if(o.front)VOICE.q.pop();else VOICE.q.shift()}              // never read out a stale backlog
   if(o.urgent||cutIn)setTimeout(function(){vNext()},80);else vNext();
 }
@@ -792,14 +795,14 @@ $('#vb').onclick=function(){
 function vWake(){   // must run inside a tap
   if(!VOICE.ok||!VOICE.on)return;
   if(window.TreadVoice){TreadVoice.wake();if(!window.TreadTongue||TreadTongue.lang()==='en')TreadVoice.load()}
-  if(!VOICE.unlocked){VOICE.unlocked=true;try{var u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(x){}}
+  if(!VOICE.unlocked){VOICE.unlocked=true;try{var u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);setTimeout(function(){if(!VOICE.busy&&!VOICE.chatU)try{speechSynthesis.cancel()}catch(x){}},340)}catch(x){}}   // and never let that empty one block the line
   if(VOICE.blocked){VOICE.blocked=false;vLabel();vNext()}
 }
 document.addEventListener('pointerdown',vWake,{passive:true});
 if(VOICE.ok){pickVoice();if('onvoiceschanged' in speechSynthesis)speechSynthesis.onvoiceschanged=pickVoice}
 vLabel();
 
-window.TreadAI={wake:vWake,speak:function(){   // the next language this phone has a voice for, and a word in it
+window.TreadAI={wake:vWake,heard:function(){return VOICE.ok&&VOICE.on},speak:function(){   // the next language this phone has a voice for, and a word in it
   var T=window.TreadTongue;if(!T||!VOICE.ok)return;T.set(T.after());TreadAI.hush();vSay(T.about[T.lang()].hello,{rec:[['s:hello']],now:true})},hush:function(){VOICE.chat=0;VOICE.chatU=null;VOICE.q=[];VOICE.busy=false;VOICE.free=0;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}},quiet:function(){return VOICE.ok&&VOICE.on&&!VOICE.blocked&&!VOICE.busy&&!VOICE.q.length&&!VOICE.chat&&VOICE.free<Date.now()&&!LIVE.pending&&!(window.TreadTongue&&TreadTongue.other())},
   chat:function(text,sound){   // small talk: only into silence. His own voice, or the phone's own when no sound came or it can't be played
     var V=window.TreadVoice;if(!V||!TreadAI.quiet())return false;
@@ -1316,7 +1319,8 @@ function parsePhoton(j){
 var $=function(s){return document.querySelector(s)};
 var W=640,H=360,mode='map',displaySource='camera',rc=$('#nvroad').getContext('2d');
 var hintT=0,hintOn=false;function msg(t){clearTimeout(hintT);hintOn=false;var e=$('#nvmsg');e.textContent=t||'';e.hidden=!t}
-function setSt(t){var e=$('#nvst');e.textContent=t;e.dataset.s=/^GPS ready/.test(t)?'ok':/^(Locating|GPS is slow)/.test(t)?'wait':/^Route preview/.test(t)?'sim':'off'}   
+function setSt(t){var e=$('#nvst'),m=/± ?(\d+)/.exec(t),n=m?+m[1]:0;e.setAttribute('aria-label',t);e.title=t;   // a circle: GPS, and how many metres it may be off
+  e.textContent='GPS';var i=document.createElement('i');i.textContent=!m?'–':'±'+(n<1000?n:Math.min(99,Math.round(n/1000))+'k');e.appendChild(i);e.dataset.s=/^GPS ready/.test(t)?'ok':/^(Locating|GPS is slow)/.test(t)?'wait':/^Route preview/.test(t)?'sim':'off'}   
 var NAVF={active:false};                  
 function tell(t,o){if(window.TreadAI)window.TreadAI.say('info',t,o)}
 
@@ -1457,7 +1461,7 @@ function applyUpMap(){var U=window.TreadUp?TreadUp.get():0;if(typeof syncMe==='f
  window.__treadGL.when(function(){if(map._gl.getLayer('label-place'))map._gl.setLayoutProperty('label-place','text-rotate',U);if(map._gl.getLayer('label-road'))map._gl.setLayoutProperty('label-road','text-rotate',0)});   /* road names follow their line; rotating them crosses the road */
  var nv=$('#nvrc');if(nv)nv.style.setProperty('--north',(-map._gl.getBearing()-U)+'deg')}
 document.addEventListener('tread:up',applyUpMap);applyUpMap();
-if(map){map.on('dragstart',function(){follow=false});var at=$('#nvattr');if(at)at.textContent='MapLibre | © OpenStreetMap contributors | OpenFreeMap'}
+if(map){map.on('dragstart',function(){follow=false});}   // whose map it is: #nvattr, and in full behind the info button
 else if(window.TREAD_CARDS){}
 else if(window.L){
   map=L.map('nvmap',{zoomControl:true,attributionControl:false}).setView([39.5,-98.35],4);
@@ -1656,7 +1660,17 @@ function tripLine(){
     +tripPick(2,[dist+' to go.',dist+' left to go.',"That's "+dist+' to go.']);
 }
 // trip-announcement-end
-$('#nvsay').onclick=function(){if(!ROUTE)return;update();if(ROUTE.off)return;var t=tripLine();if(t)tell(t,{urgent:true})};
+// the same in Trae's own voice, from the server (chatter.py). No answer in 5 seconds, or another language: the phone's voice says it
+function sayTrip(o){
+  var R=ROUTE,L=R&&R.left,text=tripLine();if(!text)return Promise.resolve();
+  var n=window.TreadNav&&TreadNav.trip&&TreadNav.trip();
+  function there(){return ROUTE&&ROUTE.b===R.b&&!ROUTE.off}
+  if(!(window.TreadAI&&TreadAI.heard())||!L.live||(window.TreadTongue&&TreadTongue.other())){tell(text,o);return Promise.resolve()}
+  return Promise.race([TreadMaps.trae({kind:'trip',to:R.dest,where:n&&n.to||'',when:etaText(L.sec,true),m:Math.round(L.m),imp:IMP}).then(function(r){if(r.status!==200)throw 0;return r.json()}),new Promise(function(_,no){setTimeout(no,5000)})]).then(function(j){
+    if(!there())return;var s=atob(j.sound||''),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
+    tell(j.text,Object.assign({sound:s?u.buffer:null},o))},function(){if(there())tell(text,o)});
+}
+$('#nvsay').onclick=function(){var b=this;if(!ROUTE||b.getAttribute('aria-busy')==='true')return;update();if(ROUTE.off)return;b.setAttribute('aria-busy','true');sayTrip({urgent:true}).then(function(){b.removeAttribute('aria-busy')})};
 
 
 var STAGES=[100,300,800];   // metres before a maneuver at which Trae speaks up
@@ -1704,8 +1718,8 @@ function go(played){   // played: the play button itself was pressed
       if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
       return fetchRoute(a,b).then(function(r){
         var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label,b:b,from:[a.lat,a.lon]};saved().add(b);NAVF={active:false};
-        follow=true;drawRoute(rt,a,b,a.gps);ROUTE.hold=true;update();ROUTE.hold=false;syncMe();tell(tripLine(),a.gps?{rec:[['s:ready']]}:null);   // where to and when is on the screen; his recording says that it is ready
-        update();   // and then the first turn
+        follow=true;drawRoute(rt,a,b,a.gps);ROUTE.hold=true;update();syncMe();if(a.gps)tell('Your route is ready.',{rec:[['s:ready']],now:true});   // at once
+        var R=ROUTE;sayTrip({now:true}).then(function(){R.hold=false;if(ROUTE===R)update()});   // then where to, when and how far, and then the first turn
         setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
     });
