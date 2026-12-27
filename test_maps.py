@@ -94,6 +94,34 @@ def test_find():
     with geo({"results": []}): assert D.find("nowhere at all") is None
 
 
+def spot(name, lat, lon, cats=(), **k):
+    return {"type": "Feature", "properties": {"name": name, "lat": lat, "lon": lon, "categories": list(cats), "secret_extra": 1, **k}}
+
+
+def test_nearby():
+    far = [spot("F%d" % i, 29.8 + i / 100, -95.37) for i in range(6)]
+    with geo({"features": far + [spot("Shell", 29.765, -95.37, ["service.vehicle", "service.vehicle.fuel"], street="Main Street"), spot(None, 29.761, -95.37)]}) as asked:
+        p = D.nearby("gas", HERE, "a")
+    assert [x["name"] for x in p] == [None, "Shell", "F0", "F1", "F2"] and "secret_extra" not in p[0], "5 closest, closest first"
+    assert "v2/places?categories=service.vehicle.fuel&" in asked[0] and "circle:-95.3700,29.7600,21000" in asked[0] and "limit=20" in asked[0]
+    with geo({"features": [spot("Lot", 29.761, -95.37, ["parking.cars", "access_limited.private"]), spot("Gate", 29.762, -95.37, ["no_access"]), spot(None, 29.763, -95.37, ["parking.cars"])]}):
+        assert [x["lat"] for x in D.nearby("parking", HERE)] == [29.763], "private lots are left out"
+        assert D._day[1] == 1, "one tap, one credit"
+    with geo({"features": [spot(None, 29.761, -95.37), spot("Taco", 29.762, -95.37)]}): assert [x["name"] for x in D.nearby("food", HERE)] == ["Taco"]
+    with geo({"features": []}) as asked:
+        assert D.nearby("gas", HERE) == []
+        for k in ("banks", ["gas"], {}, None): refused(lambda: D.nearby(k, HERE), 400, "bad")
+        refused(lambda: D.nearby("gas", None), 400, "bad"); assert len(asked) == 1
+    with geo({}, keyed=False) as asked: refused(lambda: D.nearby("gas", HERE), 503, "nokey"); assert not asked
+
+
+def test_too_fast_is_asked_once_more():
+    keep, D.BREATH = D.BREATH, 0
+    try:
+        with geo(429) as asked: refused(lambda: D.nearby("gas", HERE), 429, "full"); assert len(asked) == 2
+    finally: D.BREATH = keep
+
+
 def test_recording_rule():
     full = dict(houston=(29.76, -95.37), pier=(29.2855, -94.789), key_west=(24.5465, -81.7975), honolulu=(21.28, -157.83), anchorage=(61.2, -149.9))
     for n, p in full.items(): assert R.look(*p)["recording"] == "full", n
@@ -127,6 +155,9 @@ def test_server_paths():
         r = c.post("/api/route", json={"from": HERE, "to": THERE}, headers={"X-Tread-Phone": "a"})
         assert r.status_code == 200 and SECRET not in r.text
         assert c.post("/api/find", json={"q": "x"}).status_code == 400
+        assert c.post("/api/nearby", json={"kind": "banks", "near": HERE}).status_code == 400
+    with geo({"features": [spot("Shell", 29.765, -95.37)]}):
+        r = c.post("/api/nearby", json={"kind": "gas", "near": HERE}); assert r.json()["places"][0]["name"] == "Shell" and SECRET not in r.text
     assert "TreadMaps" in c.get("/").text
 
 

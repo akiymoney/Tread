@@ -333,3 +333,17 @@ html[data-up="270"] #driver{transform:translate(-50%,-50%) rotate(270deg)}
 /* the "Simulated overlay" label is only news when a clip is loaded: a visitor on the map does not see it */
 #m-nav .pills #bd[data-s="sim"]{display:none!important}
 #m-nav .pills #bd[data-s="sim"]+.pill{border-left:0}
+/* gas, food, parking: under the search, on the map only, and only when our own places service is there */
+.nvnear{display:none;position:absolute;z-index:1100;top:calc(max(13px,env(safe-area-inset-top)) + 63px);left:0;right:0;margin:0 auto;width:max-content;gap:8px}
+body[data-near] #m-nav:not(:has(#nvstage.road)) .nvnear{display:flex}
+.nvnear>button{position:relative;display:flex;align-items:center;gap:5px;height:34px;min-height:34px;padding:0 13px 0 8px;border-radius:987px;font-size:13px;font-weight:700;background:var(--card);color:var(--ink);border:1px solid var(--edge);-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);box-shadow:0 8px 21px -13px var(--sh)}
+.nvnear>button::after{content:"";position:absolute;inset:-5px -3px}
+.nvnear>button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nvnear>button[aria-expanded="true"]{border-color:var(--teal);box-shadow:0 0 0 2px var(--glow)}
+#nvnear .nvlist{left:50%;right:auto;transform:translateX(-50%);top:calc(100% + 8px);width:min(377px,calc(100cqw - 21px));max-height:min(377px,55cqh)}
+.nvquiet{cursor:default}
+/* the search box is open: no route yet, so its own list is the menu. On a route it stays open, and the three move right of the status box */
+body[data-near]:not([data-route]) #m-nav:has(#nvpanel:not(.collapsed)) .nvnear{display:none}
+body[data-near]:not([data-route]) #m-nav #nvmsg{top:calc(max(13px,env(safe-area-inset-top)) + 110px)!important}
+@container driver (max-width:609px){body[data-route] .nvnear{left:auto;right:max(8px,env(safe-area-inset-right));margin:0;gap:3px}body[data-route] .nvnear>button{padding:0 8px 0 5px;gap:3px}body[data-route] #nvnear .nvlist{left:auto;right:0;transform:none}}
+#driver #nvpl{pointer-events:auto}

@@ -44,5 +44,6 @@ const f=h.slice(h.indexOf('function compass('),h.indexOf('function label('));con
 assert.strictEqual(mtxt({name:'I 10',exits:'5A',maneuver:{type:'off ramp',modifier:'right'}}),'Take the exit on the right onto I 10');
 assert.strictEqual(mtxt({name:'',exit_no:'763',toward:'Galveston',maneuver:{type:'off ramp',modifier:'right'}}),'Take exit 763 on the right toward Galveston');
 assert.strictEqual(mtxt({name:'',maneuver:{type:'ferry'}}),'Take the ferry');
+{const css=fs.readFileSync(__dirname+'/mapui.css','utf8');for(const k of ['gas','food','parking'])assert(h.includes('data-near="'+k+'"'),k);assert(/\.nvnear\{display:none/.test(css)&&css.includes('body[data-near] #m-nav:not(:has(#nvstage.road)) .nvnear{display:flex}'),'only on the map, and only when our own service is there')}
 console.log('maps: ok');
 })().catch(e=>{console.error(e);process.exit(1)});

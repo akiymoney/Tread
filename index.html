@@ -282,6 +282,7 @@ details[open]>summary{margin-bottom:5px}
           <button type="button" class="nvgo" id="nvgo" aria-label="Start navigation"></button>
         </div>
       </div>
+      <div class="nvnear" id="nvnear" role="group" aria-label="Find nearby"><button type="button" data-near="gas" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M4 20h11M7 9h5M14 12h1.5a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg>Gas</button><button type="button" data-near="food" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3v7M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10v11M17 21v-7M17 14c-2 0-2.5-2-2.5-5S15.500 3 17 3z"/></svg>Food</button><button type="button" data-near="parking" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 17V7.500h3a2.750 2.750 0 0 1 0 5.500h-3"/></svg>Parking</button><div class="nvlist" id="nvpl" role="listbox" aria-label="Nearby places" hidden></div></div>
       <div class="nvattr" id="nvattr">Leaflet | © OpenStreetMap contributors</div>
     <nav class="dock" id="dock" aria-label="Instruments"><button type="button" id="dock-fab" aria-label="Instruments" aria-expanded="false">+</button>
       <button type="button" class="dk" id="dk-play" data-panel="pn-play" aria-expanded="false" aria-controls="pn-play"><i class="dot"></i><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Playback</span></button>
@@ -1413,6 +1414,7 @@ function ac(inp,box,onChange,onEnter){
   function setting(w){if(w){if(!st.set)hint=inp.placeholder;inp.placeholder='Type your '+w+' address'}else if(st.set)inp.placeholder=hint;st.set=w}
   function start(p){setting(null);inp.value=p.label;st.pick=p;close();inp.blur();onEnter()}
   function keep(p){var w=st.set;setting(null);inp.value='';st.pick=null;msg(saved().set(w,p)?'':'This phone would not save that place.');own()}
+  st.start=start;st.row=row;
   st.saveTyped=function(){var q=inp.value.trim();if(q.length<3)return;return geocodeOne(q).then(function(r){if(!r)throw 0;var n=r.noNum;keep(r);if(n)msg('I couldn’t find house number '+n+', so I saved the street.')}).catch(function(){msg('I couldn’t find that address. Try adding the city.')})};
   function act(a){var P=saved().all();
     if(a.indexOf('x:')===0){saved().drop(a.slice(2));own()}
@@ -1441,6 +1443,20 @@ function ac(inp,box,onChange,onEnter){
   return st;
 }
 var A_to=ac($('#nvto'),$('#nvtl'),function(){},function(){A_to.set?A_to.saveTyped():go()});
+// gas, food, parking: one tap shows the 5 closest, one more tap goes there
+(function(){var bar=$('#nvnear'),box=$('#nvpl'),on=null,ask=0,none={gas:'No gas station',food:'No place to eat',parking:'No parking'};if(!bar)return;
+  function off(){on=null;ask++;box.hidden=true;bar.querySelectorAll('[data-near]').forEach(function(b){b.setAttribute('aria-expanded','false')})}
+  function tellIt(t){box.textContent='';var d=A_to.row(t,'');d.classList.add('nvquiet');box.appendChild(d);box.hidden=false}
+  function title(p,kind){var n=p.name||(kind==='parking'?'Parking':kind==='gas'?'Gas station':'');return p.street&&p.street!==n?n+', '+p.street:n}
+  function show(kind){off();on=kind;var me=ask;bar.querySelector('[data-near="'+kind+'"]').setAttribute('aria-expanded','true');tellIt('Looking…');
+    (startGps()?(fresh()?Promise.resolve(true):waitFix(8000)):Promise.resolve(false)).then(function(ok){if(!ok)throw new Error('nogps');return TreadMaps.nearby(kind,G.pos)}).then(function(L){if(me!==ask)return;
+      if(!L.length){tellIt(none[kind]+' found within '+fmtDist(21000,IMP)+'.');return}
+      box.textContent='';L.forEach(function(p){var it={lat:+p.lat,lon:+p.lon,label:p.name?label(p):title(p,kind)+(p.city?', '+p.city:'')},d=A_to.row(title(p,kind),fmtDist(farOf(it),IMP));d.onclick=function(){off();A_to.start(it)};box.appendChild(d)});box.scrollTop=0;box.hidden=false})
+    .catch(function(e){if(me!==ask)return;var m=String(e&&e.message||'');tellIt(m==='nogps'?'Turn on location to find places near you.':m.indexOf('say:')===0?m.slice(4):'Can’t look right now. Try again in a moment.')})}
+  bar.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-near]');if(b)on===b.dataset.near?off():show(b.dataset.near)});
+  document.addEventListener('pointerdown',function(e){if(on&&!(e.target.closest&&e.target.closest('#nvnear')))off()},true);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&on)off()});
+})();
 function photonOne(q){
   return fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=1&lang=en'+bias()).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){return parsePhoton(j)[0]||null});
 }
