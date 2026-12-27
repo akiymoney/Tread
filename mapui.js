@@ -22,9 +22,9 @@ if(vb&&vc){var vsame=function(){vc.textContent=vb.textContent;vc.disabled=vt.dis
    No names are written here, so nothing to update when a new model ships. */
 var mdT=0,mdAsk=0;
 function md(t){var e=$('#mdl');if(e&&e.textContent!==t)e.textContent=t}
-function models(){clearTimeout(mdT);if(s.hidden)return;var me=++mdAsk,here=window.TreadLight&&TreadLight.running();
+function models(){clearTimeout(mdT);if(s.hidden)return;var me=++mdAsk,here=window.TreadLight&&TreadLight.running(),set=!here&&window.TreadLight&&TreadLight.name();
  function again(){if(me===mdAsk)mdT=setTimeout(models,5000)}
- if(here){md(here+', on this phone. Camera pictures stay here.');again();return}
+ if(here||set){md((here||set)+(here?', on this phone.':', ready on this phone.')+' Camera pictures stay here.');again();return}   // camera off again: the model is still here, so the server is not named
  var c=new AbortController(),t=setTimeout(function(){c.abort()},8000);
  fetch('/api/models',{cache:'no-store',signal:c.signal}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){if(!Array.isArray(d.running))throw 0;if(me===mdAsk)md(d.running.length?d.running.join(', ')+', on the server':'No model is running yet.')})
  .catch(function(){if(me===mdAsk)md('Can\u2019t reach the server, so nothing is listed.')}).then(function(){clearTimeout(t);again()})}
@@ -55,9 +55,9 @@ inp.addEventListener('focus',function(){panel.classList.remove('collapsed')});
 inp.addEventListener('blur',function(e){if(e.relatedTarget&&panel.contains(e.relatedTarget))return;setTimeout(function(){if(!navLock&&!panel.contains(document.activeElement))panel.classList.add('collapsed')},150)});
 document.addEventListener('pointerdown',function(e){if(!panel.classList.contains('collapsed')&&!panel.contains(e.target)&&document.activeElement===inp)inp.blur()},true);}
 setInterval(function(){var nav=document.getElementById('m-nav');if(nav)nav.classList.toggle('live-on',!!(stage.classList.contains('road')&&window.TreadLive&&TreadLive.active()))},500);}catch(e){console.error('Tread map enhancement failed:',e)}
-/* the button for places nearby wears its own icons, one after the other, 21 seconds each. Open, it wears the x (mapui.css) */
+/* the button for places nearby wears its own icons, one after the other, 13 seconds each. Open, it wears the x (mapui.css) */
 (function(){var f=document.getElementById('dock-fab'),n=0,all;if(!f)return;
   document.querySelectorAll('#dock [data-near] svg').forEach(function(s){f.appendChild(s.cloneNode(true))});all=f.querySelectorAll('svg');if(!all.length)return;
   function show(){all.forEach(function(s,i){s.classList.toggle('on',i===n)})}
-  show();setInterval(function(){n=(n+1)%all.length;show()},21000)})();
+  show();setInterval(function(){n=(n+1)%all.length;show()},13000)})();
 })();

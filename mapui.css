@@ -305,7 +305,7 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
    not the screen, so the portrait arrangement is identical at every U.
    U=0: no transform, sheet = screen, layout unchanged. */
 #driver{position:absolute;inset:0;z-index:10;pointer-events:none;container-type:size;container-name:driver}
-#driver button,#driver input,#driver select,#driver textarea,#driver a,#driver .fp,#driver .nvsheet,#driver #nvpanel,#driver .nvsum,#driver #rec-alert,#driver #rec-pick,#driver #teach,#driver #login-sheet{pointer-events:auto}
+#driver button,#driver input,#driver select,#driver textarea,#driver a,#driver .fp,#driver .nvsheet,#driver #nvpanel,#driver .nvsum,#driver #rec-alert,#driver #rec-tip,#driver #rec-pick,#driver #teach,#driver #login-sheet{pointer-events:auto}
 #driver .dk{pointer-events:none}
 #driver #dock.open .dk{pointer-events:auto}
 html[data-up="180"] #driver{transform:rotate(180deg)}
@@ -415,3 +415,7 @@ body[data-route] #m-nav#m-nav .nvsum{bottom:calc(max(1px,env(safe-area-inset-bot
 #dock:not(.open) #dock-fab svg.on,#dock.open #dock-fab b{opacity:1}
 #dock.open #dock-fab svg,#dock.open #dock-fab b{transition:none}
 @media (prefers-reduced-motion:reduce){#dock-fab svg{transition:none}}
+#rec-tip{position:absolute;z-index:1250;top:max(8px,env(safe-area-inset-top));left:0;right:0;margin:0 auto;width:fit-content;max-width:min(377px,calc(100% - 110px));padding:8px 13px;border-radius:13px;background:var(--card);color:var(--ink);border:1px solid var(--edge);text-align:center;font-weight:600}
+#rec-tip[hidden],#m-nav:has(#nvstage:not(.road)) #rec-tip{display:none}
+body:not([data-route]) #m-nav:has(#nvstage:not(.road)) #rec-alert{top:calc(max(8px,env(safe-area-inset-top)) + 71px)!important}/* on the map: under the search button, never over it */
+#rec-pick .nvopt.none{justify-content:center;opacity:.8}

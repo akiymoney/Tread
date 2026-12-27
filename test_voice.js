@@ -31,7 +31,7 @@ else console.log('voice: ok, no recordings here');
  // search: the public one first, our own when it is out, never after the driver typed on
  assert(/Date\.now\(\)<photonOut\?spare\(\):Promise\.race/.test(h)&&/if\(e\.name==='AbortError'\|\|sig\.aborted\)throw e;photonOut=Date\.now\(\)\+300000;return spare\(\)/.test(h),'search has a spare');
  // the button for places nearby: its icons take turns, the x closes it
- assert(h.includes('<b aria-hidden="true">×</b></button>')&&!/textContent='\+'/.test(h)&&/setInterval\(function\(\)\{n=\(n\+1\)%all\.length;show\(\)\},21000\)/.test(fs.readFileSync('mapui.js','utf8')),'icons, 21 seconds each');
+ assert(h.includes('<b aria-hidden="true">×</b></button>')&&!/textContent='\+'/.test(h)&&/setInterval\(function\(\)\{n=\(n\+1\)%all\.length;show\(\)\},13000\)/.test(fs.readFileSync('mapui.js','utf8')),'icons, 13 seconds each');
  const st=h.match(/function setSt\(t\)\{[\s\S]*?\n[^\n]*\n/)[0],e={dataset:{},setAttribute(k,v){this[k]=v},appendChild(i){this.i=i.textContent}};const set=Function('$','document',st+';return setSt')(()=>e,{createElement:()=>({})});
  for(const [t,i,s] of [['GPS ready · ±3 m','±3','ok'],['GPS ready · ±1840 m','±2k','ok'],['Locating…','','wait'],['Location blocked','','off'],['GPS off','','off']]){e.i='';set(t);assert.deepStrictEqual([e.textContent,e.i,e.dataset.s,e['aria-label']],['GPS',i,s,t])}
  assert(h.includes('>© OpenStreetMap</div>')&&fs.readFileSync('maps.js','utf8').includes('Powered by Geoapify')&&!/nvattr\{[^}]*display:none/.test(css),'both names stay on the map');}
