@@ -1,47 +1,25 @@
-// Raw vs Burned recording: menu, paintComp gating, mode persistence, naming.
+// One tap records, one tap stops. The video has the overlay in it, and every piece of the drive goes to the phone.
 const fs=require('fs'),assert=require('assert');
 const html=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('mapui.css','utf8');
 function extract(name){const m=html.match(new RegExp(' function '+name+'\\([\\s\\S]*?\\n'));assert(m,name+' present');return m[0]}
-const {recModeOf:modeOf,recPaintsOverlay:paints,recMeta:meta}=eval(['recModeOf','recPaintsOverlay','recSize','recMeta'].map(extract).join('')+';({recModeOf,recPaintsOverlay,recMeta})');
-// 1. Raw never paints overlay/banner; Burned paints both (paintComp gates on this)
-assert.strictEqual(paints('raw'),false);assert.strictEqual(paints('burned'),true);
-assert(html.includes('if(recPaintsOverlay(myMode)&&cv.width'),'overlay canvas gated by mode');
-assert(html.includes('var btxt=recPaintsOverlay(myMode)?recBanner():null'),'banner gated by mode');
-assert(html.includes('comp.captureStream(30)'),'both modes record the canvas');
-assert(!html.includes('new MediaRecorder(stream'),'never the camera stream directly');
-// 2. Live view drawn the same in both modes: draw() never reads the mode
-const draw=html.slice(html.indexOf('function draw()'),html.indexOf('function draw()')+4000);
-assert(!draw.includes('recMode'),'live draw ignores recording mode');
-// 3. Mode survives segment/rotation/camera restart: only the menu pick assigns it
-assert.deepStrictEqual([...html.matchAll(/recMode=([a-z']+)/g)].map(m=>m[1]),["'burned'",'mode'],'recMode assigned at init and on pick only');
-assert(html.includes('var myMode=recMode'),'segment captures drive mode');
-assert((html.match(/startRec\(true\)/g)||[]).length>=3,'continuations reuse startRec(true)');
-// 4. File name, list, sidecar; old recordings count as burned
-assert.strictEqual(modeOf({mode:'raw'}),'raw');
-assert.strictEqual(modeOf({sidecar:{mode:'raw'}}),'raw');
-assert.strictEqual(modeOf({mode:'burned'}),'burned');
-assert.strictEqual(modeOf({}),'burned','old recording = burned');
-assert(html.includes("+'-'+myMode2,started:started"),'mode in file name');
-assert(html.includes('mode:myMode2,detector_commit'),'mode in sidecar');
-assert(html.includes("raw camera view (clean road, no overlay burned in)"),'sidecar text true for raw');
-assert(html.includes("composited live view (camera + detection overlay burned in)"),'sidecar text true for burned');
-const base={started:1000,duration_ms:60000,size:1048576,frames:[]};
-assert(meta({...base,mode:'raw'}).includes('· raw'),'list shows raw');
-assert(meta(base).includes('· burned'),'list shows old as burned');
-assert(html.includes("recNote=(recMode==='raw'?'RAW ':'REC ')"),'badge RAW vs REC');
-// 5. Menu: labels, mirrored transforms, open/close/pick/stop, mutual exclusion
-assert(html.includes('id="rec-raw">Raw</button>')&&html.includes('id="rec-burned">Burned</button>'),'exact labels');
-assert(css.includes('#rec-menu.open #rec-raw{transform:translate(-131px,0)}'),'Raw mirrored');
-assert(css.includes('#rec-menu.open #rec-burned{transform:translate(-114px,-66px)}'),'Burned mirrored');
-const drv=html.slice(html.indexOf('id="driver"'),html.indexOf('id="dock"'));
-assert(drv.includes('id="rec-menu"'),'circles inside #driver');
-assert(html.includes("if(rec)stopRec();else if(recMenuOpen)closeRecMenu();else openRecMenu()"),'tap opens, x closes, square stops in one tap');
-assert(html.includes('recMode=mode;closeRecMenu();startRec()'),'pick closes and starts');
-assert(!/nr\.onclick=function\(\)\{rec\?stopRec\(\):startRec\(\)\}/.test(html),'menu never starts without a choice');
-assert(html.includes("t.closest('#rec-menu')||t.closest('#nv-rec')"),'outside tap closes');
-assert(html.includes('function openRecMenu(){closeDock();'),'opening record closes +');
-assert(html.includes('window.TreadRecMenuClose')&&html.includes('TreadRecMenuClose();d.classList.toggle'),'opening + closes record');
-assert(html.includes('function stop(){closeRecMenu();'),'camera stop closes menu');
-assert(html.includes('detachNav:function(){closeRecMenu();'),'leaving live closes menu');
-assert(html.includes("setTimeout(function(){if(!rec&&!recMenuOpen)nr.textContent='●'},2000)"),'delayed reset cannot overwrite x');
-console.log('test_rec_mode: ok');
+const {recModeOf:modeOf,recMeta:meta}=eval(['recModeOf','recSize','recMeta'].map(extract).join('')+';({recModeOf,recMeta})');
+// 1. No choice left: overlay and banner are always burned in
+assert(!/rec-menu|rec-dk|RecMenu|recMenuOpen|recMode\b|recPaintsOverlay/.test(html+css),'the Raw/Burned circles are gone, code and all');
+assert(html.includes('if(cv.width&&cv.height&&v.videoWidth')&&html.includes('var btxt=recBanner()'),'overlay and banner burned in');
+assert(html.includes('comp.captureStream(30)')&&!html.includes('new MediaRecorder(stream'),'the canvas is recorded, never the camera stream directly');
+assert(html.includes("if(rec)stopRec();else if(window.TreadStills&&TreadStills.asking())TreadStills.close();else{closeDock();startRec()}"),'tap records, tap stops');
+// 2. Ten minutes a piece; only the stop of the drive sends the pieces to the phone
+assert(html.includes('if(rec){stopRec(false);startRec(true)}},600000)'));assert((html.match(/startRec\(true\)/g)||[]).length>=3,'rotation and restarts go on with the same drive');
+assert(html.includes('r._last=final')&&html.includes('if(!myRec._last)return;')&&html.includes('return toPhone(myDrive).then(')&&html.includes('put().then(atStop)'),'not in the middle of a drive');
+const ask=html.slice(html.indexOf(' function askRec()'),html.indexOf(' function recWatch()'));
+assert(ask.indexOf('if(!a.ok)')<ask.indexOf('TreadStills.ask()')&&ask.indexOf('TreadStills.ask()')<ask.indexOf('startRec()'),'the country rule first, then the question, then the recording');
+(async()=>{
+ const saved=[],recs=[3,1,2].map(n=>({id:n,started:n,name:'p'+n,video:{type:n===2?'video/webm':'video/mp4'},sidecar:{drive_id:'d'}})).concat({id:9,started:9,name:'other',video:{type:''},sidecar:{drive_id:'x'}},{id:0,started:0,name:'had',video:{type:''},sidecar:{drive_id:'d'},downloaded:1},{id:8,started:8,name:'old',video:{type:''}});
+ const document={hidden:false},src=html.slice(html.indexOf(' function toPhone(drive){'),html.indexOf(' function saveAs('));
+ const toPhone=Function('document','idbTx','recSorted','saveAs','listRecs','setTimeout','var onPhone={};'+src+';return toPhone')(document,(m,f)=>Promise.resolve(f({getAll:()=>recs,put:()=>{}})),a=>a.slice().sort((x,y)=>y.started-x.started),(b,n)=>saved.push(n),()=>{},f=>f());
+ await toPhone('d');assert.deepStrictEqual(saved,['p1.mp4','p2.webm','p3.mp4'],'this drive only, in order, once');await toPhone('d');assert.strictEqual(saved.length,3);
+ // 3. Older recordings, and the ones with a raw road, are still named right
+ assert.strictEqual(modeOf({mode:'raw'}),'raw');assert.strictEqual(modeOf({sidecar:{mode:'raw'}}),'raw');assert.strictEqual(modeOf({}),'burned');
+ assert(meta({started:1000,duration_ms:60000,size:1048576,frames:[],mode:'raw'}).includes('· raw'));
+ console.log('test_rec_mode: ok');
+})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,7 +1,9 @@
 """Trae's small talk: OpenAI writes one short line, ElevenLabs says it in Trae's own voice.
+When ElevenLabs is out of credits, down, or not set up, the line goes out without sound and the phone's own free
+voice says it. ElevenLabs is asked again by itself after the rest below, so his own voice comes back on its own.
 
 Only a hello and trip talk. Turns, distances and warnings are recordings on the phone (voice.js) and never come from here.
-Render settings: OPENAI_API_KEY and ELEVENLABS_API_KEY. Without both this is simply off.
+Render settings: OPENAI_API_KEY (without it this is simply off) and ELEVENLABS_API_KEY.
 Optional: ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL, TRAE_DAY_CREDITS.
 
 The phone sends the kind of moment, its hour and weekday, the minutes left, whether the trip goes to home or work,
@@ -23,6 +25,7 @@ VOICE = "vTbKs2Em7QTWNOxgX8DT"     # Trae M.
 MODEL = "eleven_v4_turbo"          # the quick one, half a credit a letter
 PHONE_DAY = 13                     # lines one phone may ask for in a day
 ADDRESS_DAY = 89                   # and everyone behind one internet address
+DAY = 987                          # and all phones together: what OpenAI may be asked, whoever does the talking
 LONGEST = 120                      # letters in one line
 KINDS = ("hello", "start", "middle", "arrived")
 NTH = {2: "second", 3: "third", 4: "fourth", 5: "fifth"}
@@ -61,13 +64,13 @@ class Quiet(Exception):
 
 _lock = threading.Lock()
 _day = [None, 0.0, {}]             # which day, credits used, who -> lines asked for. In memory only
-_rest = [0.0]                      # no asking before this time, after a service said no
+_rest = {}                         # service -> no asking before this time, after it said no
 _said = deque(maxlen=13)           # Trae's own last lines, so he does not repeat himself
-_kept = {}                         # (moment, part of day) -> lines without a time in them, said again when the day's credits are gone
+_kept = {}                         # (moment, part of day) -> lines without a time in them, said again when there is nothing new to say
 
 
 def on():
-    return bool(os.environ.get("OPENAI_API_KEY", "").strip() and os.environ.get("ELEVENLABS_API_KEY", "").strip())
+    return bool(os.environ.get("OPENAI_API_KEY", "").strip())
 
 
 def _limit():
@@ -86,10 +89,10 @@ def _today():
 def allow(phone, address):
     with _lock:
         _today()
-        for who, most in (("p:" + (phone or address), PHONE_DAY), ("a:" + address, ADDRESS_DAY)):
+        for who, most in (("p:" + (phone or address), PHONE_DAY), ("a:" + address, ADDRESS_DAY), ("all", DAY)):
             if _day[2].get(who, 0) >= most:
                 raise Quiet("enough for today")
-        for who in ("p:" + (phone or address), "a:" + address):
+        for who in ("p:" + (phone or address), "a:" + address, "all"):
             _day[2][who] = _day[2].get(who, 0) + 1
 
 
@@ -198,11 +201,17 @@ def _refused(who, e):
     """Status only: an answer can echo parts of a key. Then leave them alone for a while."""
     status = getattr(e, "code", 0)
     print("[trae] %s said no (%s)" % (who, status or "no answer"))
-    _rest[0] = time.time() + (3600 if status in (400, 401, 402, 403, 404, 422) else 60)
+    _rest[who] = time.time() + (3600 if status in (400, 401, 402, 403, 404, 422) else 60)
     raise Quiet(who + " said no")
 
 
+def _resting(who):
+    if time.time() < _rest.get(who, 0):
+        raise Quiet(who + " is resting")
+
+
 def write(f):
+    _resting("OpenAI")
     base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
     for _ in range(2):
         ask = {**{k: v for k, v in f.items() if k[0] != "_"}, "flavor": random.choice(FLAVORS), "do_not_repeat": list(_said)}
@@ -223,6 +232,9 @@ def write(f):
 
 
 def speak(text):
+    if not os.environ.get("ELEVENLABS_API_KEY", "").strip():
+        raise Quiet("no ElevenLabs")
+    _resting("ElevenLabs")
     voice = os.environ.get("ELEVENLABS_VOICE_ID", "").strip() or VOICE
     spend(len(text))
     try:
@@ -239,14 +251,7 @@ def line(payload, phone="", address=""):
     allow(phone, address)
     keep = (f["moment"], f["part_of_day"])
     try:
-        if time.time() < _rest[0]:
-            raise Quiet("resting")
-        with _lock:
-            _today()
-            if _day[1] + 20 > _limit():
-                raise Quiet("the day's credits are used")
         text = write(f)
-        sound = base64.b64encode(speak(text)).decode()
     except Quiet:
         old = [x for x in _kept.get(keep, ()) if x[0]]
         if not old:
@@ -254,6 +259,10 @@ def line(payload, phone="", address=""):
         text, sound = random.choice(old)
         return {"text": text, "sound": sound}
     _said.append(text)
+    try:
+        sound = base64.b64encode(speak(text)).decode()
+    except Quiet:
+        return {"text": text, "sound": ""}     # the phone's own voice says it
     if not NUMBER.search(text) and "to" not in f and "so_far" not in f and not any(d in text for d in DAYS):
         _kept.setdefault(keep, deque(maxlen=5)).append((text, sound))
     return {"text": text, "sound": sound}

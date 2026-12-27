@@ -1,4 +1,4 @@
-/* When Trae may make small talk. The server writes and voices the line (chatter.py); this only picks quiet moments.
+/* When Trae may make small talk. The server writes and voices the line (chatter.py), and without a voice from there the phone's own says it; this only picks quiet moments.
    Turns and warnings always win: they cut him off mid-word. At most a hello and three lines a trip. */
 (function(root){
 var HELLO=5*3600e3,OFF=false,busy=false,lastTry=0,trip=null,said={};
@@ -27,10 +27,10 @@ function ask(kind,t){
   if(OFF||busy||Date.now()-lastTry<8000)return;busy=true;lastTry=Date.now();
   var d=new Date(),b={kind:kind,hour:d.getHours(),day:(d.getDay()+6)%7};if(t){b.minutes=Math.round(t.min);b.to=t.to;b.sofar=sofar(mem,trips(),trip.first,t.age,t.arrived)}
   TreadMaps.trae(b).then(function(r){if(r.status===503)OFF=true;if(r.status!==200)throw 0;return r.json()}).then(function(j){
-    var s=atob(j.sound),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
+    var s=atob(j.sound||''),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
     var until=Date.now()+13000;(function wait(){   // a turn or a warning came first: hold it a moment, then let it go
       var n=TreadNav.trip();if(Date.now()>until||(t&&(!n||n.id!==t.id)))return;
-      if(TreadAI.quiet()&&roomy(n,8))TreadAI.chat(j.text,u.buffer);else setTimeout(wait,500)})();
+      if(TreadAI.quiet()&&roomy(n,8))TreadAI.chat(j.text,s?u.buffer:null);else setTimeout(wait,500)})();
   }).catch(function(){}).then(function(){busy=false})}
 
 setInterval(function(){

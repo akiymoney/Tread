@@ -22,6 +22,7 @@ import bayou_x
 import chatter
 import directions
 import recording_rules
+import stills
 import memory_db
 
 
@@ -185,12 +186,12 @@ def _read(name: str) -> str:
 
 @app.get("/")
 def home():
-    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js), maps.js, Trae's languages (tongue.js) his recorded voice (voice.js) and his small talk (chat.js) added when those files are present."""
+    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js), maps.js, Trae's languages (tongue.js) his recorded voice (voice.js) his small talk (chat.js) and the teaching pictures (stills.js) added when those files are present."""
     html = (BASE / "index.html").read_text(encoding="utf-8")
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -321,6 +322,26 @@ def trae_small_talk(request: Request, payload: dict = Body(...)):
         raise HTTPException(400, "Bad request.")
     except chatter.Quiet as e:
         return Response(status_code=503 if e.off else 204)
+
+
+@app.get("/api/stills")
+def stills_on():
+    return {"on": stills.on()}
+
+
+@app.post("/api/stills")
+async def stills_keep(request: Request):
+    """One clean picture from a driver who said yes. It goes to private storage and is not kept here."""
+    body = bytearray()
+    async for part in request.stream():
+        body += part
+        if len(body) > stills.BIGGEST:
+            return Response(status_code=413)
+    try:
+        await run_in_threadpool(stills.keep, bytes(body), request.headers.get("x-still", ""), **_who(request))
+    except stills.No as e:
+        return Response(status_code=e.status)
+    return Response(status_code=204)
 
 
 @app.post("/api/recording-rule")
