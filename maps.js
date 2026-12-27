@@ -95,6 +95,7 @@ function answer(r){return r.json().catch(function(){return{}}).then(function(j){
   throw new Error(j.code==='noroute'?'noroute':r.status===429&&j.text?'say:'+j.text:'http')})}
 api.route=function(a,b,signal){return post('/api/route',{from:[a.lat,a.lon],to:[b.lat,b.lon]},signal).then(answer)};
 api.find=function(q,pos){return post('/api/find',{q:q,near:pos||null}).then(answer).then(function(j){return j.place})};
+api.suggest=function(q,pos,signal){return post('/api/suggest',{q:q,near:pos||null},signal).then(answer).then(function(j){return j.places||[]})};   /* when the public search is out */
 api.nearby=function(kind,pos){return post('/api/nearby',{kind:kind,near:pos}).then(answer).then(function(j){return j.places||[]})};
 api.askRule=function(pos,acc){return post('/api/recording-rule',{lat:pos[0],lon:pos[1],acc:acc||0}).then(answer)};
 root.TreadMaps=api;
@@ -102,5 +103,5 @@ api.own().then(function(yes){if(!yes)return;document.body.dataset.near='1';     
   document.querySelectorAll('.rtby').forEach(function(e){e.textContent='Geoapify'});
   var at=document.getElementById('nvattr');if(!at)return;
   var l=document.createElement('a');l.href='https://www.geoapify.com/';l.target='_blank';l.rel='noopener';l.textContent='Powered by Geoapify';l.style.color='inherit';
-  at.appendChild(document.createElement('br'));at.appendChild(l)});
+  at.appendChild(document.createTextNode(' · '));at.appendChild(l)});
 })(typeof window!=='undefined'?window:globalThis);

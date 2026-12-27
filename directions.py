@@ -17,6 +17,7 @@ import urllib.request
 
 BASE = "https://api.geoapify.com/"
 DAY_CREDITS = 2700            # the free plan gives 3,000 a day
+TYPING = .55                  # suggestions while typing may use this much of the day. The rest is kept for routes
 PHONE_HOUR = 34               # routes one phone may ask for in an hour
 ADDRESS_HOUR = 377            # and everyone behind one internet address (phone companies put many people behind one)
 BREATH = 0.55                 # seconds
@@ -40,13 +41,13 @@ _day = [None, 0]              # which day, credits used
 _hits = {}                    # who -> times of their routes in the last hour. In memory only, no places
 
 
-def spend(n):
+def spend(n, share=1):
     """Count n credits, or refuse when the day is used up. The day starts at midnight UTC."""
     today = time.strftime("%Y-%m-%d", time.gmtime())
     with _lock:
         if _day[0] != today:
             _day[:] = [today, 0]
-        if _day[1] + n > DAY_CREDITS:
+        if _day[1] + n > DAY_CREDITS * share:
             raise Refused(429, "full", FULL)
         _day[1] += n
 
@@ -211,6 +212,24 @@ def find(q, near=None, phone="", address=""):
     if not got or got.get("lat") is None or got.get("lon") is None:
         return None
     return {k: got.get(k) for k in ("lat", "lon", "name", "housenumber", "street", "city", "county", "state", "country")}
+
+
+def suggest(q, near=None, phone="", address=""):
+    """Places for a half-typed address. Only asked when the public search does not answer."""
+    q = str(q or "").strip()[:89]
+    if len(q) < 3:
+        return []
+    if not key():
+        raise Refused(503, "nokey", "Address lookup is not set up on this server.")
+    allow("a:" + address, ADDRESS_HOUR)
+    allow("s:" + (phone or address), 144)
+    args = {"text": q, "format": "json", "limit": 13, "lang": "en"}
+    if near:
+        lat, lon = point(near)
+        args["bias"] = f"proximity:{lon:.2f},{lat:.2f}"
+    spend(1, TYPING)
+    return [{k: p.get(k) for k in ("lat", "lon", "name", "housenumber", "street", "city", "county", "state", "country")}
+            for p in _get("v1/geocode/autocomplete", args).get("results") or [] if p.get("lat") is not None and p.get("lon") is not None]
 
 
 NEAR = {                      # what the driver taps -> Geoapify's names for it

@@ -94,6 +94,23 @@ def test_find():
     with geo({"results": []}): assert D.find("nowhere at all") is None
 
 
+def test_suggest():
+    one = {"lat": 29.7, "lon": -95.4, "name": "Hermann Park", "city": "Houston", "x": 1}
+    with geo({"results": [one, {"name": "no position"}]}) as asked:
+        a = D.suggest("Hermann P", HERE, "s1")
+        assert D.suggest("He", HERE, "s1") == [] and len(asked) == 1, "too short to ask"
+    assert len(a) == 1 and a[0]["name"] == "Hermann Park" and "x" not in a[0] and "geocode/autocomplete" in asked[0] and "bias=proximity:-95.37,29.76" in asked[0]
+    with geo({"results": [one]}):
+        import time
+        D._day[:] = [time.strftime("%Y-%m-%d", time.gmtime()), int(D.DAY_CREDITS * D.TYPING)]
+        try:
+            D.suggest("Hermann P", HERE, "s2"); raise SystemExit("took the routes' credits")
+        except D.Refused as e:
+            assert e.code == "full"
+        assert D.find("Hermann Park", HERE, "s2"), "routes and addresses still have theirs"
+    D._day[:] = [None, 0]
+
+
 def spot(name, lat, lon, cats=(), **k):
     return {"type": "Feature", "properties": {"name": name, "lat": lat, "lon": lon, "categories": list(cats), "secret_extra": 1, **k}}
 
@@ -172,7 +189,18 @@ def test_server_paths():
         assert c.post("/api/nearby", json={"kind": "banks", "near": HERE}).status_code == 400
     with geo({"features": [spot("Shell", 29.765, -95.37)]}):
         r = c.post("/api/nearby", json={"kind": "gas", "near": HERE}); assert r.json()["places"][0]["name"] == "Shell" and SECRET not in r.text
+        assert c.post("/api/suggest", json={"q": "Hermann", "near": HERE}).status_code == 200
     assert "TreadMaps" in c.get("/").text
+    # the old address sends people on, and only people
+    page, old = {"accept": "text/html,*/*"}, "http://old.onrender.com"
+    go = lambda url, **h: c.get(url, headers={**page, **h}, follow_redirects=False)
+    assert go(old + "/").status_code == 200, "no old address set: nothing moves"
+    os.environ["RENDER_EXTERNAL_HOSTNAME"] = "old.onrender.com"
+    r = go(old + "/"); assert r.status_code == 302 and r.headers["location"] == "https://www.treadrive.com/" and r.headers["cache-control"] == "no-store"
+    assert go(old + "/?old").status_code == 200 and go(old + "/admin").status_code == 200 and go("https://www.treadrive.com/").status_code == 200
+    assert c.get(old + "/", headers={"accept": "*/*"}, follow_redirects=False).status_code == 200, "Render's own check"
+    os.environ["IS_PULL_REQUEST"] = "true"; assert go(old + "/").status_code == 200, "a preview stays where it is"
+    del os.environ["RENDER_EXTERNAL_HOSTNAME"], os.environ["IS_PULL_REQUEST"]
 
 
 for n, f in list(globals().items()):

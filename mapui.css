@@ -392,7 +392,7 @@ html.cards .fp{position:static;width:100%;max-width:none;max-height:100vh!import
 #teach button{flex:1 1 auto;min-height:34px;padding:5px 13px;border-radius:987px}
 #nvteach{margin-top:5px}#nvteach[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}
 /* GPS: a circle in the top left corner, the same distance from the edges as the info button. Glows like the camera button, red when there is no position.
-   34 beside the open search bar on a phone, 55 where there is room for it */
+   34: the smallest size of ours that still holds both lines */
 #m-nav#m-nav#m-nav#m-nav#m-nav #driver>.hd{top:max(8px,env(safe-area-inset-top))!important}
 #m-nav#m-nav#m-nav#m-nav#m-nav:has(#nvstage.road) #driver>.hd{top:max(5px,env(safe-area-inset-top))!important;left:max(5px,env(safe-area-inset-left))!important}
 #m-nav#m-nav#m-nav#m-nav#m-nav .pills{gap:5px;align-items:center;min-height:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;overflow:visible}
@@ -401,11 +401,17 @@ html.cards .fp{position:static;width:100%;max-width:none;max-height:100vh!import
 #m-nav#m-nav#m-nav#m-nav#m-nav .pills #nvst[data-s="ok"]{--lit:var(--teal)}
 #m-nav#m-nav#m-nav#m-nav#m-nav .pills #nvst::before{display:none}
 #nvst i{font-style:normal}
-@container driver (min-width:513px){#m-nav#m-nav#m-nav#m-nav#m-nav .pills #nvst{--d:55px;font-size:13px}}
 @container driver (max-width:512px){#m-nav#m-nav#m-nav #nvpanel:not(.collapsed){width:calc(100% - 94px)}}
-/* whose map it is: two small lines in the corner, never behind the trip card (both ask for their name on the map) */
-#m-nav .nvattr{right:max(3px,env(safe-area-inset-right));bottom:max(5px,env(safe-area-inset-bottom));padding:2px 3px;letter-spacing:-.2px;line-height:9px;text-align:right}
-/* the trip card stands on the same line */
-body[data-route] #m-nav#m-nav .nvsum{bottom:max(5px,env(safe-area-inset-bottom))}
+/* whose map it is: one small line, 1px from the bottom edge, never behind the trip card (both ask for their name on the map) */
+#m-nav .nvattr{right:max(3px,env(safe-area-inset-right));bottom:max(1px,env(safe-area-inset-bottom));padding:0 3px;letter-spacing:-.2px;line-height:9px;white-space:nowrap}
+/* the trip card stands on top of it */
+body[data-route] #m-nav#m-nav .nvsum{bottom:calc(max(1px,env(safe-area-inset-bottom)) + 12px)}
 #nvsay[aria-busy="true"]{opacity:.55}
-
+/* places nearby: gas, food and parking take turns on the button. The x closes it */
+#dock-fab{position:relative}
+#dock-fab svg,#dock-fab b{position:absolute;inset:0;margin:auto;opacity:0;transition:opacity .61s}
+#dock-fab svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#dock-fab b{display:grid;place-items:center}
+#dock:not(.open) #dock-fab svg.on,#dock.open #dock-fab b{opacity:1}
+#dock.open #dock-fab svg,#dock.open #dock-fab b{transition:none}
+@media (prefers-reduced-motion:reduce){#dock-fab svg{transition:none}}
