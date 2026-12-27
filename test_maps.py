@@ -15,7 +15,7 @@ def geo(answer, keyed=True):
         asked.append(url)
         if isinstance(answer, int):
             raise urllib.error.HTTPError(url, answer, "no", {}, io.BytesIO(b"{}"))
-        return io.BytesIO(json.dumps(answer).encode())
+        return io.BytesIO(json.dumps(answer(url) if callable(answer) else answer).encode())
     D.urllib.request.urlopen = urlopen
     if keyed: os.environ["GEOAPIFY_KEY"] = SECRET
     else: os.environ.pop("GEOAPIFY_KEY", None)
@@ -99,20 +99,34 @@ def spot(name, lat, lon, cats=(), **k):
 
 
 def test_nearby():
-    far = [spot("F%d" % i, 29.8 + i / 100, -95.37) for i in range(6)]
+    far = [spot("F%d" % i, 29.8 + i / 100, -95.37) for i in range(15)]
     with geo({"features": far + [spot("Shell", 29.765, -95.37, ["service.vehicle", "service.vehicle.fuel"], street="Main Street"), spot(None, 29.761, -95.37)]}) as asked:
         p = D.nearby("gas", HERE, "a")
-    assert [x["name"] for x in p] == [None, "Shell", "F0", "F1", "F2"] and "secret_extra" not in p[0], "5 closest, closest first"
-    assert "v2/places?categories=service.vehicle.fuel&" in asked[0] and "circle:-95.3700,29.7600,21000" in asked[0] and "limit=20" in asked[0]
+    assert [x["name"] for x in p] == [None, "Shell"] + ["F%d" % i for i in range(11)] and "secret_extra" not in p[0], "13 closest, closest first"
+    assert "v2/places?categories=service.vehicle.fuel&" in asked[0] and "circle:-95.3700,29.7600,48280" in asked[0] and "limit=20" in asked[0] and len(asked) == 1
     with geo({"features": [spot("Lot", 29.761, -95.37, ["parking.cars", "access_limited.private"]), spot("Gate", 29.762, -95.37, ["no_access"]), spot(None, 29.763, -95.37, ["parking.cars"])]}):
         assert [x["lat"] for x in D.nearby("parking", HERE)] == [29.763], "private lots are left out"
-        assert D._day[1] == 1, "one tap, one credit"
+        assert D._day[1] == 2, "too few close by, so it looked farther"
     with geo({"features": [spot(None, 29.761, -95.37), spot("Taco", 29.762, -95.37)]}): assert [x["name"] for x in D.nearby("food", HERE)] == ["Taco"]
     with geo({"features": []}) as asked:
         assert D.nearby("gas", HERE) == []
         for k in ("banks", ["gas"], {}, None): refused(lambda: D.nearby(k, HERE), 400, "bad")
-        refused(lambda: D.nearby("gas", None), 400, "bad"); assert len(asked) == 1
+        refused(lambda: D.nearby("gas", None), 400, "bad"); assert len(asked) == 2
     with geo({}, keyed=False) as asked: refused(lambda: D.nearby("gas", HERE), 503, "nokey"); assert not asked
+
+
+def test_farther_only_when_too_few():
+    close = lambda n: [spot("N%d" % i, 29.77 + i / 100, -95.37) for i in range(n)]
+    away = [spot("Away%d" % i, 30.6 + i / 10, -95.37) for i in range(9)]
+    town = lambda n: (lambda url: {"features": close(n) + (away if "233000" in url else [])})
+    with geo(town(5)) as asked: assert len(D.nearby("gas", HERE)) == 5 and len(asked) == 1 and D._day[1] == 1, "enough within 30 miles: one credit, nothing farther"
+    with geo(town(2)) as asked: assert [x["name"] for x in D.nearby("gas", HERE)] == ["N0", "N1", "Away0", "Away1", "Away2"] and len(asked) == 2, "farther ones only fill the card"
+    lots = [spot("P%d" % i, 29.77, -95.37, ["access_limited.private"]) for i in range(20)]
+    with geo({"features": lots}) as asked: assert D.nearby("parking", HERE) == [] and len(asked) == 1, "a wider look would bring the same 20"
+    def broken(url):
+        if "233000" in url: raise OSError("down")
+        return {"features": close(2)}
+    with geo(broken): assert len(D.nearby("gas", HERE)) == 2, "the wide look failed: keep what we have"
 
 
 def test_too_fast_is_asked_once_more():

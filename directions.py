@@ -218,13 +218,15 @@ NEAR = {                      # what the driver taps -> Geoapify's names for it
     "food": "catering.restaurant,catering.fast_food,catering.cafe",
     "parking": "parking.cars",
 }
-NEAR_M = 21_000               # how far around the car we look
-NEAR_N = 5                    # how many the driver sees
+NEAR_M = 48_280               # how far around the car we look: 30 miles
+WIDE_M = 233_000              # and this far when that finds too few
+NEAR_FEW = 5                  # too few: not enough to fill the card
+NEAR_N = 13                   # how many the driver gets (5 in sight, the rest by scrolling)
 CLOSED = ("no_access", "access_limited.private", "access_limited.with_permit")
 
 
 def nearby(kind, near, phone="", address=""):
-    """The nearest gas, food or parking, closest first. 20 places cost one credit, so we ask for 20 and keep the 5 that are any use."""
+    """The nearest gas, food or parking, closest first. 20 places cost one credit, so we ask for 20 and keep the 13 closest that are any use."""
     if not isinstance(kind, str) or kind not in NEAR:
         raise Refused(400, "bad", "I can look for gas, food or parking.")
     lat, lon = point(near)
@@ -232,16 +234,32 @@ def nearby(kind, near, phone="", address=""):
         raise Refused(503, "nokey", "Places are not set up on this server.")
     allow("a:" + address, ADDRESS_HOUR)
     allow("n:" + (phone or address), 2 * PHONE_HOUR)
+    here = lat, lon
     spend(1)
-    j = _get("v2/places", {"categories": NEAR[kind], "filter": f"circle:{lon:.4f},{lat:.4f},{NEAR_M}",
-                           "bias": f"proximity:{lon:.4f},{lat:.4f}", "limit": 20, "lang": "en"})
+    found, all_of_them = _places(kind, here, NEAR_M)
+    if len(found) >= NEAR_FEW or not all_of_them:
+        return found[:NEAR_N]
+    try:                                                   # not enough close by: look farther, only to fill the card
+        spend(1)
+        return _places(kind, here, WIDE_M)[0][:NEAR_FEW]
+    except Refused:
+        if found:
+            return found
+        raise
+
+
+def _places(kind, here, around):
+    """What is within so many meters, closest first, and whether that is everything there is."""
+    lat, lon = here
+    got = _get("v2/places", {"categories": NEAR[kind], "filter": f"circle:{lon:.4f},{lat:.4f},{around}",
+                             "bias": f"proximity:{lon:.4f},{lat:.4f}", "limit": 20, "lang": "en"}).get("features") or []
     out = []
-    for f in j.get("features") or []:
+    for f in got:
         p = f.get("properties") or {}
         if p.get("lat") is None or p.get("lon") is None or any(str(c).startswith(CLOSED) for c in p.get("categories") or []):
             continue
         if kind == "food" and not p.get("name"):
             continue                                       # a nameless restaurant is no help
         out.append({k: p.get(k) for k in ("lat", "lon", "name", "housenumber", "street", "city", "county", "state", "country")})
-    out.sort(key=lambda p: meters((lat, lon), (p["lat"], p["lon"])))
-    return out[:NEAR_N]
+    out.sort(key=lambda p: meters(here, (p["lat"], p["lon"])))
+    return out, len(got) < 20

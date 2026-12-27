@@ -282,9 +282,13 @@ details[open]>summary{margin-bottom:5px}
           <button type="button" class="nvgo" id="nvgo" aria-label="Start navigation"></button>
         </div>
       </div>
-      <div class="nvnear" id="nvnear" role="group" aria-label="Find nearby"><button type="button" data-near="gas" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M4 20h11M7 9h5M14 12h1.5a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg>Gas</button><button type="button" data-near="food" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3v7M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10v11M17 21v-7M17 14c-2 0-2.5-2-2.5-5S15.500 3 17 3z"/></svg>Food</button><button type="button" data-near="parking" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 17V7.500h3a2.750 2.750 0 0 1 0 5.500h-3"/></svg>Parking</button><div class="nvlist" id="nvpl" role="listbox" aria-label="Nearby places" hidden></div></div>
+      <div class="nvlist" id="nvpl" role="listbox" aria-label="Nearby places" hidden></div>
       <div class="nvattr" id="nvattr">Leaflet | © OpenStreetMap contributors</div>
-    <nav class="dock" id="dock" aria-label="Instruments"><button type="button" id="dock-fab" aria-label="Instruments" aria-expanded="false">+</button>
+    <nav class="dock" id="dock" aria-label="Places nearby"><button type="button" id="dock-fab" aria-label="Places nearby" aria-expanded="false">+</button>
+      <button type="button" class="dk" data-near="gas" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M4 20h11M7 9h5M14 12h1.5a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg><span>Gas</span></button>
+      <button type="button" class="dk" data-near="food" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3v7M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10v11M17 21v-7M17 14c-2 0-2.5-2-2.5-5S15.500 3 17 3z"/></svg><span>Food</span></button>
+      <button type="button" class="dk" data-near="parking" aria-expanded="false" aria-controls="nvpl"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 17V7.500h3a2.750 2.750 0 0 1 0 5.500h-3"/></svg><span>Parking</span></button>
+      <!-- the next four are not shown here: the menu on /admin opens their panels -->
       <button type="button" class="dk" id="dk-play" data-panel="pn-play" aria-expanded="false" aria-controls="pn-play"><i class="dot"></i><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Playback</span></button>
       <button type="button" class="dk" id="dk-trae" data-panel="pn-trae" data-s="idle" aria-expanded="false" aria-controls="pn-trae" aria-label="Trae, standing by"><i class="dot"></i><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5v3M17 18h3"/></svg><span>Trae</span></button>
       <button type="button" class="dk" id="dk-perc" data-panel="pn-perc" aria-expanded="false" aria-controls="pn-perc"><i class="dot"></i><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span>Perception</span></button>
@@ -1120,7 +1124,7 @@ function pnOpen(id){
   try{p.focus({preventScroll:true})}catch(e){}
 }
 $('#dock').addEventListener('click',function(e){
-  var b=e.target.closest&&e.target.closest('.dk');if(!b)return;
+  var b=e.target.closest&&e.target.closest('.dk[data-panel]');if(!b)return;
   var id=b.getAttribute('data-panel');
   if(PN.open===id)pnClose(true);else pnOpen(id);
 });
@@ -1402,7 +1406,7 @@ function ac(inp,box,onChange,onEnter){
   var st={pick:null,t:0,ctl:null,items:[],set:null},hint='';
   function close(){box.hidden=true;inp.setAttribute('aria-expanded','false')}
   function open(){box.hidden=!box.childNodes.length;inp.setAttribute('aria-expanded',String(!box.hidden));box.scrollTop=0}
-  function row(text,sub,cls){var d=document.createElement('div');d.setAttribute('role','option');d.className='nvopt'+(cls?' '+cls:'');var t=document.createElement('span');t.className='nvt';t.textContent=text;d.appendChild(t);
+  function row(text,sub,cls){var d=document.createElement('div');d.setAttribute('role','option');d.className='nvopt'+(cls?' '+cls:'');var t=document.createElement('span');t.className='nvt';t.textContent=t.title=text;d.appendChild(t);
     if(sub){var e=document.createElement('small');e.textContent=sub;d.appendChild(e)}return d}
   function render(items){box.textContent='';st.items=items;var g=fresh();items.forEach(function(it,k){var d=row(it.label,g?fmtDist(farOf(it),IMP):'');d.dataset.k=k;box.appendChild(d)});open()}
   // the empty box: Home, Work and the last places, newest first. One tap goes there
@@ -1426,7 +1430,7 @@ function ac(inp,box,onChange,onEnter){
     st.pick=it;close();onChange()}
   function search(q){
     if(st.ctl)st.ctl.abort();st.ctl=new AbortController();
-    fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=13&lang=en'+bias(),{signal:st.ctl.signal})
+    fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=21&lang=en'+bias(),{signal:st.ctl.signal})
       .then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){render(TreadMaps.near(parsePhoton(j),fresh()?farOf:null))})
       .catch(function(e){if(e&&e.name==='AbortError')return;close();msg('Address search is unavailable right now. Try again in a moment.')});
   }
@@ -1443,19 +1447,21 @@ function ac(inp,box,onChange,onEnter){
   return st;
 }
 var A_to=ac($('#nvto'),$('#nvtl'),function(){},function(){A_to.set?A_to.saveTyped():go()});
-// gas, food, parking: one tap shows the 5 closest, one more tap goes there
-(function(){var bar=$('#nvnear'),box=$('#nvpl'),on=null,ask=0,none={gas:'No gas station',food:'No place to eat',parking:'No parking'};if(!bar)return;
+// gas, food, parking, behind the + button: one tap lists the closest, one more tap goes there
+(function(){var bar=$('#dock'),fab=$('#dock-fab'),box=$('#nvpl'),on=null,ask=0,none={gas:'No gas station',food:'No place to eat',parking:'No parking'};if(!bar||!box)return;
   function off(){on=null;ask++;box.hidden=true;bar.querySelectorAll('[data-near]').forEach(function(b){b.setAttribute('aria-expanded','false')})}
-  function tellIt(t){box.textContent='';var d=A_to.row(t,'');d.classList.add('nvquiet');box.appendChild(d);box.hidden=false}
+  function away(){off();if(bar.classList.contains('open'))fab.click()}
+  function back(){if(on)off();else away()}      // a tap elsewhere: first the card goes back into its button, then the arch into the +
+  function tellIt(t){box.textContent='';var d=A_to.row(t,'');d.classList.add('nvquiet');box.appendChild(d);box.hidden=false;box.scrollTop=0}
   function title(p,kind){var n=p.name||(kind==='parking'?'Parking':kind==='gas'?'Gas station':'');return p.street&&p.street!==n?n+', '+p.street:n}
-  function show(kind){off();on=kind;var me=ask;bar.querySelector('[data-near="'+kind+'"]').setAttribute('aria-expanded','true');tellIt('Looking…');
+  function show(kind){off();on=box.dataset.kind=kind;var me=ask;bar.querySelector('[data-near="'+kind+'"]').setAttribute('aria-expanded','true');tellIt('Looking…');
     (startGps()?(fresh()?Promise.resolve(true):waitFix(8000)):Promise.resolve(false)).then(function(ok){if(!ok)throw new Error('nogps');return TreadMaps.nearby(kind,G.pos)}).then(function(L){if(me!==ask)return;
-      if(!L.length){tellIt(none[kind]+' found within '+fmtDist(21000,IMP)+'.');return}
-      box.textContent='';L.forEach(function(p){var it={lat:+p.lat,lon:+p.lon,label:p.name?label(p):title(p,kind)+(p.city?', '+p.city:'')},d=A_to.row(title(p,kind),fmtDist(farOf(it),IMP));d.onclick=function(){off();A_to.start(it)};box.appendChild(d)});box.scrollTop=0;box.hidden=false})
+      if(!L.length){tellIt(none[kind]+' found within '+fmtDist(233000,IMP)+'.');return}
+      box.textContent='';L.forEach(function(p){var it={lat:+p.lat,lon:+p.lon,label:p.name?label(p):title(p,kind)+(p.city?', '+p.city:'')},d=A_to.row(title(p,kind),fmtDist(farOf(it),IMP));d.onclick=function(){away();A_to.start(it)};box.appendChild(d)});box.hidden=false;box.scrollTop=0})
     .catch(function(e){if(me!==ask)return;var m=String(e&&e.message||'');tellIt(m==='nogps'?'Turn on location to find places near you.':m.indexOf('say:')===0?m.slice(4):'Can’t look right now. Try again in a moment.')})}
-  bar.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-near]');if(b)on===b.dataset.near?off():show(b.dataset.near)});
-  document.addEventListener('pointerdown',function(e){if(on&&!(e.target.closest&&e.target.closest('#nvnear')))off()},true);
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&on)off()});
+  bar.addEventListener('click',function(e){if(!e.target.closest)return;var b=e.target.closest('button[data-near]');if(b)on===b.dataset.near?off():show(b.dataset.near);else if(e.target.closest('#dock-fab'))off()});
+  document.addEventListener('pointerdown',function(e){if(!(e.target.closest&&e.target.closest('#nvpl,#dock')))back()},true);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')back()});
 })();
 function photonOne(q){
   return fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=1&lang=en'+bias()).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){return parsePhoton(j)[0]||null});

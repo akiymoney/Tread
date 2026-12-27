@@ -318,32 +318,38 @@ html[data-up="180"] #driver{transform:rotate(180deg)}
 html[data-up="90"] #driver,html[data-up="270"] #driver{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw}
 html[data-up="90"] #driver{transform:translate(-50%,-50%) rotate(90deg)}
 html[data-up="270"] #driver{transform:translate(-50%,-50%) rotate(270deg)}
-/* saved places and address rows: room for all five */
-#nvpanel .nvlist{max-height:min(377px,55cqh)}
-.nvopt{display:flex;align-items:center;gap:8px;min-height:55px;box-sizing:border-box}
-.nvopt .nvt{flex:1;min-width:0}
+/* every list of places is the same card: 233 wide, rows of 34, exactly 5 in sight. The rest is found by scrolling, a whole row at a time */
+#driver .nvlist{box-sizing:border-box;width:min(233px,calc(100% - 21px));max-height:172px;border-radius:13px;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;clip-path:inset(0 round 13px);animation:nvdrop .21s ease-out}
+#driver .nvlist::-webkit-scrollbar{display:none}
+#driver .nvlist:has(.nvhw){max-height:206px;scroll-padding-top:34px}
+@keyframes nvdrop{from{clip-path:inset(0 0 100% 0 round 13px)}}
+@keyframes nvrise{from{clip-path:inset(100% 0 0 0 round 13px)}}
+@media(prefers-reduced-motion:reduce){#driver .nvlist{animation:none!important}}
+.nvopt{display:flex;align-items:center;gap:8px;box-sizing:border-box;height:34px;min-height:34px;padding:0 8px 0 13px;font-size:13px;line-height:1.3;scroll-snap-align:start}
+.nvopt .nvt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nvopt small{flex:none;color:var(--dim,inherit);opacity:.8;font-size:13px}
-.nvhw{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--edge)}
-.nvhw .nvopt{border-bottom:0;display:grid;grid-template-columns:1fr auto;gap:0 5px;align-content:center;padding:8px 5px 8px 13px;min-width:0}
+.nvopt.nvquiet{height:auto;padding:8px 13px;cursor:default}.nvquiet .nvt{white-space:normal}
+.nvhw{display:grid;grid-template-columns:1fr 1fr;box-sizing:border-box;height:34px;border-bottom:1px solid var(--edge);position:sticky;top:0;z-index:1;background:var(--bg1)}
+.nvhw .nvopt{height:33px;min-height:33px;border-bottom:0;gap:5px;padding:0 0 0 13px;min-width:0;scroll-snap-align:none}
 .nvhw .nvopt+.nvopt{border-left:1px solid var(--edge)}
-.nvhw .nvt{font-weight:800}
-.nvhw small{grid-column:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nvhw .nvx{grid-column:2;grid-row:1/3}
-.nvx{flex:none;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:21px;line-height:1;opacity:.8}
+.nvhw .nvt{flex:none;font-weight:800}
+.nvhw small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8px}
+.nvx{flex:none;width:34px;height:33px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:21px;line-height:1;opacity:.8}
+.nvopt:has(.nvx){padding-right:0}
+#nvpanel .nvac{position:static}
+#driver #nvpanel .nvlist{left:50%;right:auto;top:calc(100% + 2px);translate:-50% 0}
 /* the "Simulated overlay" label is only news when a clip is loaded: a visitor on the map does not see it */
 #m-nav .pills #bd[data-s="sim"]{display:none!important}
 #m-nav .pills #bd[data-s="sim"]+.pill{border-left:0}
-/* gas, food, parking: under the search, on the map only, and only when our own places service is there */
-.nvnear{display:none;position:absolute;z-index:1100;top:calc(max(13px,env(safe-area-inset-top)) + 63px);left:0;right:0;margin:0 auto;width:max-content;gap:8px}
-body[data-near] #m-nav:not(:has(#nvstage.road)) .nvnear{display:flex}
-.nvnear>button{position:relative;display:flex;align-items:center;gap:5px;height:34px;min-height:34px;padding:0 13px 0 8px;border-radius:987px;font-size:13px;font-weight:700;background:var(--card);color:var(--ink);border:1px solid var(--edge);-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);box-shadow:0 8px 21px -13px var(--sh)}
-.nvnear>button::after{content:"";position:absolute;inset:-5px -3px}
-.nvnear>button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.nvnear>button[aria-expanded="true"]{border-color:var(--teal);box-shadow:0 0 0 2px var(--glow)}
-#nvnear .nvlist{left:50%;right:auto;transform:translateX(-50%);top:calc(100% + 8px);width:min(377px,calc(100cqw - 21px));max-height:min(377px,55cqh)}
-.nvquiet{cursor:default}
-/* the search box is open: no route yet, so its own list is the menu. On a route it stays open, and the three move right of the status box */
-body[data-near]:not([data-route]) #m-nav:has(#nvpanel:not(.collapsed)) .nvnear{display:none}
-body[data-near]:not([data-route]) #m-nav #nvmsg{top:calc(max(13px,env(safe-area-inset-top)) + 110px)!important}
-@container driver (max-width:609px){body[data-route] .nvnear{left:auto;right:max(8px,env(safe-area-inset-right));margin:0;gap:3px}body[data-route] .nvnear>button{padding:0 8px 0 5px;gap:3px}body[data-route] #nvnear .nvlist{left:auto;right:0;transform:none}}
-#driver #nvpl{pointer-events:auto}
+/* behind the + on the map: gas, food, parking. Without our own places service there is nothing to open, so no + */
+#dock .dk[data-panel]{display:none}
+body:not([data-near]) #dock,body:not([data-near]) #dock *{visibility:hidden}
+#dock.open [data-near="gas"]{transform:translate(0,-89px)}
+#dock.open [data-near="food"]{transform:translate(63px,-63px)}
+#dock.open [data-near="parking"]{transform:translate(89px,0)}
+/* each card stands 2px above its own button and covers whatever is behind it: a button can only be tapped where the card is not */
+#driver #nvpl{--up:146px;z-index:1250;pointer-events:auto;top:auto;right:auto;left:max(21px,env(safe-area-inset-left));bottom:calc(max(21px,env(safe-area-inset-bottom)) + var(--up));animation-name:nvrise}
+#driver #nvpl[data-kind="food"]{--up:120px}
+#driver #nvpl[data-kind="parking"]{--up:57px}
+#m-nav:has(#nvstage.road) #nvpl{display:none}
+#nvvoice{min-height:34px;padding:5px 13px;border-radius:987px}
