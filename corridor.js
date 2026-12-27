@@ -216,7 +216,8 @@ function create(opt){
  function blind(t){return S.road===undefined?9:Math.max(0,S.t-S.road+Math.max(0,t-S.t-1-2*(S.every||0))-.3-(S.every||0))}   // seconds without any paint that places our lane beyond what a gap between dashes explains. 0 = it still sees the road
  function limits(h,g){hold=h;gone=g}
  function look2(lanes,t){look(lanes,t);var c=S.L&&S.R&&S.vp?view(t,true):null,y=c&&S.own===t?sight(c,lanes):null;S.tops=(S.tops||[]).filter(function(q){return t-q[0]<1+(S.every||0)});if(y!==null)S.tops.push([t,(1-c.vy)/(y-c.vy)])}   // a missed dash or two is normal, so the best of the last second counts
- return {look:look2,view:view,limits:limits,shape:function(){return {ratio:shape.ratio,far:shape.far,n:shape.n}},state:S}}
+ function beside(t){return S.anchor&&t-S.anchor.t<3?S.anchor.list.map(function(a){return a.off}):[]}
+ return {look:look2,view:view,beside:beside,limits:limits,shape:function(){return {ratio:shape.ratio,far:shape.far,n:shape.n}},state:S}}
 // ---- drawing
 var INK='#030a12',MINT='#94D7C3',TEAL='#3fe0ff',VIO='#8fb0ff',CORE='#e8f3fb',GLOW='#0589ab',AMBER='#ffb23e';
 // Every size is a Fibonacci number. px sizes are for a 1280x720 picture (sc = picture width / 1280); pct sizes are percents.
@@ -243,6 +244,16 @@ function sight(c,lanes){                                      // how far up the 
   var low=P.reduce(function(a,p){return p[1]>a[1]?p:a}),far=P.reduce(function(a,p){return p[1]<a[1]?p:a}),h=low[1]-c.vy;if(h<.012)return;var x=low[0]*A,w=.013+.21*W*h;
   if(Math.abs(x-X(c,0,low[1]))<w||Math.abs(x-X(c,1,low[1]))<w){var y=Math.max(far[1],c.vy+.012);if(top===null||y<top)top=y}});return top}
 function inside(c,b){var y=Math.min(.999,b.y+b.h),x=(b.x+b.w/2)*A;return y>c.vy+.012&&x>X(c,0,y)&&x<X(c,1,y)}
+// where a box stands on the road, by its foot. at: own = in our lane, next = in the lane beside it, beside = just outside our lane (no paint proves a lane there), far = further out.
+// null = not sure enough to say. beside: the other long lines the memory knows, as shares of our lane's width (0 our left side, 1 our right side)
+function place(c,b,beside){
+ var y=Math.min(.999,b.y+b.h);if(!c||y-c.vy<.05||c.blind>0||Math.min(c.ql,c.qr)<.5||c.how[0]!=='seen'&&c.how[1]!=='seen')return null;
+ var l=X(c,0,y),w=X(c,1,y)-l;if(!(w>.06))return null;var m=c.how[0]==='seen'&&c.how[1]==='seen'?.12:.22,p=(b.x*A-l)/w,q=((b.x+b.w)*A-l)/w,f=(p+q)/2;      // m: a side that is remembered or worked out needs more room for doubt
+ if(f>=m&&f<=1-m)return Math.max(0,Math.min(1,q)-Math.max(0,p))/Math.min(1,q-p)>.5?{at:'own',side:null}:null;
+ var side=f<.5?'left':'right',o=f<.5?-f:f-1;if(o<m/2)return null;                     // o: lanes away from our nearest side
+ if(o>1.2)return {at:'far',side:side};if(o>.9)return null;
+ return {at:(beside||[]).some(function(k){return Math.abs(k-(side==='left'?-1:2))<.35})?'next':'beside',side:side}}
+function outside(b){var y=Math.min(.999,b.y+b.h),n=0;if(y<.52)return false;for(var i=0;i<=8;i++)if(inBase([b.x+b.w*i/8,y]))n++;return n<4}      // most of its foot is out of the home base
 function drawCorridor(ctx,map,c,boxes,sc){
  if(!c)return;var stop=D.reach;                                     // end the lane at the vehicle ahead
  (boxes||[]).forEach(function(b){if(b.kind!=='person'&&inside(c,b))stop=Math.min(stop,(1-c.vy)/(b.y+b.h-c.vy))});var free=stop;stop=Math.max(1+D.panelMin/100,Math.min(stop,c.rows?(1-c.vy)/Math.max(.02,c.rows.top-c.vy):stop));   // free: clear road up to the vehicle, for the chevrons
@@ -309,6 +320,6 @@ function drawMarks(ctx,map,lanes){
   function flush(){if(run.length>=2)path(run);run=[]}
   l.points.forEach(function(p){if(p[2])run.push(p);else flush()});flush()});
  ctx.restore()}
-root.TreadCorridor={create:create,rails:rails,drawCorridor:drawCorridor,drawBox:drawBox,drawMarks:drawMarks,inside:inside,sight:sight,X:X,sizes:D,fib:fib};
+root.TreadCorridor={create:create,rails:rails,drawCorridor:drawCorridor,drawBox:drawBox,drawMarks:drawMarks,inside:inside,place:place,outside:outside,sight:sight,X:X,sizes:D,fib:fib};
 if(typeof module!=='undefined')module.exports=root.TreadCorridor;
 })(typeof window!=='undefined'?window:globalThis);

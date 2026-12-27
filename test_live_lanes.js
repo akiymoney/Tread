@@ -10,9 +10,10 @@ assert(!/L\.engine\+|CL\.engine\+/.test(html),'no model name on the road picture
 assert(mapui.includes('AakiymoLabs'),'who made it');assert(!html.includes('m-models'),'not in Perception any more');
 {let at=null;const f=eval('('+html.match(/function laneSay\(ctx,t\)\{.*?ctx\.restore\(\)\}/)[0]+')');f({save(){},restore(){},measureText:()=>({width:9}),fillRect:(x,y)=>at=y,fillText(){}},'x');assert(at>=55,'below the LIVE badge')}
 assert(html.includes('laneBySeq'),'sidecar stash');
-// lanes handler must not feed Trae
+// the lanes themselves never go to Trae: only one word per box does (lanePlaces), on a copy
 const seg=html.slice(html.indexOf("m.type==='lanes'"),html.indexOf("m.type==='lanes'")+900);
 assert(!seg.includes('liveFrame'),'lanes never to Trae');
+assert(/function lanePlaces\(m\)/.test(html)&&html.includes('a.sh>a.sw)return m')&&html.includes('return p?Object.assign({},o,{lane:p}):o'),'an upright phone gets no lane words, and recordings keep their own boxes');
 const lim=eval('('+html.match(/function laneLimit\(d\)\{.*?\}/)[0].replace('function laneLimit','function')+')');
 assert(lim(700)===3000&&lim(3600)===8000&&lim(1500)===4000,'quick server: old lanes go sooner. Slow server: they may stay');
 // BaYou-Light draws the boxes, and one switch hides them everywhere

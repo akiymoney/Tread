@@ -50,5 +50,13 @@ assert.strictEqual(mtxt({name:'',exit_no:'763',toward:'Galveston',maneuver:{type
 assert.strictEqual(mtxt({name:'',maneuver:{type:'ferry'}}),'Take the ferry');
 {const css=fs.readFileSync(__dirname+'/mapui.css','utf8'),dock=h.slice(h.indexOf('id="dock"'),h.indexOf('</nav>',h.indexOf('id="dock"')));for(const k of ['gas','food','parking'])assert(dock.includes('data-near="'+k+'"'),k+' is behind the +');
  assert(css.includes('#dock .dk[data-panel]{display:none}')&&css.includes('body:not([data-near]) #dock,'),'the old four are not shown, and no + without our own service');assert(fs.readFileSync(__dirname+'/mapui.js','utf8').includes('id="nvvoice"'),'the voice switch is in the info card')}
+// a house number and the start of a street: streets close by, with the number on them
+{const f=it=>far(me,[it.lat,it.lon]),h=M.house('901 ba');assert.deepStrictEqual(h,{n:'901',street:'ba'});assert.strictEqual(M.house('ba 901'),null);assert.strictEqual(M.house('901'),null);
+ const junk=[P('Barn Road 901, Lee, Texas',31.3,-96.9),P('Bay 901, Sapporo',43,141),P('County Road 901',35,-90)],streets=[P('Bastrop Street, Houston, Texas',29.8,-95.3),P('Bagby Street, Houston, Texas',29.761,-95.369),P('Main Street, Houston, Texas',29.76,-95.37)],onMap=[P('Bagby Street',29.7605,-95.3695),P('Baker Street',29.763,-95.368),P('Smith Street',29.76,-95.37)];
+ let r=M.numbered(h,streets,onMap,junk,f);assert.deepStrictEqual(r.map(x=>x.label).slice(0,3),['901 Bagby Street, Houston, Texas','901 Baker Street','901 Bastrop Street, Houston, Texas'],'closest first');
+ assert(r.slice(0,3).every(x=>x.want==='901')&&!r.some(x=>/Main|Smith|County/.test(x.label)),'only what fits the letters');assert.strictEqual(r.length,5,'far ones only fill the card');
+ const many=Array.from({length:7},(_,i)=>P('Bay'+i+' Street',29.77+i/100,-95.37));assert(!M.numbered(h,many,[],junk,f).some(x=>/Sapporo|Lee/.test(x.label)),'enough close by: nothing from far away');
+ const exact={...P('City Hall, 901 Bagby Street, Houston, Texas',29.7604,-95.3694),num:'901'};r=M.numbered(h,streets,[],[exact],f);assert(r[0]===exact||r.includes(exact));assert(!r.find(x=>x===exact).want&&r.filter(x=>/Bagby/.test(x.label)).length===1,'the real house beats its street');
+ const b=M.box([29.76,-95.37]).split(',').map(Number);assert(Math.abs(far([29.76,-95.37],[b[3],-95.37])-48280)<900&&b[0]<-95.37&&b[2]>-95.37,'30 miles each way')}
 console.log('maps: ok');
 })().catch(e=>{console.error(e);process.exit(1)});

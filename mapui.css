@@ -295,8 +295,8 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
   color:var(--ink);
 }
 #nv-cam,#nv-cam-ph{right:auto;left:max(21px,env(safe-area-inset-left))}   /* bottom left: start and download, the mirror of record and MAP */
-#nv-cam{bottom:max(21px,env(safe-area-inset-bottom))}
-#nv-cam-ph{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 68px)}
+#nv-cam{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 68px)}
+#nv-cam-ph{bottom:max(21px,env(safe-area-inset-bottom))}
 #m-nav:has(#nvstage.road) #dock,#m-nav:has(#nvstage.road) #dock *{visibility:hidden}   /* its menu button is on the /admin page. Hidden, not gone: panels are placed above it */
 #m-nav:has(.fp:not([hidden])) #nv-cam-ph{visibility:hidden}
 #nv-cam[hidden],
@@ -347,9 +347,33 @@ body:not([data-near]) #dock,body:not([data-near]) #dock *{visibility:hidden}
 #dock.open [data-near="gas"]{transform:translate(0,-89px)}
 #dock.open [data-near="food"]{transform:translate(63px,-63px)}
 #dock.open [data-near="parking"]{transform:translate(89px,0)}
-/* each card stands 2px above its own button and covers whatever is behind it: a button can only be tapped where the card is not */
-#driver #nvpl{--up:146px;z-index:1250;pointer-events:auto;top:auto;right:auto;left:max(21px,env(safe-area-inset-left));bottom:calc(max(21px,env(safe-area-inset-bottom)) + var(--up));animation-name:nvrise}
-#driver #nvpl[data-kind="food"]{--up:120px}
-#driver #nvpl[data-kind="parking"]{--up:57px}
+/* each card stands 5px above its own button and covers whatever is behind it: a button can only be tapped where the card is not */
+#driver #nvpl{--up:149px;z-index:1250;pointer-events:auto;top:auto;right:auto;left:max(21px,env(safe-area-inset-left));bottom:calc(max(21px,env(safe-area-inset-bottom)) + var(--up));animation-name:nvrise}
+#driver #nvpl[data-kind="food"]{--up:123px}
+#driver #nvpl[data-kind="parking"]{--up:60px}
 #m-nav:has(#nvstage.road) #nvpl{display:none}
-#nvvoice{min-height:34px;padding:5px 13px;border-radius:987px}
+#nvvoice,#nvtongue{min-height:34px;padding:5px 13px;border-radius:987px}
+#nvvoice{margin-right:8px}#nvvoice[aria-pressed="false"]{opacity:.55}
+#nvtongue{min-width:55px;letter-spacing:.06em}
+/* one line at the top left, the same in both views: GPS. Trae is only written there in the live view, and only while there is a warning */
+#m-nav .pills .trs{display:none!important}
+#m-nav:has(#nvstage.road) .pills .trs:has(.trw:not([hidden])){display:flex!important}
+#m-nav#m-nav#m-nav#m-nav #driver>.hd,#m-nav#m-nav#m-nav:has(#nvstage.road) #driver>.hd{left:max(8px,env(safe-area-inset-left))!important;right:auto!important;width:max-content!important;justify-content:flex-start;container-type:normal}
+#m-nav#m-nav#m-nav#m-nav .pills,#m-nav#m-nav#m-nav:has(#nvstage.road) .pills{display:flex;flex-flow:row nowrap;width:auto;min-height:21px;margin:0;border-radius:987px}
+#m-nav#m-nav#m-nav#m-nav .pills .pill,#m-nav#m-nav#m-nav:has(#nvstage.road) .pills .pill{font-size:8px;padding:3px 8px;gap:5px;white-space:nowrap;border-left:0}
+#nv-live-badge{display:none!important}
+/* the camera button. Glow = Trae sees, like the glow on Voice */
+#nv-cam{--lit:var(--teal);grid-template:1fr/1fr;border:2px solid transparent;transition:box-shadow .34s,color .34s}
+#nv-cam>*{grid-area:1/1}
+#nv-cam svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#nv-cam .sl{opacity:0}
+#nv-cam[data-s="off"]{color:var(--ink);border-color:var(--edge)}#nv-cam[data-s="off"] .sl{opacity:1}
+#nv-cam[data-s="live"]{color:var(--lit);border-color:var(--lit);box-shadow:0 0 13px -2px var(--lit),inset 0 0 13px -5px var(--lit)}
+#nv-cam[data-s="wait"]{color:var(--ink);border-color:transparent}
+#nv-cam[data-s="wait"]::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--edge);border-top-color:var(--lit);animation:camturn 1s linear infinite}
+#nv-cam[data-s="sim"]{--lit:var(--amber);color:var(--lit);border-color:var(--lit);box-shadow:0 0 13px -5px var(--lit)}
+#nv-cam[data-s="sim"] svg{translate:0 -5px}
+#nv-cam small{font-size:8px;font-weight:700;letter-spacing:0;translate:0 13px;white-space:nowrap}
+@keyframes camturn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#nv-cam[data-s="wait"]::after{animation:none}}
+#nv-rec.recording{font-size:13px;font-variant-numeric:tabular-nums}

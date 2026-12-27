@@ -248,13 +248,13 @@ assert.ok(tick.indexOf('if(LIVE.on){liveTick();return}') > -1 && tick.indexOf('i
   'clip never leaks into live; live branch before clip snapshot');
 assert.ok(/fetch\('\/api\/agent'/.test(tick), 'clip narration unchanged');
 assert.ok(!/\bF\[|aiSnap|growth\(/.test(m[0]), 'live logic never touches clip frames/growth');
-assert.ok(/TreadAI\.liveFrame\(forTrae,detError\)/.test(html)&&/var forTrae=myWs\.local\?ev\.slow:m;/.test(html), 'ws result bridged to Trae');
-assert.ok(html.indexOf('draw();if(detError)') < html.indexOf('TreadAI.liveFrame(forTrae,detError)'), 'bridge after box drawing');
+assert.ok(/TreadAI\.liveFrame\(detError\?forTrae:lanePlaces\(forTrae\),detError\)/.test(html)&&/var forTrae=myWs\.local\?ev\.slow:m;/.test(html), 'ws result bridged to Trae');
+assert.ok(html.indexOf('draw();if(detError)') < html.indexOf('TreadAI.liveFrame(detError?forTrae'), 'bridge after box drawing');
 assert.ok(/liveNarrateFrame\(\)/.test(html), 'narration runs on live frame arrival');
 assert.ok(/zone:a\.zone/.test(html) && /box_width_percent/.test(html) && /box_height_percent/.test(html) && /box_area_percent/.test(html));
 assert.ok(/tier:a\.tier\|\|'normal'/.test(html) && /count:a\.count\|\|1/.test(html), 'sidecar trace logs tier and count');
 assert.ok(/trae:mySegCtx\.trae/.test(html), 'sidecar carries trae trace');
-assert.ok(/expires:Date\.now\(\)\+2000/.test(html), 'ahead may wait up to 2s behind a turn callout');
+assert.ok(/expires:Math\.max\(Date\.now\(\)\+2000/.test(html), 'ahead may wait up to 2s behind a turn callout');
 assert.ok(/voice_busy/.test(html) && /Not watching camera/.test(html));
 
 // --- voice: very close cuts ordinary road speech, never a turn callout
@@ -295,6 +295,13 @@ liveSpeak(ann('right', 'very_close', 1), 123);
 LIVE.pending.expires = Date.now() - 1; LIVE.tCapture = Date.now(); liveTick();
 assert.deepStrictEqual(spokenTexts, [], 'expired very close not spoken late');
 assert.strictEqual(traces[traces.length - 1].discarded_reason, 'voice_busy');
+
+voiceSetup(false, false, []);   // the breath between two sentences
+VOICE.free = Date.now() + 1500; liveSpeak(ann('left', 'normal', 3), 123);
+assert.deepStrictEqual(spokenTexts, [], 'an ordinary line waits its turn');
+liveSpeak(ann('ahead', 'very_close', 0), 123);
+assert.deepStrictEqual(spokenTexts, ['very_close ahead'], 'a very close warning never waits');
+VOICE.free = 0;
 
 voiceSetup(true, true, [{t: 'turn left', road: false}]);   // road speaking, turn queued
 liveSpeak(ann('ahead', 'very_close', 0), 123);
@@ -494,7 +501,7 @@ assert.deepStrictEqual(quietWith(st, [car(0.5, 0.9)], 181000, 240000), [],
 assert.deepStrictEqual(quietWith(st, [], 241000, 419000), [], 'nor right after it leaves');
 assert.deepStrictEqual(quietWith(st, [], 420000, 420000), [420000], 'only after 3 empty minutes');
 assert.ok(/liveQuietReset\(LIVE\.narr\)/.test(html), 'bad data resets the quiet clock in the app');
-assert.ok(/voiceFree:VOICE\.ok&&VOICE\.on&&!VOICE\.busy&&!VOICE\.q\.length&&!LIVE\.pending/.test(html),
+assert.ok(/voiceFree:VOICE\.ok&&VOICE\.on&&!VOICE\.busy&&!VOICE\.q\.length&&!\(VOICE\.free>Date\.now\(\)\)&&!LIVE\.pending/.test(html),
   'quiet line only into a free voice');
 assert.ok(/moving:liveMoving\(\)/.test(html) && /g\.speed\|\|0\)>1/.test(html), 'quiet line needs GPS movement');
 
@@ -551,4 +558,19 @@ assert.ok(/person/i.test(spokenTexts[0] || ''), 'said once the voice is free');
 assert.ok(html.includes("'lower_priority',LIVE.tCapture);liveOwe(LIVE.narr,a,LIVE.tCapture)"), 'wired in the app');
 assert.ok(/var LIVE_QUIET=false;/.test(html) && html.includes('LIVE_QUIET&&liveQuietFrame('), 'Trae never says the road is quiet');
 
+// ---- the corridor's names. A box may carry one word: which lane it stands in
+{const at = (o, a, side) => ({...o, lane: {at: a, side: side || null}}), go = (boxes) => { const s = liveNarrState(); return liveNarrate(s, boxes, 0); };
+ const V = (cx, id = 'v1', w = .3, h = .2) => ({kind: 'vehicle', label: 'Vehicle', state: 'confirmed', id, conf: .8, unknown: false, x: cx - w / 2, y: .7 - h, w, h});
+ let a = go([at(V(.55), 'next', 'right')])[0]; assert.strictEqual(a.zone, 'right', 'middle of the picture, but in the lane beside us'); assert.strictEqual(a.text, 'Vehicle in the lane to your right.'); assert.strictEqual(a.level, 'info');
+ a = go([at(V(.25), 'own')])[0]; assert.strictEqual(a.zone, 'ahead', 'on a bend our lane is not in the middle'); assert(/your lane/.test(a.text)); assert.strictEqual(a.level, 'caution');
+ a = go([at(V(.2), 'next', 'left'), at(V(.3, 'v2'), 'next', 'left')])[0]; assert.strictEqual(a.text, 'Two vehicles in the lane to your left.');
+ a = go([at(V(.2), 'next', 'left'), at(V(.3, 'v2'), 'beside', 'left')])[0]; assert.strictEqual(a.where, null, 'not true for both: not said'); assert(!/lane/.test(a.text));
+ a = go([V(.5)])[0]; assert(!a.where && !/lane/.test(a.text), 'no word from the corridor: the old sentence');
+ a = go([at(V(.9), 'far', 'right'), at(V(.5, 'v2'), 'own')]); assert(/your lane/.test(a[0].text) && a[1].where === 'far', 'far off comes last');
+ a = go([at(V(.8, 'v1', .5, .4), 'far', 'right')])[0]; assert(a.tier === 'very_close' && !a.where, 'huge in the picture is not far away');
+ const s = liveNarrState(); liveNarrate(s, [at(V(.45), 'next', 'left')], 0); assert.strictEqual(liveNarrate(s, [V(.45)], 1000).length, 0, 'one unsure look does not turn it into "ahead"');
+ for (const where of ['own', 'next', 'beside', 'far']) for (const zone of where === 'own' ? ['ahead'] : ['left', 'right']) for (const type of ['single', 'group', 'very_close', 'group_very_close']) for (const label of ['vehicle', 'person']) for (const count of [2, 3, 7]) for (const shape of [0, 1, 2]) {
+  const kind = label === 'person' ? 'person' : 'vehicle', x = livePhrase({where, zone, type, label, vcLabel: label, kind, count, groupLabel: label === 'person' ? 'people' : 'vehicles'}, shape);
+  assert(x && !/undefined|safe|clear/.test(x), x); if (zone !== 'ahead') assert(x.includes(zone) && !x.includes(zone === 'left' ? 'right side' : 'left'), x); if (kind === 'person') assert(!/parked/.test(x), x); if (type.includes('very_close') && !x.includes('right up on')) assert(/very close/i.test(x), x); }
+}
 console.log('test_live_narration: ok');
