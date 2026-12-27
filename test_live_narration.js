@@ -501,7 +501,7 @@ assert.deepStrictEqual(quietWith(st, [car(0.5, 0.9)], 181000, 240000), [],
 assert.deepStrictEqual(quietWith(st, [], 241000, 419000), [], 'nor right after it leaves');
 assert.deepStrictEqual(quietWith(st, [], 420000, 420000), [420000], 'only after 3 empty minutes');
 assert.ok(/liveQuietReset\(LIVE\.narr\)/.test(html), 'bad data resets the quiet clock in the app');
-assert.ok(/voiceFree:VOICE\.ok&&VOICE\.on&&!VOICE\.busy&&!VOICE\.q\.length&&!\(VOICE\.free>Date\.now\(\)\)&&!LIVE\.pending/.test(html),
+assert.ok(/voiceFree:VOICE\.ok&&VOICE\.on&&!VOICE\.busy&&!VOICE\.q\.length&&!\(VOICE\.free>Date\.now\(\)\)&&!VOICE\.chat&&!LIVE\.pending/.test(html),
   'quiet line only into a free voice');
 assert.ok(/moving:liveMoving\(\)/.test(html) && /g\.speed\|\|0\)>1/.test(html), 'quiet line needs GPS movement');
 

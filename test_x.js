@@ -26,7 +26,7 @@ const src=fs.readFileSync('x/driver.js','utf8');assert(!/World|\.cars|wear|Refer
  for(const paint of ['good','mixed']){const w=B.World({seed:3,paint});for(let s=0;s<4000;s+=5)assert(!w.faded(s),paint)}}
 // the page: erase is part of bad paint now, sound moved up, the menu sits last and its four buttons open the live view's panels
 {const h=fs.readFileSync('x/admin.html','utf8'),i=fs.readFileSync('index.html','utf8'),at=q=>h.indexOf('id="'+q+'"');assert(at('fade')<0);const o=['cut','brk','block','snd','fps','paint','road','fab'].map(at);assert(o.every((v,k)=>v>0&&(!k||v>o[k-1])),'buttons in order');
- for(const k of ['play','trae','perc','tools'])assert(h.includes('href="/#'+k+'"')&&i.includes('id="dk-'+k+'"'),k);assert(i.includes('/^#(play|trae|perc|tools)$/'),'the main page opens the panel it is asked for')}
+ for(const k of ['play','trae','perc','tools'])assert(h.includes('data-card="'+k+'"')&&i.includes('id="dk-'+k+'"')&&i.includes('id="pn-'+k+'"'),k);assert(!/href="\/#/.test(h),'the instruments open here, not in the live view');assert(i.includes("location.search==='?cards'")&&fs.readFileSync('x/app.js','utf8').includes("'/?cards'"),'as cards in a frame')}
 // leaving the road is a crash on the scoreboard
 {const w=B.World({seed:3,traffic:0}),r=B.Referee(w);w.me.lat=B.LANES*B.W/2;r.step(1/60,'auto');assert(r.crash===0);w.me.lat=-3;r.step(1/60,'stop');r.step(1/60,'stop');assert(r.crash===1,'off the road counts once')}
 // two looks asked at once take turns, and one that fails does not block the next

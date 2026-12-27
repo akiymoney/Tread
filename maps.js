@@ -84,6 +84,7 @@ function phone(){   /* a random number so the server can count routes for one ph
   try{var k=localStorage.getItem('tread.phone');if(!k){k=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);localStorage.setItem('tread.phone',k)}return k}catch(e){return''}
 }
 function post(path,body,signal){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Tread-Phone':phone()},body:JSON.stringify(body),signal:signal})}
+api.trae=function(facts){return post('/api/trae',facts)};   /* Trae's small talk */
 var mine=null;
 api.own=function(){   /* does the server have its own directions? Asked once */
   return mine||(mine=fetch('/api/maps').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return!!(j&&j.directions)}).catch(function(){mine=null;return false}));

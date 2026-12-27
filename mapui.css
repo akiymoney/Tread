@@ -13,7 +13,7 @@ main{max-width:none;padding:0;display:block;height:100%}
 .nvpanel{left:max(8px,env(safe-area-inset-left));right:auto;top:max(8px,env(safe-area-inset-top));bottom:auto;margin:0;width:min(377px,calc(100% - 89px));max-width:none;padding:5px;border-radius:987px;z-index:1200}
 .nvr{gap:5px;align-items:center}
 .nvin{border:0;background:transparent;box-shadow:none;border-radius:987px;padding:8px 13px 8px 34px;color:var(--ink);background-repeat:no-repeat;background-position:13px 50%;background-size:21px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23566d85' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")}
-.nvin:focus{box-shadow:0 0 0 2px var(--teal)}
+.nvin:focus,.nvin:focus-visible{box-shadow:none;outline:0}
 .nvgo{min-width:55px;padding:8px 13px}
 .nvlist{bottom:auto;top:calc(100% + 8px);left:-5px;right:-55px;max-height:min(233px,40cqh);background:var(--pnl);-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px)}
 /* status pills, under the search pill */
@@ -251,6 +251,8 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 #nvpanel{transition:width .2s ease}
 #nvpanel.collapsed{width:55px!important;height:55px;padding:0;border-radius:50%;overflow:hidden}
 #nvpanel.collapsed>*{opacity:0;pointer-events:none}
+#nvpanel.collapsed .nvr{visibility:hidden}   /* or its play button lies unseen over the magnifying glass and gets the tap */
+#nvpanel:not(.collapsed):focus-within{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal)}   /* one ribbon around the whole pill, play button included */
 #nv-search-btn{position:absolute;inset:0;width:55px;height:55px;border:0;background:transparent;color:var(--ink);display:none;place-items:center;cursor:pointer}
 #nvpanel.collapsed #nv-search-btn{display:grid;opacity:1;pointer-events:auto}
 #nv-search-btn svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
@@ -338,6 +340,7 @@ html[data-up="270"] #driver{transform:translate(-50%,-50%) rotate(270deg)}
 .nvopt:has(.nvx){padding-right:0}
 #nvpanel .nvac{position:static}
 #driver #nvpanel .nvlist{left:50%;right:auto;top:calc(100% + 2px);translate:-50% 0}
+#driver #nvpanel:focus-within .nvlist{top:calc(100% + 5px)}
 /* the "Simulated overlay" label is only news when a clip is loaded: a visitor on the map does not see it */
 #m-nav .pills #bd[data-s="sim"]{display:none!important}
 #m-nav .pills #bd[data-s="sim"]+.pill{border-left:0}
@@ -347,10 +350,10 @@ body:not([data-near]) #dock,body:not([data-near]) #dock *{visibility:hidden}
 #dock.open [data-near="gas"]{transform:translate(0,-89px)}
 #dock.open [data-near="food"]{transform:translate(63px,-63px)}
 #dock.open [data-near="parking"]{transform:translate(89px,0)}
-/* each card stands 5px above its own button and covers whatever is behind it: a button can only be tapped where the card is not */
-#driver #nvpl{--up:149px;z-index:1250;pointer-events:auto;top:auto;right:auto;left:max(21px,env(safe-area-inset-left));bottom:calc(max(21px,env(safe-area-inset-bottom)) + var(--up));animation-name:nvrise}
-#driver #nvpl[data-kind="food"]{--up:123px}
-#driver #nvpl[data-kind="parking"]{--up:60px}
+/* each card stands 5px above its own button, left edges in line, and covers whatever is behind it: a button can only be tapped where the card is not */
+#driver #nvpl{--up:149px;--in:0px;max-width:calc(100% - max(21px,env(safe-area-inset-left)) - var(--in) - 8px);z-index:1250;pointer-events:auto;top:auto;right:auto;left:calc(max(21px,env(safe-area-inset-left)) + var(--in));bottom:calc(max(21px,env(safe-area-inset-bottom)) + var(--up));animation-name:nvrise}
+#driver #nvpl[data-kind="food"]{--up:123px;--in:63px}
+#driver #nvpl[data-kind="parking"]{--up:60px;--in:89px}
 #m-nav:has(#nvstage.road) #nvpl{display:none}
 #nvvoice,#nvtongue{min-height:34px;padding:5px 13px;border-radius:987px}
 #nvvoice{margin-right:8px}#nvvoice[aria-pressed="false"]{opacity:.55}
@@ -377,3 +380,12 @@ body:not([data-near]) #dock,body:not([data-near]) #dock *{visibility:hidden}
 @keyframes camturn{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#nv-cam[data-s="wait"]::after{animation:none}}
 #nv-rec.recording{font-size:13px;font-variant-numeric:tabular-nums}
+/* the info card hangs from the info button: 5px below it, right edges in line, in both views */
+#driver #nvsheet{top:calc(max(8px,env(safe-area-inset-top)) + 26px);right:max(8px,env(safe-area-inset-right));max-height:calc(100% - 55px)}
+#m-nav:has(#nvstage.road) #driver #nvsheet{top:calc(max(5px,env(safe-area-inset-top)) + 26px);right:max(5px,env(safe-area-inset-right))}
+/* as cards inside /admin (index.html, TREAD_CARDS): only the open instrument */
+html.cards,html.cards body{background:transparent!important;margin:0;padding:0;overflow:hidden}
+html.cards body::before,html.cards body::after{display:none}
+html.cards body>:not(#cards){display:none!important}
+html.cards .fp{position:static;width:100%;max-width:none;max-height:100vh!important;margin:0;box-shadow:none;background:var(--pnl)}
+#cardpic{display:block;max-width:100%;max-height:233px;border-radius:13px;margin:0 auto 8px}

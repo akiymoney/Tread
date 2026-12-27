@@ -65,7 +65,17 @@ $('ask').firstChild.onsubmit=async function(ev){ev.preventDefault();var q=await 
 // ---- buttons
 function put(b,a,s){b.textContent='';b.append(a);var q=document.createElement('small');q.textContent=s;b.append(q)}
 function menu(on){$('menu').className=on?'open':'';put($('fab'),on?'\u00d7':'+','menu');$('fab').setAttribute('aria-expanded',String(on))}
-$('fab').onclick=function(){menu($('menu').className!=='open')};document.addEventListener('pointerdown',function(ev){if(!$('menu').contains(ev.target))menu(false)});
+// the four instruments: the live view's own cards, in a frame that has no camera, map or GPS. They open here, over the toy
+(function(){var cards=null,card='',tall=0;
+function frame(){if(cards)return;cards=document.createElement('iframe');cards.id='cards';cards.title='Instruments';cards.src='/?cards';cards.onload=function(){cards.ready=!!cards.contentWindow.TreadCards;if(card)show(card)};document.body.appendChild(cards)}
+function show(k){frame();card=k;[].forEach.call(document.querySelectorAll('[data-card]'),function(b){b.setAttribute('aria-expanded',String(b.dataset.card===k))});if(!k)cards.className='';if(cards.ready){sit();cards.contentWindow.TreadCards.show(k)}}
+function sit(){   // 5px above the arch, right edges in line; on a low screen beside the arch instead
+ if(!cards||!card)return;var m=$('menu').getBoundingClientRect(),up=m.bottom-191,s=cards.style,wide=card==='perc'||card==='tools'?610:377,side=up-8<233&&m.right>610;
+ var right=side?m.right-191:m.right,low=side?innerHeight-8:up;s.width=Math.min(wide,right-8)+'px';s.left=right-Math.min(wide,right-8)+'px';s.height=Math.min(tall||233,low-8)+'px';s.top=low-Math.min(tall||233,low-8)+'px'}
+window.BXCard=function(h){if(!h){if(card)show('');return}tall=h;sit();if(card)cards.className='on'};window.addEventListener('resize',sit);
+$('fab').onclick=function(){var on=$('menu').className!=='open';if(card)show('');menu(on);if(on)frame()};
+$('menu').addEventListener('click',function(ev){var b=ev.target.closest('[data-card]');if(b)show(card===b.dataset.card?'':b.dataset.card)});
+document.addEventListener('pointerdown',function(ev){if($('menu').contains(ev.target))return;if(card)show('');else menu(false)})})();
 function lab(){put($('fps'),set.fps?set.fps+(set.fps===1?' look':' looks'):'Real clock',set.fps?'a second':'full speed');put($('paint'),{good:'Good',mixed:'Mixed',bad:'Bad'}[set.paint],'paint');put($('road'),'New road','now '+w.seed);put($('snd'),'Sound',set.snd?'on':'off');menu($('menu').className==='open');$('real').hidden=!window.BX_SERVER;text($('real'),real.on?'Pretend lines':'Use real eyes')}
 $('wheel').onclick=function(){if(d.mode!=='you')d.mode='you';else if(d.conf>.6){d.mode='auto';keys={}}};
 $('cut').onclick=function(){if(!w.cutIn())tell('No room to cut you off right now')};$('brk').onclick=function(){if(!w.brakeCheck())tell('Not now, something is in the way')};$('block').onclick=function(){if(!w.block())tell('Someone is already right in front of you')};$('road').onclick=function(){var a=real.on;fresh(1+Math.random()*9999|0);real.on=a;lab()};
