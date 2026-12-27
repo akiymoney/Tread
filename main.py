@@ -189,12 +189,12 @@ def _read(name: str) -> str:
 
 @app.get("/")
 def home():
-    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js), maps.js and Trae's languages (tongue.js) added when those files are present."""
+    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js), maps.js, Trae's languages (tongue.js) and his recorded voice (voice.js) added when those files are present."""
     html = (BASE / "index.html").read_text(encoding="utf-8")
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("mapui.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -223,6 +223,23 @@ def light_model(request: Request):
     if request.headers.get("if-none-match", "").removeprefix("W/") == h["ETag"]:
         return Response(status_code=304, headers=h)
     return FileResponse(path, media_type="application/octet-stream", headers=h)
+
+
+VOICE_TAG = []   # from what is inside the file, so a new deploy with the same recordings downloads nothing
+
+
+@app.get("/api/voice/en")
+def trae_voice(request: Request):
+    """Every English line Trae recorded, in one file. Fetched once, then only checked. Without it the phone's own voice speaks."""
+    p = BASE / "voice" / "en.bin"
+    if not p.is_file():
+        raise HTTPException(404, "No recordings")
+    if not VOICE_TAG:
+        VOICE_TAG.append('"%s"' % hashlib.sha256(p.read_bytes()).hexdigest()[:32])
+    h = {"Cache-Control": "public, no-cache", "ETag": VOICE_TAG[0]}
+    if request.headers.get("if-none-match", "").removeprefix("W/") == h["ETag"]:
+        return Response(status_code=304, headers=h)
+    return FileResponse(p, media_type="application/octet-stream", headers=h)
 
 
 @app.post("/api/x/look")

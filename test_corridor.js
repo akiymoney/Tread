@@ -108,4 +108,12 @@ for(let i=20;i<60;i++)M.look(L.concat(R),i/10);assert(!M.view(5.9).rows,'back to
 const hp=[...Array(8)].map((_,k)=>{const y=.57+k*.02;return[.5+1.6*(y-VY)/(1-VY),y,1]}).filter(p=>p[0]<.97),hook={color:'white',points:hp.concat([[.985,hp[hp.length-1][1]+.03,1]])};M=C.create({hold:2,gone:3});for(let i=0;i<9;i++)M.look(L.concat(R,[hook]),i/10);const h1=M.view(.8);M=C.create({hold:2,gone:3});for(let i=0;i<9;i++)M.look(L.concat(R),i/10);const h0=M.view(.8);
 assert(!h1.rows&&Math.abs(h1.l-h0.l)<.02&&Math.abs(h1.r-h0.r)<.02,'a hooked road edge far to the side does not bend our lane');
 assert(!C.sizes.groove,'no dark line between the lights')}
+// where a box stands on the road
+{const K=require('./corridor.js'),M=K.create({}),ln=(x,c)=>({color:c||'white',points:[[x,1,1],[.5+(x-.5)*.5,.75,1],[.5+(x-.5)*.2,.6,1]]});
+ for(let t=0;t<3;t+=.2)M.look([ln(.2),ln(.8),ln(1.4),ln(-.4,'yellow')].map(l=>({...l,points:l.points.filter(p=>p[0]>=0&&p[0]<=1)})),t);
+ const c=M.view(2.8,true),by=M.beside(2.8),b=(cx,w,y)=>({x:cx-w/2,y:y-.15,w,h:.15}),f=o=>{const p=K.place(c,o,by);return p&&p.at+(p.side?' '+p.side:'')};assert(c&&c.how.join()==='seen,seen');
+ assert.strictEqual(f(b(.5,.2,.75)),'own');assert.strictEqual(f(b(.8,.2,.75)),by.some(k=>Math.abs(k-2)<.35)?'next right':'beside right');assert(/left$/.test(f(b(.2,.2,.75))));assert.strictEqual(f(b(.97,.05,.7)),'far right');
+ assert.strictEqual(f(b(.65,.2,.75)),null,'on the line: not said');assert.strictEqual(f(b(.5,.02,c.vy+.03)),null,'too far up the road to tell');
+ assert.strictEqual(K.place({...c,blind:1},b(.5,.2,.75),by),null);assert.strictEqual(K.place({...c,how:['carried','inferred']},b(.5,.2,.75),by),null,'on memory alone: not said');assert.strictEqual(K.place(null,b(.5,.2,.75),by),null);
+ assert(K.outside(b(.1,.1,.6))&&!K.outside(b(.5,.2,.6))&&!K.outside(b(.1,.1,.99)),'the home base')}
 console.log('test_corridor: ok');

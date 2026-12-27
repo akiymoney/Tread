@@ -347,10 +347,10 @@ body:not([data-near]) #dock,body:not([data-near]) #dock *{visibility:hidden}
 #dock.open [data-near="gas"]{transform:translate(0,-89px)}
 #dock.open [data-near="food"]{transform:translate(63px,-63px)}
 #dock.open [data-near="parking"]{transform:translate(89px,0)}
-/* each card stands 2px above its own button and covers whatever is behind it: a button can only be tapped where the card is not */
-#driver #nvpl{--up:146px;z-index:1250;pointer-events:auto;top:auto;right:auto;left:max(21px,env(safe-area-inset-left));bottom:calc(max(21px,env(safe-area-inset-bottom)) + var(--up));animation-name:nvrise}
-#driver #nvpl[data-kind="food"]{--up:120px}
-#driver #nvpl[data-kind="parking"]{--up:57px}
+/* each card stands 5px above its own button and covers whatever is behind it: a button can only be tapped where the card is not */
+#driver #nvpl{--up:149px;z-index:1250;pointer-events:auto;top:auto;right:auto;left:max(21px,env(safe-area-inset-left));bottom:calc(max(21px,env(safe-area-inset-bottom)) + var(--up));animation-name:nvrise}
+#driver #nvpl[data-kind="food"]{--up:123px}
+#driver #nvpl[data-kind="parking"]{--up:60px}
 #m-nav:has(#nvstage.road) #nvpl{display:none}
 #nvvoice,#nvtongue{min-height:34px;padding:5px 13px;border-radius:987px}
 #nvvoice{margin-right:8px}#nvvoice[aria-pressed="false"]{opacity:.55}

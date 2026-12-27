@@ -55,7 +55,7 @@ var TURN={
       case'ferry':return'Prenez le ferry';case'ferry end':return'Quittez le ferry'+sur;
       case'fork':return'À la bifurcation, '+(w.side?'restez '+s:'continuez tout droit')+sur;
       case'end of road':return'Au bout de la route, tournez '+d+sur;
-      case'roundabout':return m.exit?'Au rond-point, prenez la '+(['','première','deuxième','troisième','quatrième','cinquième'][m.exit]||m.exit+'e')+' sortie'+sur:'Prenez le rond-point'+sur;
+      case'roundabout':return m.exit?'Au rond-point, prenez la '+(['','première','deuxième','troisième','quatrième','cinquième','sixième'][m.exit]||m.exit+'e')+' sortie'+sur:'Prenez le rond-point'+sur;
       case'roundabout turn':return'Au rond-point, tournez '+d+sur;
       case'exit roundabout':return'Sortez du rond-point'+sur;
       default:return'Continuez '+(w.side?d:'tout droit')+sur}},
@@ -72,7 +72,7 @@ var TURN={
       case'ferry':return'Nehmen Sie die Fähre';case'ferry end':return'Verlassen Sie die Fähre'+auf;
       case'fork':return(w.side?'Halten Sie sich an der Gabelung '+s:'Fahren Sie an der Gabelung geradeaus')+auf;
       case'end of road':return'Biegen Sie am Ende der Straße '+d+' ab'+auf;
-      case'roundabout':return m.exit?'Nehmen Sie im Kreisverkehr die '+(['','erste','zweite','dritte','vierte','fünfte'][m.exit]||m.exit+'.')+' Ausfahrt'+auf:'Fahren Sie in den Kreisverkehr'+auf;
+      case'roundabout':return m.exit?'Nehmen Sie im Kreisverkehr die '+(['','erste','zweite','dritte','vierte','fünfte','sechste'][m.exit]||m.exit+'.')+' Ausfahrt'+auf:'Fahren Sie in den Kreisverkehr'+auf;
       case'roundabout turn':return'Biegen Sie im Kreisverkehr '+d+' ab'+auf;
       case'exit roundabout':return'Verlassen Sie den Kreisverkehr'+auf;
       default:return'Fahren Sie '+(w.side?d:'geradeaus')+' weiter'+auf}},
@@ -89,7 +89,7 @@ var TURN={
       case'ferry':return'Tome el ferry';case'ferry end':return'Salga del ferry'+por;
       case'fork':return'En la bifurcación, '+(w.side?'manténgase '+s:'siga recto')+por;
       case'end of road':return'Al final de la calle, gire '+d+en;
-      case'roundabout':return m.exit?'En la rotonda, tome la '+(['','primera','segunda','tercera','cuarta','quinta'][m.exit]||m.exit+'.ª')+' salida'+en:'Entre en la rotonda'+en;
+      case'roundabout':return m.exit?'En la rotonda, tome la '+(['','primera','segunda','tercera','cuarta','quinta','sexta'][m.exit]||m.exit+'.ª')+' salida'+en:'Entre en la rotonda'+en;
       case'roundabout turn':return'En la rotonda, gire '+d+en;
       case'exit roundabout':return'Salga de la rotonda'+por;
       default:return'Continúe '+(w.side?d:'recto')+por}},
@@ -142,24 +142,31 @@ var SEEN={
   es:{car:['carro','carros'],truck:['camión','camiones'],bus:['autobús','autobuses'],vehicle:['vehículo','vehículos'],person:['peatón','peatones'],ahead:'adelante',left:'a la izquierda',right:'a la derecha',n:['dos','tres','varios']},
   zh:{car:'汽车',truck:'卡车',bus:'公交车',vehicle:'车辆',person:'行人',ahead:'前方',left:'左侧',right:'右侧',n:['两','三','多']}
 };
+/* the corridor's names for it, when it is sure */
+var LANE={
+  fr:{own:{ahead:'dans votre voie'},next:{left:'dans la voie de gauche',right:'dans la voie de droite',both:' dans les voies des deux côtés'},beside:{left:'juste à côté de votre voie, à gauche',right:'juste à côté de votre voie, à droite'},far:{left:'au loin sur la gauche',right:'au loin sur la droite'}},
+  de:{own:{ahead:'in Ihrer Spur'},next:{left:'in der Spur links von Ihnen',right:'in der Spur rechts von Ihnen',both:' in den Spuren links und rechts'},beside:{left:'direkt links neben Ihrer Spur',right:'direkt rechts neben Ihrer Spur'},far:{left:'weit links',right:'weit rechts'}},
+  es:{own:{ahead:'en su carril'},next:{left:'en el carril de la izquierda',right:'en el carril de la derecha',both:' en los carriles de ambos lados'},beside:{left:'justo al lado de su carril, a la izquierda',right:'justo al lado de su carril, a la derecha'},far:{left:'lejos, a la izquierda',right:'lejos, a la derecha'}},
+  zh:{own:{ahead:'您的车道上'},next:{left:'左侧车道上',right:'右侧车道上',both:'左右两侧车道上'},beside:{left:'紧邻您车道的左侧',right:'紧邻您车道的右侧'},far:{left:'左侧较远处',right:'右侧较远处'}}
+};
 function one(g){return g==='people'?'person':g==='buses'?'bus':String(g||'vehicle').replace(/s$/,'')}
 function road(l,a){
-  var W=SEEN[l],z=W[a.zone],n=a.count||1,q=W.n[Math.min(n,4)-2],v=one(a.vcLabel||a.label),g=one(a.groupLabel||a.label);
+  var W=SEEN[l],named=a.where&&LANE[l][a.where]&&LANE[l][a.where][a.zone],z=named||W[a.zone],n=a.count||1,q=W.n[Math.min(n,4)-2],v=one(a.vcLabel||a.label),g=one(a.groupLabel||a.label);
   if(!W[v])v='vehicle';if(!W[g])g='vehicle';
   if(l==='zh'){var some=q+(g==='person'?'名':'辆')+(g==='vehicle'?'车':W[g]);
     switch(a.type){
       case'group':return z+'有'+some+'。';
       case'very_close':return'注意，'+z+W[v]+'很近。';
-      case'group_very_close':return'注意，'+z+'有'+some+'，其中'+W[v]+'很近。';
-      case'both':return'左右两侧都有'+W[g]+'。';
-      case'both_very_close':return'注意，左右两侧'+W[g]+'很近。';
+      case'group_very_close':return'注意，'+z+'有'+some+'，其中一'+(g==='person'?'名':'辆')+'很近。';
+      case'both':return(named||'左右两侧')+'都有'+W[g]+'。';
+      case'both_very_close':return'注意，'+(named||'左右两侧')+W[g]+'很近。';
       default:return z+'有'+W[v]+'。'}}
   var look={fr:'Attention, ',de:'Achtung, ',es:'Cuidado, '}[l],near={fr:' très proche',de:' sehr nah',es:' muy cerca'}[l],nears=l==='fr'?' très proches':near,
-      both={fr:' des deux côtés',de:' auf beiden Seiten',es:' a ambos lados'}[l];
+      both={fr:' des deux côtés',de:' auf beiden Seiten',es:' a ambos lados'}[l];if(named)both=named;
   switch(a.type){
     case'group':return big(q+' '+W[g][1]+' '+z+'.');
     case'very_close':return look+W[v][0]+near+' '+z+'.';
-    case'group_very_close':return look+W[v][0]+near+' '+z+'. '+big(q)+' '+W[g][1]+{fr:' en tout.',de:' insgesamt.',es:' en total.'}[l];
+    case'group_very_close':return look+q+' '+W[g][1]+' '+z+', '+{fr:'un très proche.',de:(g==='vehicle'||g==='car'?'eins':'einer')+' sehr nah.',es:'uno muy cerca.'}[l];
     case'both':return big(W[g][1])+both+'.';
     case'both_very_close':return look+W[g][1]+nears+both+'.';
     default:return big(W[v][0]+' '+z+'.')}

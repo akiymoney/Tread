@@ -7,13 +7,28 @@ var MAX=13,FEW=5,CLOSE=48280;      // a card shows 5 of at most 13. 48280 m is 3
 /* ---- addresses: nearest first, those within 30 miles. Farther ones only fill the card up to 5 when there are not enough close by.
         The search's own best match always stays, and among the 5 in sight,
         or typing "Dallas" in Houston would show five Dallas Streets and no Dallas ---- */
-function near(items,far){
+function near(items,far,open){      // open: the first one has no right to stay
   var seen={};items=items.filter(function(it){return seen[it.label]?false:(seen[it.label]=1)});
   if(!far||!items.length)return items.slice(0,MAX);
   var best=items[0],all=items.slice().sort(function(a,b){return far(a)-far(b)}),here=all.filter(function(it){return far(it)<=CLOSE});
   var out=here.length<FEW?all.slice(0,FEW):here.slice(0,MAX),at=out.indexOf(best);
-  if(at>=FEW||at<0){if(at>0)out.splice(at,1);else if(out.length===MAX||here.length<FEW)out.pop();out.splice(FEW-1,0,best)}
+  if(!open&&(at>=FEW||at<0)){if(at>0)out.splice(at,1);else if(out.length===MAX||here.length<FEW)out.pop();out.splice(FEW-1,0,best)}
   return out;
+}
+
+/* ---- "8036 par": a house number and the start of a street. The search takes such a number for the name of a road somewhere far away.
+        So the street is looked up alone, close by, and gets the number back. want: the number still has to be found on that street */
+function house(q){var m=/^\s*(\d+[A-Za-z]?)\s+(\S.*)$/.exec(q);return m?{n:m[1],street:m[2].trim()}:null}
+function fits(typed,text){var W=String(text).toLowerCase().split(/[^\p{L}\p{N}]+/u);return typed.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).every(function(t){return W.some(function(w){return w.indexOf(t)===0})})}
+function box(pos){var a=CLOSE/111195,b=a/Math.max(.2,Math.cos(pos[0]*Math.PI/180));return[pos[1]-b,pos[0]-a,pos[1]+b,pos[0]+a].map(function(v){return v.toFixed(3)}).join(',')}
+function numbered(h,streets,onMap,whole,far){
+  function add(it){return{label:h.n+' '+it.label,lat:it.lat,lon:it.lon,want:h.n}}
+  var exact=whole.filter(function(it){return String(it.num||'').toLowerCase()===h.n.toLowerCase()&&fits(h.street,it.label)}),
+      S=streets.filter(function(it){return fits(h.street,it.label.split(',')[0])}).sort(function(a,b){return far(a)-far(b)}).map(add),
+      M=onMap.filter(function(it){return fits(h.street,it.label)}).sort(function(a,b){return far(a)-far(b)}).map(add).filter(function(it){return!S.some(function(s){return s.label.split(',')[0]===it.label})}),
+      known=exact.map(function(it){return it.label}),rest=whole.filter(function(it){return exact.indexOf(it)<0&&fits(h.street,it.label)});
+  S=S.filter(function(s){return!known.some(function(k){return k.indexOf(s.label.split(',')[0])>=0&&far({lat:s.lat,lon:s.lon})<=CLOSE})});
+  return near(exact.concat(S,M,rest),far,true);
 }
 
 /* ---- saved places: home, work and the last 13 destinations, newest first ---- */
@@ -61,7 +76,7 @@ function recRule(ask,far,now){
   };
 }
 
-var api={near:near,places:places,recRule:recRule,MAX:MAX};
+var api={near:near,house:house,box:box,numbered:numbered,places:places,recRule:recRule,MAX:MAX};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 
 /* ---- our own server ---- */

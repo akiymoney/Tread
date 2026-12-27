@@ -706,8 +706,9 @@ function aiReset(){
   else aiStatus('Initializing');
   if(LIVE.on)aiStatus((LIVE.error||!LIVE.connected)?'Not watching camera':'Monitoring');
 }
-/* ---- Trae's voice: the browser's built-in speech. Free, no key, nothing is sent anywhere. ---- */
-var VOICE={ok:('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window),on:true,q:[],busy:false,cur:null,curRoad:false,curRank:null,v:null,unlocked:false,blocked:false};
+/* ---- Trae's voice: his own recordings (voice.js) in English, the browser's built-in speech for the rest. Nothing said is sent anywhere. ---- */
+var VOICE={ok:('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window),on:true,q:[],busy:false,cur:null,curRoad:false,curRank:null,v:null,unlocked:false,blocked:false,free:0,wait:0,cut:function(){if(window.TreadVoice)TreadVoice.cut()}};
+function vPause(){return 1.3+Math.random()*.8}   // seconds of quiet between one sentence and the next
 try{if(localStorage.getItem('trae-voice')==='off')VOICE.on=false}catch(e){}
 function spoken(t){return String(t).replace(/\b1 mi\b/g,'1 mile').replace(/\bmi\b/g,'miles').replace(/\bkm\b/g,'kilometers').replace(/\bft\b/g,'feet').replace(/(\d)\s?m\b/g,'$1 meters').replace(/\b1 min\b/g,'1 minute').replace(/\bmin\b/g,'minutes').replace(/\b1 hr\b/g,'1 hour').replace(/\bhr\b/g,'hours')}
 function pickVoice(){
@@ -722,38 +723,46 @@ function vLabel(){
   b.setAttribute('aria-pressed',String(VOICE.on&&!VOICE.blocked));
   b.setAttribute('aria-label',VOICE.on?'Turn Trae’s voice off':'Turn Trae’s voice on');
 }
-function vNext(){
+function vNext(hurry){
   if(!VOICE.ok||!VOICE.on||VOICE.busy||!VOICE.q.length)return;
-  var _e=VOICE.q.shift(),T=window.TreadTongue,L=_e.lang||(T?T.lang():'en'),u=new SpeechSynthesisUtterance(L==='en'?spoken(_e.t):_e.t),tm=0;VOICE.curRoad=!!_e.road;VOICE.curRank=_e.rank==null?null:_e.rank;
-  var pv=L==='en'?VOICE.v:T.pick(L);u.lang=pv?pv.lang.replace('_','-'):T?T.about[L].tag:'en-US';if(pv)u.voice=pv;
-  VOICE.cur=u;VOICE.busy=true;
+  var rest=VOICE.free-Date.now();clearTimeout(VOICE.wait);
+  if(rest>0&&hurry!==true&&!VOICE.q[0].now){VOICE.wait=setTimeout(function(){vNext()},rest);return}   // a breath between sentences; a warning or a turn right here takes none
+  var _e=VOICE.q.shift(),T=window.TreadTongue,L=_e.lang||(T?T.lang():'en'),V=window.TreadVoice,rec=V&&L==='en'?V.find(_e.rec,_e.t):null,u={},tm=0,edge=rec?.25:0;   // edge: the quiet already inside a recording's own ends
+  VOICE.curRoad=!!_e.road;VOICE.curRank=_e.rank==null?null:_e.rank;VOICE.cur=u;VOICE.busy=true;
   function done(e){
     clearTimeout(tm);if(u._d)return;u._d=true;
-    if(VOICE.cur===u){VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null}
+    if(VOICE.cur!==u)return;
+    VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;
     if(e&&e.error==='not-allowed'){VOICE.blocked=true;vLabel();return}   // the browser wants a tap first
-    vNext();
+    VOICE.free=Date.now()+(vPause()-edge)*1000;vNext();
   }
-  u.onend=done;u.onerror=done;
-  tm=setTimeout(function(){try{speechSynthesis.cancel()}catch(x){}done()},20000);   // a stuck utterance must not silence Trae for good
-  try{speechSynthesis.speak(u)}catch(x){done()}
+  function phone(){   // the phone's own voice
+    if(VOICE.cur!==u||u._d)return;edge=0;
+    var s=new SpeechSynthesisUtterance(L==='en'?spoken(_e.t):_e.t),pv=L==='en'?VOICE.v:T.pick(L);s.lang=pv?pv.lang.replace('_','-'):T?T.about[L].tag:'en-US';if(pv)s.voice=pv;
+    u.s=s;s.onend=done;s.onerror=done;
+    try{speechSynthesis.speak(s)}catch(x){done()}
+  }
+  tm=setTimeout(function(){if(VOICE.cur===u)try{VOICE.cut();speechSynthesis.cancel()}catch(x){}done()},20000);   // a stuck utterance must not silence Trae for good
+  if(rec)V.play(rec,_e.now?function(){return .3}:function(){return vPause()-edge},done,phone);else phone();
 }
 function vSay(t,o){
   if(!VOICE.ok||!VOICE.on||!t)return;o=o||{};
-  if(o.urgent){VOICE.q=[];VOICE.busy=false;try{speechSynthesis.cancel()}catch(x){}}   // a critical warning cuts in
-  var _en={t:t,road:!!o.road,rank:o.rank==null?null:o.rank,lang:o.lang||(window.TreadTongue?TreadTongue.lang():'en')};if(o.front)VOICE.q.unshift(_en);else VOICE.q.push(_en);
+  if(o.urgent){VOICE.q=[];VOICE.busy=false;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}}   // a critical warning cuts in
+  var _en={t:t,road:!!o.road,rank:o.rank==null?null:o.rank,lang:o.lang||(window.TreadTongue?TreadTongue.lang():'en'),rec:o.rec||null,now:!!(o.now||o.urgent||o.front)};if(o.front)VOICE.q.unshift(_en);else VOICE.q.push(_en);
   while(VOICE.q.length>3){if(o.front)VOICE.q.pop();else VOICE.q.shift()}              // never read out a stale backlog
   if(o.urgent)setTimeout(vNext,80);else vNext();
 }
 $('#vb').onclick=function(){
   if(!VOICE.ok)return;
-  if(VOICE.on&&VOICE.blocked){VOICE.blocked=false;VOICE.unlocked=true;vLabel();vSay(window.TreadTongue&&TreadTongue.say('on')||'Voice on.');return}
+  if(VOICE.on&&VOICE.blocked){VOICE.blocked=false;VOICE.unlocked=true;vLabel();vSay(window.TreadTongue&&TreadTongue.say('on')||'Voice on.',{rec:[['s:on']],now:true});return}
   VOICE.on=!VOICE.on;try{localStorage.setItem('trae-voice',VOICE.on?'on':'off')}catch(x){}
-  if(!VOICE.on){VOICE.q=[];VOICE.busy=false;VOICE.curRank=null;try{speechSynthesis.cancel()}catch(x){}}
+  if(!VOICE.on){VOICE.q=[];VOICE.busy=false;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}}
   VOICE.blocked=false;vLabel();
-  if(VOICE.on){VOICE.unlocked=true;vSay(window.TreadTongue&&TreadTongue.say('on')||'Voice on.')}
+  if(VOICE.on){VOICE.unlocked=true;vSay(window.TreadTongue&&TreadTongue.say('on')||'Voice on.',{rec:[['s:on']],now:true})}
 };
 document.addEventListener('pointerdown',function(){
   if(!VOICE.ok||!VOICE.on)return;
+  if(window.TreadVoice){TreadVoice.wake();if(!window.TreadTongue||TreadTongue.lang()==='en')TreadVoice.load()}
   if(!VOICE.unlocked){VOICE.unlocked=true;try{var u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(x){}}
   if(VOICE.blocked){VOICE.blocked=false;vLabel();vNext()}
 },{passive:true});
@@ -761,7 +770,7 @@ if(VOICE.ok){pickVoice();if('onvoiceschanged' in speechSynthesis)speechSynthesis
 vLabel();
 
 window.TreadAI={speak:function(){   // the next language this phone has a voice for, and a word in it
-  var T=window.TreadTongue;if(!T||!VOICE.ok)return;T.set(T.after());TreadAI.hush();vSay(T.about[T.lang()].hello)},hush:function(){VOICE.q=[];VOICE.busy=false;VOICE.curRank=null;try{speechSynthesis.cancel()}catch(x){}},say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
+  var T=window.TreadTongue;if(!T||!VOICE.ok)return;T.set(T.after());TreadAI.hush();vSay(T.about[T.lang()].hello,{rec:[['s:hello']],now:true})},hush:function(){VOICE.q=[];VOICE.busy=false;VOICE.free=0;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}},say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
 function gInfo(o,n){
   var g=o.id?growth(track(o.id,n)):null;if(!g)return{trend:'unavailable'};
   var r={trend:g.g>DZ?'growing':g.g<-DZ?'shrinking':'stable',relative_growth_per_s:+g.g.toFixed(2),growth_confidence:(o.unk||g.res>=.05)?'low':'high'};
@@ -826,13 +835,17 @@ function liveOccupied(boxes,state){   // zone-kind -> count + biggest qualifying
       else if(prev.zone==='ahead'&&cx>=1/3-.04&&cx<2/3+.04)zone='ahead';
       if(zone&&by<1/3&&prev.zone)zone=prev.zone;
     }
-    if(o.id)tracks[o.id]={zone:qual?zone:null,qual:qual,vc:vc&&!!zone};
+    // the lane beats the grid: in our lane is ahead, wherever it is in the picture. One unsure look keeps the last word
+    var ln=o.lane||(prev&&prev.lane&&!prev.stale?prev.lane:null);
+    if(ln&&zone)zone=ln.at==='own'?'ahead':ln.side;
+    if(o.id)tracks[o.id]={zone:qual?zone:null,qual:qual,vc:vc&&!!zone,lane:ln,stale:!o.lane};
     if(!qual||!zone)return;
     var key=o.kind+'-'+zone,cur=occ[key],noun=liveNoun(o);
-    if(!cur)cur=occ[key]={zone:zone,kind:o.kind,label:noun,box:o,size:liveSize(o),count:0,nouns:{},vc:null,vcCount:0};
+    if(!cur)cur=occ[key]={zone:zone,kind:o.kind,label:noun,box:o,size:liveSize(o),count:0,nouns:{},vc:null,vcCount:0,at:{}};
+    var at=ln?ln.at:'?';cur.at[at]=true;
     cur.count++;cur.nouns[noun]=true;
     if(liveSize(o)>cur.size){cur.box=o;cur.size=liveSize(o);cur.label=noun}
-    if(vc){cur.vcCount++;if(!cur.vc||liveSize(o)>cur.vc.size)cur.vc={box:o,size:liveSize(o),label:noun}}
+    if(vc){cur.vcCount++;if(!cur.vc||liveSize(o)>cur.vc.size)cur.vc={box:o,size:liveSize(o),label:noun,at:at}}
   });
   state.tracks=tracks;
   return occ;
@@ -845,7 +858,28 @@ function liveGroupLabel(a){   // mixed cars/trucks/buses are vehicles; people st
   var ns=Object.keys(a.nouns||{});
   return ns.length===1?livePlural(ns[0]):'vehicles';
 }
-function livePhrase(a,shape){   // 3 sentence shapes per type; caller cycles shape so no shape repeats back-to-back
+// the same sentences with the road's own names, when the corridor is sure where it is: your lane, the lane to your left, just outside your lane, way over
+function LIVE_AT(a){return{own:'in your lane',next:'in the lane to your '+a.zone,beside:'just outside your lane, on the '+a.zone,far:'way over on your '+a.zone}[a.where]}
+function liveLanePhrase(a,shape){
+  var z=a.zone,n=a.label,man=n==='person',g=a.groupLabel||liveGroupLabel(a),c=liveCountWord(a.count||1),v=a.vcLabel||n,w=a.where,
+      at=LIVE_AT(a),alert=a.kind==='person'&&w==='own'?'Watch out, ':'Heads up, ';
+  switch(a.type){
+    case 'group':return[liveCap(c)+' '+g+' '+at+'.',alert+c+' '+g+' '+at+'.',
+      {own:'In your lane, '+c+' '+g+' ahead.',next:'Lane to your '+z+', '+c+' '+g+'.',beside:'On your '+z+', '+c+' '+g+' right beside your lane.',far:a.kind==='person'?'Off to your '+z+', '+c+' '+g+'.':'Off to your '+z+', '+c+' '+g+', likely parked or a couple of lanes over.'}[w]][shape];
+    case 'very_close':return['Very close, '+v+' '+at+'.',w==='own'&&v!=='person'?"Careful, you're right up on that "+v+' in your lane.':'Careful, '+v+' '+at+', very close.','That '+v+' '+at+' is very close.'][shape];
+    case 'group_very_close':return[liveCap(c)+' '+g+' '+at+', and that '+v+' is very close.','Careful, that '+v+' '+at+' is very close, one of '+(c==='several'?'several':c)+'.','Very close, '+v+' '+at+'. '+liveCap(c)+' '+g+' there.'][shape];
+    case 'both':return[liveCap(g)+' in the lanes on both sides.','Lanes to your left and right, '+g+' in both.',liveCap(g)+' one lane over, left and right.'][shape];
+    case 'both_very_close':return[liveCap(g)+' very close in the lanes on both sides.','Careful, '+g+' very close, one lane over, left and right.','Very close on both sides, '+g+' in the next lanes.'][shape];
+    default:
+      if(man&&w==='own')return['Watch out, person in your lane.','Person ahead, in your lane.','Careful, person in your lane.'][shape];
+      return[liveCap(n)+' '+at+'.',{own:'Eyes up, '+n+' in your lane.',next:'Heads up, '+n+' one lane over on your '+z+'.',beside:'Heads up, '+n+' right next to your lane, '+z+' side.',far:man?'Person off to your '+z+'.':liveCap(n)+' off to your '+z+', likely parked or a couple of lanes over.'}[w],
+        {own:'In your lane, a '+n+' ahead.',next:'Lane to your '+z+', a '+n+'.',beside:'On your '+z+', a '+n+' just outside your lane.',far:'Way over on your '+z+', a '+n+'.'}[w]][shape];
+  }
+}
+function liveOneClose(c,g,at,shape){var t=c+' '+g+' '+at+', one very close.';return[liveCap(t),'Careful, '+t,liveCap(t)][shape]}      // we only know "vehicle": "that vehicle" would not say which one
+function livePhrase(a,shape){
+  if(a.type==='group_very_close'&&(a.vcLabel||a.label)==='vehicle')return liveOneClose(liveCountWord(a.count||1),a.groupLabel||liveGroupLabel(a),a.where?LIVE_AT(a):a.zone==='ahead'?'ahead':'on your '+a.zone,shape);
+  if(a.where)return liveLanePhrase(a,shape);   // 3 sentence shapes per type; caller cycles shape so no shape repeats back-to-back
   var z=a.zone,n=a.label,g=a.groupLabel||liveGroupLabel(a),c=liveCountWord(a.count||1),v=a.vcLabel||n;
   var rem=(a.count||1)-1,remWord=rem===1?'one':liveCountWord(rem),remNoun=rem===1?(a.kind==='person'?'person':'vehicle'):g;
   var side='on your '+z;
@@ -906,7 +940,8 @@ function liveMarkSpoken(state,a){   // assign the next shape at speak time; skip
   return a;
 }
 function liveEntryRank(e){return e&&e.rank!=null?e.rank:9}   // road speech with no rank counts as lowest priority
-function liveRank(a){   // very close ahead, very close sides, then the existing order
+function liveRank(a){   // very close ahead, very close sides, then the existing order. Far off to the side comes last
+  if(a.where==='far')return 6;
   if(a.tier==='very_close')return a.zone==='ahead'?0:1;
   return a.zone==='ahead'?(a.kind==='person'?2:3):a.kind==='person'?4:5;
 }
@@ -916,6 +951,9 @@ function liveAnnounce(info,tier){
   if(tier==='very_close'&&info.vc){a.box=info.vc.box;a.size=info.vc.size;a.label=info.vc.label;a.vcLabel=info.vc.label}
   else{a.box=info.box;a.size=info.size;a.label=info.label}
   a.type=tier==='very_close'?(info.count>1?'group_very_close':'very_close'):(info.count>1?'group':'single');
+  var at=Object.keys(info.at||{});at=at.length===1&&at[0]!=='?'?at[0]:null;      // named only when it is true for all of them
+  if(a.type==='very_close')at=info.vc.at==='?'?null:info.vc.at;
+  a.where=at==='far'&&tier==='very_close'?null:at;
   return a;
 }
 function liveOwe(state,a,now){   // a warning that matters was skipped: while it is still there, it comes up again (up to 8 s). People, anything ahead, anything very close
@@ -954,6 +992,7 @@ function liveNarrate(state,boxes,now){   // returns new announcements in priorit
       var nouns={};[l,r].forEach(function(a){Object.keys(a.nouns||{}).forEach(function(n){nouns[n]=true})});
       var both={zone:'both',kind:kind,tier:l.tier,count:l.count+r.count,nouns:nouns,
         box:l.size>=r.size?l.box:r.box,size:Math.max(l.size,r.size),
+        where:l.where==='next'&&r.where==='next'?'next':null,
         type:l.tier==='very_close'?'both_very_close':'both'};
       both.groupLabel=liveGroupLabel(both);both.label=both.groupLabel;
       fresh.push(both);
@@ -975,22 +1014,22 @@ function aiSourceReset(){   // on every source switch: forget scene/recent/signa
     if(_old.quiet){LIVE.narr.quiet.lastLineAt=_old.quiet.lastLineAt;LIVE.narr.quiet.combo=_old.quiet.combo||0}
     LIVE.pending=null}
   if(typeof VOICE!=='undefined'&&VOICE){VOICE.q=VOICE.q.filter(function(e){return!e.road});
-    if(VOICE.curRoad){VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;try{speechSynthesis.cancel()}catch(x){}}}
+    if(VOICE.curRoad){VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}}}
 }
 // live-narration-end
 function liveTrace(a,spoken,reason,tCap){
   var sink=(window.TreadLive&&TreadLive.traceSink)?TreadLive.traceSink():null;
-  if(sink)try{sink({text:a.text,spoken:!!spoken,discarded_reason:reason||null,t_capture:tCap,zone:a.zone,kind:a.kind,label:a.label,tier:a.tier||'normal',count:a.count||1,
+  if(sink)try{sink({text:a.text,spoken:!!spoken,discarded_reason:reason||null,t_capture:tCap,zone:a.zone,where:a.where||null,kind:a.kind,label:a.label,tier:a.tier||'normal',count:a.count||1,
     box_width_percent:Math.round((a.box.w||0)*100),box_height_percent:Math.round((a.box.h||0)*100),box_area_percent:+((a.box.w||0)*(a.box.h||0)*100).toFixed(2)})}catch(x){}
 }
 function liveSayNow(a,tCap){   // actually spoken: only now does the sentence shape advance
   liveMarkSpoken(LIVE.narr,a);
-  var T=window.TreadTongue,l=T&&T.other();vSay(l?T.road(l,a):a.text,{road:true,rank:a.rank==null?null:a.rank});liveTrace(a,true,null,tCap);
+  var T=window.TreadTongue,l=T&&T.other();vSay(l?T.road(l,a):a.text,{road:true,rank:a.rank==null?null:a.rank,now:a.tier==='very_close'});liveTrace(a,true,null,tCap);
 }
 function liveSpeak(a,tCap){   // one sentence at a time; turn callouts finish first; very close cuts only lower-priority road speech
   if(!a.shown)aiAdd(a.level,a.text,null);a.shown=true;
   if(!VOICE.ok||!VOICE.on){liveTrace(a,false,'voice_off',tCap);return}
-  if(VOICE.busy||VOICE.q.length){
+  if(VOICE.busy||VOICE.q.length||(VOICE.free>Date.now()&&a.tier!=='very_close')){
     var turnActive=(VOICE.busy&&!VOICE.curRoad)||VOICE.q.some(function(e){return!e.road});
     var aRank=a.rank==null?9:a.rank;
     var curRank=(VOICE.busy&&VOICE.curRoad)?(VOICE.curRank==null?9:VOICE.curRank):null;   // playing road sentence; no rank = lowest
@@ -998,21 +1037,21 @@ function liveSpeak(a,tCap){   // one sentence at a time; turn callouts finish fi
       // Queued road speech of equal/lower priority yields; a higher-priority queued sentence and turn callouts stay.
       VOICE.q=VOICE.q.filter(function(e){return!e.road||liveEntryRank(e)<aRank});
       if(!turnActive&&!VOICE.q.length&&(curRank===null||aRank<curRank)){   // nothing playing, or higher priority than playing: cut and speak now
-        VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;try{speechSynthesis.cancel()}catch(x){}
+        VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}
         liveSayNow(a,tCap);return;
       }
       var started=false;
       if(turnActive&&curRank!==null&&aRank<curRank){   // higher priority than playing road speech: cut it so the turn starts
-        VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;try{speechSynthesis.cancel()}catch(x){}vNext();started=true;
+        VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}vNext(true);started=true;
       }
       // Equal/lower priority than the playing sentence (or a turn in the way): let it finish, wait up to 2s below.
-      if(!started&&!VOICE.busy&&VOICE.q.length)vNext();   // start a kept higher-priority queued sentence
+      if(!started&&!VOICE.busy&&VOICE.q.length)vNext(true);   // start a kept higher-priority queued sentence
     }
     if(a.tier==='very_close'||a.zone==='ahead'){   // may wait up to 2s
-      if(!LIVE.pending)LIVE.pending={a:a,tCap:tCap,gen:LIVE.gen,expires:Date.now()+2000};
+      if(!LIVE.pending)LIVE.pending={a:a,tCap:tCap,gen:LIVE.gen,expires:Math.max(Date.now()+2000,(VOICE.free||0)+300)};
       else if(aRank<(LIVE.pending.a.rank==null?9:LIVE.pending.a.rank)){
         liveTrace(LIVE.pending.a,false,'superseded_by_very_close',LIVE.pending.tCap);liveOwe(LIVE.narr,LIVE.pending.a,tCap);
-        LIVE.pending={a:a,tCap:tCap,gen:LIVE.gen,expires:Date.now()+2000};
+        LIVE.pending={a:a,tCap:tCap,gen:LIVE.gen,expires:Math.max(Date.now()+2000,(VOICE.free||0)+300)};
       }
       else{liveTrace(a,false,'voice_busy',tCap);liveOwe(LIVE.narr,a,tCap)}
     }
@@ -1028,7 +1067,7 @@ function liveTick(){   // stale status + pending-ahead retry; narration itself r
   var p=LIVE.pending;
   if(p){
     if(p.gen!==LIVE.gen||now>p.expires){liveTrace(p.a,false,p.gen!==LIVE.gen?'camera_stopped_or_restarted':'voice_busy',p.tCap);if(p.gen===LIVE.gen)liveOwe(LIVE.narr,p.a,LIVE.tCapture);LIVE.pending=null}
-    else if(VOICE.ok&&VOICE.on&&!VOICE.busy&&!VOICE.q.length){LIVE.pending=null;liveSayNow(p.a,p.tCap)}
+    else if(VOICE.ok&&VOICE.on&&!VOICE.busy&&!VOICE.q.length&&(p.a.tier==='very_close'||!(VOICE.free>now))){LIVE.pending=null;liveSayNow(p.a,p.tCap)}
     else if(!VOICE.ok||!VOICE.on){liveTrace(p.a,false,'voice_off',p.tCap);LIVE.pending=null}
   }
 }
@@ -1046,7 +1085,7 @@ function liveNarrateFrame(){   // fixed phrases on the phone; live mode never ca
   var quiet=LIVE_QUIET&&liveQuietFrame(LIVE.narr,LIVE.tCapture,{warned:!!fresh.length,
     confirmed:boxes.some(function(o){return o&&o.state==='confirmed'}),
     moving:liveMoving(),
-    voiceFree:VOICE.ok&&VOICE.on&&!VOICE.busy&&!VOICE.q.length&&!LIVE.pending});   // lowest priority: only into a free voice
+    voiceFree:VOICE.ok&&VOICE.on&&!VOICE.busy&&!VOICE.q.length&&!(VOICE.free>Date.now())&&!LIVE.pending});   // lowest priority: only into a free voice
   if(fresh.length){
     liveSpeak(fresh[0],LIVE.tCapture);   // highest priority speaks
     fresh.slice(1).forEach(function(a){liveTrace(a,false,'lower_priority',LIVE.tCapture);liveOwe(LIVE.narr,a,LIVE.tCapture)});
@@ -1227,7 +1266,7 @@ function mtxt(st){
     case'ferry end':return'Leave the ferry'+on;
     case'fork':return'Keep '+(mod&&mod!=='straight'?dir:'straight')+' at the fork'+on;
     case'end of road':return'Turn '+dir+on+' at the end of the road';
-    case'roundabout':case'rotary':return'At the roundabout, take exit '+(m.exit||'')+on;
+    case'roundabout':case'rotary':return m.exit?'At the roundabout, take exit '+m.exit+on:'Enter the roundabout'+on;
     case'roundabout turn':return'At the roundabout, turn '+dir+on;
     case'exit roundabout':case'exit rotary':return'Exit the roundabout'+on;
     default:return'Continue'+on;
@@ -1243,7 +1282,7 @@ function label(p){
 }
 function parsePhoton(j){
   return((j&&j.features)||[]).filter(function(f){return f&&f.geometry&&f.geometry.coordinates&&f.geometry.coordinates.length>=2}).map(function(f){
-    return{lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],label:label(f.properties||{})}});
+    return{lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],label:label(f.properties||{}),num:(f.properties||{}).housenumber}});
 }
 
 
@@ -1402,6 +1441,11 @@ $('#nvrc').onclick=function(){follow=true;if(map&&fresh())map.setView(G.pos,Math
 
 function bias(){var p=fresh()?G.pos:null;return p?'&lat='+p[0].toFixed(4)+'&lon='+p[1].toFixed(4):''}
 function farOf(it){return hav(G.pos,[it.lat,it.lon])}
+// the streets on the map that is already on this phone: nothing is asked for them
+function mapStreets(){try{var seen={};map._gl.querySourceFeatures('ofm',{sourceLayer:'transportation_name'}).forEach(function(f){
+    var n=f.properties['name:en']||f.properties.name,g=f.geometry,L=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];if(!n||f.properties.class==='rail')return;
+    L.forEach(function(l){l.forEach(function(c){var it={label:n,lat:c[1],lon:c[0]},d=farOf(it);if(!seen[n]||d<seen[n].d)seen[n]={it:it,d:d}})})});
+  return Object.keys(seen).map(function(k){return seen[k].it})}catch(e){return[]}}
 var PLACES=null;function saved(){return PLACES||(PLACES=TreadMaps.places(function(){return window.localStorage},hav))}   // this phone only
 function ac(inp,box,onChange,onEnter){
   var st={pick:null,t:0,ctl:null,items:[],set:null},hint='';
@@ -1425,14 +1469,18 @@ function ac(inp,box,onChange,onEnter){
     if(a.indexOf('x:')===0){saved().drop(a.slice(2));own()}
     else if(a==='home'||a==='work'){if(P[a])start(P[a]);else{setting(a);inp.value='';st.pick=null;close();inp.focus()}}
     else if(P.recent[+a])start(P.recent[+a])}
-  function choose(it){var m=/^\s*(\d+[A-Za-z]?)\s/.exec(inp.value);   // typed a house number but the suggestion is street-only: remember it so GO can look the number up
+  function choose(it){if(it.want){inp.value=it.label;if(st.set){close();st.saveTyped();return}st.pick=it;close();onChange();return}var m=/^\s*(\d+[A-Za-z]?)\s/.exec(inp.value);   // typed a house number but the suggestion is street-only: remember it so GO can look the number up
     if(m&&!new RegExp('(^|\\D)'+m[1]+'(\\D|$)').test(it.label)){it=Object.assign({},it,{want:m[1]});inp.value=m[1]+' '+it.label}else inp.value=it.label;
     if(st.set){close();if(it.want)st.saveTyped();else keep(it);return}
     st.pick=it;close();onChange()}
   function search(q){
     if(st.ctl)st.ctl.abort();st.ctl=new AbortController();
-    fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=21&lang=en'+bias(),{signal:st.ctl.signal})
-      .then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){render(TreadMaps.near(parsePhoton(j),fresh()?farOf:null))})
+    var sig=st.ctl.signal,h=fresh()?TreadMaps.house(q):null;
+    function ask(u){return fetch(PHOTON+u+'&limit=21&lang=en'+bias(),{signal:sig}).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(parsePhoton)}
+    var whole=ask('?q='+encodeURIComponent(q)),L=!h?whole.then(function(W){return TreadMaps.near(W,fresh()?farOf:null)})
+      :Promise.all([ask('?q='+encodeURIComponent(h.street)+'&layer=street&bbox='+TreadMaps.box(G.pos)).catch(function(e){if(e.name==='AbortError')throw e;return[]}),whole.catch(function(e){if(e.name==='AbortError')throw e;return[]})])
+        .then(function(A){var M=mapStreets();if(!A[0].length&&!A[1].length&&!M.length)throw new Error('http');return TreadMaps.numbered(h,A[0],M,A[1],farOf)});
+    L.then(render)
       .catch(function(e){if(e&&e.name==='AbortError')return;close();msg('Address search is unavailable right now. Try again in a moment.')});
   }
   inp.addEventListener('input',function(){msg('');st.pick=null;onChange();clearTimeout(st.t);var q=inp.value.trim();if(!q&&!st.set){if(st.ctl)st.ctl.abort();own();return}if(q.length<3){close();return}st.t=setTimeout(function(){search(q)},350)});
@@ -1585,7 +1633,7 @@ $('#nvsay').onclick=function(){if(!ROUTE)return;update();if(ROUTE.off)return;var
 var STAGES=[100,300,800];   // metres before a maneuver at which Trae speaks up
 function lc(t){return t.charAt(0).toLowerCase()+t.slice(1)}
 function callouts(rt,k,st,along){
-  if(!st)return;
+  if(!st||ROUTE.hold)return;
   var A=ROUTE.ann||(ROUTE.ann={k:-1,done:{}}),d=Math.max(0,st.at-along),isNew=A.k!==k;
   if(isNew){A.k=k;A.done={}}
   var crossed=STAGES.filter(function(m){return d<=m}),arr=!!(st.s.maneuver&&st.s.maneuver.type==='arrive'),txt,front=false;
@@ -1598,8 +1646,9 @@ function callouts(rt,k,st,along){
     txt=arr?'Your destination is in '+fmtDist(d,IMP)+'.':'In '+fmtDist(d,IMP)+', '+lc(mtxt(st.s))+'.';
   }else return;
   var T=window.TreadTongue,l=T&&T.other();if(l)txt=T.callout(l,{st:st.s,d:d,arrive:arr,now:front,imp:IMP});
+  var rec=window.TreadVoice?TreadVoice.callout({st:st.s,d:d,imp:IMP,now:front,arrive:arr,fresh:!!ROUTE.say}):null;
   if(ROUTE.say){txt=(l?T.say('route'):ROUTE.say)+txt;ROUTE.say='';front=true}
-  tell(txt,{front:front});
+  tell(txt,{front:front,rec:rec});
 }
 
 
@@ -1626,7 +1675,9 @@ function go(){
       if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
       return fetchRoute(a,b).then(function(r){
         var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label,b:b,from:[a.lat,a.lon]};saved().add(b);NAVF={active:false};
-        follow=true;drawRoute(rt,a,b,a.gps);update();syncMe();tell(tripLine());setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
+        follow=true;drawRoute(rt,a,b,a.gps);ROUTE.hold=true;update();ROUTE.hold=false;syncMe();tell(tripLine(),a.gps?{rec:[['s:ready']]}:null);   // where to and when is on the screen; his recording says that it is ready
+        update();   // and then the first turn
+        setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
     });
   }).catch(function(e){
@@ -1789,6 +1840,15 @@ startNote();
  function laneShape(){try{return JSON.parse(localStorage.getItem('tread-lane-shape')||'null')}catch(e){return null}}
  function laneLimit(d){return Math.round(Math.max(3000,Math.min(8000,d*2+1000)))}
  var laneMem=null,glideT=null;   // corridor memory for this connection and phone rotation; display only
+ // one word per box for Trae: which lane it stands in, by our own corridor, or that it is out of the home base. No word when the corridor is not sure, older than a second, or the phone is upright.
+ // A copy: recordings keep the boxes as they came
+ function lanePlaces(m){
+  var f=m.frame,a=sentMeta[m.seq],L=laneShow,b=L&&sentMeta[L.seq],t=m.t_capture||Date.now(),C=window.TreadCorridor;if(!C||!f||!f.boxes||!a||a.sh>a.sw)return m;
+  var fits=L&&L.engine&&!L.error&&laneMem&&b&&b.rot===a.rot&&Math.abs(L.t-t)<=1000,now=Math.max(t,L?L.t:0)/1000,cor=fits?laneMem.view(now,true):null,by=fits?laneMem.beside(now):[];
+  return Object.assign({},m,{frame:Object.assign({},f,{boxes:f.boxes.map(function(o){var p=cor&&C.place(cor,o,by);
+   if(p&&p.at==='next'&&o.kind==='person')p={at:'beside',side:p.side};      // a person beside our lane is as likely on the sidewalk
+   if(!p&&o.kind==='vehicle'&&C.outside(o))p={at:'far',side:o.x+o.w/2<.5?'left':'right'};
+   return p?Object.assign({},o,{lane:p}):o})})})}
  function laneLook(m){           // one BaYou answer into the memory. Call before laneShow is replaced
   if(!m.engine||m.lane_error||!window.TreadCorridor)return;
   var a=laneShow&&sentMeta[laneShow.seq],b=sentMeta[m.seq];
@@ -1915,9 +1975,9 @@ startNote();
     var m;try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.type==='lanes'){laneBySeq[m.seq]=m;laneLook(m);laneShow={seq:m.seq,t:m.t_capture||Date.now(),lanes:m.lanes||[],error:m.lane_error||null,engine:m.engine||null};if(lastFrame&&lastFrame.seq===m.seq){lastFrame.frame.lanes=m.lanes;lastFrame.frame.lane_ms=m.lane_ms;lastFrame.frame.lane_error=m.lane_error||null;lastFrame.frame.lane_engine=m.engine||null}draw();
      var lo=pendingOwner[m.seq];if(!lo){/* sidecar row may already exist in a segment: attach by seq */[curSeg,globalThis._lanePrevSeg].forEach(function(c){if(c){var r=c.side.find(function(r){return r.seq===m.seq});if(r&&r.frame){r.frame.lanes=m.lanes;r.frame.lane_ms=m.lane_ms;r.frame.lane_engine=m.engine||null;if(m.lane_error)r.frame.lane_error=m.lane_error;delete laneBySeq[m.seq]}}})}
-     return}   // lanes never go to Trae, never touch box state
+     return}   // lanes never touch box state. Trae gets one word per box from them, see lanePlaces
     if(m.error){if(window.TreadAI&&TreadAI.liveConn)TreadAI.liveConn(false);setBadge('UNAVAILABLE','sim');diag.textContent=m.detail||'Live stream unavailable — recording continues.';try{ws.close()}catch(e){}return}
-    detError=!!(m.detection_error||(m.frame&&m.frame.error));lastFrame=detError?null:m;lastResultAt=m.t_capture||Date.now();processed++;folOk=!!fol&&!detError&&fol.answer(m.seq,m.frame.boxes);draw();if(detError)setBadge('DETECTION UNAVAILABLE','sim');var owner=pendingOwner[m.seq];if(owner){delete pendingOwner[m.seq];segResult(owner,m,detError)}var forTrae=myWs.local?ev.slow:m;if(forTrae&&window.TreadAI&&TreadAI.liveFrame)TreadAI.liveFrame(forTrae,detError);   // the phone looks 8 times a second, Trae still hears about one
+    detError=!!(m.detection_error||(m.frame&&m.frame.error));lastFrame=detError?null:m;lastResultAt=m.t_capture||Date.now();processed++;folOk=!!fol&&!detError&&fol.answer(m.seq,m.frame.boxes);draw();if(detError)setBadge('DETECTION UNAVAILABLE','sim');var owner=pendingOwner[m.seq];if(owner){delete pendingOwner[m.seq];segResult(owner,m,detError)}var forTrae=myWs.local?ev.slow:m;if(forTrae&&window.TreadAI&&TreadAI.liveFrame)TreadAI.liveFrame(detError?forTrae:lanePlaces(forTrae),detError);   // the phone looks 8 times a second, Trae still hears about one
     var lat=Date.now()-m.t_capture,eff=processed/Math.max(1,(Date.now()-startedAt)/1000);
     if(detError){if(!saveError)diag.textContent='Detection unavailable — server failed on this frame; not an empty road. Recording continues.'}else if(!saveError)diag.textContent=(myWs.local?'This phone, ':'Server processing ')+m.processing_ms+'ms · capture-to-overlay '+lat+'ms · dropped '+m.dropped+' · effective '+eff.toFixed(2)+' fps';
    };
