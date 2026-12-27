@@ -1,0 +1,209 @@
+"""Directions and address lookup for the app, through Geoapify.
+
+The key is GEOAPIFY_KEY in Render's settings. It is used here and nowhere else: never in the page, an answer or a log.
+Without it the app keeps using the public servers it uses today.
+
+The answer has the shape the app already reads (the OSRM one), so another service can take Geoapify's place here
+without touching the app. Where people start and where they go is never stored and never printed.
+"""
+import json
+import math
+import os
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BASE = "https://api.geoapify.com/v1/"
+DAY_CREDITS = 2700            # the free plan gives 3,000 a day
+PHONE_HOUR = 34               # routes one phone may ask for in an hour
+ADDRESS_HOUR = 377            # and everyone behind one internet address (phone companies put many people behind one)
+FULL = "Directions are full for today. The map and live view still work."
+SLOW = "That is a lot of new routes in one hour. Try again in a few minutes."
+
+
+class Refused(Exception):
+    """status and code go to the app; text is what the driver may read."""
+    def __init__(self, status, code, text):
+        super().__init__(code)
+        self.status, self.code, self.text = status, code, text
+
+
+def key():
+    return os.environ.get("GEOAPIFY_KEY", "").strip()
+
+
+_lock = threading.Lock()
+_day = [None, 0]              # which day, credits used
+_hits = {}                    # who -> times of their routes in the last hour. In memory only, no places
+
+
+def spend(n):
+    """Count n credits, or refuse when the day is used up. The day starts at midnight UTC."""
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    with _lock:
+        if _day[0] != today:
+            _day[:] = [today, 0]
+        if _day[1] + n > DAY_CREDITS:
+            raise Refused(429, "full", FULL)
+        _day[1] += n
+
+
+def allow(who, limit, now=None):
+    now = time.time() if now is None else now
+    with _lock:
+        if len(_hits) > 5000:
+            for k in [k for k, v in _hits.items() if not v or now - v[-1] > 3600]:
+                del _hits[k]
+        t = [x for x in _hits.get(who, []) if now - x < 3600]
+        if len(t) >= limit:
+            _hits[who] = t
+            raise Refused(429, "slow", SLOW)
+        t.append(now)
+        _hits[who] = t
+
+
+def _get(path, args):
+    """One question to Geoapify. The address holds the key, so it must never end up in an error or a log."""
+    q = urllib.parse.urlencode({**args, "apiKey": key()}, safe=",|:")
+    try:
+        with urllib.request.urlopen(BASE + path + "?" + q, timeout=13) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        status = e.code
+    except Exception:
+        status = 0
+    if status == 429:
+        raise Refused(429, "full", FULL)
+    if status == 400 and path == "routing":        # how it says that no road joins the two places
+        raise Refused(404, "noroute", "No driving route found between those places.")
+    if status in (401, 403):
+        print("directions: Geoapify refused the key")
+    raise Refused(502, "down", "Routing is unavailable right now. Try again in a moment.")
+
+
+def point(v):
+    try:
+        lat, lon = float(v[0]), float(v[1])
+    except (TypeError, ValueError, IndexError, KeyError):
+        raise Refused(400, "bad", "That place could not be read.")
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise Refused(400, "bad", "That place could not be read.")
+    return lat, lon
+
+
+def meters(a, b):
+    dy, dx = math.radians(b[0] - a[0]), math.radians(b[1] - a[1])
+    h = math.sin(dy / 2) ** 2 + math.cos(math.radians(a[0])) * math.cos(math.radians(b[0])) * math.sin(dx / 2) ** 2
+    return 2 * 6371000 * math.asin(min(1, math.sqrt(h)))
+
+
+# Geoapify's word -> (type, modifier) as the app's sentence maker knows them
+TURNS = {
+    "StartAt": ("depart", None), "StartAtRight": ("depart", None), "StartAtLeft": ("depart", None),
+    "DestinationReached": ("arrive", None), "DestinationReachedRight": ("arrive", "right"),
+    "DestinationReachedLeft": ("arrive", "left"),
+    "Straight": ("continue", "straight"),
+    "SlightRight": ("turn", "slight right"), "Right": ("turn", "right"), "SharpRight": ("turn", "sharp right"),
+    "SlightLeft": ("turn", "slight left"), "Left": ("turn", "left"), "SharpLeft": ("turn", "sharp left"),
+    "TurnAroundRight": ("turn", "uturn"), "TurnAroundLeft": ("turn", "uturn"),
+    "ExitRight": ("off ramp", "right"), "ExitLeft": ("off ramp", "left"),
+    "StayRight": ("fork", "right"), "StayLeft": ("fork", "left"),
+    "Merge": ("merge", None), "MergeRight": ("merge", "slight right"), "MergeLeft": ("merge", "slight left"),
+    "Roundabout": ("roundabout", None),
+    "FerryEnter": ("ferry", None), "FerryExit": ("ferry end", None),
+}
+
+
+def _first(v):
+    if isinstance(v, (list, tuple)):
+        v = v[0] if v else ""
+    return str(v or "")
+
+
+def _bearing(pts, i):
+    for j in range(i + 1, len(pts)):
+        if pts[j] != pts[i]:
+            (x1, y1), (x2, y2) = pts[i][:2], pts[j][:2]
+            return round(math.degrees(math.atan2((x2 - x1) * math.cos(math.radians(y1)), y2 - y1)) % 360)
+    return None
+
+
+def to_app(j):
+    """Geoapify's answer in the shape the app already reads."""
+    f = j["features"][0]
+    p, g = f["properties"], f["geometry"]
+    lines = g["coordinates"] if g["type"] == "MultiLineString" else [g["coordinates"]]
+    pts, steps = lines[0], []
+    for s in p["legs"][0]["steps"]:
+        ins = s.get("instruction") or {}
+        turn = TURNS.get(ins.get("type"))
+        if not turn:                                # "None" and words we do not know: nothing to tell the driver
+            continue
+        i = max(0, min(int(s["from_index"]), len(pts) - 1))
+        if turn[0] == "arrive":
+            i = len(pts) - 1
+        m = {"type": turn[0], "location": pts[i][:2]}
+        if turn[1]:
+            m["modifier"] = turn[1]
+        if turn[0] == "depart":
+            m["bearing_after"] = _bearing(pts, i)
+        if turn[0] == "roundabout" and ins.get("roundabout_exit"):
+            m["exit"] = ins["roundabout_exit"]
+        out = {"name": "" if turn[0] == "arrive" else _first(ins.get("streets")), "maneuver": m,
+               "distance": s.get("distance"), "duration": s.get("time")}
+        if turn[0] == "off ramp":
+            out["exit_no"], out["toward"] = _first(ins.get("exitNumber")), _first(ins.get("exitTowards"))
+        steps.append(out)
+    if not steps or len(pts) < 2:
+        raise ValueError("empty route")
+    if steps[-1]["maneuver"]["type"] != "arrive":
+        steps.append({"name": "", "maneuver": {"type": "arrive", "location": pts[-1][:2]}, "distance": 0, "duration": 0})
+    return {"duration": p["time"], "distance": p["distance"],
+            "geometry": {"type": "LineString", "coordinates": [c[:2] for c in pts]}, "legs": [{"steps": steps}]}
+
+
+def route(a, b, phone="", address=""):
+    a, b = point(a), point(b)
+    if not key():
+        raise Refused(503, "nokey", "Directions are not set up on this server.")
+    allow("a:" + address, ADDRESS_HOUR)
+    allow("p:" + (phone or address), PHONE_HOUR)
+    spend(1)
+    j = _get("routing", {"waypoints": f"{a[0]:.6f},{a[1]:.6f}|{b[0]:.6f},{b[1]:.6f}", "mode": "drive",
+                         "details": "instruction_details", "units": "metric", "lang": "en", "format": "geojson"})
+    try:
+        r = to_app(j)
+        first = r["geometry"]["coordinates"][0]
+        if meters(a, (first[1], first[0])) > 21_000:       # not our start: never send a driver somewhere else
+            raise ValueError("wrong start")
+        far = int(r["distance"] // 500_000)                # long routes cost one more credit for each full 500 km
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise Refused(502, "down", "Routing is unavailable right now. Try again in a moment.")
+    if far:
+        try:
+            spend(far)
+        except Refused:
+            pass                                           # already spent: the driver still gets this route
+    return r
+
+
+def find(q, near=None, phone="", address=""):
+    """The place for a typed address, or None. Fields are named like the ones the app already turns into a label."""
+    q = str(q or "").strip()[:233]
+    if len(q) < 3:
+        raise Refused(400, "bad", "Type a bit more of the address.")
+    if not key():
+        raise Refused(503, "nokey", "Address lookup is not set up on this server.")
+    allow("a:" + address, ADDRESS_HOUR)
+    allow("f:" + (phone or address), 2 * PHONE_HOUR)
+    args = {"text": q, "format": "json", "limit": 1, "lang": "en"}
+    if near:
+        lat, lon = point(near)
+        args["bias"] = f"proximity:{lon:.3f},{lat:.3f}"
+    spend(1)
+    got = (_get("geocode/search", args).get("results") or [None])[0]
+    if not got or got.get("lat") is None or got.get("lon") is None:
+        return None
+    return {k: got.get(k) for k in ("lat", "lon", "name", "housenumber", "street", "city", "county", "state", "country")}

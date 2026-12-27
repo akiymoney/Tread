@@ -1,0 +1,134 @@
+"""Directions through the server, its limits, and the recording rule by country. No network and no key needed."""
+import contextlib, io, json, os, urllib.error
+import directions as D
+import recording_rules as R
+
+SECRET = "not-a-real-key-123"
+
+
+@contextlib.contextmanager
+def geo(answer, keyed=True):
+    """Pretend to be Geoapify. answer: a dict, or an HTTP error number."""
+    asked, real = [], D.urllib.request.urlopen
+
+    def urlopen(url, timeout=None):
+        asked.append(url)
+        if isinstance(answer, int):
+            raise urllib.error.HTTPError(url, answer, "no", {}, io.BytesIO(b"{}"))
+        return io.BytesIO(json.dumps(answer).encode())
+    D.urllib.request.urlopen = urlopen
+    if keyed: os.environ["GEOAPIFY_KEY"] = SECRET
+    else: os.environ.pop("GEOAPIFY_KEY", None)
+    D._hits.clear(); D._day[:] = [None, 0]
+    try: yield asked
+    finally:
+        D.urllib.request.urlopen = real; os.environ.pop("GEOAPIFY_KEY", None)
+
+
+def step(kind, i, j, streets=(), **k):
+    return {"from_index": i, "to_index": j, "distance": 100, "time": 10, "instruction": {"type": kind, "text": "", "streets": list(streets), **k}}
+
+
+def trip(dist=9000):
+    line = [[-95.37, 29.76], [-95.38, 29.76], [-95.38, 29.75], [-95.40, 29.75]]
+    return {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {"type": "MultiLineString", "coordinates": [line]},
+            "properties": {"distance": dist, "time": 700, "legs": [{"distance": dist, "time": 700, "steps": [
+                step("StartAt", 0, 1, ["Main Street"]), step("Left", 1, 2, ["Travis Street"]), step("SomethingNew", 2, 2),
+                step("ExitRight", 2, 3, [], exitNumber=["763"], exitTowards=["Galveston"]), step("DestinationReachedLeft", 3, 3)]}]}}]}
+
+
+HERE, THERE = [29.76, -95.37], [29.75, -95.40]
+
+
+def refused(f, status, code):
+    try: f()
+    except D.Refused as e:
+        assert (e.status, e.code) == (status, code), (e.status, e.code)
+        assert SECRET not in e.text + repr(e); return e
+    raise AssertionError("not refused")
+
+
+def test_route_in_the_shape_the_app_reads():
+    with geo(trip()) as asked:
+        r = D.route(HERE, THERE, "a")
+    assert "waypoints=29.760000,-95.370000|29.750000,-95.400000" in asked[0], asked
+    s = r["legs"][0]["steps"]
+    assert [x["maneuver"]["type"] for x in s] == ["depart", "turn", "off ramp", "arrive"]
+    assert s[0]["maneuver"]["bearing_after"] == 270 and s[1]["maneuver"]["modifier"] == "left" and s[1]["name"] == "Travis Street"
+    assert s[1]["maneuver"]["location"] == [-95.38, 29.76] and s[3]["maneuver"]["location"] == [-95.40, 29.75]
+    assert (s[2]["exit_no"], s[2]["toward"]) == ("763", "Galveston") and r["duration"] == 700 and len(r["geometry"]["coordinates"]) == 4
+    assert SECRET not in json.dumps(r)
+
+
+def test_no_key_and_errors_never_show_the_key():
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        with geo(trip(), keyed=False) as asked:
+            refused(lambda: D.route(HERE, THERE), 503, "nokey"); assert not asked
+        for http, want in ((400, (404, "noroute")), (401, (502, "down")), (429, (429, "full")), (500, (502, "down"))):
+            with geo(http): refused(lambda: D.route(HERE, THERE), *want)
+        with geo({"features": []}): refused(lambda: D.route(HERE, THERE), 502, "down")
+        with geo(trip()): refused(lambda: D.route([48.1, 11.5], THERE), 502, "down")   # an answer that starts somewhere else
+        for bad in (None, [1], ["x", 2], [float("nan"), 0], [91, 0]):
+            with geo(trip()) as asked: refused(lambda: D.route(bad, THERE), 400, "bad"); assert not asked
+    assert SECRET not in out.getvalue() and "29.7" not in out.getvalue(), out.getvalue()
+
+
+def test_limits():
+    with geo(trip()) as asked:
+        for _ in range(D.PHONE_HOUR): D.route(HERE, THERE, "a", "ip")
+        refused(lambda: D.route(HERE, THERE, "a", "ip"), 429, "slow")
+        D.route(HERE, THERE, "b", "ip"); assert len(asked) == 35
+        D._day[1] = D.DAY_CREDITS
+        assert refused(lambda: D.route(HERE, THERE, "c", "ip"), 429, "full").text.startswith("Directions are full for today")
+        assert len(asked) == 35
+        D._day[0] = "yesterday"; D.route(HERE, THERE, "c", "ip"); assert D._day[1] == 1
+    with geo(trip(2_600_000)):
+        D.route(HERE, THERE, "a"); assert D._day[1] == 6, "1, and 1 for each full 500 km"
+
+
+def test_find():
+    with geo({"results": [{"lat": 29.7, "lon": -95.4, "housenumber": "1200", "street": "Westheimer Road", "city": "Houston", "x": 1}]}) as asked:
+        a = D.find("1200 Westheimer", HERE, "a")
+    assert a["housenumber"] == "1200" and "x" not in a and "bias=proximity:-95.370,29.760" in asked[0]
+    with geo({"results": []}): assert D.find("nowhere at all") is None
+
+
+def test_recording_rule():
+    full = dict(houston=(29.76, -95.37), pier=(29.2855, -94.789), key_west=(24.5465, -81.7975), honolulu=(21.28, -157.83), anchorage=(61.2, -149.9))
+    for n, p in full.items(): assert R.look(*p)["recording"] == "full", n
+    off = dict(Germany=(52.52, 13.405), France=(48.8566, 2.3522), Mexico=(25.67, -100.31), Canada=(45.42, -75.7))
+    for n, p in off.items(): assert R.look(*p)["recording"] == "off" and R.look(*p)["why"] == f"Recording is off in {n}.", R.look(*p)
+    assert R.look(27.506, -99.507)["why"] == "Recording is off this close to the Mexico border."   # Laredo
+    assert R.look(42.33, -83.05)["recording"] == "off"       # Detroit's river side
+    assert R.look(26, -90)["country"] is None and R.look(26, -90)["recording"] == "off"   # open sea
+    assert 400_000 < R.look(29.76, -95.37)["room_m"] <= 500_000
+    a = R.look(28.4, -99.5); b = R.look(28.0, -99.5)
+    assert a["room_m"] > b["room_m"] > 0
+    assert R.look(32.72, -117.16)["recording"] == "full" and R.look(32.72, -117.16, 30_000)["recording"] == "off"   # not sure where: the stricter one
+    for bad in ((None, 1), (91, 0), (float("nan"), 0), ("x", 0)):
+        try: R.look(*bad); assert False, bad
+        except (TypeError, ValueError): pass
+
+
+def test_server_paths():
+    try:
+        import main
+        from fastapi.testclient import TestClient
+    except ImportError as e:
+        print("   (skipped here: %s)" % e); return
+    c = TestClient(main.app)
+    assert c.get("/api/maps").json() == {"directions": None}
+    r = c.post("/api/route", json={"from": HERE, "to": THERE}); assert r.status_code == 503 and r.json()["code"] == "nokey"
+    assert c.post("/api/recording-rule", json={"lat": 29.76, "lon": -95.37}).json()["recording"] == "full"
+    assert c.post("/api/recording-rule", json={}).status_code == 400
+    with geo(trip()):
+        assert c.get("/api/maps").json() == {"directions": "geoapify"}
+        r = c.post("/api/route", json={"from": HERE, "to": THERE}, headers={"X-Tread-Phone": "a"})
+        assert r.status_code == 200 and SECRET not in r.text
+        assert c.post("/api/find", json={"q": "x"}).status_code == 400
+    assert "TreadMaps" in c.get("/").text
+
+
+for n, f in list(globals().items()):
+    if n.startswith("test_"): f(); print("ok", n)

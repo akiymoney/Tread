@@ -19,6 +19,8 @@ from live import make_live_endpoint
 import clip_lanes
 import bayou_lx
 import bayou_x
+import directions
+import recording_rules
 import memory_db
 import trip_memory
 
@@ -187,12 +189,12 @@ def _read(name: str) -> str:
 
 @app.get("/")
 def home():
-    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js) and the box follower (follow.js) added when those files are present."""
+    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js) and maps.js added when those files are present."""
     html = (BASE / "index.html").read_text(encoding="utf-8")
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("mapui.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("maps.js"), _read("mapui.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -254,6 +256,47 @@ def models():
 def regressions():
     """Engineering memory: baseline (dc70824) vs latest run per labeled clip."""
     return {"baseline_sha": memory_db.BASELINE_SHA, "clips": memory_db.regression_report()}
+
+
+# ---- maps: directions, address lookup, and where a drive may be recorded ----
+# Places come in the body, never in the address, so they are not in the server's request log. Nothing is stored.
+def _who(request: Request):
+    phone = re.sub(r"[^0-9a-zA-Z-]", "", request.headers.get("x-tread-phone", ""))[:55]
+    ahead = request.headers.get("x-forwarded-for", "").split(",")[0].strip()[:55]
+    return {"phone": phone, "address": ahead or (request.client.host if request.client else "?")}
+
+
+def _no(e):
+    return JSONResponse({"code": e.code, "text": e.text}, status_code=e.status)
+
+
+@app.get("/api/maps")
+def maps_status():
+    return {"directions": "geoapify" if directions.key() else None}
+
+
+@app.post("/api/route")
+def maps_route(request: Request, payload: dict = Body(...)):
+    try:
+        return directions.route(payload.get("from"), payload.get("to"), **_who(request))
+    except directions.Refused as e:
+        return _no(e)
+
+
+@app.post("/api/find")
+def maps_find(request: Request, payload: dict = Body(...)):
+    try:
+        return {"place": directions.find(payload.get("q"), payload.get("near"), **_who(request))}
+    except directions.Refused as e:
+        return _no(e)
+
+
+@app.post("/api/recording-rule")
+def recording_rule(payload: dict = Body(...)):
+    try:
+        return recording_rules.look(payload.get("lat"), payload.get("lon"), payload.get("acc"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "That place could not be read.")
 
 
 @app.get("/api/auth")
