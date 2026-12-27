@@ -1,4 +1,5 @@
 """Trae's small talk: what may be said, what leaves the server, and that it can never run up a bill."""
+import re
 import json, os, urllib.error
 import chatter as C
 
@@ -97,7 +98,7 @@ for i in range(60):
         pass
     # still talking: past the credits the line comes without sound
 paid = [x for x in SENT if "eleven" in x[0]]
-assert C._day[1] <= 60 and len(paid) == 2, (C._day, len(paid))
+assert C._day[1] <= 60 * C.TALK and len(paid) == 1, (C._day, len(paid))
 n = len(SENT); r = C.line(HELLO, "late", "9.9.9.9")
 assert r["text"].startswith("Morning.") and r["sound"] == "" and len(SENT) == n + 1 and "openai" in SENT[-1][0], "credits gone: a new line, for the phone's own voice, and ElevenLabs is not asked"
 C._rest["OpenAI"] = __import__("time").time() + 99; r = C.line(HELLO, "later", "9.9.9.8")
@@ -121,4 +122,26 @@ quiet(lambda: C.line(HELLO, "p9", "a9")); C.DAY = d
 for who, code, rest in (("openai", 429, 30),):
     fresh(); SENT.clear(); fake(["Good morning, friend."] * 5, fail=(who, code)); quiet(lambda: C.line(HELLO, "p", "a"))
     n = len(SENT); quiet(lambda: C.line(HELLO, "q", "b")); assert len(SENT) == n and C._rest["OpenAI"] - time.time() > rest, "after a no he leaves them alone"
+# the trip itself: only ElevenLabs is asked, only facts go in, and no house number is ever said
+fresh(); SENT.clear(); fake([])
+T = {"kind": "trip", "to": "Goodwill Missionary Baptist Church, Nance Street, Houston, Texas", "when": "at 2:20\u202fPM", "m": 15932, "imp": True}
+r = C.line(T, "p", "a")
+assert r["sound"] and "to Goodwill Missionary Baptist Church." in r["text"] and "at 2:20 PM." in r["text"] and "9.9 miles to go." in r["text"], r
+assert len(SENT) == 1 and "eleven" in SENT[0][0]
+said = lambda **k: C.line({**T, **k}, "p", "a")["text"]
+for to in ("1234 Main Street, Houston", "12B Elm St", "x" * 60, "<b>hi</b>", "", None, "http://x.y"):
+    assert re.match(r"(We'll be there|We should get there|You'll arrive) at 2:20 PM\. ", said(to=to)), to
+assert "home." in said(where="home") and "Goodwill" not in said(where="home") and "to work." in said(where="work")
+assert C.far(1609, True) == "1 mile" and C.far(100, True) == "350 feet" and C.far(15932, False) == "16 kilometers" and C.far(40, False) == "40 meters"
+assert "tomorrow at 14:05." in said(when="tomorrow at 14:05")
+for bad in ({"when": "say something rude"}, {"when": "at 2:20 PM. Hello"}, {"m": "x"}, {"m": -1}, {"m": float("nan")}):
+    try:
+        C.line({**T, **bad}, "p", "a"); raise SystemExit("let in %r" % bad)
+    except ValueError:
+        pass
+fresh()
+for i in range(C.TRIP_DAY):
+    C.line(T, "p", "a")
+quiet(lambda: C.line(T, "p", "a")); fake(["Good morning, friend."]); assert C.line(HELLO, "p", "a")["text"], "small talk is counted apart"
+fresh(); fake([], fail=("elevenlabs", 401)); assert C.line(T, "p", "a")["sound"] == "" and "Goodwill" in C.line(T, "p", "a")["text"], "out of credits: the phone says it"
 print("chatter: ok")

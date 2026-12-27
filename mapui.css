@@ -391,3 +391,21 @@ html.cards .fp{position:static;width:100%;max-width:none;max-height:100vh!import
 #teach[hidden]{display:none}#teach p{margin:5px 0 8px}#teach div{display:flex;gap:8px}#teach small{display:block;margin-top:8px;color:var(--mut)}
 #teach button{flex:1 1 auto;min-height:34px;padding:5px 13px;border-radius:987px}
 #nvteach{margin-top:5px}#nvteach[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}
+/* GPS: a circle in the top left corner, the same distance from the edges as the info button. Glows like the camera button, red when there is no position.
+   34 beside the open search bar on a phone, 55 where there is room for it */
+#m-nav#m-nav#m-nav#m-nav#m-nav #driver>.hd{top:max(8px,env(safe-area-inset-top))!important}
+#m-nav#m-nav#m-nav#m-nav#m-nav:has(#nvstage.road) #driver>.hd{top:max(5px,env(safe-area-inset-top))!important;left:max(5px,env(safe-area-inset-left))!important}
+#m-nav#m-nav#m-nav#m-nav#m-nav .pills{gap:5px;align-items:center;min-height:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;overflow:visible}
+#m-nav#m-nav#m-nav#m-nav#m-nav .pills .pill:not(#nvst){background:var(--card);border:1px solid var(--edge);border-radius:987px;-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px)}
+#m-nav#m-nav#m-nav#m-nav#m-nav .pills #nvst{--lit:#e5484d;--d:34px;box-sizing:border-box;display:flex;flex-flow:column;align-items:center;justify-content:center;gap:1px;width:var(--d);height:var(--d);padding:0;border:2px solid var(--lit);border-radius:50%;background:var(--card);-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);color:var(--ink);font-size:8px;font-weight:800;line-height:1;letter-spacing:0;box-shadow:0 0 13px -2px var(--lit),inset 0 0 13px -5px var(--lit)}
+#m-nav#m-nav#m-nav#m-nav#m-nav .pills #nvst[data-s="ok"]{--lit:var(--teal)}
+#m-nav#m-nav#m-nav#m-nav#m-nav .pills #nvst::before{display:none}
+#nvst i{font-style:normal}
+@container driver (min-width:513px){#m-nav#m-nav#m-nav#m-nav#m-nav .pills #nvst{--d:55px;font-size:13px}}
+@container driver (max-width:512px){#m-nav#m-nav#m-nav #nvpanel:not(.collapsed){width:calc(100% - 94px)}}
+/* whose map it is: two small lines in the corner, never behind the trip card (both ask for their name on the map) */
+#m-nav .nvattr{right:max(3px,env(safe-area-inset-right));bottom:max(5px,env(safe-area-inset-bottom));padding:2px 3px;letter-spacing:-.2px;line-height:9px;text-align:right}
+/* the trip card stands on the same line */
+body[data-route] #m-nav#m-nav .nvsum{bottom:max(5px,env(safe-area-inset-bottom))}
+#nvsay[aria-busy="true"]{opacity:.55}
+
