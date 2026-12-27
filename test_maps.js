@@ -60,3 +60,8 @@ assert.strictEqual(mtxt({name:'',maneuver:{type:'ferry'}}),'Take the ferry');
  const b=M.box([29.76,-95.37]).split(',').map(Number);assert(Math.abs(far([29.76,-95.37],[b[3],-95.37])-48280)<900&&b[0]<-95.37&&b[2]>-95.37,'30 miles each way')}
 console.log('maps: ok');
 })().catch(e=>{console.error(e);process.exit(1)});
+{ // the search button: nothing unseen on top of it, and the hint only for a press on Play
+  const h=require('fs').readFileSync(__dirname+'/index.html','utf8'),c=require('fs').readFileSync(__dirname+'/mapui.css','utf8'),a=require('assert');
+  a(/#nvpanel\.collapsed \.nvr\{visibility:hidden\}/.test(c),'a closed search has no hidden play button');
+  a(h.includes('if(!toTxt){if(!played)return;')&&h.includes('stopNav():go(true)')&&(h.match(/go\(true\)/g)||[]).length===1,'only the play button asks for a destination');
+}

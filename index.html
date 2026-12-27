@@ -7,6 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>(function(){var h=new Date().getHours();document.documentElement.dataset.theme=(h<7||h>=19)?'dark':'light'})()</script>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+<script>if(location.search==='?cards'&&parent!==window){window.TREAD_CARDS=1;document.documentElement.classList.add('cards')}</script>
 <style>
 
 :root{--bg1:#f2f6fa;--bg2:#d9e4ee;--card:rgba(255,255,255,.64);--pnl:rgba(247,250,253,.88);--edge:rgba(116,148,184,.3);--hi:rgba(255,255,255,.95);--sh:rgba(28,62,104,.16);--ink:#0e2236;--mut:#566d85;--teal:#0589ab;--vio:#2447b0;--amber:#b8700a;--tile:rgba(255,255,255,.58);--btn:rgba(255,255,255,.85);--glow:rgba(0,196,240,.38);--screen:#0a1726;--danger:#b8403c;--color-1:#94D7C3;--color-2:#D794CA;--color-3:#D7A194;--f-head:"Sora","Manrope",system-ui,sans-serif;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -316,7 +317,7 @@ details[open]>summary{margin-bottom:5px}
         <div class="row" style="margin-bottom:10px"><button type="button" id="vb" aria-pressed="true" aria-label="Turn Trae’s voice off" style="min-height:40px;padding:6px 14px">Voice</button><span class="pill" id="ais">Initializing</span></div>
         <p class="note aie" id="aie" hidden></p>
         <div class="chat" id="ch" role="log" aria-live="polite"></div>
-        <p class="note">Trae reads Tread Lab’s own measurements and the route you set, not the video. It speaks up on its own, explains what the system reported, and never controls the car. Voice uses your browser’s built-in speech and starts after your first tap on the page.</p>
+        <p class="note">Trae reads Tread Lab’s own measurements and the route you set, not the video. It speaks up on its own, explains what the system reported, and never controls the car. In English it speaks in its own recorded voice, in other languages with your browser’s, after your first tap on the page.</p>
       </div>
     </section>
 
@@ -365,7 +366,7 @@ details[open]>summary{margin-bottom:5px}
           <div class="row"><input type="file" id="du" accept="video/*" aria-label="Choose a clip to analyze"><button id="db">Detect objects</button></div>
           <div class="row"><input type="text" id="dl" placeholder="Regression label (optional, e.g. foggy-highway)" aria-label="Regression label" style="flex:1 1 180px;min-width:0"><input type="text" id="dc" placeholder="Conditions (optional)" aria-label="Road conditions" style="flex:1 1 180px;min-width:0"></div>
           <div class="row"><label class="note" style="margin:0" for="ds">Start at (optional, e.g. 6:00):</label><input type="text" id="ds" inputmode="text" placeholder="0:00" style="flex:0 1 96px;min-width:0"></div>
-          <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles and lanes in one minute of it, then plays the results in Live View with the corridor. Allow about 5 minutes for a full minute of video. It needs the server from the repo and won’t work in a preview.</p>
+          <p class="note" id="dm">Sends the clip to your Tread server, finds vehicles and lanes in one minute of it, then plays the results in the Playback card with the corridor. Allow about 5 minutes for a full minute of video. It needs the server from the repo and won’t work in a preview.</p>
         </section>
 
 <section class="card" id="m-load">
@@ -639,7 +640,7 @@ $('#fj').onchange=function(e){
 $('#rs').onclick=function(){labClip=false;vid=null;setDims(0,0);$('#fi').value='';$('#fj').value='';F=SIM;N=F.length;FPS=10;src='simulated';T0=0;CL=null;$('#sl').max=N-1;bdSet('Simulated overlay','sim');$('#hp').textContent='Simulated data';aiReset();$('#jm').textContent='Load a file in data format v1 to replace the simulated detections.';setPlay(false);go(0)};
 
 function setVideo(u){var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onloadeddata=function(){vid=v;setDims(v.videoWidth,v.videoHeight);go(0)};v.loop=true;v.onseeked=draw;v.src=u}
-function enterTest(){labClip=true;pnClose(false);if(window.TreadNav&&TreadNav.showLab)TreadNav.showLab();draw()}
+function enterTest(){labClip=true;pnClose(false);if(window.TREAD_CARDS)pnOpen('pn-play');if(window.TreadNav&&TreadNav.showLab)TreadNav.showLab();draw()}
 window.TreadLab={hasClip:function(){return labClip},pause:function(){if(playing)setPlay(false)},repaint:function(){draw()}};
 function say(t){$('#dm').textContent=t}
 $('#db').onclick=function(){
@@ -706,8 +707,8 @@ function aiReset(){
   else aiStatus('Initializing');
   if(LIVE.on)aiStatus((LIVE.error||!LIVE.connected)?'Not watching camera':'Monitoring');
 }
-/* ---- Trae's voice: his own recordings (voice.js) in English, the browser's built-in speech for the rest. Nothing said is sent anywhere. ---- */
-var VOICE={ok:('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window),on:true,q:[],busy:false,cur:null,curRoad:false,curRank:null,v:null,unlocked:false,blocked:false,free:0,wait:0,cut:function(){if(window.TreadVoice)TreadVoice.cut()}};
+/* ---- Trae's voice: his own recordings (voice.js) in English, the browser's built-in speech for the rest. Small talk (chat.js) comes from the server and gives way to everything else. ---- */
+var VOICE={ok:('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window),on:true,q:[],busy:false,cur:null,curRoad:false,curRank:null,v:null,unlocked:false,blocked:false,free:0,wait:0,chat:0,cut:function(){if(window.TreadVoice)TreadVoice.cut()}};
 function vPause(){return 1.3+Math.random()*.8}   // seconds of quiet between one sentence and the next
 try{if(localStorage.getItem('trae-voice')==='off')VOICE.on=false}catch(e){}
 function spoken(t){return String(t).replace(/\b1 mi\b/g,'1 mile').replace(/\bmi\b/g,'miles').replace(/\bkm\b/g,'kilometers').replace(/\bft\b/g,'feet').replace(/(\d)\s?m\b/g,'$1 meters').replace(/\b1 min\b/g,'1 minute').replace(/\bmin\b/g,'minutes').replace(/\b1 hr\b/g,'1 hour').replace(/\bhr\b/g,'hours')}
@@ -747,6 +748,7 @@ function vNext(hurry){
 }
 function vSay(t,o){
   if(!VOICE.ok||!VOICE.on||!t)return;o=o||{};
+  if(VOICE.chat){VOICE.chat=0;VOICE.free=0;VOICE.cut()}   // anything real cuts small talk off
   if(o.urgent){VOICE.q=[];VOICE.busy=false;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}}   // a critical warning cuts in
   var _en={t:t,road:!!o.road,rank:o.rank==null?null:o.rank,lang:o.lang||(window.TreadTongue?TreadTongue.lang():'en'),rec:o.rec||null,now:!!(o.now||o.urgent||o.front)};if(o.front)VOICE.q.unshift(_en);else VOICE.q.push(_en);
   while(VOICE.q.length>3){if(o.front)VOICE.q.pop();else VOICE.q.shift()}              // never read out a stale backlog
@@ -756,7 +758,7 @@ $('#vb').onclick=function(){
   if(!VOICE.ok)return;
   if(VOICE.on&&VOICE.blocked){VOICE.blocked=false;VOICE.unlocked=true;vLabel();vSay(window.TreadTongue&&TreadTongue.say('on')||'Voice on.',{rec:[['s:on']],now:true});return}
   VOICE.on=!VOICE.on;try{localStorage.setItem('trae-voice',VOICE.on?'on':'off')}catch(x){}
-  if(!VOICE.on){VOICE.q=[];VOICE.busy=false;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}}
+  if(!VOICE.on){VOICE.chat=0;VOICE.q=[];VOICE.busy=false;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}}
   VOICE.blocked=false;vLabel();
   if(VOICE.on){VOICE.unlocked=true;vSay(window.TreadTongue&&TreadTongue.say('on')||'Voice on.',{rec:[['s:on']],now:true})}
 };
@@ -770,7 +772,12 @@ if(VOICE.ok){pickVoice();if('onvoiceschanged' in speechSynthesis)speechSynthesis
 vLabel();
 
 window.TreadAI={speak:function(){   // the next language this phone has a voice for, and a word in it
-  var T=window.TreadTongue;if(!T||!VOICE.ok)return;T.set(T.after());TreadAI.hush();vSay(T.about[T.lang()].hello,{rec:[['s:hello']],now:true})},hush:function(){VOICE.q=[];VOICE.busy=false;VOICE.free=0;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}},say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
+  var T=window.TreadTongue;if(!T||!VOICE.ok)return;T.set(T.after());TreadAI.hush();vSay(T.about[T.lang()].hello,{rec:[['s:hello']],now:true})},hush:function(){VOICE.chat=0;VOICE.q=[];VOICE.busy=false;VOICE.free=0;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}},quiet:function(){return VOICE.ok&&VOICE.on&&!VOICE.blocked&&!VOICE.busy&&!VOICE.q.length&&!VOICE.chat&&VOICE.free<Date.now()&&!LIVE.pending&&!(window.TreadTongue&&TreadTongue.other())},
+  chat:function(text,sound){   // small talk: only into silence, only in his own voice
+    var V=window.TreadVoice;if(!V||!TreadAI.quiet())return false;
+    var me=VOICE.chat=(VOICE.chats=(VOICE.chats||0)+1);function end(){if(VOICE.chat===me){VOICE.chat=0;VOICE.free=Date.now()+vPause()*1000}}
+    V.raw(sound,function(){aiAdd('info',text,null)},end,end);return true},
+  say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
 function gInfo(o,n){
   var g=o.id?growth(track(o.id,n)):null;if(!g)return{trend:'unavailable'};
   var r={trend:g.g>DZ?'growing':g.g<-DZ?'shrinking':'stable',relative_growth_per_s:+g.g.toFixed(2),growth_confidence:(o.unk||g.res>=.05)?'low':'high'};
@@ -1085,7 +1092,7 @@ function liveNarrateFrame(){   // fixed phrases on the phone; live mode never ca
   var quiet=LIVE_QUIET&&liveQuietFrame(LIVE.narr,LIVE.tCapture,{warned:!!fresh.length,
     confirmed:boxes.some(function(o){return o&&o.state==='confirmed'}),
     moving:liveMoving(),
-    voiceFree:VOICE.ok&&VOICE.on&&!VOICE.busy&&!VOICE.q.length&&!(VOICE.free>Date.now())&&!LIVE.pending});   // lowest priority: only into a free voice
+    voiceFree:VOICE.ok&&VOICE.on&&!VOICE.busy&&!VOICE.q.length&&!(VOICE.free>Date.now())&&!VOICE.chat&&!LIVE.pending});   // lowest priority: only into a free voice
   if(fresh.length){
     liveSpeak(fresh[0],LIVE.tCapture);   // highest priority speaks
     fresh.slice(1).forEach(function(a){liveTrace(a,false,'lower_priority',LIVE.tCapture);liveOwe(LIVE.narr,a,LIVE.tCapture)});
@@ -1288,7 +1295,7 @@ function parsePhoton(j){
 
 var $=function(s){return document.querySelector(s)};
 var W=640,H=360,mode='map',displaySource='camera',rc=$('#nvroad').getContext('2d');
-var hintT=0;function msg(t){clearTimeout(hintT);var e=$('#nvmsg');e.textContent=t||'';e.hidden=!t}
+var hintT=0,hintOn=false;function msg(t){clearTimeout(hintT);hintOn=false;var e=$('#nvmsg');e.textContent=t||'';e.hidden=!t}
 function setSt(t){var e=$('#nvst');e.textContent=t;e.dataset.s=/^GPS ready/.test(t)?'ok':/^(Locating|GPS is slow)/.test(t)?'wait':/^Route preview/.test(t)?'sim':'off'}   
 var NAVF={active:false};                  
 function tell(t,o){if(window.TreadAI)window.TreadAI.say('info',t,o)}
@@ -1362,7 +1369,7 @@ function startNote(){}
 
 
 function treadMap(){
- if(!window.maplibregl)return null;
+ if(window.TREAD_CARDS||!window.maplibregl)return null;
  var style={version:8,sources:{ofm:{type:'vector',url:'https://tiles.openfreemap.org/planet'}},glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',layers:[
   {id:'bg',type:'background',paint:{'background-color':'#0a1726'}},
   {id:'water',type:'fill',source:'ofm','source-layer':'water',paint:{'fill-color':'#10283d'}},
@@ -1431,6 +1438,7 @@ function applyUpMap(){var U=window.TreadUp?TreadUp.get():0;if(typeof syncMe==='f
  var nv=$('#nvrc');if(nv)nv.style.setProperty('--north',(-map._gl.getBearing()-U)+'deg')}
 document.addEventListener('tread:up',applyUpMap);applyUpMap();
 if(map){map.on('dragstart',function(){follow=false});var at=$('#nvattr');if(at)at.textContent='MapLibre | © OpenStreetMap contributors | OpenFreeMap'}
+else if(window.TREAD_CARDS){}
 else if(window.L){
   map=L.map('nvmap',{zoomControl:true,attributionControl:false}).setView([39.5,-98.35],4);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
@@ -1661,11 +1669,11 @@ function resolve(inp,A,what){
     var miss=r.noNum||(r===p&&p.want);if(miss)msg('I couldn’t find house number '+miss+', so I’m routing to the street.');
     inp.value=r.label;A.pick=r;return r});
 }
-function go(){
+function go(played){   // played: the play button itself was pressed
   if(busy)return;msg('');
   var toTxt=$('#nvto').value.trim();
   if(A_to.set&&toTxt){A_to.saveTyped();return}
-  if(!toTxt){msg('Enter a destination first.');hintT=setTimeout(function(){msg('')},5000);$('#nvto').focus();return}
+  if(!toTxt){if(!played)return;msg('Enter a destination first.');hintOn=true;hintT=setTimeout(function(){msg('')},5000);$('#nvto').focus();return}
   busy=true;$('#nvgo').disabled=true;delete $('#nvgo').dataset.icon;$('#nvgo').textContent='…';
   
   var startP=(startGps()?(fresh()?Promise.resolve(true):(setSt('Locating…'),waitFix(12000))):Promise.resolve(false)).then(function(ok){
@@ -1690,7 +1698,8 @@ function go(){
     else msg('Routing is unavailable right now. Try again in a moment.');
   }).then(function(){busy=false;$('#nvgo').disabled=false;syncGo()});
 }
-$('#nvgo').onclick=function(){navOn()?stopNav():go()};syncGo();
+$('#nvpanel').addEventListener('focusout',function(e){if(hintOn&&!this.contains(e.relatedTarget))setTimeout(function(){if(hintOn&&!$('#nvpanel').contains(document.activeElement))msg('')},150)});   // the search closes: its hint goes with it
+$('#nvgo').onclick=function(){navOn()?stopNav():go(true)};syncGo();
 
 
 function applyMode(){
@@ -1705,10 +1714,12 @@ function applyMode(){
   else{if(window.TreadLab)TreadLab.pause();if(window.TreadLive)TreadLive.detachNav();if(map)setTimeout(function(){map.invalidateSize()},0)}
 }
 $('#nvtg').onclick=function(){msg('');mode=mode==='map'?'road':'map';applyMode()};   // a message belongs to the view it was said in
-window.TreadNav={gps:function(){return G},startGps:startGps,source:function(){return displaySource},showLab:function(){displaySource='lab';mode='road';applyMode()},enterCamera:function(){if(displaySource==='camera'&&mode==='road')return false;displaySource='camera';mode='road';applyMode();return true},onFrame:function(c){if(mode!=='road'||displaySource!=='lab')return;var nr=$('#nvroad');if(nr.width!==c.width||nr.height!==c.height){nr.width=c.width;nr.height=c.height}rc.drawImage(c,0,0,nr.width,nr.height)},facts:function(){return NAVF}};
+window.TreadNav={gps:function(){return G},startGps:startGps,source:function(){return displaySource},showLab:function(){if(window.TREAD_CARDS)return;displaySource='lab';mode='road';applyMode()},enterCamera:function(){if(displaySource==='camera'&&mode==='road')return false;displaySource='camera';mode='road';applyMode();return true},onFrame:function(c){if(window.TREAD_CARDS){if(window.TreadCards)TreadCards.frame(c);return}if(mode!=='road'||displaySource!=='lab')return;var nr=$('#nvroad');if(nr.width!==c.width||nr.height!==c.height){nr.width=c.width;nr.height=c.height}rc.drawImage(c,0,0,nr.width,nr.height)},facts:function(){return NAVF},
+  trip:function(){var L=ROUTE&&ROUTE.left;if(!L||ROUTE.off)return null;var P=saved().all(),at=function(p){return p&&ROUTE.b&&hav([p.lat,p.lon],[ROUTE.b.lat,ROUTE.b.lon])<89};
+    return{id:ROUTE.b,live:L.live,min:L.sec/60,arrived:!!ROUTE.arrived,next:NAVF.distance_m,speed:G.speed||0,to:at(P.home)?'home':at(P.work)?'work':''}}};
 
 
-try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(function(r){if(r.state==='granted')startGps();else if(r.state==='denied')setSt('Location blocked')}).catch(function(){})}catch(e){}
+try{if(!window.TREAD_CARDS&&navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(function(r){if(r.state==='granted')startGps();else if(r.state==='denied')setSt('Location blocked')}).catch(function(){})}catch(e){}
 startNote();
 })();
 </script>
@@ -2070,6 +2081,16 @@ window.TreadArrows=function(side,distM,stepIdx){
 })();
 </script>
 <script>document.getElementById('dock-fab').onclick=function(){var d=document.getElementById('dock');if(!d.classList.contains('open')&&window.TreadRecMenuClose)TreadRecMenuClose();d.classList.toggle('open');this.textContent=d.classList.contains('open')?'×':'+';this.setAttribute('aria-expanded',d.classList.contains('open'))};
-/* The menu button of the live view lives on the /admin page now. Its buttons come here as /#perc and so on: the live view with that panel open. */
-(function(){var m=/^#(play|trae|perc|tools)$/.exec(location.hash);if(!m)return;history.replaceState(null,'',location.pathname+location.search);var g=document.getElementById('nvtg'),b=document.getElementById('dk-'+m[1]);if(!document.getElementById('nvstage').classList.contains('road'))g.click();b.click()})();</script></body>
+/* The /admin page shows the four instruments as cards of its own: it opens this page as /?cards in a small frame. Here nothing but the cards is on: no map, no GPS, no camera. */
+(function(){if(!window.TREAD_CARDS)return;
+var box=document.createElement('div'),pic=document.createElement('canvas'),last=-1;box.id='cards';pic.id='cardpic';document.body.appendChild(box);
+['play','trae','perc','tools'].forEach(function(k){box.appendChild(document.getElementById('pn-'+k))});
+var pb=document.querySelector('#pn-play .fpb');pb.insertBefore(pic,pb.firstChild);
+function now(){return box.querySelector('.fp:not([hidden])')}
+function press(id){document.getElementById('dk-'+id.slice(3)).click()}
+box.addEventListener('click',function(e){var p=now();if(p&&e.target.closest('[data-close]'))press(p.id)});
+function size(){var p=now(),h=p?p.querySelector('.fph').offsetHeight+p.querySelector('.fpb').scrollHeight+2:0;if(h!==last){last=h;try{parent.BXCard(h)}catch(e){}}}
+setInterval(size,200);
+window.TreadCards={show:function(k){var p=now(),id='pn-'+k;if(k?!p||p.id!==id:p)press(k?id:p.id);last=-1;size()},
+ frame:function(c){if(pic.width!==c.width||pic.height!==c.height){pic.width=c.width;pic.height=c.height}pic.getContext('2d').drawImage(c,0,0)}};TreadLab.repaint()})();</script></body>
 </html>

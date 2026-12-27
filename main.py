@@ -19,6 +19,7 @@ from live import make_live_endpoint
 import clip_lanes
 import bayou_light
 import bayou_x
+import chatter
 import directions
 import recording_rules
 import memory_db
@@ -189,12 +190,12 @@ def _read(name: str) -> str:
 
 @app.get("/")
 def home():
-    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js), maps.js, Trae's languages (tongue.js) and his recorded voice (voice.js) added when those files are present."""
+    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js), maps.js, Trae's languages (tongue.js) his recorded voice (voice.js) and his small talk (chat.js) added when those files are present."""
     html = (BASE / "index.html").read_text(encoding="utf-8")
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -314,6 +315,17 @@ def maps_nearby(request: Request, payload: dict = Body(...)):
         return {"places": directions.nearby(payload.get("kind"), payload.get("near"), **_who(request))}
     except directions.Refused as e:
         return _no(e)
+
+
+@app.post("/api/trae")
+def trae_small_talk(request: Request, payload: dict = Body(...)):
+    """One friendly line in Trae's own voice, or nothing. 204: stay quiet. 503: not set up, stop asking."""
+    try:
+        return chatter.line(payload, **_who(request))
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
+    except chatter.Quiet as e:
+        return Response(status_code=503 if e.off else 204)
 
 
 @app.post("/api/recording-rule")

@@ -53,6 +53,15 @@ function play(rec,pause,done,fail){   // pause(): seconds between two sentences
     last.onended=function(){if(my!==token)return;LIVE=[];done()};
   }).catch(function(){if(my===token){cut();fail()}})}
 
-root.TreadVoice={load:load,wake:wake,find:find,play:play,cut:cut,callout:callout,far:far,turn:turn,open:open,ready:function(){return!!BOX}};
+function raw(buf,begin,done,fail){   // one sound that is not in the box, as loud as the recordings
+  cut();if(!CTX)return fail();var my=token;
+  Promise.all([new Promise(function(ok,no){var p=CTX.decodeAudioData(buf,ok,no);if(p&&p.catch)p.catch(no)}),CTX.state==='running'?0:Promise.race([CTX.resume(),new Promise(function(r){setTimeout(r,250)})])]).then(function(r){
+    if(my!==token)return;if(CTX.state!=='running')throw 0;
+    var b=r[0],x=b.getChannelData(0),s=0,n=0;for(var i=0;i<x.length;i+=7)if(Math.abs(x[i])>.02){s+=x[i]*x[i];n++}
+    var g=CTX.createGain(),q=CTX.createBufferSource();g.gain.value=n?Math.min(2,Math.max(.5,.19/Math.sqrt(s/n))):1;
+    q.buffer=b;q.connect(g);g.connect(CTX.destination);LIVE.push(q);q.onended=function(){if(my===token){LIVE=[];done()}};q.start();begin()
+  }).catch(function(){if(my===token)fail()})}
+
+root.TreadVoice={raw:raw,load:load,wake:wake,find:find,play:play,cut:cut,callout:callout,far:far,turn:turn,open:open,ready:function(){return!!BOX}};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.TreadVoice;
 })(typeof window!=='undefined'?window:globalThis);
