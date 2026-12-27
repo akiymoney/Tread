@@ -7,6 +7,7 @@ function go(o){const w=B.World(o),e=BXPretend(9),d=BXDriver(),r=B.Referee(w),Q=[
 let g=go({seed:11,paint:'good',secs:60,traffic:0});assert(g.r.miles>1&&g.r.out===0&&g.r.worst<.6&&g.d.handovers===0,'holds the lane on good paint');
 g=go({seed:22,paint:'good',secs:40,event:'brakeCheck'});assert(g.r.crash===0,'stops for a brake check');
 g=go({seed:33,paint:'good',secs:15.5,traffic:0,event:'fadePaint'});assert(g.d.handovers===1&&g.d.mode!=='auto','no paint: beeps and hands over');
+{const h=go({seed:33,paint:'good',secs:10.1,traffic:0}),v0=h.w.me.v;g=go({seed:33,paint:'good',secs:13.4,traffic:0,event:'fadePaint'});assert(g.d.blind>0&&g.d.free===0&&g.w.me.v<v0-3,'no fresh paint: no chevrons and already slowing, long before the memory is gone')}
 g=go({seed:33,paint:'good',secs:40,traffic:0,event:'fadePaint'});assert(g.w.me.v<1||g.d.mode==='auto','nobody takes the wheel: it stops, or finds the lane again');
 g=go({seed:44,paint:'good',secs:26,traffic:0,event:'block'});assert(g.r.crash===0&&g.w.me.v<1&&g.d.why==='blocked'&&g.d.handovers===1,'something in the lane: stops short of it and asks for a person');
 {const a=go({seed:9,secs:30}),b=go({seed:9,secs:30});assert(a.w.me.s===b.w.me.s&&a.w.cars.length===b.w.cars.length,'same seed, same road and same traffic')}
@@ -17,7 +18,7 @@ const src=fs.readFileSync('x/driver.js','utf8');assert(!/World|\.cars|wear|Refer
 // a mask -> lines: one yellow on the left, one white on the right
 {const h=192,m=new Uint8Array(640*h);for(let y=60;y<h;y++){const a=300-(y-60),b=340+(y-60);for(let k=-2;k<3;k++){m[y*640+a+k]=2;m[y*640+b+k]=1}}
  const L=BXEyes.trace(m,h,168);assert.deepStrictEqual(L.map(l=>l.color).sort(),['white','yellow']);const y=L.find(l=>l.color==='yellow').points[0];assert(Math.abs(y[0]-169/640)<.01&&y[1]>.99,'line starts where the paint does')}
-// raw Cx answer -> one box, its double dropped
+// raw vehicle answer -> one box, its double dropped
 {const h=72,W=160,n=h*W,o=new Float32Array(6*n).fill(0);for(let i=0;i<n;i++)o[i]=-9;const put=(x,y,s)=>{const i=y*W+x;o[i]=s;for(let c=1;c<5;c++)o[c*n+i]=Math.log(5)};put(80,30,3);put(82,30,2);const b=BXEyes.vehicles(o,h,W,72,.5);assert(b.length===1&&Math.abs(b[0].w-40/640)<1e-6&&Math.abs(b[0].x-(80.5-5)*4/640)<1e-6)}
 // leaving the road is a crash on the scoreboard
 {const w=B.World({seed:3,traffic:0}),r=B.Referee(w);w.me.lat=B.LANES*B.W/2;r.step(1/60,'auto');assert(r.crash===0);w.me.lat=-3;r.step(1/60,'stop');r.step(1/60,'stop');assert(r.crash===1,'off the road counts once')}

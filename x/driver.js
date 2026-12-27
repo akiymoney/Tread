@@ -1,11 +1,12 @@
 /* BaYou-X, the driver. It never touches the world. It gets Tread's corridor, the vehicle boxes, its own speed and its own turning,
    and answers with a steering wheel and two pedals.
-   Its rules: stay in the middle of the corridor. Never closer than 2 chevrons. Lose the lane, beep, hand over. */
+   Its rules: stay in the middle of the corridor. Count the chevrons: each is a golden slice (0.618)
+   of a second of road, and never closer than 2 seconds. No fresh paint, no speed: memory only helps it stop straight. Then beep, hand over. */
 (function(root){
 'use strict';
 var B=root.BX,C=root.TreadCorridor,A=16/9,CAM=B.CAM,cl=B.clamp;
 root.BXDriver=function(){
- var d={mode:'auto',cruise:65/B.MPH,chev:0,free:5,conf:0,gap:null,cor:null,boxes:[],handovers:0,why:'lane',v:27},still=0,low=0,good=0,since=0,bend=0,track=null,me={x:0,z:0,h:0},past=[],path=null,I=0,tilt=0;      // tilt: how far the horizon has moved because the nose dips under braking. The phone feels it turn; the lane corrects it
+ var d={mode:'auto',cruise:65/B.MPH,chev:0,free:8,tight:false,blind:0,conf:0,gap:null,cor:null,boxes:[],handovers:0,why:'lane',v:27},still=0,low=0,good=0,since=0,bend=0,track=null,me={x:0,z:0,h:0},past=[],path=null,I=0,since0=0,tilt=0;      // tilt: how far the horizon has moved because the nose dips under braking. The phone feels it turn; the lane corrects it
  var mem=d.mem=C.create({glide:.35,hold:2,gone:3}),raw=C.create({glide:0,hold:2,gone:3});
  function then(t){for(var i=past.length-1;i>=0;i--)if(past[i].t<=t+1e-6)return past[i];return past[0]||me}
  function over(c,q){                                                  // is it reaching into our lane? A long vehicle beside us shows its side, and that side runs up the road next to our line, not over it
@@ -24,20 +25,21 @@ root.BXDriver=function(){
  d.path=function(){return path&&path.map(mine)};
  d.drive=function(t,dt,v,yaw,nod){                                   // v: speedometer. yaw and nod: how fast we turn and how fast the nose dips, which any phone feels
   tilt+=CAM.f*(nod||0)*dt-tilt*dt*.05;  me.h+=yaw*dt;me.x+=Math.sin(me.h)*v*dt;me.z+=Math.cos(me.h)*v*dt;past.push({t:t,x:me.x,z:me.z,h:me.h,tilt:tilt});if(past.length>420)past.shift();
-  var c=d.cor=mem.view(t);d.conf=c?Math.min(c.ql,c.qr):0;d.chev=Math.max(5,v);                                                     // one chevron = one second of road
-  if(d.conf<.35){low+=dt;good=0}else{low=0;if(d.conf>.6)good+=dt}
+  var c=d.cor=mem.view(t);d.conf=c?Math.min(c.ql,c.qr):0;var sec=Math.max(5,v);d.chev=sec*.618;if(c)since0=1;d.blind=c?c.blind:since0?9:0;                // one chevron = 0.618 of a second of road
+  if(d.conf<.35){low+=dt;good=0}else{low=0;if(d.conf>.6)good+=dt}if(d.blind>0)good=0;                                                             // the wheel is given back only after a full second of real paint
   d.v=v;still=d.mode==='auto'&&v<.5&&track&&track.z<14&&Math.abs(track.vz)<.6?still+dt:0;
-  if(d.mode==='auto'&&low>.25){d.mode='beep';d.why='lane';since=0;d.handovers++}
+  if(d.mode==='auto'&&(low>.25||d.blind>.89)){d.mode='beep';d.why='lane';since=0;d.handovers++}
   if(still>7){d.mode='beep';d.why='blocked';since=0;still=0;d.handovers++}                                                         // stopped, and whatever is ahead is not moving: this one is for a person
-  if((d.mode==='beep'||d.mode==='stop')&&good>1&&(d.why==='lane'||!track||track.z>22))d.mode='auto';
+  if((d.mode==='beep'||d.mode==='stop')&&good>1&&!d.blind&&(d.why==='lane'||!track||track.z>22))d.mode='auto';
   if(d.mode==='beep'&&(since+=dt)>4)d.mode='stop';
   var aim=null,z=cl(v*1.15,9,40);if(path){var q=path.map(mine);for(var i=0;i<q.length-1;i++)if(q[i][1]<=z&&q[i+1][1]>z)aim=q[i][0]+(q[i+1][0]-q[i][0])*(z-q[i][1])/(q[i+1][1]-q[i][1])}
   if(aim!==null){var a0=q[0],a1=q[1];if(a1&&a0[1]>-20){var u=(0-a0[1])/(a1[1]-a0[1]),here=a0[1]>0?a0[0]-aim*a0[1]*a0[1]/(z*z)-(a1[0]-a0[0]-aim*(a1[1]*a1[1]-a0[1]*a0[1])/(z*z))/(a1[1]-a0[1])*a0[1]:a0[0]+(a1[0]-a0[0])*u;if(d.mode==='auto'&&Math.abs(here)<1)I=cl(I+here*dt*.00035,-.0006,.0006)}bend=2*aim/(z*z)+I}else bend*=Math.exp(-dt/1.5);
   var wheel=Math.atan(bend*(B.LB+B.US*B.LB*v*v));                                                                                  // hands: how far to turn for that bend at this speed
-  var top=Math.min(d.cruise,12+(d.cruise-12)*cl((d.conf-.3)/.45,0,1)),a=Math.max(-1.8,1.5*(1-Math.pow(v/top,4)));d.gap=null;d.free=5;                            // no faster than it can see: a fading lane slows it down before the lane is gone
-  if(track){var g=Math.max(.5,track.z+track.vz*(t-track.t)-2.1),close=-track.vz;d.gap=g;d.free=cl(Math.floor(g/d.chev),0,5);                 // whole chevrons of clear road ahead of our nose
-   var want=4+d.chev*2.1+Math.max(0,v*close/(2*Math.sqrt(1.6*2.6)));a=Math.min(a,1.6*(1-Math.pow(v/d.cruise,4)-Math.pow(want/g,2)));a=Math.max(a,-2.4-Math.max(0,close)*.5);if(d.free<2&&close>0)a=Math.min(a,-1.2);if(close>.5&&g/close<3.2)a=Math.min(a,-close*close/(2*Math.max(1,g-3))*1.25)}
-  if(d.mode==='beep')a=Math.min(a,d.why==='lane'?-3:-1);if(d.mode==='stop')a=Math.min(a,-3);d.want=a;
+  var top=Math.min(d.cruise,12+(d.cruise-12)*cl((d.conf-.3)/.45,0,1)),a=Math.max(-1.8,1.5*(1-Math.pow(v/top,4)));d.gap=null;d.tight=false;d.free=8;                            // no faster than it can see: a fading lane slows it down before the lane is gone
+  if(track){var g=Math.max(.5,track.z+track.vz*(t-track.t)-2.1),close=-track.vz;d.gap=g;d.free=cl(Math.floor(g/d.chev),0,8);d.tight=g<2*sec;                 // whole chevrons of clear road ahead of our nose
+   var want=4+sec*2.1+Math.max(0,v*close/(2*Math.sqrt(1.6*2.6)));a=Math.min(a,1.6*(1-Math.pow(v/d.cruise,4)-Math.pow(want/g,2)));a=Math.max(a,-2.4-Math.max(0,close)*.5);if(d.tight&&close>0)a=Math.min(a,-1.2);if(close>.5&&g/close<3.2)a=Math.min(a,-close*close/(2*Math.max(1,g-3))*1.25)}
+  if(d.blind>0){d.free=0;a=Math.min(a,-3-3*Math.min(1,d.blind/.55))}                                                               // it does not see the road any more: slow down now, not when the memory is gone
+  if(d.mode==='beep')a=Math.min(a,d.why==='lane'?-5:-1);if(d.mode==='stop')a=Math.min(a,-5);d.want=a;
   // feet: gas or brake, never both
   var hold=(.42*v*v+210)/5200*Math.max(1,v*5200/125000),gas=a>-.35?cl(hold+a*1650/Math.min(5200,125000/Math.max(v,4)),0,1):0,brake=a<-.35?cl((-a-.3)/9.02,0,1):0;
   return {wheel:cl(wheel,-.5,.5),gas:gas,brake:brake}};
