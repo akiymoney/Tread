@@ -51,6 +51,6 @@ function socket(){
     tell(m,{slow:s});tell(up?{type:'lanes',seq:seq,t_capture:t,lanes:[],lane_error:'landscape_only',engine:name,experimental:true}:{type:'lanes',seq:seq,t_capture:t,lanes:a.lanes,lane_ms:ms,engine:name,experimental:true})}
    catch(e){model=null;S.close()}finally{busy=false}})()};
  live.push(S);setTimeout(function(){if(S.readyState===0){S.readyState=1;if(S.onopen)S.onopen()}},0);return S}
-root.TreadLight={load:load,ready:function(){return !!model},running:function(){return works?name:''},socket:socket,answer:answer,mask:mask,tracker:tracker};
+root.TreadLight={load:load,ready:function(){return !!model},name:function(){return model?name:''},running:function(){return works?name:''},socket:socket,answer:answer,mask:mask,tracker:tracker};
 if(typeof module!=='undefined')module.exports=root.TreadLight;
 })(typeof window!=='undefined'?window:globalThis);

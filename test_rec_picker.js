@@ -11,7 +11,7 @@ assert.deepStrictEqual(pick([]),[],'empty pick');
 assert(meta(all[0]).includes('2:05'),'duration m:ss');
 assert(meta(all[0]).includes('1.5MB'),'size includes frames');
 const dl=html.slice(html.indexOf(' function downloadLatest(){'),html.indexOf(' function alertRec('));
-assert(dl.includes("if(rec){alertRec('Stop recording first"),'refuses while recording');
+assert(dl.includes("if(rec){tipRec('Stop recording first"),'refuses while recording');
 assert(dl.includes("recCard.className='nvlist'"),'picker card');
 assert(dl.includes("document.getElementById('driver')"),'card inside #driver sheet');
 assert(dl.includes('downloadRec(r)'),'pick downloads one zip bundle');
@@ -19,3 +19,4 @@ assert(!/pruneRecs|recPruneIds/.test(html),'nothing deletes recordings on its ow
 assert(!html.includes('lv-rec-t'),'the recording clock needs no page label');assert(/\n  recTimer=setInterval/.test(html)&&html.includes('recGps.push('),'GPS and the no-video alarm run whenever it records');
 assert(css.includes('#driver #rec-pick'),'card takes touches in sheet');
 console.log('test_rec_picker: all passed');
+assert(!html.includes("alertRec('No recording saved yet')")&&html.includes("none.textContent='No recordings yet'")&&html.includes('recBye=setTimeout(recClose,5000)'),'an empty list is not an alarm and leaves by itself');
