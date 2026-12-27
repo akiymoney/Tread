@@ -315,3 +315,16 @@ html[data-up="180"] #driver{transform:rotate(180deg)}
 html[data-up="90"] #driver,html[data-up="270"] #driver{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw}
 html[data-up="90"] #driver{transform:translate(-50%,-50%) rotate(90deg)}
 html[data-up="270"] #driver{transform:translate(-50%,-50%) rotate(270deg)}
+/* saved places and address rows: room for all five */
+#nvpanel .nvlist{max-height:min(377px,55cqh)}
+.nvopt{display:flex;align-items:center;gap:8px;min-height:55px;box-sizing:border-box}
+.nvopt .nvt{flex:1;min-width:0}
+.nvopt small{flex:none;color:var(--dim,inherit);opacity:.8;font-size:13px}
+.nvhw{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--edge)}
+.nvhw .nvopt{border-bottom:0;display:grid;grid-template-columns:1fr auto;gap:0 5px;align-content:center;padding:8px 5px 8px 13px;min-width:0}
+.nvhw .nvopt+.nvopt{border-left:1px solid var(--edge)}
+.nvhw .nvt{font-weight:800}
+.nvhw small{grid-column:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nvhw .nvx{grid-column:2;grid-row:1/3}
+.nvx{flex:none;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:21px;line-height:1;opacity:.8}
+.nvclr{min-height:34px;padding:8px 13px;font-size:13px;opacity:.8}

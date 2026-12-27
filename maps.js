@@ -1,0 +1,86 @@
+/* Maps on the phone: near-to-far addresses, saved places, and "may I record here?".
+   Saved places live in this phone's own storage and are never sent anywhere. */
+(function(root){
+'use strict';
+var MAX=5;
+
+/* ---- addresses: at most 5, nearest first. The search's own best match always stays in the list,
+        or typing "Dallas" in Houston would show five Dallas Streets and no Dallas ---- */
+function near(items,far){
+  var seen={};items=items.filter(function(it){return seen[it.label]?false:(seen[it.label]=1)});
+  if(!far||!items.length)return items.slice(0,MAX);
+  var by=function(a,b){return far(a)-far(b)};
+  return[items[0]].concat(items.slice(1).sort(by).slice(0,MAX-1)).sort(by);
+}
+
+/* ---- saved places: home, work and the last 5 destinations, newest first ---- */
+function places(store,far){
+  var KEY='tread.places';
+  function ok(p){return p&&typeof p.label==='string'&&isFinite(p.lat)&&isFinite(p.lon)}
+  function read(){
+    var j={};try{j=JSON.parse(store().getItem(KEY)||'{}')||{}}catch(e){}
+    return{home:ok(j.home)?j.home:null,work:ok(j.work)?j.work:null,recent:(Array.isArray(j.recent)?j.recent:[]).filter(ok).slice(0,MAX)};
+  }
+  function write(j){try{store().setItem(KEY,JSON.stringify(j));return true}catch(e){return false}}
+  function slim(p){return{label:p.label,lat:+p.lat,lon:+p.lon}}
+  function same(a,b){return a&&b&&(a.label===b.label||far([a.lat,a.lon],[b.lat,b.lon])<21)}
+  return{
+    all:read,
+    add:function(p){var j=read();if(!ok(p)||same(p,j.home)||same(p,j.work))return;
+      j.recent=[slim(p)].concat(j.recent.filter(function(q){return!same(p,q)})).slice(0,MAX);write(j)},
+    set:function(what,p){var j=read();j[what]=ok(p)?slim(p):null;if(j[what])j.recent=j.recent.filter(function(q){return!same(p,q)});return write(j)},
+    drop:function(k){var j=read();if(k==='home'||k==='work')j[k]=null;else j.recent.splice(+k,1);write(j)},
+    clear:function(){try{store().removeItem(KEY)}catch(e){}}
+  };
+}
+
+/* ---- recording: the server says whether this country allows it, and how far we may go before asking again (room) ----
+   ask(pos,acc) gives a promise of {recording,why,room_m}; far(a,b) is in meters; now() in ms */
+var EVERY_MS=300000,EVERY_M=5*1609.344,RETRY_MS=21000,FASTEST=50;   /* 50 m a second: no car goes farther than this while GPS is away */
+function recRule(ask,far,now){
+  var last=null,busy=false,tried=0;
+  function keep(pos,r){last={pos:pos,at:now(),room:+r.room_m||0};return r}
+  return{
+    start:function(pos,acc){
+      if(!pos)return Promise.resolve({ok:false,why:'Turn on location to record.'});
+      return ask(pos,acc).then(function(r){keep(pos,r);tried=0;return{ok:r.recording==='full',why:r.why||''}},
+        function(){return{ok:false,why:'I can’t check the recording rule here without a signal. Try again in a moment.'}});
+    },
+    /* call often while recording; stop(why) is called when it has to end */
+    watch:function(g,stop){
+      if(!last||busy||!g||!g.pos)return;
+      var t=now(),moved=far(last.pos,g.pos)+FASTEST*Math.max(0,(t-(g.ts||t))/1000-5),out=moved>=last.room;
+      if(!out&&moved<EVERY_M&&t-last.at<EVERY_MS)return;
+      if(!out&&t-tried<RETRY_MS)return;
+      busy=true;tried=t;
+      return ask(g.pos,g.acc).then(function(r){busy=false;keep(g.pos,r);if(r.recording!=='full')stop(r.why||'Recording is off here.')},
+        function(){busy=false;if(out)stop('No signal to check the recording rule this close to a border.')});
+    }
+  };
+}
+
+var api={near:near,places:places,recRule:recRule,MAX:MAX};
+if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
+
+/* ---- our own server ---- */
+function phone(){   /* a random number so the server can count routes for one phone. It says nothing about who you are */
+  try{var k=localStorage.getItem('tread.phone');if(!k){k=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);localStorage.setItem('tread.phone',k)}return k}catch(e){return''}
+}
+function post(path,body,signal){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Tread-Phone':phone()},body:JSON.stringify(body),signal:signal})}
+var mine=null;
+api.own=function(){   /* does the server have its own directions? Asked once */
+  return mine||(mine=fetch('/api/maps').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return!!(j&&j.directions)}).catch(function(){mine=null;return false}));
+};
+function answer(r){return r.json().catch(function(){return{}}).then(function(j){
+  if(r.ok)return j;
+  throw new Error(j.code==='noroute'?'noroute':r.status===429&&j.text?'say:'+j.text:'http')})}
+api.route=function(a,b,signal){return post('/api/route',{from:[a.lat,a.lon],to:[b.lat,b.lon]},signal).then(answer)};
+api.find=function(q,pos){return post('/api/find',{q:q,near:pos||null}).then(answer).then(function(j){return j.place})};
+api.askRule=function(pos,acc){return post('/api/recording-rule',{lat:pos[0],lon:pos[1],acc:acc||0}).then(answer)};
+root.TreadMaps=api;
+api.own().then(function(yes){if(!yes)return;
+  document.querySelectorAll('.rtby').forEach(function(e){e.textContent='Geoapify'});
+  var at=document.getElementById('nvattr');if(!at)return;
+  var l=document.createElement('a');l.href='https://www.geoapify.com/';l.target='_blank';l.rel='noopener';l.textContent='Powered by Geoapify';l.style.color='inherit';
+  at.appendChild(document.createTextNode(' | '));at.appendChild(l)});
+})(typeof window!=='undefined'?window:globalThis);

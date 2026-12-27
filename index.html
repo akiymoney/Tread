@@ -407,7 +407,7 @@ details[open]>summary{margin-bottom:5px}
     <div class="tile"><small>Trip</small><span id="nvdest"></span><b id="nvtot">&mdash;</b><button type="button" class="nvsay" id="nvsay" aria-label="Hear the destination and arrival time" hidden>SAY ETA</button></div>
   </div>
   <p class="note" id="nvnote">Map view. Trae reads out your turns as you drive. Navigation does not steer the car.</p>
-  <p class="note">Map data &copy; OpenStreetMap contributors. Search by Photon, routes by OSRM.</p>
+  <p class="note">Map data &copy; OpenStreetMap contributors. Search by Photon, routes by <span class="rtby">OSRM</span>.</p>
   </div>
 </section>
 </main>
@@ -1222,7 +1222,9 @@ function mtxt(st){
     case'continue':return mod&&mod!=='straight'?'Continue '+dir+on:'Continue straight'+onr;
     case'merge':return'Merge'+(mod&&mod!=='straight'?' '+dir:'')+on;
     case'on ramp':return'Take the ramp'+(side?' on the '+side:'')+on;
-    case'off ramp':return'Take the exit'+(side?' on the '+side:'')+on;
+    case'off ramp':return'Take '+(st.exit_no?'exit '+st.exit_no:'the exit')+(side?' on the '+side:'')+(st.toward?' toward '+st.toward:on);
+    case'ferry':return'Take the ferry';
+    case'ferry end':return'Leave the ferry'+on;
     case'fork':return'Keep '+(mod&&mod!=='straight'?dir:'straight')+' at the fork'+on;
     case'end of road':return'Turn '+dir+on+' at the end of the road';
     case'roundabout':case'rotary':return'At the roundabout, take exit '+(m.exit||'')+on;
@@ -1399,30 +1401,53 @@ $('#nvrc').onclick=function(){follow=true;if(map&&fresh())map.setView(G.pos,Math
 
 
 function bias(){var p=fresh()?G.pos:null;return p?'&lat='+p[0].toFixed(4)+'&lon='+p[1].toFixed(4):''}
+function farOf(it){return hav(G.pos,[it.lat,it.lon])}
+var PLACES=null;function saved(){return PLACES||(PLACES=TreadMaps.places(function(){return window.localStorage},hav))}   // this phone only
 function ac(inp,box,onChange,onEnter){
-  var st={pick:null,t:0,ctl:null,items:[]};
+  var st={pick:null,t:0,ctl:null,items:[],set:null},hint='';
   function close(){box.hidden=true;inp.setAttribute('aria-expanded','false')}
-  function render(items){var seen={};items=items.filter(function(it){return seen[it.label]?false:(seen[it.label]=1)});box.textContent='';st.items=items;items.forEach(function(it,k){var d=document.createElement('div');d.setAttribute('role','option');d.className='nvopt';d.dataset.k=k;d.textContent=it.label;box.appendChild(d)});box.hidden=!items.length;inp.setAttribute('aria-expanded',String(!!items.length))}
+  function open(){box.hidden=!box.childNodes.length;inp.setAttribute('aria-expanded',String(!box.hidden));box.scrollTop=0}
+  function row(text,sub,cls){var d=document.createElement('div');d.setAttribute('role','option');d.className='nvopt'+(cls?' '+cls:'');var t=document.createElement('span');t.className='nvt';t.textContent=text;d.appendChild(t);
+    if(sub){var e=document.createElement('small');e.textContent=sub;d.appendChild(e)}return d}
+  function render(items){box.textContent='';st.items=items;var g=fresh();items.forEach(function(it,k){var d=row(it.label,g?fmtDist(farOf(it),IMP):'');d.dataset.k=k;box.appendChild(d)});open()}
+  // the empty box: Home, Work and the last places, newest first. One tap goes there
+  function own(){var P=saved().all();st.items=[];box.textContent='';
+    function put(to,a,text,sub,has,cls){var d=row(text,sub,cls);d.dataset.a=a;if(has){var x=document.createElement('button');x.type='button';x.className='nvx';x.dataset.a='x:'+a;x.setAttribute('aria-label','Delete '+text);x.textContent='×';d.appendChild(x)}to.appendChild(d)}
+    var hw=document.createElement('div');hw.className='nvhw';[['home','Home'],['work','Work']].forEach(function(w){var p=P[w[0]];put(hw,w[0],w[1],p?p.label:'Tap to set',!!p,'nvh')});box.appendChild(hw);
+    P.recent.forEach(function(p,k){put(box,String(k),p.label,'',true)});
+    if(P.home||P.work||P.recent.length)put(box,'clear','Clear all','',false,'nvclr');open()}
+  function setting(w){if(w){if(!st.set)hint=inp.placeholder;inp.placeholder='Type your '+w+' address'}else if(st.set)inp.placeholder=hint;st.set=w}
+  function start(p){setting(null);inp.value=p.label;st.pick=p;close();inp.blur();onEnter()}
+  function keep(p){var w=st.set;setting(null);inp.value='';st.pick=null;msg(saved().set(w,p)?'':'This phone would not save that place.');own()}
+  st.saveTyped=function(){var q=inp.value.trim();if(q.length<3)return;return geocodeOne(q).then(function(r){if(!r)throw 0;var n=r.noNum;keep(r);if(n)msg('I couldn’t find house number '+n+', so I saved the street.')}).catch(function(){msg('I couldn’t find that address. Try adding the city.')})};
+  function act(a){var P=saved().all();
+    if(a==='clear'){saved().clear();own()}
+    else if(a.indexOf('x:')===0){saved().drop(a.slice(2));own()}
+    else if(a==='home'||a==='work'){if(P[a])start(P[a]);else{setting(a);inp.value='';st.pick=null;close();inp.focus()}}
+    else if(P.recent[+a])start(P.recent[+a])}
   function choose(it){var m=/^\s*(\d+[A-Za-z]?)\s/.exec(inp.value);   // typed a house number but the suggestion is street-only: remember it so GO can look the number up
     if(m&&!new RegExp('(^|\\D)'+m[1]+'(\\D|$)').test(it.label)){it=Object.assign({},it,{want:m[1]});inp.value=m[1]+' '+it.label}else inp.value=it.label;
+    if(st.set){close();if(it.want)st.saveTyped();else keep(it);return}
     st.pick=it;close();onChange()}
   function search(q){
     if(st.ctl)st.ctl.abort();st.ctl=new AbortController();
-    fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=5&lang=en'+bias(),{signal:st.ctl.signal})
-      .then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){render(parsePhoton(j))})
+    fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=13&lang=en'+bias(),{signal:st.ctl.signal})
+      .then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){render(TreadMaps.near(parsePhoton(j),fresh()?farOf:null))})
       .catch(function(e){if(e&&e.name==='AbortError')return;close();msg('Address search is unavailable right now. Try again in a moment.')});
   }
-  inp.addEventListener('input',function(){st.pick=null;onChange();clearTimeout(st.t);var q=inp.value.trim();if(q.length<3){close();return}st.t=setTimeout(function(){search(q)},350)});
+  inp.addEventListener('input',function(){st.pick=null;onChange();clearTimeout(st.t);var q=inp.value.trim();if(!q&&!st.set){if(st.ctl)st.ctl.abort();own();return}if(q.length<3){close();return}st.t=setTimeout(function(){search(q)},350)});
   inp.addEventListener('keydown',function(e){
     if(e.key==='Escape')close();
     else if(e.key==='Enter'){e.preventDefault();if(!box.hidden&&st.items[0])choose(st.items[0]);else if(onEnter)onEnter()}
   });
+  function tapIn(){if(box.hidden&&!st.set&&(!inp.value.trim()||st.pick)){if(inp.value)inp.select();own()}}
+  inp.addEventListener('focus',tapIn);inp.addEventListener('click',tapIn);
   inp.addEventListener('blur',function(){setTimeout(close,120)});
   box.addEventListener('pointerdown',function(e){e.preventDefault()});
-  box.addEventListener('click',function(e){var k=e.target.dataset&&e.target.dataset.k;if(k!=null)choose(st.items[+k])});
+  box.addEventListener('click',function(e){var o=e.target.closest&&e.target.closest('[data-a],[data-k]');if(!o)return;if(o.dataset.a!=null)act(o.dataset.a);else choose(st.items[+o.dataset.k])});
   return st;
 }
-var A_to=ac($('#nvto'),$('#nvtl'),function(){},function(){go()});
+var A_to=ac($('#nvto'),$('#nvtl'),function(){},function(){A_to.set?A_to.saveTyped():go()});
 function photonOne(q){
   return fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=1&lang=en'+bias()).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(j){return parsePhoton(j)[0]||null});
 }
@@ -1440,21 +1465,27 @@ function nomOne(q){
     return{lat:+r.lat,lon:+r.lon,label:label({housenumber:a.house_number,street:a.road||a.pedestrian,city:a.city||a.town||a.village||a.hamlet,county:a.county,state:a.state,country:a.country})}});
 }
 function geocodeOne(q){
-  var n=wantNum(q);if(!n)return photonOne(q);
-  return nomOne(q).catch(function(){return null}).then(function(p){return p||photonOne(q).then(function(r){if(r)r.noNum=n;return r})});
+  var n=wantNum(q);
+  return TreadMaps.own().then(function(own){return own?ownOne(q,n):n?nomOne(q):null}).catch(function(){return null}).then(function(p){return p||photonOne(q).then(function(r){if(r&&n)r.noNum=n;return r})});
 }
+function ownOne(q,n){return TreadMaps.find(q,fresh()?G.pos:null).then(function(a){
+  if(!a||(n&&!sameNum(n,a.housenumber)))return null;   // same rule as nomOne: never a different house number
+  return{lat:+a.lat,lon:+a.lon,label:label(a)}})}
 
 
 function fetchRoute(a,b){
   var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},15000);
+  return TreadMaps.own().then(function(own){return own?TreadMaps.route(a,b,ctl.signal):osrm(a,b,ctl.signal)}).then(function(x){clearTimeout(to);return x},function(e){clearTimeout(to);throw e});
+}
+function osrm(a,b,signal){
   var url=OSRM+a.lon.toFixed(6)+','+a.lat.toFixed(6)+';'+b.lon.toFixed(6)+','+b.lat.toFixed(6)+'?overview=full&geometries=geojson&steps=true';
-  return fetch(url,{signal:ctl.signal}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){
+  return fetch(url,{signal:signal}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){
     if(j.code==='NoRoute')throw new Error('noroute');
     if(!r.ok||j.code!=='Ok'||!j.routes||!j.routes[0])throw new Error('http');
-    return j.routes[0]})}).then(function(x){clearTimeout(to);return x},function(e){clearTimeout(to);throw e});
+    return j.routes[0]})});
 }
 function clearRoute(){layers.forEach(function(l){if(l._marker)l._marker.remove();else map.removeLayer(l)});layers=[]}
-function drawRoute(rt,a,b,startIsGps){
+function drawRoute(rt,a,b,startIsGps,stay){
   if(!map)return;clearRoute();
   if(map._gl){var G2=window.__treadGL,m=map._gl,id=G2.uid();
     G2.when(function(){m.addSource(id,{type:'geojson',data:G2.gj({type:'LineString',coordinates:rt.pts.map(function(p){return[p[1],p[0]]})})});
@@ -1462,6 +1493,7 @@ function drawRoute(rt,a,b,startIsGps){
      m.addLayer({id:id, type:'line',source:id,paint:{'line-color':PAL[THEME].route,'line-width':5},layout:{'line-cap':'round','line-join':'round'}});});
     layers.push({_id:id+'-case'},{_id:id});
     layers.push({_marker:new maplibregl.Marker({color:'#D7A194',rotation:window.TreadUp?TreadUp.get():0}).setLngLat([b.lon,b.lat]).addTo(m)});   /* default marker anchors at its tip */
+    if(stay)return;
     var lats=rt.pts.map(function(p){return p[0]}),lons=rt.pts.map(function(p){return p[1]});
     map.fitBounds({_west:Math.min.apply(null,lons),_east:Math.max.apply(null,lons),_south:Math.min.apply(null,lats),_north:Math.max.apply(null,lats)});return}
   var ro={lineCap:'round',lineJoin:'round',interactive:false};   // route: dark casing, soft cyan glow, thin bright core
@@ -1471,7 +1503,7 @@ function drawRoute(rt,a,b,startIsGps){
   layers.push(L.circleMarker([b.lat,b.lon],{radius:13,color:'#ff6a5a',weight:1.5,opacity:.7,fillColor:'#ff6a5a',fillOpacity:.14,interactive:false}).addTo(map));   // destination: ring + core
   layers.push(L.circleMarker([b.lat,b.lon],{radius:5.5,color:'#fff',weight:2.5,fillColor:'#e8493c',fillOpacity:1}).addTo(map));
   if(!startIsGps)layers.push(L.circleMarker([a.lat,a.lon],{radius:6,color:'#fff',weight:2.5,fillColor:'#6e6aa8',fillOpacity:1}).addTo(map));
-  map.fitBounds(L.latLngBounds(rt.pts),{padding:[24,24]});
+  if(!stay)map.fitBounds(L.latLngBounds(rt.pts),{padding:[24,24]});
 }
 /* arrival time for a trip of `sec` seconds; adds the day when it is not today (a 30 hour trip should not say just "10:00 PM") */
 function etaText(sec,sp){
@@ -1481,14 +1513,27 @@ function etaText(sec,sp){
   if(days===1)return sp?'tomorrow at '+t:'tomorrow '+t;
   var wd=d.toLocaleDateString([],{weekday:'long'});return sp?wd+' at '+t:wd.slice(0,3)+' '+t;
 }
+var OFF_MS=5000,AGAIN_MS=21000;   // off the route this long before we act; never more than one new route in this time
+function reroute(){   // from where the car is now to the same place. The old route stays on screen until the new one is here
+  var old=ROUTE,a={lat:G.pos[0],lon:G.pos[1]};old.asking=true;old.next=Date.now()+AGAIN_MS;
+  fetchRoute(a,old.b).then(function(r){if(ROUTE!==old)return;
+    var rt=buildRoute(r);ROUTE={rt:rt,mode:'gps',hint:null,dest:old.dest,b:old.b,from:[a.lat,a.lon],next:old.next,say:'New route. '};
+    msg('');drawRoute(rt,a,old.b,true,true);update();syncMe();
+  }).catch(function(e){if(ROUTE!==old)return;old.asking=false;var m=String(e&&e.message||'');
+    if(m.indexOf('say:')===0){old.next=Date.now()+300000;$('#nvman').textContent='Off route.';msg(m.slice(4))}   // used up for now: do not keep asking
+    else $('#nvman').textContent='Off route. No new route yet, trying again.'});
+}
 function update(){
   if(!ROUTE)return;var rt=ROUTE.rt,along=0,live=ROUTE.mode==='gps'&&fresh();
   if(live){
     var loc=locate(rt,G.pos,ROUTE.hint);ROUTE.hint=loc.i;
-    if(loc.d>Math.max(50,G.acc||0)){$('#nvman').textContent='Off route. Tap stop, then play to reroute.';$('#nvdist').textContent='';$('#nvtot').textContent='—';
+    if(loc.d>Math.max(50,G.acc||0)&&!ROUTE.arrived&&hav(G.pos,ROUTE.from)>=34){   // 34 m: still in the parking lot or driveway where the route began is not "off route"
+      var now=Date.now();ROUTE.offAt=ROUTE.offAt||now;if(now-ROUTE.offAt<OFF_MS)return;
+      if(!ROUTE.off){ROUTE.off=true;$('#nvman').textContent='Off route. Finding a new route…'}
+      $('#nvdist').textContent='';$('#nvtot').textContent='—';
       NAVF={active:true,live:true,off_route:true};if(window.TreadArrows)TreadArrows(null,null,null);
-      if(!ROUTE.off&&Date.now()-(ROUTE.offAt||0)>20000){ROUTE.offAt=Date.now();tell('You are off the route. Tap stop, then play to reroute.')}
-      ROUTE.off=true;return}
+      if(!ROUTE.asking&&now>=(ROUTE.next||0))reroute();return}
+    ROUTE.offAt=0;
     ROUTE.off=false;
     along=loc.along;
     if(follow&&map)map.panTo(G.pos,{animate:true});
@@ -1535,6 +1580,7 @@ function callouts(rt,k,st,along){
   }else if(isNew){    // a new step became next while it is still far away: say what is coming
     txt=arr?'Your destination is in '+fmtDist(d,IMP)+'.':'In '+fmtDist(d,IMP)+', '+lc(mtxt(st.s))+'.';
   }else return;
+  if(ROUTE.say){txt=ROUTE.say+txt;ROUTE.say='';front=true}
   tell(txt,{front:front});
 }
 
@@ -1551,6 +1597,7 @@ function resolve(inp,A,what){
 function go(){
   if(busy)return;msg('');
   var toTxt=$('#nvto').value.trim();
+  if(A_to.set&&toTxt){A_to.saveTyped();return}
   if(!toTxt){msg('Enter a destination first.');$('#nvto').focus();return}
   busy=true;$('#nvgo').disabled=true;delete $('#nvgo').dataset.icon;$('#nvgo').textContent='…';
   
@@ -1560,7 +1607,7 @@ function go(){
     return resolve($('#nvto'),A_to,'destination').then(function(b){
       if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
       return fetchRoute(a,b).then(function(r){
-        var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label};NAVF={active:false};
+        var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label,b:b,from:[a.lat,a.lon]};saved().add(b);NAVF={active:false};
         follow=true;drawRoute(rt,a,b,a.gps);update();syncMe();tell(tripLine());setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
     });
@@ -1569,6 +1616,7 @@ function go(){
     if(m==='nogps')msg(G.watch==null?'Your current location is unavailable. Allow location access for this site, then tap play again.':'Your current location is unavailable right now. Tread is still waiting for a GPS position. Try again in a moment.');
     else if(m.indexOf('nofind:')===0)msg('I couldn’t find that '+m.slice(7)+' address. Try adding the city.');
     else if(m==='there')msg('Those two places are almost the same spot.');
+    else if(m.indexOf('say:')===0)msg(m.slice(4));
     else if(m==='noroute')msg('No driving route found between those places.');
     else msg('Routing is unavailable right now. Try again in a moment.');
   }).then(function(){busy=false;$('#nvgo').disabled=false;syncGo()});
@@ -1761,7 +1809,17 @@ startNote();
  function alertRec(t){saveError=true;diag.textContent='⚠ '+t+' — tap to dismiss.';var a=document.getElementById('rec-alert');if(!a){a=document.createElement('div');a.id='rec-alert';a.style.cssText='position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:99999;background:#b8403c;color:#fff;padding:13px 21px;border-radius:13px;font-weight:800;max-width:90cqw;text-align:center';(document.getElementById('driver')||document.body).appendChild(a)}a.textContent='⚠ '+t+' — tap to dismiss';a.hidden=false;a.onclick=function(){saveError=false;a.hidden=true;diag.textContent=''}}
  function acquireWake(){if(!('wakeLock' in navigator)){diag.textContent='Screen wake lock unsupported — keep screen on manually.';return}navigator.wakeLock.request('screen').then(function(w){wakeLock=w}).catch(function(){})}
  function stopRec(final){if(final===undefined)final=true;if(!rec)return;var r=rec;rec=null;segClose(curSeg);clearTimeout(segTimer);if(final){driveId=null;segment=0;if(wakeLock){wakeLock.release().catch(function(){});wakeLock=null}}clearInterval(recTimer);recTimer=null;recNote='';var rb=document.getElementById('lv-rec');if(rb)rb.textContent='● Record';var nr=document.getElementById('nv-rec');if(nr&&final){nr.textContent='●';nr.classList.remove('recording')}try{r.stop()}catch(e){}}
- function startRec(cont){if(!stream||rec)return;if(typeof MediaRecorder==='undefined'){diag.textContent='Recording not supported in this browser — perception continues.';return}
+ // The country decides whether a drive may be recorded (recording_rules.py). Asked before the start and again on the way.
+ var recRule=null,recAsked=false,recAsking=false;
+ function gpsNow(){var g=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;return g&&g.pos?g:null}
+ function gpsFar(a,b){var r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])/2*r),y=(b[0]-a[0])*r;return 6371000*Math.sqrt(x*x+y*y)}
+ function askRec(){if(recAsking)return;recAsking=true;var nr=document.getElementById('nv-rec');if(nr)nr.textContent='…';
+  if(!recRule)recRule=TreadMaps.recRule(TreadMaps.askRule,gpsFar,Date.now);
+  if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps();
+  var t0=Date.now();(function wait(){var g=gpsNow(),ok=g&&Date.now()-g.ts<30000;if(!ok&&Date.now()-t0<8000){setTimeout(wait,250);return}
+   recRule.start(ok?g.pos:null,ok?g.acc:0).then(function(a){recAsking=false;if(nr&&!rec)nr.textContent='●';if(!a.ok){alertRec(a.why);return}recAsked=true;startRec();recAsked=false})})()}
+ function recWatch(){if(recRule)recRule.watch(gpsNow(),function(why){if(!rec&&!driveId)return;stopRec();alertRec(why+' The drive up to here is saved.')})}
+ function startRec(cont){if(!stream||rec)return;if(!cont&&!recAsked){askRec();return}if(typeof MediaRecorder==='undefined'){diag.textContent='Recording not supported in this browser — perception continues.';return}
   if(cont)segment++;if(!cont){saveError=false;driveStart=Date.now();segsSaved=0;driveId='drive-'+Date.now();segment=1;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(function(e){if(e.quota&&e.quota-e.usage<500*1048576)alertRec('Little space left for recordings on this phone ('+Math.round((e.quota-e.usage)/1048576)+'MB)')}).catch(function(){});acquireWake();if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()}
   recChunks=[];recSide=[];recFrames=[];recGps=[];lastGpsTs=0;recStart=Date.now();curSeg=segNew(recSide,recFrames,recStart);recOrient=v.videoWidth?v.videoWidth>v.videoHeight:null;
   var myMode=recMode;   // chosen once for the drive: segments, rotation and camera restarts keep it (startRec(true) never changes recMode)
@@ -1797,7 +1855,7 @@ startNote();
    put().then(function(){if(!hadPending){finishSave();return}if(!saveError)diag.textContent='Saving — waiting for last detection…';return segWait(mySegCtx,5000).then(function(){segExpire(mySegCtx);saveWaits--;hadPending=false;return put()}).then(finishSave)}).catch(function(e){if(hadPending&&saveWaits>0)saveWaits--;alertRec('Recording could not be saved (storage full?): '+(e&&e.message||e));var nr=document.getElementById('nv-rec');if(nr&&!recMenuOpen){nr.textContent='✕';nr.classList.add('recording')}})};
   try{rec.start(1000)}catch(e){alertRec('Recording failed to start: '+e.message);rec=null;setTimeout(function(){if(stream&&!rec&&driveId)startRec(true)},2000);return}if(rec.state!=='recording'){alertRec('Recorder not recording');return}var rb=document.getElementById('lv-rec');if(rb)rb.textContent='■ Stop rec';var nr=document.getElementById('nv-rec');if(nr){nr.textContent='■';nr.classList.add('recording')}
   segTimer=setTimeout(function(){if(rec){stopRec(false);startRec(true)}},300000);
-  recTimer=setInterval(function(){var _g2=window.TreadNav&&TreadNav.gps?TreadNav.gps():null,_s=Math.floor((Date.now()-driveStart)/1000);   // needs no label on the page: it saves GPS and watches that video keeps coming
+  recTimer=setInterval(function(){recWatch();if(!rec)return;var _g2=window.TreadNav&&TreadNav.gps?TreadNav.gps():null,_s=Math.floor((Date.now()-driveStart)/1000);   // needs no label on the page: it saves GPS and watches that video keeps coming
    recNote=(recMode==='raw'?'RAW ':'REC ')+Math.floor(_s/60)+':'+('0'+_s%60).slice(-2)+(_g2&&_g2.pos&&Date.now()-_g2.ts<30000?' · GPS':' · NO GPS');if(Date.now()-lastChunkAt>10000){alertRec('No video data for 10s — camera may have died');stopRec(false);setTimeout(function(){if(stream&&!rec&&driveId)startRec(true)},1000)}var _g=window.TreadNav&&TreadNav.gps?TreadNav.gps():null;if(_g&&_g.pos&&_g.ts&&_g.ts!==lastGpsTs){lastGpsTs=_g.ts;recGps.push({t_video_ms:_g.ts-recStart,lat:_g.pos[0],lon:_g.pos[1],acc_m:_g.acc!=null?_g.acc:null,heading:_g.heading!=null?_g.heading:null,speed_mps:_g.speed!=null?_g.speed:null,fix_time:new Date(_g.ts).toISOString()})}},500)}
  var rb=document.getElementById('lv-rec');if(rb)rb.onclick=function(){rec?stopRec():startRec()};var nr=document.getElementById('nv-rec');if(nr)nr.onclick=function(){if(rec)stopRec();else if(recMenuOpen)closeRecMenu();else openRecMenu()};['raw','burned'].forEach(function(mode){var b=document.getElementById('rec-'+mode);if(b)b.onclick=function(){recMode=mode;closeRecMenu();startRec()}});var ph=document.getElementById('nv-cam-ph');if(ph)ph.onclick=downloadLatest;
  listRecs();
