@@ -12,7 +12,7 @@ from pathlib import Path
 
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from perception import MODEL_NAME, PerceptionSession
 from live import make_live_endpoint
@@ -213,9 +213,17 @@ def home(request: Request):
 
 
 # ---- BaYou-X, the self-driving toy world. The page is open; the real eyes need the owner's password.
-@app.get("/admin")
-def admin():
+@app.get("/admin/toy")
+def toy():
     return HTMLResponse(bayou_x.page())
+
+
+# ---- the owner's home page: the way to every admin page, and how things stand
+@app.get("/admin")
+def admin(request: Request):
+    if "detect" in request.query_params:                                   # the toy lived here before; its saved link still works
+        return RedirectResponse("/admin/toy?detect")
+    return HTMLResponse((BASE / "banners" / "home.html").read_text(encoding="utf-8"), headers={"X-Frame-Options": "DENY"})
 
 
 def _owner(request: Request):

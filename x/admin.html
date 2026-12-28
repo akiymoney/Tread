@@ -14,7 +14,7 @@ html,body{height:100%;background:var(--ink);color:var(--text);font:500 15px/1.3 
 #eye{position:relative;width:100%;aspect-ratio:16/9;max-height:36dvh;border-bottom:2px solid var(--ink)}
 #eye canvas{position:absolute;inset:0;width:100%;height:100%}
 #world{position:relative;min-height:0}
-#sponsors,#results{position:absolute;right:8px;bottom:8px;z-index:3;color:inherit;text-decoration:none}#results{right:89px}html.detect #sponsors,html.detect #results{display:none}
+#home{position:absolute;right:8px;bottom:8px;z-index:3;color:inherit;text-decoration:none}html.detect #home{display:none}
 .chip{background:rgba(12,26,34,.78);border-radius:8px;padding:5px 8px;font-size:13px}
 #tag{position:absolute;left:8px;top:8px;max-width:60%}
 #real{position:absolute;right:8px;top:8px;background:rgba(27,52,64,.9)}
@@ -64,7 +64,7 @@ html.detect #ask{z-index:6}
 </style></head><body>
 <div id="app">
  <div id="stage"><canvas id="gl" role="img" aria-label="The toy car on the freeway"></canvas>
-  <div id="eye"><canvas id="over" role="img" aria-label="What Tread sees from the dash"></canvas><a class="chip" id="results" href="/admin/results">Results</a><a class="chip" id="sponsors" href="/admin/sponsors">Sponsors</a><div class="chip" id="tag">Pretend lines</div><button id="real" hidden>Use real eyes</button></div>
+  <div id="eye"><canvas id="over" role="img" aria-label="What Tread sees from the dash"></canvas><a class="chip" id="home" href="/admin">Admin</a><div class="chip" id="tag">Pretend lines</div><button id="real" hidden>Use real eyes</button></div>
   <div id="world">
    <div id="say"><div class="chip" id="mph"><span>0</span> <small>mph</small></div><div class="chip" id="doing"><b></b><span></span></div></div>
    <div id="alarm" role="alert" hidden>Your wheel!<small></small></div>

@@ -152,6 +152,10 @@ page = (HERE / "banners/desk.html").read_text(encoding="utf-8")
 assert "innerHTML" not in page and "innerHTML" not in (HERE / "banners/results.html").read_text(encoding="utf-8")
 price = (HERE / "advertise.html").read_text(encoding="utf-8")
 assert all(x in price for x in ("$34", "$89", "$233"))
+bars = [(HERE / "banners" / (n + ".html")).read_text(encoding="utf-8") for n in ("home", "desk", "results")]
+bars = [(b.split("<nav>")[1].split("</nav>")[0], "innerHTML" in b) for b in bars]
+assert len({b.replace(' aria-current="page"', "") for b, _ in bars}) == 1 and all(b.count("aria-current") == 1 and not x for b, x in bars), "one menu on every admin page"
+assert '<a class="chip" id="home" href="/admin">' in (HERE / "x/admin.html").read_text(encoding="utf-8") and '@app.get("/admin/toy")' in m
 plus = (HERE / "plus.html").read_text(encoding="utf-8")
 assert '@app.get("/plus")' in m and "Coming soon" in plus and "$1.99<" in plus and "$12.99<" in plus and "innerHTML" not in plus and 'src="http' not in plus and 'href="http' not in plus
 print("sponsors: ok")

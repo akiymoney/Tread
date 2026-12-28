@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 var B=BX,C=TreadCorridor,W=B.W,N=B.LANES,A=B.A,$=function(i){return document.getElementById(i)},cl=B.clamp,over=$('over'),xo=over.getContext('2d'),glc=$('gl'),D=null;
-var detectMode=/[?&]detect(?:&|$)/.test(location.search);   // /admin?detect: the detection screen, and the toy never starts
+var detectMode=/[?&]detect(?:&|$)/.test(location.search);   // /admin/toy?detect: the detection screen, and the toy never starts
 if(!detectMode){try{D=BXDraw(glc)}catch(e){$('tag').textContent='This phone can\u2019t draw the road: '+e.message.slice(0,80);return}}
 var set={fps:10,paint:'mixed',snd:true},w,e,d,r,Q,next,keys={},cam,shake=0,gen=0;
 var real={on:false,how:'',eyes:null,gpu:null,busy:false,ms:0,n:0};                        // the real BaYou-Light. how: on this phone, or on the server
@@ -107,7 +107,7 @@ function detectDraw(){var c=$('detectpic'),k=Math.min(2,window.devicePixelRatio|
 function frameCards(){var f=cardFrame();return f&&f.ready?f.contentWindow.TreadCards:null}
 function detectFrameReady(){var tc=frameCards();if(!tc)return;tc.detect(true);if(detectResume){var id=detectResume;detectResume=null;tc.resume(id)}}
 function enterDetect(push){detectMode=true;document.documentElement.className='detect';$('detect').appendChild($('menu'));menu(false);detectDraw();
- if(push)try{history.pushState({bxDetect:1},'', '/admin?detect')}catch(e){}}
+ if(push)try{history.pushState({bxDetect:1},'', '/admin/toy?detect')}catch(e){}}
 function resumeJob(){var id=detectJob();if(!id)return false;detectStatus({kind:'loading',text:'Loading your video\u2026'});detectResume=id;cardEnsure();detectFrameReady();return true}
 function playPressed(){   // Playback in the menu, from the toy or from the detection screen
  if(detectMode){if(detectDone){var tc=frameCards();if(tc)tc.play();return true}detectStatus({kind:'error',text:'No video yet. Open Tools to add one.',retry:'pick'});return false}
@@ -123,11 +123,11 @@ $('detectretry').onclick=function(){var tc=frameCards();
  if(detectRetry==='upload'&&tc)tc.retryUpload();
  else if(detectRetry==='poll')resumeJob();
  else{menu(true);cardShow('tools');detectStatus({kind:'error',text:'Pick your video again.'})}};
-function leaveDetect(fromPop){if(detectBusy&&!confirm('Your video is still being analyzed. Leave the detection screen?')){if(fromPop)try{history.pushState({bxDetect:1},'', '/admin?detect')}catch(e){}return}
- var tc=frameCards();if(tc)tc.stop();detectPic=null;location.replace('/admin')}   // fresh, like the first login; the page behind is already dark
+function leaveDetect(fromPop){if(detectBusy&&!confirm('Your video is still being analyzed. Leave the detection screen?')){if(fromPop)try{history.pushState({bxDetect:1},'', '/admin/toy?detect')}catch(e){}return}
+ var tc=frameCards();if(tc)tc.stop();detectPic=null;location.replace('/admin/toy')}   // fresh, like the first login; the page behind is already dark
 $('detectback').onclick=function(){leaveDetect(false)};
 addEventListener('popstate',function(){if(detectMode)leaveDetect(true)});
-function startDetect(){enterDetect(false);try{history.replaceState({bxDetect:1},'', '/admin?detect');history.pushState({bxDetect:1},'', '/admin?detect')}catch(e){}   // the phone's back button lands here too
+function startDetect(){enterDetect(false);try{history.replaceState({bxDetect:1},'', '/admin/toy?detect');history.pushState({bxDetect:1},'', '/admin/toy?detect')}catch(e){}   // the phone's back button lands here too
  if(!resumeJob()){detectStatus({kind:'error',text:'Pick your video again.'});menu(true);cardShow('tools')}}
 function lab(){put($('fps'),set.fps?set.fps+(set.fps===1?' look':' looks'):'Real clock',set.fps?'a second':'full speed');put($('paint'),{good:'Good',mixed:'Mixed',bad:'Bad'}[set.paint],'paint');put($('road'),'New road','now '+w.seed);put($('snd'),'Sound',set.snd?'on':'off');menu($('menu').className==='open');$('real').hidden=!window.BX_SERVER;text($('real'),real.on?'Pretend lines':'Use real eyes')}
 $('wheel').onclick=function(){if(d.mode!=='you')d.mode='you';else if(d.conf>.6){d.mode='auto';keys={}}};

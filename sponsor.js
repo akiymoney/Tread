@@ -56,7 +56,7 @@ function pick(pos){if(next){all=next;next=null}var l=local(all,pos);if(!l.length
 /* one more seen, or tapped. The owner can leave his own phone out, on /admin/results */
 function tell(what){if(!cur.id)return;try{if(localStorage.getItem('tread-nocount'))return}catch(e){}
  fetch('/api/sponsors/count',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cur.id,what:what})}).catch(function(){})}
-a.addEventListener('click',function(){tell('tap')});
+a.addEventListener('click',function(){if(a.hasAttribute('href'))tell('tap')});   // a picture without a link opens nothing, so it is no tap
 function up(s){var e=$(s);return !!e&&!e.hidden&&e.getClientRects().length>0}
 function show(on){a.classList.toggle('up',on);document.body.classList.toggle('sponsored',on);a.tabIndex=on?0:-1;a.setAttribute('aria-hidden',String(!on))}
 function look(){var nav=root.TreadNav,g=nav&&nav.gps(),t=nav&&nav.trip(),now=Date.now(),on=till>0,rolling=motion(track,g),id=trip.id;if(rolling){moved=now;due=0}   // a drive in between: the next stop does not wait for the three minutes

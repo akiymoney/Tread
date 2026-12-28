@@ -1,5 +1,5 @@
 // The /admin detection screen: memory is given back in the tap on Choose File, the toy never
-// starts on /admin?detect, and the one big picture is the same picture the Playback card draws.
+// starts on /admin/toy?detect, and the one big picture is the same picture the Playback card draws.
 const fs = require('fs'), assert = require('assert');
 const admin = fs.readFileSync('x/admin.html', 'utf8');
 const app = fs.readFileSync('x/app.js', 'utf8');
@@ -22,7 +22,7 @@ for (const t of ['translate(0,-131px)', 'translate(-66px,-114px)', 'translate(-1
   assert(admin.includes(t), 'same arc ' + t);
 assert(!/detectdummy[^>]*onclick/.test(admin) && !app.includes("detectdummy')"), 'the dummy does nothing');
 
-// opening /admin?detect directly never starts the toy, WebGL or BaYou-Light
+// opening /admin/toy?detect directly never starts the toy, WebGL or BaYou-Light
 assert(app.includes("var detectMode=/[?&]detect(?:&|$)/.test(location.search)"), 'detect from the address');
 assert(/if\(!detectMode\)\{try\{D=BXDraw\(glc\)\}/.test(app), 'no WebGL on the detection screen');
 assert(app.includes('if(detectMode)startDetect();else{fresh();lab();if(window.BX_SERVER)open(true)}'), 'no toy, no real eyes');
@@ -34,7 +34,7 @@ assert(app.includes("detectStatus({kind:'error',text:'Pick your video again.'});
 assert(index.includes("$('#du').addEventListener('click',function(){if(detectMode&&playing)setPlay(false);toParent('BXDetectPick')})"), 'freeing happens in the tap');
 const pick = app.slice(app.indexOf('window.BXDetectPick'), app.indexOf('window.BXDetectFrame'));
 assert(pick.indexOf('freeToy()') > -1 && pick.indexOf('freeToy()') < pick.indexOf('enterDetect(true)'), 'free first, then switch');
-assert(pick.includes("history.pushState({bxDetect:1},'', '/admin?detect')") || app.includes("history.pushState({bxDetect:1},'', '/admin?detect')"), 'address changes, no reload');
+assert(pick.includes("history.pushState({bxDetect:1},'', '/admin/toy?detect')") || app.includes("history.pushState({bxDetect:1},'', '/admin/toy?detect')"), 'address changes, no reload');
 assert(!/cards\.remove|removeChild\(cards/.test(app), 'the cards frame is kept, so the chosen file is not lost');
 const free = app.slice(app.indexOf('function freeToy'), app.indexOf('function detectStatus'));
 for (const s of ['cancelAnimationFrame(loopId)', 'ac.close()', 'freeEyes()', 'WEBGL_lose_context', 'loseContext()', 'glc.width=glc.height=1'])
@@ -82,7 +82,7 @@ assert(app.includes("if(detectDone){var tc=frameCards();if(tc)tc.play();return t
 // back: stops the video, asks once while work is running, loads /admin fresh; phone back too
 const leave = app.slice(app.indexOf('function leaveDetect'), app.indexOf("$('detectback').onclick"));
 assert(leave.includes('detectBusy&&!confirm('), 'asks once while uploading or analyzing');
-assert(leave.includes('tc.stop()') && leave.includes("location.replace('/admin')"), 'stops, then fresh /admin');
+assert(leave.includes('tc.stop()') && leave.includes("location.replace('/admin/toy')"), 'stops, then fresh /admin');
 assert(app.includes("addEventListener('popstate',function(){if(detectMode)leaveDetect(true)})"), 'phone back the same');
 assert(index.includes('stop:function(){clearTimeout(detectTimer)'), 'polling stops too');
 
