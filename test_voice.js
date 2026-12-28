@@ -26,6 +26,7 @@ else console.log('voice: ok, no recordings here');
 {const h=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('mapui.css','utf8');
  const go=h.slice(h.indexOf('ROUTE.hold=true;update();syncMe();'),h.indexOf('// then where to, when and how far'));
  assert(go.indexOf("'s:ready'")>0&&go.indexOf("'s:ready'")<go.indexOf('sayTrip({now:true})')&&/R\.hold=false;if\(ROUTE===R\)update\(\)/.test(go),'a new trip: ready, then the trip, then the first turn');
+ assert(h.includes("VOICE.on?'SAY ETA':'VOICE OFF'")&&/#nvsay'\)\.onclick=function\(\)\{[^\n]*TreadAI\.on\(\);update\(\)/.test(h),'a silent trip says why, and one touch brings him back');
  assert(/onclick=function\(\)\{var b=this;[^\n]*sayTrip\(\{urgent:true\}\)/.test(h)&&/setTimeout\(no,5000\)/.test(h),'SAY ETA in his own voice, and never a long wait');
  assert(/if\(_e\.sound&&V\)V\.raw\(_e\.sound,function\(\)\{\},done,phone\)/.test(h)&&/if\(tries\+\+\)\{done\(\);return\}/.test(h),'a phone voice that stays silent is asked once more and then let go');
  // search: the public one first, our own when it is out, never after the driver typed on
