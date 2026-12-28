@@ -22,13 +22,17 @@ import numpy as np
 
 HOME = Path(__file__).resolve().parent / "banners"
 W, H, MOST, BIGGEST = 960, 240, 3, 3_000_000       # one picture; pictures per sponsor; bytes that come in for one
+LOGO = 144                                         # the shop's logo on the map: a square, drawn as a circle
 FRESH, AGAIN = 610, 21                             # seconds an answer is good; after a failure
 TABLE = """CREATE TABLE sponsors (id text PRIMARY KEY, name text NOT NULL, link text NOT NULL DEFAULT '',
  until text NOT NULL DEFAULT '', live boolean NOT NULL DEFAULT false, pics jsonb NOT NULL, made timestamptz NOT NULL DEFAULT now())"""
 MILES = (8, 13, 21, 34, 55, 89)
 TODAY = "(now() AT TIME ZONE 'America/Chicago')::date"                     # the owner's day
 LATER = ("ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS area jsonb",       # added after the first version
-         "CREATE TABLE IF NOT EXISTS sponsor_counts (sponsor text NOT NULL, day date NOT NULL, seen integer NOT NULL DEFAULT 0, taps integer NOT NULL DEFAULT 0, PRIMARY KEY (sponsor, day))")
+         "ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS shop jsonb",
+         "CREATE TABLE IF NOT EXISTS sponsor_counts (sponsor text NOT NULL, day date NOT NULL, seen integer NOT NULL DEFAULT 0, taps integer NOT NULL DEFAULT 0, PRIMARY KEY (sponsor, day))",
+         "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS pins integer NOT NULL DEFAULT 0",
+         "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS went integer NOT NULL DEFAULT 0")
 PLUS = "plus"                                      # /plus counts here too: opened, and "I want this". Campaign ids are hex, so never the same
 ADDRESS_DAY = 610                                  # counts taken from one internet address in a day
 _lock = threading.Lock()
@@ -53,7 +57,7 @@ def folder():
             # Pictures ship as .b64 text (the repo tool cannot carry binary); content is unchanged.
             data = (HOME / (p["file"] + ".b64")).read_text().strip() if not f.exists() else base64.b64encode(f.read_bytes()).decode()
             pics.append({"data": data, "link": p.get("link", "")})
-        out.append({"id": s["id"], "name": s["name"], "link": s.get("link", ""), "until": s.get("until", ""), "live": True, "pics": pics, "area": None})
+        out.append({"id": s["id"], "name": s["name"], "link": s.get("link", ""), "until": s.get("until", ""), "live": True, "pics": pics, "area": None, "shop": None})
     return out
 
 
@@ -80,14 +84,14 @@ def _open():
 
 
 def _write(c, s):
-    c.execute("INSERT INTO sponsors (id,name,link,until,live,pics,area) VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb) ON CONFLICT (id) DO UPDATE SET "
-              "name=EXCLUDED.name, link=EXCLUDED.link, until=EXCLUDED.until, live=EXCLUDED.live, pics=EXCLUDED.pics, area=EXCLUDED.area",
-              (s["id"], s["name"], s["link"], s["until"], s["live"], json.dumps(s["pics"]), json.dumps(s["area"]) if s.get("area") else None))
+    c.execute("INSERT INTO sponsors (id,name,link,until,live,pics,area,shop) VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb) ON CONFLICT (id) DO UPDATE SET "
+              "name=EXCLUDED.name, link=EXCLUDED.link, until=EXCLUDED.until, live=EXCLUDED.live, pics=EXCLUDED.pics, area=EXCLUDED.area, shop=EXCLUDED.shop",
+              (s["id"], s["name"], s["link"], s["until"], s["live"], json.dumps(s["pics"]), json.dumps(s["area"]) if s.get("area") else None, json.dumps(s["shop"]) if s.get("shop") else None))
 
 
 def _read():
     with _open() as c:
-        return c.execute("SELECT id,name,link,until,live,pics,area FROM sponsors ORDER BY made, id").fetchall()
+        return c.execute("SELECT id,name,link,until,live,pics,area,shop FROM sponsors ORDER BY made, id").fetchall()
 
 
 def rows(fresh=False):
@@ -112,8 +116,15 @@ def mark(p):
     return hashlib.sha256(p["data"].encode()).hexdigest()[:21]
 
 
+def _files(s):
+    """Every picture of a campaign: its photos, and the logo on the map."""
+    return s["pics"] + ([s["shop"]] if s.get("shop") else [])
+
+
 def _show(s):
-    return {"id": s["id"], "name": s["name"], "link": s["link"], "until": s["until"], "area": s.get("area"),
+    p = s.get("shop")
+    return {"shop": {"lat": p["lat"], "lon": p["lon"], "name": p["name"], "src": "/api/sponsors/%s.webp" % mark(p)} if p else None,
+            "id": s["id"], "name": s["name"], "link": s["link"], "until": s["until"], "area": s.get("area"),
             "pics": [{"src": "/api/sponsors/%s.webp" % mark(p), "link": p.get("link", "")} for p in s["pics"]]}
 
 
@@ -124,7 +135,7 @@ def public():
 
 def picture(name):
     for s in rows():
-        for p in s["pics"]:
+        for p in _files(s):
             if mark(p) == name:
                 return base64.b64decode(p["data"])
     return None
@@ -156,22 +167,50 @@ def _area(v):
     return {"lat": round(lat, 4), "lon": round(lon, 4), "miles": miles, "name": name}
 
 
-def shrink(raw):
-    """Any JPEG, PNG or WebP of the right shape -> our own clean 960x240 WebP. Nothing of the file itself is kept."""
+def shrink(raw, w=W, h=H, least=320):
+    """Any JPEG, PNG or WebP of the right shape -> our own clean WebP, 960x240 or the square logo. Nothing of the file itself is kept."""
     if len(raw) > BIGGEST or not (raw[:3] == b"\xff\xd8\xff" or raw[:8] == b"\x89PNG\r\n\x1a\n" or (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")):
         raise No(400, "Pictures must be JPEG, PNG or WebP")
     try:
         img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
     except cv2.error:
         img = None
-    if img is None or img.shape[1] < 320 or not 3.9 <= img.shape[1] / img.shape[0] <= 4.1:
+    if img is None or img.shape[1] < least or not .975 <= img.shape[1] / img.shape[0] / (w / h) <= 1.025:
         raise No(400, "That picture could not be used")
-    if img.shape[:2] != (H, W):
-        img = cv2.resize(img, (W, H), interpolation=cv2.INTER_AREA)
+    if img.shape[:2] != (h, w):
+        img = cv2.resize(img, (w, h), interpolation=cv2.INTER_AREA)
     ok, b = cv2.imencode(".webp", img, [cv2.IMWRITE_WEBP_QUALITY, 89])
     if not ok:
         raise No(400, "That picture could not be used")
     return base64.b64encode(b.tobytes()).decode()
+
+
+def _data(src, have, **shape):
+    """A picture already on file, or a new one."""
+    old = re.fullmatch(r"/api/sponsors/([0-9a-f]{21})\.webp", src)
+    if old:
+        if old[1] not in have:
+            raise No(409, "That picture is gone. Upload it again")
+        return have[old[1]]
+    try:
+        return shrink(base64.b64decode(src.split(",", 1)[-1], validate=True), **shape)
+    except (binascii.Error, ValueError):
+        raise No(400, "That picture could not be read")
+
+
+def _shop(v, have):
+    """None = not on the map. Otherwise the exact spot, its address and the logo."""
+    if not v:
+        return None
+    try:
+        lat, lon, name = float(v["lat"]), float(v["lon"]), " ".join(str(v["name"]).split())[:144]
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180 and name):
+            raise ValueError
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise No(400, "Pick the shop's address from the list")
+    if not v.get("src"):
+        raise No(400, "Add the logo for the map")
+    return {"lat": round(lat, 6), "lon": round(lon, 6), "name": name, "data": _data(str(v["src"]), have, w=LOGO, h=LOGO, least=89)}
 
 
 def save(d):
@@ -188,26 +227,16 @@ def save(d):
     link, asked, area = _link(d.get("link")), d.get("pics"), _area(d.get("area"))
     if not isinstance(asked, list) or not 1 <= len(asked) <= MOST or not all(isinstance(p, dict) for p in asked):
         raise No(400, "One, two or three pictures")
-    have = {mark(p): p["data"] for s in rows(True) for p in s["pics"]}
+    have = {mark(p): p["data"] for s in rows(True) for p in _files(s)}
     sid = str(d.get("id") or "")
     pics = []
     for p in asked:
-        src = str(p.get("src") or "")
-        old = re.fullmatch(r"/api/sponsors/([0-9a-f]{21})\.webp", src)
-        if old:
-            if old[1] not in have:
-                raise No(409, "That picture is gone. Upload it again")
-            data = have[old[1]]
-        else:
-            try:
-                data = shrink(base64.b64decode(src.split(",", 1)[-1], validate=True))
-            except (binascii.Error, ValueError):
-                raise No(400, "That picture could not be read")
-        pics.append({"data": data, "link": _link(p.get("link"))})
+        pics.append({"data": _data(str(p.get("src") or ""), have), "link": _link(p.get("link"))})
+    shop = _shop(d.get("shop"), have)
     with _open() as c:
         if sid and not c.execute("SELECT 1 FROM sponsors WHERE id=%s", (sid,)).fetchone():
             raise No(404, "That sponsor is gone")
-        _write(c, {"id": sid or secrets.token_hex(8), "name": name, "link": link, "until": until, "live": d.get("live") is True, "pics": pics, "area": area})
+        _write(c, {"id": sid or secrets.token_hex(8), "name": name, "link": link, "until": until, "live": d.get("live") is True, "pics": pics, "area": area, "shop": shop})
     return desk()
 
 
@@ -220,7 +249,7 @@ def remove(sid):
 
 def count(sid, what, address=""):
     """One more. Only for a campaign that is live, and one address can not run a number up for ever. Nothing about the phone is kept."""
-    if what not in ("seen", "tap") or not (sid == PLUS or any(s["id"] == sid for s in public())):
+    if what not in ("seen", "tap", "pin", "go") or not (sid == PLUS and what in ("seen", "tap") or any(s["id"] == sid for s in public())):
         raise No(400, "Bad request")
     today = time.strftime("%Y-%m-%d", time.gmtime())
     with _lock:
@@ -229,19 +258,19 @@ def count(sid, what, address=""):
         n = _told["by"][address] = _told["by"].get(address, 0) + 1
     if n > ADDRESS_DAY:
         raise No(429, "Enough for today")
-    a, b = (1, 0) if what == "seen" else (0, 1)
+    one = [int(what == w) for w in ("seen", "tap", "pin", "go")]           # the card stood there, its link opened, the logo on the map tapped, the way there asked for
     with _open() as c:
-        c.execute("INSERT INTO sponsor_counts (sponsor,day,seen,taps) VALUES (%s," + TODAY + ",%s,%s) ON CONFLICT (sponsor,day) DO UPDATE SET "
-                  "seen=sponsor_counts.seen+EXCLUDED.seen, taps=sponsor_counts.taps+EXCLUDED.taps", (sid, a, b))
+        c.execute("INSERT INTO sponsor_counts (sponsor,day,seen,taps,pins,went) VALUES (%s," + TODAY + ",%s,%s,%s,%s) ON CONFLICT (sponsor,day) DO UPDATE SET "
+                  "seen=sponsor_counts.seen+EXCLUDED.seen, taps=sponsor_counts.taps+EXCLUDED.taps, pins=sponsor_counts.pins+EXCLUDED.pins, went=sponsor_counts.went+EXCLUDED.went", (sid, *one))
 
 
 def results(days=0):
     """Every campaign with its totals, the most seen first, and /plus at the end. days = how many days back, today included; 0 = since the beginning."""
     days = days if days in (7, 30) else 0
     with _open() as c:
-        got = c.execute("SELECT sponsor, sum(seen)::int AS seen, sum(taps)::int AS taps, min(day)::text AS since FROM sponsor_counts WHERE %s=0 OR day > "
+        got = c.execute("SELECT sponsor, sum(seen)::int AS seen, sum(taps)::int AS taps, sum(pins)::int AS pins, sum(went)::int AS went, min(day)::text AS since FROM sponsor_counts WHERE %s=0 OR day > "
                         + TODAY + " - %s GROUP BY sponsor", (days, days)).fetchall()
     by = {g["sponsor"]: g for g in got}
-    zero = {"seen": 0, "taps": 0, "since": ""}
-    out = [{"id": s["id"], "name": s["name"], "live": s["live"], "until": s["until"], **{k: by.get(s["id"], zero)[k] for k in zero}} for s in rows(True)]
+    zero = {"seen": 0, "taps": 0, "pins": 0, "went": 0, "since": ""}
+    out = [{"id": s["id"], "name": s["name"], "live": s["live"], "until": s["until"], "shop": bool(s.get("shop")), **{k: by.get(s["id"], zero)[k] for k in zero}} for s in rows(True)]
     return sorted(out, key=lambda s: -s["seen"]) + [dict(zero, **by.get(PLUS, {}), id=PLUS, name="Treadrive Plus", live=True, until="")]

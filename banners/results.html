@@ -23,7 +23,7 @@ nav a[aria-current],.ghost[aria-pressed=true]{border-color:var(--accent);color:v
 <p id="sum"></p><div id="chart"></div>
 <h2>Treadrive Plus</h2><div class="s"><div class="l"><b id="pw1"></b><strong id="pn"></strong></div><div class="t"><i id="pb"></i></div><p><span id="po"></span></p></div>
 <label class="own"><input type="checkbox" id="own"> Do not count this phone</label>
-<p><small>Seen: the card stood on a phone's screen for at least 5 seconds. Tapped: somebody opened the link. Only totals are kept, never who.</small></p>
+<p><small>Seen: the card stood on a phone's screen for at least 5 seconds. Tapped: somebody opened the link. Logo on the map: how often it was tapped, and how often somebody then chose Take me there. Only totals are kept, never who.</small></p>
 </div></main>
 <script>
 'use strict';
@@ -38,8 +38,8 @@ function draw(l){plus(l.find(s=>s.id==='plus')||{seen:0,taps:0});l=l.filter(s=>s
  const top=Math.max(1,...l.map(s=>s.seen)),all=l.reduce((n,s)=>n+s.seen,0),taps=l.reduce((n,s)=>n+s.taps,0);
  $('sum').textContent=all||taps?'Seen '+many(all,'time')+', tapped '+many(taps,'time'):'Nothing counted yet. It starts with the next card somebody sees.';
  $('chart').replaceChildren(...l.map(s=>{const bar=make('i');bar.style.width=(s.seen/top*100)+'%';if(s.seen)bar.style.minWidth='2px';const rate=s.seen?(s.taps/s.seen*100).toFixed(1).replace('.0','')+'% of views':'';
-  const c=make('button',{type:'button',className:'ghost',textContent:'Copy',onclick:async()=>{const t=s.name+' on Treadrive, '+span()+': seen '+many(s.seen,'time')+', tapped '+many(s.taps,'time')+'.';try{await navigator.clipboard.writeText(t);say('Copied: '+t)}catch(e){say(t)}}});c.setAttribute('aria-label','Copy the numbers of '+s.name);
-  return make('div',{className:'s'},make('div',{className:'l'},make('b',{textContent:s.name+(s.live?'':' (draft)')}),make('strong',{},num(s.seen),make('small',{textContent:s.seen===1?' view':' views'}))),make('div',{className:'t'},bar),make('p',{},make('span',{textContent:many(s.taps,'tap')+(rate?', '+rate:'')}),c))}))}
+  const c=make('button',{type:'button',className:'ghost',textContent:'Copy',onclick:async()=>{const t=s.name+' on Treadrive, '+span()+': seen '+many(s.seen,'time')+', tapped '+many(s.taps,'time')+(s.shop||s.pins?'. Logo on the map: tapped '+many(s.pins,'time')+', asked for the way '+many(s.went,'time'):'')+'.';try{await navigator.clipboard.writeText(t);say('Copied: '+t)}catch(e){say(t)}}});c.setAttribute('aria-label','Copy the numbers of '+s.name);
+  return make('div',{className:'s'},make('div',{className:'l'},make('b',{textContent:s.name+(s.live?'':' (draft)')}),make('strong',{},num(s.seen),make('small',{textContent:s.seen===1?' view':' views'}))),make('div',{className:'t'},bar),make('p',{},make('span',{textContent:many(s.taps,'tap')+(rate?', '+rate:'')+(s.shop||s.pins?' · Map logo: '+many(s.pins,'tap')+', '+num(s.went)+' took the way there':'')}),c))}))}
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{days=+b.dataset.d;load()});
 $('loginbox').onsubmit=async e=>{e.preventDefault();try{await ask('/api/login',{password:$('pw').value});$('pw').value='';await load()}catch(x){say(x.message)}};
 try{$('own').checked=!!localStorage.getItem('tread-nocount')}catch(e){}

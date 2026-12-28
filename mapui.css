@@ -354,7 +354,7 @@ body:not([data-near]) #dock,body:not([data-near]) #dock *{visibility:hidden}
 #driver #nvpl[data-kind="food"]{--up:123px;--in:63px}
 #driver #nvpl[data-kind="parking"]{--up:60px;--in:89px}
 #m-nav:has(#nvstage.road) #nvpl{display:none}
-#nvvoice,#nvtongue,#nvteach,#nvtell{min-height:34px;padding:5px 13px;border-radius:987px}
+#nvvoice,#nvtongue,#nvteach,#nvtell,#nvsend{min-height:34px;padding:5px 13px;border-radius:987px}
 #nvvoice{margin-right:8px}#nvvoice[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}   /* off: just like the language button beside it. On: it lights up */
 #nvtongue{min-width:55px;letter-spacing:.06em}
 /* one line at the top left, the same in both views: GPS. Trae is only written there in the live view, and only while there is a warning */
@@ -467,7 +467,7 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 /* asked once, on the floor where the trip card stands */
 #tell{position:absolute;z-index:1200;left:0;right:0;margin:0 auto;bottom:var(--foot);box-sizing:border-box;width:min(377px,calc(100% - 178px));padding:13px;border-radius:21px;background:var(--bg1);color:var(--ink);border:1px solid var(--edge);box-shadow:0 8px 34px -13px var(--sh),inset 0 1px 0 var(--hi);font-size:13px;line-height:1.382}
 #tell p{margin:5px 0 8px}#tell div{display:flex;flex-wrap:wrap;gap:8px}#tell button{flex:1 1 auto;min-height:34px;padding:5px 13px;border-radius:987px}#tell small{display:block;margin-top:8px;color:var(--mut)}
-#nvtell{margin-top:5px}#nvtell[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}
+#nvtell,#nvsend{margin-top:5px}#nvtell[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}
 @container driver (max-width:340px){#sponsor{padding:0}#sponsor b{letter-spacing:-.3px}}
 /* camera view: what Trae says stands in the middle of the top edge, upright and sideways, between the GPS circle and the info button. Too long for the room: it ends in dots */
 #m-nav#m-nav#m-nav#m-nav#m-nav:has(#nvstage.road) #driver>.hd{left:0!important;right:0!important;width:auto!important;margin:0;padding-left:0;padding-right:0;pointer-events:none}
@@ -495,3 +495,15 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #driver #install #ins-go{grid-column:1/-1;min-height:44px;border:0;border-radius:987px;background:#94d7c3;color:#06101b;font-weight:700;pointer-events:auto}
 @container driver (max-width:609px){#install{grid-template-columns:1fr;gap:8px;padding:13px 8px 8px;text-align:center}#install img{margin:0 auto}#install b{padding:0}}
 @media(prefers-reduced-motion:reduce){#install,#install.up{transition:none}}
+/* shops on the map: the logo in a circle of 34, a fingertip of 44 around it */
+#nvmap#nvmap .shoppin{position:absolute;left:0;top:0;margin:0;translate:none;scale:none;transition:none;width:44px;height:44px;min-height:0;padding:5px;border:0;background:none;box-shadow:none;cursor:pointer;pointer-events:auto;z-index:1}#nvmap#nvmap .shoppin img{display:block;width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 2px #0a1726,0 0 0 3.5px #cfe2f2,0 5px 13px rgba(0,0,0,.55);transition:box-shadow .21s}
+.shoppin small{position:absolute;right:-3px;bottom:0;padding:0 3px;border:1px solid #cfe2f2;border-radius:5px;background:#0a1726;color:#e8f3fb;font:700 8px/11px system-ui,sans-serif}#nvmap#nvmap .shoppin.on img{box-shadow:0 0 0 2px #0a1726,0 0 0 4px #3fe0ff,0 0 21px 5px rgba(63,224,255,.5)}
+#nvmap#nvmap .shoppin:focus-visible{outline:none}#nvmap#nvmap .shoppin:focus-visible img{box-shadow:0 0 0 2px #0a1726,0 0 0 5px #3fe0ff}.menav,.mepin{z-index:2}
+/* its card: over everything at the bottom while it is open, then the trip card is back */
+#shop{position:absolute;z-index:1300;left:0;right:0;margin:0 auto;bottom:var(--foot);box-sizing:border-box;width:min(377px,100% - 26px);padding:8px;border-radius:21px;background:var(--bg1);color:var(--ink);border:1px solid var(--edge);box-shadow:0 13px 34px rgba(0,0,0,.44);translate:0 calc(100% + 34px);transition:translate .34s cubic-bezier(.2,.8,.2,1);pointer-events:auto}
+#shop[hidden]{display:none}#m-nav:has(#shop.up) :is(#nvrc,#nvtg,#dock){visibility:hidden}   /* nothing lies on the open card */
+#shop.up{translate:none}#shop .ban{position:relative;overflow:hidden;border-radius:13px;aspect-ratio:4/1}#shop .ban img{display:block;width:100%;height:100%;object-fit:cover}#shop .ban.logo img{object-fit:contain}#shop .ban i{position:absolute;right:5px;bottom:5px;padding:0 5px;border-radius:5px;background:#0a1726;color:#e8f3fb;font:600 9px/13px system-ui,sans-serif}
+#shop>b{display:block;padding:13px 0 0 8px;font-size:17px;line-height:1.3}#shop p{padding:3px 8px 0;margin:0;font-size:13px;line-height:1.4;color:var(--mut)}#shop .row{display:flex;gap:8px;margin-top:13px}
+#driver #shop .row>*{flex:1;display:grid;place-items:center;box-sizing:border-box;min-height:44px;padding:5px 13px;border:1px solid var(--edge);border-radius:987px;background:var(--btn);color:var(--ink);font-size:15px;font-weight:700;text-decoration:none;box-shadow:none}#driver #shop .row>[hidden]{display:none}#driver #shop .go{flex:1.6;border:0;background:#94d7c3;color:#06101b}
+#driver #shop .x{float:right;margin:3px -3px 0 0;width:44px;height:44px;min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--mut);display:grid;place-items:center}#shop .x svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media(prefers-reduced-motion:reduce){#shop{transition:none}}

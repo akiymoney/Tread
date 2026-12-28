@@ -200,14 +200,14 @@ def _moved(request: Request):
 
 @app.get("/")
 def home(request: Request):
-    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js), maps.js, Trae's languages (tongue.js) his recorded voice (voice.js) his small talk (chat.js) the teaching pictures (stills.js) and the sponsor card (sponsor.js) added when those files are present."""
+    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js), maps.js, Trae's languages (tongue.js) his recorded voice (voice.js) his small talk (chat.js) the teaching pictures (stills.js) the sponsor card (sponsor.js) and the shops on the map (pins.js) added when those files are present."""
     if _moved(request):
         return Response(status_code=302, headers={"Location": SITE, "Cache-Control": "no-store"})
     html = (BASE / "index.html").read_text(encoding="utf-8")
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("traffic.js"), _read("drivers.js"), _read("install.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("traffic.js"), _read("drivers.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -243,6 +243,12 @@ def advertise():
 def plus():
     """Treadrive without ads: not for sale yet. The page asks who wants it and counts the taps. Everything is inside the one file."""
     return HTMLResponse((BASE / "plus.html").read_text(encoding="utf-8"), headers={"X-Frame-Options": "DENY"})
+
+
+@app.get("/get")
+def get_page():
+    """The link people send each other: one button that puts Treadrive on the phone. Everything is inside the one file."""
+    return HTMLResponse((BASE / "get.html").read_text(encoding="utf-8"), headers={"X-Frame-Options": "DENY"})
 
 
 # ---- the sponsor card. Phones read; only the owner writes.
