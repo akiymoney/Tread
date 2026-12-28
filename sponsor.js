@@ -8,11 +8,11 @@
 var BOARD=[['Your business here','Advertise with us'],['Own a business?','Put it on the map'],['This spot is open','Right here, every trip']].map(function(b){return{name:b[0],tag:b[1],text:true}});
 /* several sponsors share the place: every phone begins with another one, then they take turns, so nobody is always first */
 var STAY=21000,AFTER=5000,STILL=55000,PARKED=5000,FAST=2.5;            // in sight (ms); behind the trip card; standing still that long to be a stop, and once arrived; moving (m/s)
-var EACH=3000;                                                         // several pictures take turns, this long each. One alone stays the whole time
+var EACH=5000;                                                         // several pictures take turns, this long each. One alone stays the whole time
 var safe=function(l){return !l||/^https:\/\//.test(l)};
 function running(list,day){return (Array.isArray(list)?list:[]).filter(function(s){return s&&s.name&&s.pics&&s.pics.length&&s.pics.length<4&&safe(s.link)&&s.pics.every(function(p){return safe(p.link)&&/^\/api\/sponsors\/[0-9a-f]+\.webp$/.test(p.src)})&&(!s.until||day<=s.until)})}
 /* which picture stands there after ms */
-function turn(n,ms){return n>1?Math.floor(ms/EACH)%n:0}
+function turn(n,ms){return n>1?Math.min(Math.floor(ms/EACH),Math.floor(STAY/EACH)-1)%n:0}   // the last one keeps what is left: no picture flashes by at the end
 function quiet(o){return !o.road&&!o.busy&&o.now-(o.fix||0)<STILL&&o.now-o.moved>=(o.end?PARKED:STILL)}
 /* what is waiting: 'start' once per trip, gone when the car sets off; 'stop' once per stop after that. t = the trip or null, k = what is remembered */
 function moment(k,t,rolling,over){if(over)k.id=null;                      // the route has ended: the next one is a new trip, even to the same place
