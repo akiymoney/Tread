@@ -16,16 +16,19 @@ function sofar(m,trips,min0,secs,arrived){   // small whole numbers for the serv
   var o={};if(m.looks>=180&&m.seen/m.looks>=3)o.busy=1;if(m.close)o.close=Math.min(9,m.close);if(m.turns)o.turns=Math.min(9,m.turns);if(trips>1)o.trips=Math.min(9,trips);
   if(arrived&&min0>=13){var d=secs/60-min0;if(d<=-5)o.pace=-1;else if(d>=5)o.pace=1}
   return o}
-var api={due:due,roomy:roomy,memo:memo,saw:saw,sofar:sofar};
+/* a trip counts once the car is really on its way: 233 m from where it began. Looking at routes on the couch is no trip */
+function gone(a,b){if(!a||!b)return false;var r=Math.PI/180;return 6371000*Math.hypot((b[0]-a[0])*r,(b[1]-a[1])*r*Math.cos(a[0]*r))>=233}
+var api={gone:gone,due:due,roomy:roomy,memo:memo,saw:saw,sofar:sofar};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 if(root.TREAD_CARDS)return;
 
 var mem=memo();
 root.TreadTrip={saw:function(n,close,now){saw(mem,n,close,now)},detour:function(){mem.turns++}};
-function trips(add){try{var d=new Date().toDateString(),v=JSON.parse(localStorage.getItem('trae-trips')||'{}');if(v.d!==d)v={d:d,n:0};if(add){v.n++;localStorage.setItem('trae-trips',JSON.stringify(v))}return v.n}catch(e){return 0}}
+try{localStorage.removeItem('trae-trips')}catch(e){}   // the old count, which counted the couch too
+function trips(add){try{var d=new Date().toDateString(),v=JSON.parse(localStorage.getItem('trae-drives')||'{}');if(v.d!==d)v={d:d,n:0};if(add){v.n++;localStorage.setItem('trae-drives',JSON.stringify(v))}return v.n}catch(e){return 0}}
 function ask(kind,t){
   if(OFF||busy||Date.now()-lastTry<8000)return;busy=true;lastTry=Date.now();
-  var d=new Date(),b={kind:kind,hour:d.getHours(),day:(d.getDay()+6)%7};if(t){b.minutes=Math.round(t.min);b.to=t.to;b.sofar=sofar(mem,trips(),trip.first,t.age,t.arrived)}
+  var d=new Date(),b={kind:kind,hour:d.getHours(),day:(d.getDay()+6)%7};if(t){b.minutes=Math.round(t.min);b.to=t.to;b.sofar=sofar(mem,trips()+(trip.counted?0:1),trip.first,t.age,t.arrived)}
   TreadMaps.trae(b).then(function(r){if(r.status===503)OFF=true;if(r.status!==200)throw 0;return r.json()}).then(function(j){
     var s=atob(j.sound||''),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
     var until=Date.now()+13000;(function wait(){   // a turn or a warning came first: hold it a moment, then let it go
@@ -37,7 +40,7 @@ setInterval(function(){
   if(OFF)return;
   var t=TreadNav.trip();if(!t)return;   // no route, or finding a new one
   if(!trip||trip.id!==t.id||Date.now()-trip.seen>89000){trip={id:t.id,at:Date.now(),first:t.min,counted:false};said={};mem=memo()}
-  trip.seen=Date.now();t.age=(Date.now()-trip.at)/1000;if(t.live&&!trip.counted&&t.age>=13){trip.counted=true;trips(true)}var k=due(t,said,trip.first);
+  trip.seen=Date.now();t.age=(Date.now()-trip.at)/1000;var g=TreadNav.gps();if(t.live&&g&&g.pos&&!(g.acc>89)){trip.from=trip.from||g.pos.slice();if(!trip.counted&&gone(trip.from,g.pos)){trip.counted=true;trips(true)}}var k=due(t,said,trip.first);
   if(k&&!busy&&!document.hidden&&TreadAI.quiet()&&roomy(t,13)){said[k]=1;if(k==='middle')said.start=1;ask(k,t)}
 },1000);
 

@@ -12,6 +12,7 @@ let n=0;const s={};for(let m=60;m>=0;m-=.05){const k=C.due(t({min:m,age:(60-m)*6
 const h=r('index.html');assert(/if\(VOICE\.chat\)\{VOICE\.chat=0;VOICE\.chatU=null;VOICE\.free=0;VOICE\.cut\(\);if\(cutIn\)try\{speechSynthesis\.cancel\(\)/.test(h),'a turn or a warning cuts small talk off, in either voice');assert(/if\(sound\)V\.raw\(sound,shown,end,phone\);else phone\(\)/.test(h),'no sound: the phone says it');
 assert(r('main.py').includes('_read("chat.js")'));// what the trip was like: counts only
 {const m=C.memo();for(let i=0;i<200;i++)C.saw(m,4,i===50||i===90,1000+i*1000);C.saw(m,9,false,200100);assert.deepStrictEqual([m.looks,m.seen,m.close],[200,800,2],'one look a second at most');
+ assert(!C.gone([29.7,-95.4],[29.7015,-95.4])&&C.gone([29.7,-95.4],[29.7022,-95.4])&&!C.gone(null,[29.7,-95.4]),'167 m is no trip, 245 m is');
  assert.deepStrictEqual(C.sofar(m,1,20,600,false),{busy:1,close:2});m.turns=1;assert.deepStrictEqual(C.sofar(m,3,20,1600,true),{busy:1,close:2,turns:1,trips:3,pace:1});
  assert.deepStrictEqual(C.sofar(C.memo(),1,20,800,true),{pace:-1});assert.deepStrictEqual(C.sofar(C.memo(),1,5,60,true),{},'a short hop has no story');
  const q=C.memo();for(let i=0;i<200;i++)C.saw(q,0,false,1000+i*1000);assert.deepStrictEqual(C.sofar(q,1,20,600,false),{},'an empty road is never called quiet: BaYou can miss things')}
