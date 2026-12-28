@@ -20,8 +20,8 @@ def size(name):
 assert m["start_url"] == m["scope"] == m["id"] == "/" and m["display"] == "standalone" and m["name"] == "Treadrive"
 assert {i["purpose"] for i in m["icons"]} == {"any", "maskable"}
 for i in m["icons"]:
-    n = i["src"].rsplit("/", 1)[1]
-    assert i["src"] == "/app/" + n and "%dx%d" % size(n) == i["sizes"] and '"%s"' % n in main, n
+    n = i["src"].rsplit("/", 1)[1].split("?")[0]
+    assert i["src"].startswith("/app/" + n + "?v=") and "%dx%d" % size(n) == i["sizes"] and '"%s"' % n in main, n
 for n in (48, 180):
     assert size("icon-%d.png" % n) == (n, n) and "/app/icon-%d.png" % n in page and '"icon-%d.png"' % n in main
 assert 'rel="manifest" href="/app/manifest.json"' in page and '@app.get("/app/{name}")' in main

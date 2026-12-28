@@ -14,7 +14,7 @@ var k0=null,K=function(){return k0||get()};
 function inside(){return navigator.standalone===true||['standalone','fullscreen'].some(function(d){return root.matchMedia&&root.matchMedia('(display-mode: '+d+')').matches})}
 /* the banner */
 var c=document.createElement('section');c.id='install';c.hidden=true;c.setAttribute('aria-label','Install Treadrive');
-c.innerHTML='<img src="/app/icon-192.png" width="44" height="44" alt=""><div><b>Install the app</b><small>Free, and the map gets the whole screen</small></div><button type="button" id="ins-x" aria-label="Not now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" id="ins-go"></button>';
+c.innerHTML='<img src="/app/icon-192.png?v=2" width="44" height="44" alt=""><div><b>Install the app</b><small>Free, and the map gets the whole screen</small></div><button type="button" id="ins-x" aria-label="Not now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" id="ins-go"></button>';
 drv.appendChild(c);var up=false,free=Date.now(),moved=0,at=null;
 function show(on){up=on;c.hidden=false;c.inert=!on;c.classList.toggle('up',on)}
 function paint(done){var i=inside();h.hidden=!done&&i;add.hidden=!ask;$('#ins-go').textContent=ask?'Install':'Show me how';
