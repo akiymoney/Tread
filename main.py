@@ -19,6 +19,7 @@ from live import make_live_endpoint
 import clip_lanes
 import bayou_light
 import bayou_x
+import autobahn
 import chatter
 import directions
 import recording_rules
@@ -203,7 +204,7 @@ def home(request: Request):
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("traffic.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -323,6 +324,15 @@ def maps_suggest(request: Request, payload: dict = Body(...)):
         return {"places": directions.suggest(payload.get("q"), payload.get("near"), **_who(request))}
     except directions.Refused as e:
         return _no(e)
+
+
+@app.post("/api/traffic")
+def maps_traffic(payload: dict = Body(...)):
+    """What is reported on these motorways right now. Names of roads only, no place."""
+    try:
+        return {"ahead": autobahn.ahead(payload.get("roads"))}
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
 
 
 @app.post("/api/nearby")

@@ -402,7 +402,7 @@ details[open]>summary{margin-bottom:5px}
   <p class="note" id="nvmsg" role="status" aria-live="polite" hidden></p>
   <div class="nvsum">
     <div class="tile"><small>Next maneuver</small><b id="nvman">Enter a destination and tap GO.</b><span id="nvdist"></span></div>
-    <div class="tile"><small>Trip</small><span id="nvdest"></span><b id="nvtot">&mdash;</b><button type="button" class="nvsay" id="nvsay" aria-label="Hear the destination and arrival time" hidden>SAY ETA</button></div>
+    <div class="tile"><small>Trip</small><span id="nvdest"></span><b id="nvtot">&mdash;</b><i id="nvjam" hidden></i><button type="button" class="nvsay" id="nvsay" aria-label="Hear the destination and arrival time" hidden>SAY ETA</button></div>
   </div>
   <p class="note" id="nvnote">Map view. Trae reads out your turns as you drive. Navigation does not steer the car.</p>
   <p class="note">Map data &copy; OpenStreetMap contributors. Search by Photon, routes by <span class="rtby">OSRM</span>.</p>
@@ -1266,7 +1266,7 @@ function buildRoute(r){
     if(best)seg=best.j;
     steps.push({at:best?cum[best.j]+best.t*(cum[best.j+1]-cum[best.j]):0,s:s});
   });
-  return{pts:pts,cum:cum,total:cum[cum.length-1],dur:r.duration,steps:steps};
+  return{pts:pts,cum:cum,total:cum[cum.length-1],dur:r.duration,steps:steps,roads:r.roads||null};
 }
 function locate(rt,p,hint){
   var n=rt.pts.length-2;
@@ -1619,7 +1619,7 @@ function reroute(){   // from where the car is now to the same place. The old ro
   var old=ROUTE,a={lat:G.pos[0],lon:G.pos[1]};old.asking=true;old.next=Date.now()+AGAIN_MS;
   fetchRoute(a,old.b).then(function(r){if(ROUTE!==old)return;
     var rt=buildRoute(r);ROUTE={rt:rt,mode:'gps',hint:null,dest:old.dest,b:old.b,from:[a.lat,a.lon],next:old.next,say:'New route. '};if(window.TreadTrip)TreadTrip.detour();
-    msg('');drawRoute(rt,a,old.b,true,true);update();syncMe();
+    ROUTE.told=old.told;ROUTE.jamAt=1;msg('');drawRoute(rt,a,old.b,true,true);update();syncMe();
   }).catch(function(e){if(ROUTE!==old)return;old.asking=false;var m=String(e&&e.message||'');
     if(m.indexOf('say:')===0){old.next=Date.now()+300000;$('#nvman').textContent='Off route.';msg(m.slice(4))}   // used up for now: do not keep asking
     else $('#nvman').textContent='Off route. No new route yet, trying again.'});
@@ -1642,13 +1642,37 @@ function update(){
   var k=nextStep(rt,along),st=rt.steps[k],rem=Math.max(0,rt.total-along);if(live&&rem<34)ROUTE.arrived=true;
   $('#nvman').textContent=st?mtxt(st.s):'Follow the route';
   $('#nvdist').textContent=st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'';
-  var eta=etaText(rt.dur*(rt.total?rem/rt.total:0));
-  ROUTE.left={sec:rt.dur*(rt.total?rem/rt.total:0),m:rem,live:live};
+  jams(along,live);var sec=rt.dur*(rt.total?rem/rt.total:0)+(window.TreadTraffic?TreadTraffic.late(ROUTE.jams,along)*60:0),eta=etaText(sec);
+  ROUTE.left={sec:sec,m:rem,live:live};
   $('#nvdest').textContent=ROUTE.dest?'To '+ROUTE.dest:'';$('#nvsay').hidden=!ROUTE.dest;
-  $('#nvtot').textContent=(live?'':'If you left now: ')+fmtDur(rt.dur*(rt.total?rem/rt.total:0))+' · '+fmtDist(rem,IMP)+' · arrive '+eta;
-  var _side=st&&st.s.maneuver&&/right/.test(st.s.maneuver.modifier||'')?'right':st&&st.s.maneuver&&/left/.test(st.s.maneuver.modifier||'')?'left':'';var _dm=st?Math.max(0,st.at-along):null;NAVF={active:true,live:live,off_route:false,destination:ROUTE.dest||'',next_maneuver:st?mtxt(st.s):'Follow the route',turn_side:_side,distance_m:_dm,distance_to_maneuver:st?'in '+fmtDist(_dm,IMP):'',remaining_trip:fmtDur(rt.dur*(rt.total?rem/rt.total:0))+', '+fmtDist(rem,IMP)+', arrive '+eta};if(window.TreadArrows)TreadArrows(_side,_dm,k);
+  $('#nvtot').textContent=(live?'':'If you left now: ')+fmtDur(sec)+' · '+fmtDist(rem,IMP)+' · arrive '+eta;
+  var _side=st&&st.s.maneuver&&/right/.test(st.s.maneuver.modifier||'')?'right':st&&st.s.maneuver&&/left/.test(st.s.maneuver.modifier||'')?'left':'';var _dm=st?Math.max(0,st.at-along):null;NAVF={active:true,live:live,off_route:false,destination:ROUTE.dest||'',next_maneuver:st?mtxt(st.s):'Follow the route',turn_side:_side,distance_m:_dm,distance_to_maneuver:st?'in '+fmtDist(_dm,IMP):'',remaining_trip:fmtDur(sec)+', '+fmtDist(rem,IMP)+', arrive '+eta};if(window.TreadArrows)TreadArrows(_side,_dm,k);
   if(live)callouts(rt,k,st,along);
 }
+
+
+/* live traffic on the route (traffic.js): the line on the trip card, the amber stretch on the map, and Trae's word: at the start, when something new comes up, and once more just before it */
+function jamDraw(R){
+  (R.jamLay||[]).forEach(function(l){layers=layers.filter(function(x){return x!==l});map.removeLayer(l)});R.jamLay=[];if(!map||!map._gl||!(R.jams||[]).length)return;
+  var G2=window.__treadGL,m=map._gl,rt=R.rt;R.jams.forEach(function(w){var p=[],i;for(i=0;i<rt.pts.length;i++)if(rt.cum[i]>=w.at-55&&rt.cum[i]<=w.end+55)p.push([rt.pts[i][1],rt.pts[i][0]]);if(p.length<2)return;
+    var id=G2.uid();G2.when(function(){m.addSource(id,{type:'geojson',data:G2.gj({type:'LineString',coordinates:p})});m.addLayer({id:id,type:'line',source:id,paint:{'line-color':w.what==='jam'||w.what==='breakdown'?'#ffb25a':'#e5484d','line-width':5},layout:{'line-cap':'round','line-join':'round'}})});
+    var l={_id:id};R.jamLay.push(l);layers.push(l)})}
+function jamLook(R,wait){var T=window.TreadTraffic;if(!T||!R.rt.roads)return Promise.resolve();R.jamAt=Date.now();
+  return T.look(R.rt,wait).then(function(L){if(ROUTE!==R)return;R.jams=L;jamDraw(R)},function(){})}   // no answer: what we knew stays
+function jamSay(R,w,along,o){
+  var T=TreadTraffic,d=Math.max(0,w.at-along),n=Object.assign({},w,{min:w.what==='jam'?Math.max(1,T.late([w],along)):0}),l=window.TreadTongue&&TreadTongue.other(),far=l?TreadTongue.dist(l,d,IMP,true):fmtDist(d,IMP).replace(/ mi$/,' miles').replace(/ km$/,' kilometers').replace(/ ft$/,' feet').replace(/ m$/,' meters'),text=T.say(n,d,l||'en',far);
+  (R.told=R.told||{})[w.road+w.what]=n.min+.1;
+  if(l||!(window.TreadAI&&TreadAI.heard())){tell(text,o);return Promise.resolve()}
+  return Promise.race([TreadMaps.trae({kind:'road',what:w.what,road:w.road,m:Math.round(d),min:n.min,imp:IMP}).then(function(r){if(r.status!==200)throw 0;return r.json()}),new Promise(function(_,no){setTimeout(no,4000)})]).then(function(j){
+    if(ROUTE!==R)return;var s=atob(j.sound||''),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);tell(j.text,Object.assign({sound:s?u.buffer:null},o))},function(){if(ROUTE===R)tell(text,o)})}
+function jams(along,live){
+  var T=window.TreadTraffic,R=ROUTE,e=$('#nvjam'),w=T?T.next(R.jams,along):null;
+  e.hidden=!w;if(w){var d=Math.max(0,w.at-along);e.textContent=T.brief(Object.assign({},w,{min:T.late([w],along)}),d,fmtDist(d,IMP));e.dataset.k=w.what==='jam'||w.what==='breakdown'?'slow':'risk'}
+  if(!T||!live||R.arrived||R.hold||!R.rt.roads)return;
+  if(Date.now()-(R.jamAt||0)>T.EVERY)jamLook(R).then(function(){if(ROUTE===R)update()});
+  if(!w)return;var k=w.road+w.what,told=(R.told||{})[k],close=w.at-along;
+  if(told==null||(w.what==='jam'&&T.late([w],along)>=told+5))jamSay(R,w,along,{});                        // new, or five minutes worse
+  else if(close>89&&close<=T.SOON&&!(R.near||{})[k]){(R.near=R.near||{})[k]=1;jamSay(R,w,along,{front:true})}}
 
 
 // trip-announcement-begin: heading, arrival, distance to go. Nothing else; 3 wordings each, never the last one used again.
@@ -1722,8 +1746,8 @@ function go(played){   // played: the play button itself was pressed
       if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
       return fetchRoute(a,b).then(function(r){
         var rt=buildRoute(r);ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label,b:b,from:[a.lat,a.lon]};saved().add(b);NAVF={active:false};
-        follow=true;drawRoute(rt,a,b,a.gps);ROUTE.hold=true;update();syncMe();if(a.gps)tell('Your route is ready.',{rec:[['s:ready']],now:true});   // at once
-        var R=ROUTE;sayTrip({now:true}).then(function(){R.hold=false;if(ROUTE===R)update()});   // then where to, when and how far, and then the first turn
+        follow=true;drawRoute(rt,a,b,a.gps);ROUTE.hold=true;update();syncMe();if(a.gps)tell(window.TreadTongue&&TreadTongue.say('ready')||'Your route is ready.',{rec:[['s:ready']],now:true});   // at once
+        var R=ROUTE;jamLook(R,3400).then(function(){if(ROUTE!==R)return;update();return sayTrip({now:true})}).then(function(){if(ROUTE!==R)return;var w=window.TreadTraffic&&TreadTraffic.next(R.jams,0);if(w)return jamSay(R,w,0,{now:true})}).then(function(){R.hold=false;if(ROUTE===R)update()});   // then where to, when and how far, and then the first turn
         setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
     });
