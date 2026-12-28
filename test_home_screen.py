@@ -26,6 +26,10 @@ for n in (48, 180):
     assert size("icon-%d.png" % n) == (n, n) and "/app/icon-%d.png" % n in page and '"icon-%d.png"' % n in main
 assert 'rel="manifest" href="/app/manifest.json"' in page and '@app.get("/app/{name}")' in main
 js = (HERE / "install.js").read_text(encoding="utf-8")
-assert "beforeinstallprompt" in js and "Add to Home Screen" in js and "navigator.standalone===true" in js and "fetch(" not in js
-assert 'id="nvhome"' in ui and '_read("install.js")' in main
+get = (HERE / "getapp.js").read_text(encoding="utf-8")
+assert "beforeinstallprompt" in get and "Add to Home Screen" in get and "navigator.standalone===true" in get and "fetch(" not in js + get
+down = (HERE / "download.html").read_text(encoding="utf-8")
+assert down.count("<button") == 2 and ">Download<" in down and ">Share<" in down and "<!--SCRIPT-->" in down and "og:image" in down, "two pills, no manual"
+assert m["related_applications"][0]["url"].endswith("/app/manifest.json") and "prefer_related_applications" not in m
+assert '<b>TREADRIVE APP</b>' in ui and 'id="nvadd">Download<' in ui and 'id="nvshare">Share<' in ui and '_read("getapp.js"), _read("install.js")' in main
 print("home screen: ok")
