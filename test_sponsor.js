@@ -4,7 +4,10 @@ const pic=(n,l)=>({src:'/api/sponsors/'+n+'.webp',link:l||''}),A={name:'A',link:
 assert.strictEqual(S.running([A],'2027-01-31').length,1,'its last day counts');assert.strictEqual(S.running([A],'2027-02-01').length,0,'then it is gone');
 assert(one({})&&one({link:''})&&!one({link:'javascript:alert(1)'})&&!one({link:'http://c.example'})&&!one({name:''})&&!one({pics:[]})&&!one({pics:[pic('a',"javascript:1")]})&&!one({pics:[{src:'https://else.example/x.webp'}]}),'https, a name and our own pictures, or not at all');
 assert.deepStrictEqual(S.running(undefined,'2027-01-01'),[]);assert.deepStrictEqual(S.running([null],'2027-01-01'),[]);
-assert.deepStrictEqual([0,7999,8000,16000,23999].map(t=>S.turn(2,t)),[0,0,1,0,0],'8 seconds each');assert.deepStrictEqual([0,8000,16000,23999].map(t=>S.turn(3,t)),[0,1,2,2]);assert.strictEqual(S.turn(1,23999),0,'one alone stays');
+assert.deepStrictEqual([0,7999,8000,16000,23999].map(t=>S.turn(3,t)),[0,0,1,2,2],'8 seconds each');assert.strictEqual(S.turn(1,23999),0,'one alone stays');
+{const c=[0,0,0,0],f=[0,0,0];for(let i=0;i<40000;i++){c[S.draw(4)]++;const o=S.shuffle(3);assert.deepStrictEqual(o.slice().sort(),[0,1,2],'every picture once');f[o[0]]++}
+assert(c.every(x=>x>9300&&x<10700)&&f.every(x=>x>12600&&x<14100),'the same chance for every campaign, and for every picture to open: '+c+' '+f)}
+assert.strictEqual(S.draw(3,()=>1),2,'never past the end');assert.deepStrictEqual(S.shuffle(1),[0]);
 const q=o=>S.quiet(Object.assign({road:false,busy:false,trip:false,arrived:false,now:1e6,fix:1e6,moved:-1e12},o));
 assert(q({}));assert(!q({road:true}),'not on the camera');assert(!q({busy:true}));assert(!q({moved:1e6-54000}),'not in a moving car');assert(q({moved:1e6-55000}));
 assert(!q({fix:0}),'no position, no card');assert(!q({fix:1e6-55000}),'nor an old one');
