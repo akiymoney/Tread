@@ -8,11 +8,11 @@
 var BOARD=[['Your business here','Advertise with us'],['Own a business?','Put it on the map'],['This spot is open','Right here, every trip']].map(function(b){return{name:b[0],tag:b[1],text:true}});
 /* several sponsors share the place: every phone begins with another one, then they take turns, so nobody is always first */
 var STAY=21000,AFTER=5000,STILL=55000,PARKED=5000,FAST=2.5;            // in sight (ms); behind the trip card; standing still that long to be a stop, and once arrived; moving (m/s)
-var TURNS={1:[21000],2:[13000,8000],3:[8000,8000,5000]};               // how long each picture is in sight. Together: STAY
+var EACH=3000;                                                         // several pictures take turns, this long each. One alone stays the whole time
 var safe=function(l){return !l||/^https:\/\//.test(l)};
 function running(list,day){return (Array.isArray(list)?list:[]).filter(function(s){return s&&s.name&&s.pics&&s.pics.length&&s.pics.length<4&&safe(s.link)&&s.pics.every(function(p){return safe(p.link)&&/^\/api\/sponsors\/[0-9a-f]+\.webp$/.test(p.src)})&&(!s.until||day<=s.until)})}
-/* which picture stands there after ms: the turns go on where the last card began plus one, so none is always first */
-function turn(n,ms){var t=TURNS[n]||TURNS[1],i=0;while(i<t.length-1&&ms>=t[i]){ms-=t[i];i++}return i}
+/* which picture stands there after ms */
+function turn(n,ms){return n>1?Math.floor(ms/EACH)%n:0}
 function quiet(o){return !o.road&&!o.busy&&o.now-(o.fix||0)<STILL&&o.now-o.moved>=(o.end?PARKED:STILL)}
 /* what is waiting: 'start' once per trip, gone when the car sets off; 'stop' once per stop after that. t = the trip or null, k = what is remembered */
 function moment(k,t,rolling,over){if(over)k.id=null;                      // the route has ended: the next one is a new trip, even to the same place
@@ -22,7 +22,7 @@ function moment(k,t,rolling,over){if(over)k.id=null;                      // the
 function motion(m,g){if(!g||!g.pos)return false;var r=Math.PI/180,p=m.at,far=p?6371000*Math.hypot((g.pos[0]-p[0])*r,(g.pos[1]-p[1])*r*Math.cos(p[0]*r)):0;
  if(p&&far<=Math.max(55,2*Math.max(g.acc||0,m.acc||0))){if((g.acc||0)<(m.acc||0)){m.at=g.pos.slice();m.acc=g.acc||0}return g.speed>FAST}   // a rough position that turns exact jumps, and that is no driving
  m.at=g.pos.slice();m.acc=g.acc||0;return !!p||g.speed>FAST}
-if(typeof module!=='undefined'){module.exports={running:running,turn:turn,TURNS:TURNS,STAY:STAY,quiet:quiet,motion:motion,moment:moment};return}
+if(typeof module!=='undefined'){module.exports={running:running,turn:turn,quiet:quiet,motion:motion,moment:moment};return}
 var d=new Date(),day=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
 var all=BOARD,next=null,home=document.getElementById('driver');
 if(!home||root.TREAD_CARDS)return;
