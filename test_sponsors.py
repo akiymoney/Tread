@@ -53,14 +53,24 @@ class Rows(list):
 class Fake:
     """Just enough of a database for these five questions."""
     table = None
+    counts = {}
 
     def execute(self, q, a=()):
         if "to_regclass" in q:
             return Rows([{"t": None if Fake.table is None else "sponsors"}])
-        if q.startswith("CREATE"):
+        if q.startswith("ALTER") or "sponsor_counts (sponsor text" in q:
+            pass
+        elif q.startswith("INSERT INTO sponsor_counts"):
+            x = Fake.counts.setdefault(a[0], [0, 0]); x[0] += a[1]; x[1] += a[2]
+        elif q.startswith("SELECT sponsor"):
+            assert a in ((0, 0), (7, 7), (30, 30))
+            return Rows([{"sponsor": k, "seen": v[0], "taps": v[1], "since": "2026-12-28"} for k, v in Fake.counts.items()])
+        elif q.startswith("DELETE FROM sponsor_counts"):
+            Fake.counts.pop(a[0], None)
+        elif q.startswith("CREATE"):
             Fake.table = {}
         elif q.startswith("INSERT"):
-            Fake.table[a[0]] = dict(zip(("id", "name", "link", "until", "live"), a), pics=json.loads(a[5]))
+            Fake.table[a[0]] = dict(zip(("id", "name", "link", "until", "live"), a), pics=json.loads(a[5]), area=json.loads(a[6]) if a[6] else None)
         elif q.startswith("DELETE"):
             Fake.table.pop(a[0], None)
         elif q.startswith("SELECT 1"):
@@ -101,6 +111,20 @@ for bad in ({"name": ""}, {"name": "x" * 56}, {"link": "javascript:alert(1)"}, {
     no(400, S.save, dict(new, **bad))
 no(409, S.save, dict(new, pics=[{"src": "/api/sponsors/%s.webp" % ("0" * 21)}]))
 no(404, S.save, dict(new, id="gone"))
+# where: everywhere, or around a place
+Z = {"lat": 29.7604, "lon": -95.3698, "miles": 21, "name": "Houston, Texas"}
+d = S.save(dict(one, area=Z))
+assert d[1]["area"] == Z and S.public()[1]["area"] == Z and S.public()[0]["area"] is None
+for bad in (dict(Z, miles=22), dict(Z, lat=91), dict(Z, lat="x"), dict(Z, name=" "), dict(Z, lon=float("nan")), {"miles": 21}, "Houston"):
+    no(400, S.save, dict(one, area=bad))
+assert S.save(dict(one, area=None))[1]["area"] is None
+# seen and tapped: totals, only for what is live, and not without end
+S.count("first", "seen", "a"); S.count("first", "seen", "b"); S.count("first", "tap", "a")
+no(400, S.count, "first", "love"); no(400, S.count, "gone", "seen"); no(400, S.count, None, "seen")
+r = S.results(7)
+assert [(x["id"], x["seen"], x["taps"]) for x in r] == [("first", 2, 1), (one["id"], 0, 0)], r
+S.results("7; DROP TABLE sponsors")
+S._told["by"]["a"] = S.ADDRESS_DAY; no(429, S.count, "first", "seen", "a"); S.count("first", "seen", "b")
 S.remove(one["id"])
 S.remove("first")
 assert S.desk() == [] and S.public() == [], "everybody deleted stays deleted: the folder does not come back"
@@ -120,7 +144,9 @@ assert S.public()[0]["name"] == first[0]["name"], "never had one: the folder"
 m = (HERE / "main.py").read_text(encoding="utf-8")
 desk = m[m.index("async def _desk"):m.index('@app.get("/api/light")')]
 assert desk.index("not PASSWORD") < desk.index("require_auth(request)") < desk.index("request.json()"), "the owner first, then what was sent"
-assert desk.count("await _desk(request") == 3 == desk.count('@app.')
+assert desk.count("await _desk(request") == 4 == desk.count('@app.')
 page = (HERE / "banners/desk.html").read_text(encoding="utf-8")
-assert "innerHTML" not in page
+assert "innerHTML" not in page and "innerHTML" not in (HERE / "banners/results.html").read_text(encoding="utf-8")
+price = (HERE / "advertise.html").read_text(encoding="utf-8")
+assert all(x in price for x in ("$34", "$89", "$233"))
 print("sponsors: ok")

@@ -19,7 +19,7 @@ assert.strictEqual(T.say({road:'A67',what:'jam',min:7},6000,'de','6 Kilometern')
 for(const l of['en','de','fr','es','zh'])for(const w of['jam','wrongway','closed','crash','people','object','breakdown']){const t=T.say({road:'A3',what:w,min:5},3000,l,'X');assert(t&&!/[{}]|undefined/.test(t)&&t.includes('A 3')&&t.includes('X'),l+w)}
 assert.strictEqual(T.brief({road:'A3',what:'jam',min:7},6437,'4.0 mi'),'+7 min traffic · A3 in 4.0 mi');
 for(const l of[null,'de','fr','es','zh'])assert(T.maybe(l,6).includes('6')&&!T.maybe(l,6).includes('{'));assert.strictEqual(T.maybe(null,6),'Maybe 6 minutes more if it’s busy.');
-const h=r('index.html'),m=r('main.py');assert(/function setWay\(w\)\{if\(!WAYS\[w\]\|\|navOn\(\)\)return/.test(h)&&h.includes("if(WAY!=='car'&&mode==='map'){msg('The camera is for driving"),'bike and foot lock the camera');assert(r('chat.js').includes("t.way!=='car'"));assert(r('sponsor.js').includes('n=draw(all.length)'),'sponsors share the first place');
+const h=r('index.html'),m=r('main.py');assert(/function setWay\(w\)\{if\(!WAYS\[w\]\|\|navOn\(\)\)return/.test(h)&&h.includes("if(WAY!=='car'&&mode==='map'){msg('The camera is for driving"),'bike and foot lock the camera');assert(r('chat.js').includes("t.way!=='car'"));assert(r('sponsor.js').includes('cur=l[draw(l.length)]'),'sponsors share the first place');
 assert(m.includes('_read("traffic.js")')&&m.includes('@app.post("/api/traffic")'));assert(r('mapui.js').includes('Die Autobahn GmbH des Bundes'),'their name is on it');
 assert(/TreadTraffic\.late\(ROUTE\.jams,along\)\*60/.test(h),'the arrival time counts it');assert(!/clear/i.test(T.say.toString()+r('traffic.js').split("'use strict'")[1]),'he never says that the road is clear');
 console.log('traffic: ok');
