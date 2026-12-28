@@ -224,6 +224,12 @@ def _owner(request: Request):
     require_auth(request)
 
 
+@app.get("/advertise")
+def advertise():
+    """For businesses: what the sponsor card is and where to write. Everything is inside the one file."""
+    return HTMLResponse((BASE / "advertise.html").read_text(encoding="utf-8"), headers={"X-Frame-Options": "DENY"})
+
+
 # ---- the sponsor card. Phones read; only the owner writes.
 @app.get("/admin/sponsors")
 def sponsor_desk():
