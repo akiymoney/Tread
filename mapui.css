@@ -439,10 +439,10 @@ body:not([data-route]) #m-nav:has(#nvstage:not(.road)) #rec-alert{top:calc(max(8
 body[data-route].sponsored #m-nav .nvsum{translate:0 -60px}
 body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}   /* never without the trip card */
 #sponsor{padding:0 5px;text-align:center}#sponsor .words[hidden],#sponsor i[hidden]{display:none}
-/* a sponsor's pictures: 4:1, edge to edge on a phone; on a wider card the picture stands whole in its own colors. The next one slides up as the card did */
+/* a sponsor's pictures: 4:1, edge to edge on a phone; on a wider card the picture stands whole in its own colors. The next one comes in from the left and pushes the last one out to the right */
 #sponsor.pic{padding:0;overflow:hidden}
-#sponsor .shot{position:absolute;inset:0;overflow:hidden;container-type:inline-size;translate:0 100%;visibility:hidden;transition:translate .61s cubic-bezier(.2,.8,.2,1),visibility 0s .61s}
-#sponsor .shot.gone{translate:0 -100%}#sponsor .shot.on{translate:0 0;visibility:visible;transition:translate .61s cubic-bezier(.2,.8,.2,1),visibility 0s}
+#sponsor .shot{position:absolute;inset:0;overflow:hidden;container-type:inline-size;translate:-100% 0;visibility:hidden;transition:translate .61s cubic-bezier(.2,.8,.2,1),visibility 0s .61s}
+#sponsor .shot.gone{translate:100% 0}#sponsor .shot.on{translate:0 0;visibility:visible;transition:translate .61s cubic-bezier(.2,.8,.2,1),visibility 0s}
 #sponsor .back{position:absolute;inset:-13px;background:center/cover;filter:blur(13px)}
 #sponsor .shot img{position:absolute;left:50%;top:50%;translate:-50% -50%;aspect-ratio:4/1;height:min(100%,29.4cqw);max-width:none;-webkit-mask-image:linear-gradient(90deg,#0000,#000 6%,#000 94%,#0000);mask-image:linear-gradient(90deg,#0000,#000 6%,#000 94%,#0000)}
 #sponsor i{position:absolute;right:3px;top:50%;translate:0 -50%;padding:0 2px;border-radius:5px;background:var(--card);font-size:8px;line-height:13px;font-weight:600;font-style:normal}

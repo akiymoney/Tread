@@ -41,6 +41,12 @@ if(t){t.id=t.id||'nvtrip';
 /* the maneuver and trip cards only exist while a route is active */
 function place(){var man=document.querySelector('.nvsum>.tile:first-child');
  if(man&&document.body.dataset.route){var y=0,e=man;while(e&&e.id!=='driver'){y+=e.offsetTop;e=e.offsetParent}document.documentElement.style.setProperty('--nvmsg-top',(y+man.offsetHeight+8)+'px')}}   /* sheet coordinates, not the rotated rect */
+/* on the way, and with the camera on, the screen never sleeps: a sleeping phone stops the map and the voice with it. The browser lets go by itself when the page is out of sight, so it is asked again */
+var awake=null,asking=false;
+function stayAwake(){var want=!document.hidden&&(!!document.body.dataset.route||!!document.querySelector('#nvstage.road'));
+ if(want&&!awake&&!asking&&navigator.wakeLock){asking=true;navigator.wakeLock.request('screen').then(function(w){awake=w;w.addEventListener('release',function(){if(awake===w)awake=null})}).catch(function(){}).then(function(){asking=false})}
+ else if(!want&&awake){var w=awake;awake=null;w.release().catch(function(){})}}
+setInterval(stayAwake,1000);document.addEventListener('visibilitychange',stayAwake);
 function sync(){var f=window.TreadNav&&window.TreadNav.facts&&window.TreadNav.facts();if(f&&f.active)document.body.dataset.route='1';else delete document.body.dataset.route;place()}
 var m=$('#nvman');if(m&&window.MutationObserver)new MutationObserver(sync).observe(m,{childList:true,characterData:true,subtree:true});
 sync();window.addEventListener('resize',place);document.addEventListener('tread:up',place);

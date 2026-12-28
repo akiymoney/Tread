@@ -1,4 +1,17 @@
-[{"id": "first", "name": "Miranda Oben", "link": "https://www.mirandaoben.com",
-  "pics": [{"file": "arena.webp", "link": "https://www.facebook.com/TheSpeakersARENA/"},
-           {"file": "ret.webp", "link": "https://www.thereturnees54.info"},
-           {"file": "iki.webp"}]}]
+[
+ {
+  "id": "first",
+  "name": "Miranda Oben",
+  "link": "https://www.mirandaoben.com",
+  "pics": [
+   {
+    "file": "arena.webp",
+    "link": "https://www.facebook.com/TheSpeakersARENA/"
+   },
+   {
+    "file": "ret.webp",
+    "link": "https://www.thereturnees54.info"
+   }
+  ]
+ }
+]
