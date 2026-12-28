@@ -1856,6 +1856,7 @@ startNote();
  /* Detector frame rotation comes from the one up: rotate (360-U), manual
     rotate still adds. Boxes/labels already follow the sent frame. */
  document.addEventListener('tread:up',function(){draw()});
+ window.TreadFollowing=function(){return stream&&fol&&folOk?folMax+', '+Math.round(folCost)+' ms':''};   // for the info card
  var rl=document.getElementById('lv-rot-l'),rr=document.getElementById('lv-rot-r'),dt=document.getElementById('lv-debug-t');
  function rotSeg(){if(rec){stopRec(false);startRec(true)}}
  if(rl)rl.onclick=function(){manualRot=(manualRot+270)%360;rotSeg();draw()};
@@ -1953,12 +1954,13 @@ startNote();
   var sp=laneMem.shape();if(sp.n>=5&&sp.n%5===0)try{localStorage.setItem('tread-lane-shape',JSON.stringify(sp))}catch(e){}   // this phone's own lane shape, for the next drive
   if(!glideT)glideT=setInterval(function(){if(!stream||!laneShow||Date.now()-laneShow.t>LANE_MAX+200){clearInterval(glideT);glideT=null}draw()},50)}   // smooth between looks, stops by itself
  // Between server answers the phone follows the boxes itself (follow.js). Display only: recordings' data and Trae keep the server's own boxes.
- var fol=null,folOk=false,folT=null,folCost=0,folCv=null,folRot=0;
+ var fol=null,folOk=false,folT=null,folCost=0,folCv=null,folRot=0,folMax=480;   // folMax: how large the follower's picture is. A phone that has trouble gets a smaller one: far cars are followed a little worse, near ones as well or better
  function folFrame(src,r){                   // one small gray picture into the follower. src: the video, or the picture just sent to the server
   var vw=v.videoWidth,vh=v.videoHeight,side=r===90||r===270;if(!vw||!vh)return false;
-  var sc=480/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc),w=side?sh:sw,h=side?sw:sh,t0=performance.now();
+  var sc=folMax/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc),w=side?sh:sw,h=side?sw:sh,t0=performance.now();
   if(!folCv)folCv=document.createElement('canvas');if(folCv.width!==w||folCv.height!==h){folCv.width=w;folCv.height=h}
   if(folRot!==r){folRot=r;folOk=false;fol.clear()}
+  if(folCost>34&&folMax>240){folMax=folMax>320?320:240;folCost*=.55;folOk=false;fol.clear();return false}   // smaller from the next picture on, starting with the next answer
   var c=folCv.getContext('2d',{willReadFrequently:true});c.save();if(src===v){c.translate(w/2,h/2);c.rotate(r*Math.PI/180);c.drawImage(v,-sw/2,-sh/2,sw,sh)}else c.drawImage(src,0,0,w,h);c.restore();
   var d=c.getImageData(0,0,w,h).data,g=new Uint8Array(w*h);for(var i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*151+d[j+2]*28)>>8;
   fol.frame(g,w,h,t0/1000);folCost+=(performance.now()-t0-folCost)*.13;return true}
@@ -1966,7 +1968,7 @@ startNote();
  function folStart(){folStop();if(!window.TreadFollow)return;fol=TreadFollow.create();folCost=0;
   (function tick(){folT=setTimeout(function(){if(!stream||!fol)return;try{if(v.readyState>=2&&!document.hidden){folFrame(v,rot);if(folOk&&!glideT)draw()}   // the corridor's own timer draws the boxes too: following never slows the corridor down
    }catch(e){folStop();fol=null;return}
-   if(folCost>89){folStop();fol=null;return}tick()},Math.max(50,folCost*3))})()}   // a slow phone looks less often, and a very slow one goes back to plain server boxes
+   if(folCost>233){folStop();fol=null;return}tick()},Math.max(50,folCost*3))})()}   // a slow phone looks less often, and only a phone that can not do it at all goes back to plain boxes
  var laneBySeq={},laneShow=null;   // laneShow: newest lane answer, kept on screen until the next one or 3s after its picture was taken
  function segResult(ctx,m,detError){if(laneBySeq[m.seq]&&m.frame){m.frame.lanes=laneBySeq[m.seq].lanes;m.frame.lane_ms=laneBySeq[m.seq].lane_ms;m.frame.lane_engine=laneBySeq[m.seq].engine||null;if(laneBySeq[m.seq].lane_error)m.frame.lane_error=laneBySeq[m.seq].lane_error;delete laneBySeq[m.seq]}var pend=ctx.pending[m.seq];if(!pend)return false;delete ctx.pending[m.seq];var sm=pend.sm||{};var row={seq:m.seq,t_capture:m.t_capture,t_video_ms:ctx.start?m.t_capture-ctx.start:null,processing_ms:m.processing_ms,dropped:m.dropped,error:detError?'detection_failed':null,sent_w:sm.sw||null,sent_h:sm.sh||null,rotation:sm.rot||0,orient_debug:sm.dbg||null,box_space:'full_frame',frame:m.frame};var i=ctx.side.findIndex(function(r){return r.seq===m.seq&&r.error==='no_result'});if(i>=0)ctx.side[i]=row;else ctx.side.push(row);segSort(ctx);segNotify(ctx);return true}
  function segMarkNoResult(ctx){Object.keys(ctx.pending).forEach(function(k){var pend=ctx.pending[k],sm=pend.sm||{};if(ctx.side.some(function(r){return r.seq===pend.seq}))return;ctx.side.push({seq:pend.seq,t_capture:pend.t_capture,t_video_ms:ctx.start?pend.t_capture-ctx.start:null,processing_ms:null,dropped:null,error:'no_result',sent_w:sm.sw||null,sent_h:sm.sh||null,rotation:sm.rot||0,orient_debug:sm.dbg||null,box_space:'full_frame',frame:null})});segSort(ctx)}

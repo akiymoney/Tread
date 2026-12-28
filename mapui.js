@@ -24,7 +24,7 @@ var mdT=0,mdAsk=0;
 function md(t){var e=$('#mdl');if(e&&e.textContent!==t)e.textContent=t}
 function models(){clearTimeout(mdT);if(s.hidden)return;var me=++mdAsk,here=window.TreadLight&&TreadLight.running(),set=!here&&window.TreadLight&&TreadLight.name();
  function again(){if(me===mdAsk)mdT=setTimeout(models,5000)}
- if(here||set){md((here||set)+(here?', on this phone.':', ready on this phone.')+' Camera pictures stay here.');again();return}   // camera off again: the model is still here, so the server is not named
+ if(here||set){var f=here&&window.TreadFollowing&&TreadFollowing();md((here||set)+(here?', on this phone.':', ready on this phone.')+' Camera pictures stay here.'+(f?' Boxes move with the cars ('+f+').':''));again();return}   // camera off again: the model is still here, so the server is not named
  var c=new AbortController(),t=setTimeout(function(){c.abort()},8000);
  fetch('/api/models',{cache:'no-store',signal:c.signal}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){if(!Array.isArray(d.running))throw 0;if(me===mdAsk)md(d.running.length?d.running.join(', ')+', on the server':'No model is running yet.')})
  .catch(function(){if(me===mdAsk)md('Can\u2019t reach the server, so nothing is listed.')}).then(function(){clearTimeout(t);again()})}

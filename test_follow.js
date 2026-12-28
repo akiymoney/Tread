@@ -21,8 +21,12 @@ f.key(10);f.answer(10,[car(2.95)]);f.frame(new Uint8Array(270*480),270,480,3.1);
 // a black picture: the box stays where the server put it
 f=F.create();f.frame(new Uint8Array(W*H),W,H,0);f.key(0);const src=car(0);f.answer(0,[src]);for(let i=1;i<9;i++)f.frame(new Uint8Array(W*H),W,H,i/20);assert(off(f.boxes()[0],car(0))<.01);
 f.boxes()[0].x=5;assert.strictEqual(src.x,.2,'the server\'s own box is never changed');
+// smaller pictures for slow phones: the same car is still followed well
+[[320,180],[240,135]].forEach(([w,h])=>{const small=(g)=>{const o=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)o[y*w+x]=g[Math.floor((y+.5)*H/h)*W+Math.floor((x+.5)*W/w)];return o};
+ f=F.create();f.frame(small(scene([car(0)])),w,h,0);f.key(0);let far=0;for(let i=1;i<40;i++){const t=i/20;f.frame(small(scene([car(t)])),w,h,t);if(i===8)f.answer(0,[car(0)]);if(i>=8)far=Math.max(far,off(f.boxes()[0],car(t)))}assert(far<34,w+': '+far)});
 // wiring
 const h=fs.readFileSync(__dirname+'/index.html','utf8'),py=fs.readFileSync(__dirname+'/main.py','utf8');
 assert(py.includes('_read("follow.js")'),'page gets follow.js');assert(!/fol\.boxes\(\)/.test(h.replace(/bx=folOk[^;]*;/,'')),'followed boxes are only drawn: never recorded, never to Trae');
 assert(h.includes('if(folOk&&!glideT)draw()')&&!h.includes('if(!folOk)draw()'),'the corridor keeps its own drawing pace');
+assert(h.includes('folCost>34&&folMax>240')&&h.includes('if(folCost>233)')&&!h.includes('folCost>89'),'a slow phone gets a smaller picture before it gives up');
 console.log('test_follow: ok (worst '+worst.toFixed(1)+' px, jump '+jump.toFixed(1)+' px of 1280)');
