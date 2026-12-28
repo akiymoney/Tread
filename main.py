@@ -230,6 +230,12 @@ def advertise():
     return HTMLResponse((BASE / "advertise.html").read_text(encoding="utf-8"), headers={"X-Frame-Options": "DENY"})
 
 
+@app.get("/plus")
+def plus():
+    """Treadrive without ads: not for sale yet. The page asks who wants it and counts the taps. Everything is inside the one file."""
+    return HTMLResponse((BASE / "plus.html").read_text(encoding="utf-8"), headers={"X-Frame-Options": "DENY"})
+
+
 # ---- the sponsor card. Phones read; only the owner writes.
 @app.get("/admin/sponsors")
 def sponsor_desk():

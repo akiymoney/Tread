@@ -29,6 +29,7 @@ MILES = (8, 13, 21, 34, 55, 89)
 TODAY = "(now() AT TIME ZONE 'America/Chicago')::date"                     # the owner's day
 LATER = ("ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS area jsonb",       # added after the first version
          "CREATE TABLE IF NOT EXISTS sponsor_counts (sponsor text NOT NULL, day date NOT NULL, seen integer NOT NULL DEFAULT 0, taps integer NOT NULL DEFAULT 0, PRIMARY KEY (sponsor, day))")
+PLUS = "plus"                                      # /plus counts here too: opened, and "I want this". Campaign ids are hex, so never the same
 ADDRESS_DAY = 610                                  # counts taken from one internet address in a day
 _lock = threading.Lock()
 _ready = [False]
@@ -219,7 +220,7 @@ def remove(sid):
 
 def count(sid, what, address=""):
     """One more. Only for a campaign that is live, and one address can not run a number up for ever. Nothing about the phone is kept."""
-    if what not in ("seen", "tap") or not any(s["id"] == sid for s in public()):
+    if what not in ("seen", "tap") or not (sid == PLUS or any(s["id"] == sid for s in public())):
         raise No(400, "Bad request")
     today = time.strftime("%Y-%m-%d", time.gmtime())
     with _lock:
@@ -235,7 +236,7 @@ def count(sid, what, address=""):
 
 
 def results(days=0):
-    """Every campaign with its totals, the most seen first. days = how many days back, today included; 0 = since the beginning."""
+    """Every campaign with its totals, the most seen first, and /plus at the end. days = how many days back, today included; 0 = since the beginning."""
     days = days if days in (7, 30) else 0
     with _open() as c:
         got = c.execute("SELECT sponsor, sum(seen)::int AS seen, sum(taps)::int AS taps, min(day)::text AS since FROM sponsor_counts WHERE %s=0 OR day > "
@@ -243,4 +244,4 @@ def results(days=0):
     by = {g["sponsor"]: g for g in got}
     zero = {"seen": 0, "taps": 0, "since": ""}
     out = [{"id": s["id"], "name": s["name"], "live": s["live"], "until": s["until"], **{k: by.get(s["id"], zero)[k] for k in zero}} for s in rows(True)]
-    return sorted(out, key=lambda s: -s["seen"])
+    return sorted(out, key=lambda s: -s["seen"]) + [dict(zero, **by.get(PLUS, {}), id=PLUS, name="Treadrive Plus", live=True, until="")]

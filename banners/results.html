@@ -4,7 +4,7 @@
 <style>
 :root{--f5:5px;--f8:8px;--f13:13px;--f21:21px;--f34:34px;--f610:610px;--ink:#101214;--paper:#f2f1ed;--accent:#f5c518;--bar:#b58700}
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--ink);color:var(--paper);font:13px system-ui,sans-serif;padding:var(--f21)}
-main{max-width:var(--f610);margin:auto}h1{letter-spacing:.13em}label{display:block;margin:var(--f13) 0 var(--f5);opacity:.8}
+main{max-width:var(--f610);margin:auto}h1{letter-spacing:.13em}h2{font-size:21px;margin:var(--f34) 0 var(--f13)}label{display:block;margin:var(--f13) 0 var(--f5);opacity:.8}
 input:not([type=checkbox]){width:100%;padding:var(--f8) var(--f13);border:1px solid #444;border-radius:var(--f8);background:#1a1d20;color:var(--paper);font:inherit}
 button{background:var(--accent);color:var(--ink);border:0;border-radius:var(--f8);padding:var(--f13) var(--f21);font:inherit;font-weight:800;cursor:pointer;margin-top:var(--f21)}
 button.ghost,nav a{display:inline-block;background:none;color:var(--paper);border:1px solid #555;border-radius:var(--f8);font-weight:800;text-decoration:none;padding:var(--f8) var(--f13);margin:0 var(--f5) var(--f5) 0}
@@ -21,6 +21,7 @@ nav a[aria-current],.ghost[aria-pressed=true]{border-color:var(--accent);color:v
 <div id="desk" hidden>
 <div role="group" aria-label="Time"><button class="ghost" data-d="7">7 days</button><button class="ghost" data-d="30">30 days</button><button class="ghost" data-d="0">All time</button></div>
 <p id="sum"></p><div id="chart"></div>
+<h2>Treadrive Plus</h2><div class="s"><div class="l"><b id="pw1"></b><strong id="pn"></strong></div><div class="t"><i id="pb"></i></div><p><span id="po"></span></p></div>
 <label class="own"><input type="checkbox" id="own"> Do not count this phone</label>
 <p><small>Seen: the card stood on a phone's screen for at least 5 seconds. Tapped: somebody opened the link. Only totals are kept, never who.</small></p>
 </div></main>
@@ -32,7 +33,8 @@ async function ask(u,body){let r;try{r=await fetch(u,body===undefined?{cache:'no
  const d=await r.json().catch(()=>({}));if(!r.ok){const e=Error(typeof d.detail==='string'?d.detail:'That did not work. Try again');e.status=r.status;throw e}return d}
 async function load(){const my=++asked;try{const l=(await ask('/api/admin/results?days='+days)).sponsors;if(my!==asked)return;$('loginbox').hidden=true;$('desk').hidden=false;say('');draw(l)}catch(e){if(e.status===401){$('desk').hidden=true;$('loginbox').hidden=false}else say(e.message)}}
 const span=()=>days?'the last '+days+' days':'all time';
-function draw(l){document.querySelectorAll('[data-d]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===days));
+function plus(p){$('pw1').textContent='I want this';$('pn').replaceChildren(num(p.taps),make('small',{textContent:p.taps===1?' phone':' phones'}));$('pb').style.width=Math.min(100,p.seen?p.taps/p.seen*100:0)+'%';$('po').textContent='of '+many(p.seen,'phone')+' that opened the page'}
+function draw(l){plus(l.find(s=>s.id==='plus')||{seen:0,taps:0});l=l.filter(s=>s.id!=='plus');document.querySelectorAll('[data-d]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===days));
  const top=Math.max(1,...l.map(s=>s.seen)),all=l.reduce((n,s)=>n+s.seen,0),taps=l.reduce((n,s)=>n+s.taps,0);
  $('sum').textContent=all||taps?'Seen '+many(all,'time')+', tapped '+many(taps,'time'):'Nothing counted yet. It starts with the next card somebody sees.';
  $('chart').replaceChildren(...l.map(s=>{const bar=make('i');bar.style.width=(s.seen/top*100)+'%';if(s.seen)bar.style.minWidth='2px';const rate=s.seen?(s.taps/s.seen*100).toFixed(1).replace('.0','')+'% of views':'';
