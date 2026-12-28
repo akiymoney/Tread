@@ -207,9 +207,9 @@ body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,en
  #m-nav#m-nav:has(#nvstage.road) #driver>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 97px)!important}
 }
 /* ===== CORNERS: i button, live badge, map status box ===== */
-#nvinfo{width:34px;height:34px;min-height:34px}
-#nvinfo svg{width:21px;height:21px}
-#nvinfo::after{content:"";position:absolute;inset:-5px;border-radius:50%}
+#nvinfo{width:21px;height:21px;min-height:21px}
+#nvinfo svg{width:13px;height:13px}
+#nvinfo::after{content:"";position:absolute;inset:-8px;border-radius:50%}
 #m-nav:has(#nvstage.road) #nv-live-badge{width:233px;height:34px;font-size:21px;gap:8px;padding:0 13px}
 #m-nav#m-nav:has(#nvstage.road) #driver>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 241px)!important;right:calc(max(5px,env(safe-area-inset-right)) + 29px)!important}
 #m-nav#m-nav:not(:has(#nvstage.road)) #driver>.hd{display:flex!important;left:max(8px,env(safe-area-inset-left))!important;top:max(8px,env(safe-area-inset-top))!important;right:auto!important;transform:none!important;width:144px!important;max-width:none!important;margin:0!important}
@@ -473,8 +473,13 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #m-nav#m-nav#m-nav#m-nav#m-nav:has(#nvstage.road) .pills{position:relative;width:100%;max-width:none;flex-flow:row nowrap;justify-content:flex-start;margin:0;padding:0 0 0 max(5px,env(safe-area-inset-left))}
 #m-nav#m-nav#m-nav#m-nav#m-nav:has(#nvstage.road) .pills .trs{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max-content;max-width:calc(100% - 110px)}
 #m-nav:has(#nvstage.road) .pills .trs .trw:not([hidden]){display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
-/* map view: every round button wears the light of the search button, the small one that of the GPS circle beside it in size.
-   Not in camera view: there the light around the camera button means that Trae sees */
-#dock #dock-fab,#dock .dk,#m-nav:not(:has(#nvstage.road)) #nvtg:not(.locked){background:var(--card);color:var(--ink);border:1px solid var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
+/* one family, on the map and in camera view: every round button wears the light of the search button, the small one that of the GPS circle.
+   The camera button's light still tells what Trae sees: lit with a bright blue camera = it sees, turning = starting, no light and crossed out = off */
+#dock #dock-fab,#dock .dk,#nvtg:not(.locked),#nv-cam-ph,#nv-rec,#nv-rec:hover{background:var(--card);color:var(--ink);border:1px solid var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
 #dock .dk[aria-expanded="true"]{background:var(--teal);color:var(--bg1);border-color:var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 21px 2px var(--glow)}
 #nvrc,#nvrc:hover{background:var(--card);color:var(--ink);border:2px solid var(--teal);box-shadow:0 0 13px -2px var(--teal),inset 0 0 13px -5px var(--teal)}
+#nv-cam[data-s="live"]{border-width:1px;box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow)}
+#nv-cam[data-s="sim"]{border-width:1px;box-shadow:0 0 0 2px var(--lit),0 0 13px -2px var(--lit)}
+/* record: a red dot in the same ring. While it records the whole button turns red, ring and light too */
+#nv-rec:not(.recording){color:#e5484d;font-size:21px;line-height:1}
+#nv-rec.recording,#nv-rec.recording:hover{background:#b8403c;color:#fff;border-color:#ff6b63;box-shadow:0 0 0 2px #ff6b63,0 0 21px 2px rgba(229,72,77,.61)}
