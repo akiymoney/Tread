@@ -305,7 +305,7 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
    not the screen, so the portrait arrangement is identical at every U.
    U=0: no transform, sheet = screen, layout unchanged. */
 #driver{position:absolute;inset:0;z-index:10;pointer-events:none;container-type:size;container-name:driver}
-#driver button,#driver input,#driver select,#driver textarea,#driver a,#driver .fp,#driver .nvsheet,#driver #nvpanel,#driver .nvsum,#driver #rec-alert,#driver #rec-tip,#driver #rec-pick,#driver #teach,#driver #login-sheet{pointer-events:auto}
+#driver button,#driver input,#driver select,#driver textarea,#driver a,#driver .fp,#driver .nvsheet,#driver #nvpanel,#driver .nvsum,#driver #rec-alert,#driver #rec-tip,#driver #turn-note,#driver #sponsor,#driver #rec-pick,#driver #teach,#driver #login-sheet{pointer-events:auto}
 #driver .dk{pointer-events:none}
 #driver #dock.open .dk{pointer-events:auto}
 html[data-up="180"] #driver{transform:rotate(180deg)}
@@ -419,3 +419,16 @@ body[data-route] #m-nav#m-nav .nvsum{bottom:calc(max(1px,env(safe-area-inset-bot
 #rec-tip[hidden],#m-nav:has(#nvstage:not(.road)) #rec-tip{display:none}
 body:not([data-route]) #m-nav:has(#nvstage:not(.road)) #rec-alert{top:calc(max(8px,env(safe-area-inset-top)) + 71px)!important}/* on the map: under the search button, never over it */
 #rec-pick .nvopt.none{justify-content:center;opacity:.8}
+/* the way back to the map wears the marker that shows you on it, same mint */
+#nvtg svg[viewBox="0 0 34 55"]{width:21px;height:34px;color:#94D7C3}
+/* held upright: the note in the middle of the live view */
+#turn-note{position:absolute;z-index:1200;inset:0;margin:auto;width:min(377px,calc(100% - 42px));height:fit-content;padding:21px;border-radius:21px;background:var(--card);color:var(--ink);border:1px solid var(--edge);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2);box-shadow:0 8px 34px -13px var(--sh),inset 0 1px 0 var(--hi);text-align:center;line-height:1.382;text-wrap:balance;cursor:pointer}
+#turn-note b{display:block;font-size:21px;font-weight:700}#turn-note span{display:block;margin-top:8px;font-size:13px}
+#turn-note[hidden],#m-nav:has(#nvstage:not(.road)) #turn-note{display:none}
+/* the sponsor: between the two round buttons, as tall as the bigger one */
+#sponsor{position:absolute;z-index:6;left:0;right:0;margin:0 auto;bottom:max(21px,env(safe-area-inset-bottom));box-sizing:border-box;width:min(233px,calc(100% - 168px));height:55px;padding:0 13px 0 8px;display:flex;align-items:center;gap:8px;border-radius:21px;background:var(--card);color:var(--ink);border:1px solid var(--edge);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2);box-shadow:0 8px 34px -13px var(--sh),inset 0 1px 0 var(--hi);text-decoration:none;font-size:13px;line-height:1.3}
+#sponsor.over{bottom:calc(max(1px,env(safe-area-inset-bottom)) + 20px + var(--lift,0px))}
+#sponsor[hidden]{display:none}#sponsor>span{transition:opacity .34s}#sponsor.turn>span{opacity:0}
+#sponsor .logo{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:8px;overflow:hidden;font-size:21px;font-weight:800;background:rgba(148,215,195,.21)}
+#sponsor .logo:has(img){background:none}#sponsor img{display:block;max-width:34px;max-height:34px;object-fit:contain}
+#sponsor .words{min-width:0;flex:1}#sponsor b,#sponsor small{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sponsor small{opacity:.8}
