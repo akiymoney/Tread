@@ -1,9 +1,11 @@
 // The sponsor's card: who is on it, until when, and never while driving.
 const assert=require('assert'),fs=require('fs'),S=require('./sponsor.js'),r=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
-const A={name:'A',link:'https://a.example',logos:['x','y'],until:'2027-01-31'};
+const pic=(n,l)=>({src:'/api/sponsors/'+n+'.webp',link:l||''}),A={name:'A',link:'https://a.example',pics:[pic('a1'),pic('a2')],until:'2027-01-31'},one=o=>S.running([Object.assign({},A,o)],'2027-01-01').length;
 assert.strictEqual(S.running([A],'2027-01-31').length,1,'its last day counts');assert.strictEqual(S.running([A],'2027-02-01').length,0,'then it is gone');
-assert.strictEqual(S.running([{name:'B',link:'javascript:alert(1)'},{name:'C',link:'http://c.example'},{link:'https://d.example'},null],'2027-01-01').length,0,'https and a name, or not at all');
-assert.deepStrictEqual(S.slides([A,{name:'B'}]).map(s=>s.name+s.logo),['Ax','Ay','B']);assert.strictEqual(S.slides([A])[0].tag,'Sponsored','who paid is always marked');
+assert(one({})&&one({link:''})&&!one({link:'javascript:alert(1)'})&&!one({link:'http://c.example'})&&!one({name:''})&&!one({pics:[]})&&!one({pics:[pic('a',"javascript:1")]})&&!one({pics:[{src:'https://else.example/x.webp'}]}),'https, a name and our own pictures, or not at all');
+assert.deepStrictEqual(S.running(undefined,'2027-01-01'),[]);assert.deepStrictEqual(S.running([null],'2027-01-01'),[]);
+for(const n in S.TURNS)assert.strictEqual(S.TURNS[n].reduce((x,y)=>x+y),S.STAY,'the turns fill the time in sight');
+assert.deepStrictEqual([0,7999,8000,15999,16000,20999,99999].map(t=>S.turn(3,t)),[0,0,1,1,2,2,2]);assert.deepStrictEqual([0,12999,13000].map(t=>S.turn(2,t)),[0,0,1]);assert.strictEqual(S.turn(1,20000),0);
 const q=o=>S.quiet(Object.assign({road:false,busy:false,trip:false,arrived:false,now:1e6,fix:1e6,moved:-1e12},o));
 assert(q({}));assert(!q({road:true}),'not on the camera');assert(!q({busy:true}));assert(!q({moved:1e6-54000}),'not in a moving car');assert(q({moved:1e6-55000}));
 assert(!q({fix:0}),'no position, no card');assert(!q({fix:1e6-55000}),'nor an old one');
@@ -18,7 +20,7 @@ assert.strictEqual(mo(T(),true),'','not while driving');assert.strictEqual(mo(T(
 mo(T(),true);assert.strictEqual(mo(T({arrived:true})),'stop','and on arrival');assert.strictEqual(mo(null),'','the route ends: gone');
 const A2={};assert.strictEqual(mo({id:A2,live:true}),'start','the next trip');assert.strictEqual(mo({id:A2,live:true},true),'','set off before it showed: at the next stop then');assert.strictEqual(mo({id:A2,live:true}),'stop');
 S.moment(k,null,false,true);assert.strictEqual(mo({id:A2,live:true}),'start','the same place again is a new trip');mo(null);assert.strictEqual(mo({id:A2,live:true}),'','off the route for a moment is not');
-const s=r('sponsor.js');assert(/#sponsor\{[^}]*width:calc\(min\(377px,100% - 178px\)\*\.89\)/.test(r('mapui.css')),'89% of the trip card');assert(s.includes('STAY=21000,AFTER=5000'));assert(s.includes('paid.length?paid:BOARD'),'nobody in the list: it advertises itself');assert(/body:not\(\[data-route\]\) #sponsor/.test(r('mapui.css')),'never without the trip card');assert(s.includes('noopener noreferrer sponsored'));assert(!/fetch\(|sendBeacon|speak|innerHTML/.test(s),'silent, and nothing leaves the phone');
+const s=r('sponsor.js');assert(/#sponsor\{[^}]*width:calc\(min\(377px,100% - 178px\)\*\.89\)/.test(r('mapui.css')),'89% of the trip card');assert(s.includes('STAY=21000,AFTER=5000'));assert(s.includes('var all=BOARD')&&s.includes("label.textContent='Ad'"),'nobody on it: it advertises itself. Who paid is always marked');assert(/body:not\(\[data-route\]\) #sponsor/.test(r('mapui.css')),'never without the trip card');assert(s.includes('noopener noreferrer sponsored'));assert(!/sendBeacon|speak|innerHTML|method:/.test(s)&&s.split('fetch(').length===2&&s.includes("fetch('/api/sponsors')"),'silent, and it only reads the list');
 assert(/body\[data-route\]\.sponsored #m-nav \.nvsum\{translate:0 -60px\}/.test(r('mapui.css')),'the trip card makes room: 55 and 5');assert(r('main.py').includes('_read("sponsor.js")'));
 const h=r('index.html'),c=r('mapui.css');
 assert(h.includes('Turn your phone sideways for lane and vehicle detection.')&&h.includes('Please keep your eyes on the road.')&&!h.includes('Turn the phone sideways for lanes'),'one note, not on the recording');
