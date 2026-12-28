@@ -122,7 +122,10 @@ assert S.save(dict(one, area=None))[1]["area"] is None
 S.count("first", "seen", "a"); S.count("first", "seen", "b"); S.count("first", "tap", "a")
 no(400, S.count, "first", "love"); no(400, S.count, "gone", "seen"); no(400, S.count, None, "seen")
 r = S.results(7)
-assert [(x["id"], x["seen"], x["taps"]) for x in r] == [("first", 2, 1), (one["id"], 0, 0)], r
+assert [(x["id"], x["seen"], x["taps"]) for x in r] == [("first", 2, 1), (one["id"], 0, 0), ("plus", 0, 0)], r
+S.count("plus", "seen", "c"); S.count("plus", "seen", "c"); S.count("plus", "tap", "c")
+r = S.results()
+assert [(x["id"], x["seen"], x["taps"]) for x in r][-1] == ("plus", 2, 1) and len(r) == 3 and all(x["id"] != "plus" for x in S.public() + S.desk()), "Plus is counted, and is no campaign"
 S.results("7; DROP TABLE sponsors")
 S._told["by"]["a"] = S.ADDRESS_DAY; no(429, S.count, "first", "seen", "a"); S.count("first", "seen", "b")
 S.remove(one["id"])
@@ -149,4 +152,6 @@ page = (HERE / "banners/desk.html").read_text(encoding="utf-8")
 assert "innerHTML" not in page and "innerHTML" not in (HERE / "banners/results.html").read_text(encoding="utf-8")
 price = (HERE / "advertise.html").read_text(encoding="utf-8")
 assert all(x in price for x in ("$34", "$89", "$233"))
+plus = (HERE / "plus.html").read_text(encoding="utf-8")
+assert '@app.get("/plus")' in m and "Coming soon" in plus and "$1.99<" in plus and "$12.99<" in plus and "innerHTML" not in plus and 'src="http' not in plus and 'href="http' not in plus
 print("sponsors: ok")
