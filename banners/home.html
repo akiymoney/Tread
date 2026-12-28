@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>TREAD / Admin</title>
+<style>
+:root{--f5:5px;--f8:8px;--f13:13px;--f21:21px;--f34:34px;--f610:610px;--ink:#101214;--paper:#f2f1ed;--accent:#f5c518;--bar:#b58700}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--ink);color:var(--paper);font:13px system-ui,sans-serif;padding:var(--f21)}
+main{max-width:var(--f610);margin:auto}h1{letter-spacing:.13em}label{display:block;margin:var(--f13) 0 var(--f5);opacity:.8}
+input:not([type=checkbox]){width:100%;padding:var(--f8) var(--f13);border:1px solid #444;border-radius:var(--f8);background:#1a1d20;color:var(--paper);font:inherit}
+button{background:var(--accent);color:var(--ink);border:0;border-radius:var(--f8);padding:var(--f13) var(--f21);font:inherit;font-weight:800;cursor:pointer;margin-top:var(--f21)}
+button.ghost,nav a{display:inline-block;background:none;color:var(--paper);border:1px solid #555;border-radius:var(--f8);font-weight:800;text-decoration:none;padding:var(--f8) var(--f13);margin:0 var(--f5) var(--f5) 0}
+nav a[aria-current],.ghost[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+#msg{color:var(--accent);min-height:var(--f21);margin:0}
+h2{font-size:13px;letter-spacing:.08em;opacity:.8;margin:var(--f34) 0 var(--f8)}
+.go{display:grid;gap:var(--f8)}.go a{display:grid;grid-template-columns:1fr auto;align-items:center;gap:var(--f13);min-height:89px;padding:var(--f13) var(--f21);border:1px solid #333;border-radius:var(--f13);color:var(--paper);text-decoration:none}.go a:hover,.go a:focus-visible{border-color:var(--accent)}
+.go b{display:block;font-size:21px}.go span span{display:block;margin-top:var(--f5);opacity:.8}.go strong{font-size:34px;line-height:1;text-align:right}.go strong small{display:block;margin-top:var(--f5);font-size:13px;font-weight:400}
+.out a{min-height:55px}.out b{font-size:17px}
+</style></head><body><main>
+<nav><a href="/admin" aria-current="page">Admin</a><a href="/admin/toy">Toy world</a><a href="/admin/sponsors">Sponsors</a><a href="/admin/results">Results</a><a href="/">Tread Maps</a></nav>
+<h1>TREAD / ADMIN</h1><p id="msg" role="status"></p>
+<form id="loginbox" hidden><input name="username" value="tread" autocomplete="username" hidden><label for="pw">Your Tread password</label><input id="pw" type="password" autocomplete="current-password"><button>Log in</button></form>
+<div class="go">
+<a href="/admin/toy"><span><b>Toy world</b><span>BaYou-Light drives the toy car</span></span></a>
+<a href="/admin/sponsors"><span><b>Sponsors</b><span>Add, change and end campaigns</span></span><strong id="live"></strong></a>
+<a href="/admin/results"><span><b>Results</b><span id="taps">Views and taps</span></span><strong id="seen"></strong></a>
+</div>
+<h2>WHAT VISITORS SEE</h2><div class="go out">
+<a href="/"><span><b>Tread Maps</b></span></a>
+<a href="/advertise"><span><b>Advertise with us</b></span></a>
+<a href="/plus"><span><b>Treadrive Plus</b><span id="want"></span></span></a>
+</div>
+<button class="ghost" id="logout" hidden style="margin-top:var(--f34)">Log out</button>
+</main>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),say=t=>{$('msg').textContent=t},num=n=>n.toLocaleString('en-US'),big=(e,n,w)=>{const s=document.createElement('small');s.textContent=w;$(e).replaceChildren(num(n),s)};
+async function ask(u,body){let r;try{r=await fetch(u,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch(e){throw Error('No connection. Try again')}
+ const d=await r.json().catch(()=>({}));if(!r.ok){const e=Error(typeof d.detail==='string'?d.detail:'That did not work. Try again');e.status=r.status;throw e}return d}
+/* the links always work; the numbers need the login, and one question brings them all */
+async function load(){try{const l=(await ask('/api/admin/results?days=7')).sponsors,d=new Date(),day=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-'),c=l.filter(s=>s.id!=='plus'),p=l.find(s=>s.id==='plus'),sum=k=>c.reduce((n,s)=>n+s[k],0);
+ $('loginbox').hidden=true;$('logout').hidden=false;say('');big('live',c.filter(s=>s.live&&(!s.until||s.until>=day)).length,'live now');big('seen',sum('seen'),sum('seen')===1?'view':'views');$('taps').textContent='Last 7 days, '+num(sum('taps'))+(sum('taps')===1?' tap':' taps');if(p)$('want').textContent=num(p.taps)+(p.taps===1?' phone wants':' phones want')+' it, last 7 days'}
+ catch(e){if(e.status===401)$('loginbox').hidden=false;else say(e.message)}}
+$('loginbox').onsubmit=async e=>{e.preventDefault();try{await ask('/api/login',{password:$('pw').value});$('pw').value='';await load()}catch(x){say(x.message)}};
+$('logout').onclick=async()=>{try{await ask('/api/logout',{});location.reload()}catch(e){say(e.message)}};
+load();
+</script></body></html>

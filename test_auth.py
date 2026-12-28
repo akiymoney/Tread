@@ -38,8 +38,10 @@ def test_bayou_x_is_open_but_the_server_look_is_not():
     from fastapi.testclient import TestClient
     import bayou_x
     c = TestClient(main.app, base_url="https://test")
-    page = c.get("/admin")
+    page = c.get("/admin/toy")
     assert page.status_code == 200 and "BXDriver" in page.text
+    home = c.get("/admin"); assert home.status_code == 200 and "BXDriver" not in home.text and 'href="/admin/toy"' in home.text
+    old = c.get("/admin?detect", follow_redirects=False); assert old.status_code == 307 and old.headers["location"] == "/admin/toy?detect"
     assert c.get("/api/x/model/lx").status_code == 404                 # that door is gone
     assert c.post("/api/x/look", content=b"x").status_code == 401
     c.cookies.set("tread_session", main._sign(int(time.time()) + 3600))

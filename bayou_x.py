@@ -1,4 +1,4 @@
-"""BaYou-X: Tread's self-driving department. A toy car on a toy freeway, driven by the real corridor on the real BaYou-Light. Page: /admin.
+"""BaYou-X: Tread's self-driving department. A toy car on a toy freeway, driven by the real corridor on the real BaYou-Light. Page: /admin/toy.
 
 Nothing here touches the live camera, the clips or Trae. The world, the driver and the drawing run on the phone (folder x/).
 The server hands the page over, and can look at a toy picture for a phone that can't.
