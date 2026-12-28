@@ -38,7 +38,7 @@ function ask(kind,t){
 
 setInterval(function(){
   if(OFF)return;
-  var t=TreadNav.trip();if(!t)return;   // no route, or finding a new one
+  var t=TreadNav.trip();if(!t||t.way!=='car')return;   // no route, or finding a new one
   if(!trip||trip.id!==t.id||Date.now()-trip.seen>89000){trip={id:t.id,at:Date.now(),first:t.min,counted:false};said={};mem=memo()}
   trip.seen=Date.now();t.age=(Date.now()-trip.at)/1000;var g=TreadNav.gps();if(t.live&&g&&g.pos&&!(g.acc>89)){trip.from=trip.from||g.pos.slice();if(!trip.counted&&gone(trip.from,g.pos)){trip.counted=true;trips(true)}}var k=due(t,said,trip.first);
   if(k&&!busy&&!document.hidden&&TreadAI.quiet()&&roomy(t,13)){said[k]=1;if(k==='middle')said.start=1;ask(k,t)}

@@ -144,4 +144,5 @@ for i in range(C.TRIP_DAY):
     C.line(T, "p", "a")
 quiet(lambda: C.line(T, "p", "a")); fake(["Good morning, friend."]); assert C.line(HELLO, "p", "a")["text"], "small talk is counted apart"
 fresh(); fake([], fail=("elevenlabs", 401)); assert C.line(T, "p", "a")["sound"] == "" and "Goodwill" in C.line(T, "p", "a")["text"], "out of credits: the phone says it"
+assert C.maybe(6) == ["Maybe 6 minutes more if it's busy."] and C.maybe(1) == C.maybe(None) == C.maybe("x") == C.maybe(1e9) == []
 print("chatter: ok")

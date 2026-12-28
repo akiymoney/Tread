@@ -15,6 +15,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 BASE = "https://api.geoapify.com/"
 DAY_CREDITS = 2700            # the free plan gives 3,000 a day
@@ -22,6 +23,8 @@ TYPING = .55                  # suggestions while typing may use this much of th
 PHONE_HOUR = 34               # routes one phone may ask for in an hour
 ADDRESS_HOUR = 377            # and everyone behind one internet address (phone companies put many people behind one)
 BREATH = 0.55                 # seconds
+WAYS = {"car": "drive", "bike": "bicycle", "foot": "walk"}
+BUSY = .68                    # the "if it is busy" question may use this much of the day. The rest is kept for routes
 FULL = "Directions are full for today. The map and live view still work."
 SLOW = "That is a lot of new routes in one hour. Try again in a few minutes."
 
@@ -83,7 +86,7 @@ def _get(path, args, again=True):
     if status == 429:
         raise Refused(429, "full", FULL)
     if status == 400 and path == "v1/routing":        # how it says that no road joins the two places
-        raise Refused(404, "noroute", "No driving route found between those places.")
+        raise Refused(404, "noroute", "No route found between those places.")
     if status in (401, 403):
         print("directions: Geoapify refused the key")
     raise Refused(502, "down", "Routing is unavailable right now. Try again in a moment.")
@@ -184,15 +187,31 @@ def to_app(j):
     return {**out, "roads": roads} if roads else out
 
 
-def route(a, b, phone="", address=""):
+_pool = ThreadPoolExecutor(max_workers=4)
+
+
+def busy_time(args):
+    """The same trip on a busy day: Geoapify's estimate from the kind of roads, not from what is happening now. Seconds, or 0 when there is no answer."""
+    try:
+        spend(1, BUSY)
+        return float(_get("v1/routing", {**{k: v for k, v in args.items() if k != "details"}, "traffic": "approximated"}, again=False)["features"][0]["properties"]["time"])
+    except (Refused, KeyError, IndexError, TypeError, ValueError):
+        return 0
+
+
+def route(a, b, phone="", address="", way="car", busy=False):
     a, b = point(a), point(b)
+    if not isinstance(way, str) or way not in WAYS:
+        raise Refused(400, "bad", "I know the way by car, by bike and on foot.")
     if not key():
         raise Refused(503, "nokey", "Directions are not set up on this server.")
     allow("a:" + address, ADDRESS_HOUR)
     allow("p:" + (phone or address), PHONE_HOUR)
     spend(1)
-    j = _get("v1/routing", {"waypoints": f"{a[0]:.6f},{a[1]:.6f}|{b[0]:.6f},{b[1]:.6f}", "mode": "drive",
-                         "details": "instruction_details", "units": "metric", "lang": "en", "format": "geojson"})
+    args = {"waypoints": f"{a[0]:.6f},{a[1]:.6f}|{b[0]:.6f},{b[1]:.6f}", "mode": WAYS[way],
+            "details": "instruction_details", "units": "metric", "lang": "en", "format": "geojson"}
+    later = _pool.submit(busy_time, args) if busy is True and way == "car" else None
+    j = _get("v1/routing", args)
     try:
         r = to_app(j)
         first = r["geometry"]["coordinates"][0]
@@ -203,9 +222,16 @@ def route(a, b, phone="", address=""):
         raise Refused(502, "down", "Routing is unavailable right now. Try again in a moment.")
     if far:
         try:
-            spend(far)
+            spend(far * (2 if later else 1))
         except Refused:
             pass                                           # already spent: the driver still gets this route
+    if later:
+        try:
+            r["busy"] = round(later.result(timeout=3))
+        except Exception:                                  # too slow: the route does not wait for a maybe
+            r["busy"] = 0
+    if way != "car":
+        r.pop("roads", None)
     return r
 
 
