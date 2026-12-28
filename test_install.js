@@ -6,4 +6,7 @@ assert(!I.may(k,o({inside:true})),'already opened as an app');assert(!I.may({vis
 assert(!I.may(k,o({route:true}))&&!I.may(k,o({busy:true})),'never with a route or another card');
 assert(!I.may(k,o({moved:T-5000}))&&!I.may(k,o({free:T-5000})),'never while driving, never at once');
 const x=I.later(k,T,13);assert(!I.may(x,o({now:T+12*D,free:0,moved:0})),'the x holds');assert(I.may(x,o({now:T+13*D,free:0,moved:0})),'and people change their minds');
+const G=require('./getapp.js'),A='Mozilla/5.0 (Linux; Android 16) Chrome/150';
+assert.deepStrictEqual([G.kind(A,5,''),G.kind(A+' Instagram 300',5,''),G.kind('iPhone',5,''),G.kind('Macintosh',5,'MacIntel'),G.kind('Windows',0,'Win32')],['android','android-caged','ios','ios','desk']);
+assert(G.out('android')===''&&/^intent:/.test(G.out('android-caged'))&&['ios','ios-caged','android','android-caged','desk'].every(k=>G.hint(k).replace(/<[^>]*>/g,'').length<44),'one short line');
 console.log('install: ok');

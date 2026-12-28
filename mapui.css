@@ -354,7 +354,7 @@ body:not([data-near]) #dock,body:not([data-near]) #dock *{visibility:hidden}
 #driver #nvpl[data-kind="food"]{--up:123px;--in:63px}
 #driver #nvpl[data-kind="parking"]{--up:60px;--in:89px}
 #m-nav:has(#nvstage.road) #nvpl{display:none}
-#nvvoice,#nvtongue,#nvteach,#nvtell,#nvsend{min-height:34px;padding:5px 13px;border-radius:987px}
+#nvvoice,#nvtongue,#nvteach,#nvtell{min-height:34px;padding:5px 13px;border-radius:987px}
 #nvvoice{margin-right:8px}#nvvoice[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}   /* off: just like the language button beside it. On: it lights up */
 #nvtongue{min-width:55px;letter-spacing:.06em}
 /* one line at the top left, the same in both views: GPS. Trae is only written there in the live view, and only while there is a warning */
@@ -467,7 +467,7 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 /* asked once, on the floor where the trip card stands */
 #tell{position:absolute;z-index:1200;left:0;right:0;margin:0 auto;bottom:var(--foot);box-sizing:border-box;width:min(377px,calc(100% - 178px));padding:13px;border-radius:21px;background:var(--bg1);color:var(--ink);border:1px solid var(--edge);box-shadow:0 8px 34px -13px var(--sh),inset 0 1px 0 var(--hi);font-size:13px;line-height:1.382}
 #tell p{margin:5px 0 8px}#tell div{display:flex;flex-wrap:wrap;gap:8px}#tell button{flex:1 1 auto;min-height:34px;padding:5px 13px;border-radius:987px}#tell small{display:block;margin-top:8px;color:var(--mut)}
-#nvtell,#nvsend{margin-top:5px}#nvtell[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}
+#nvtell{margin-top:5px}#nvtell[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}
 @container driver (max-width:340px){#sponsor{padding:0}#sponsor b{letter-spacing:-.3px}}
 /* camera view: what Trae says stands in the middle of the top edge, upright and sideways, between the GPS circle and the info button. Too long for the room: it ends in dots */
 #m-nav#m-nav#m-nav#m-nav#m-nav:has(#nvstage.road) #driver>.hd{left:0!important;right:0!important;width:auto!important;margin:0;padding-left:0;padding-right:0;pointer-events:none}
@@ -486,7 +486,8 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #nv-rec.recording,#nv-rec.recording:hover{background:#b8403c;color:#fff;border-color:#ff6b63;box-shadow:0 0 0 2px #ff6b63,0 0 21px 2px rgba(229,72,77,.61)}
 /* camera view wears the night colors all day: its glass lies on the camera picture, and by day it turned gray there. The same values as the dark theme in index.html (test_sponsor.js compares them) */
 #m-nav:has(#nvstage.road){--bg1:#0b1624;--bg2:#050c15;--card:rgba(16,34,56,.64);--pnl:rgba(10,24,42,.88);--edge:rgba(104,190,236,.24);--hi:rgba(160,220,255,.1);--sh:rgba(0,0,0,.55);--ink:#e8f3fb;--mut:#8ea9c1;--teal:#3fe0ff;--vio:#8fb0ff;--amber:#ffb23e;--tile:rgba(120,190,240,.07);--btn:rgba(30,58,90,.72);--glow:rgba(63,224,255,.4);--screen:#050d18;--danger:#ff8a80;color-scheme:dark;color:var(--ink)}
-#nvadd{display:block;min-height:44px;margin-top:8px;padding:5px 21px;border-radius:987px;font-weight:700}#nvadd[hidden]{display:none}
+#nvhome .pills{display:flex;gap:8px;margin-top:8px}#nvhome .pills button{flex:1;min-height:44px;padding:5px 13px;border-radius:987px;font-size:15px;font-weight:700}#nvhome .pills button[hidden]{display:none}#driver #nvadd:not(:disabled){border:0;background:#94d7c3;color:#06101b}#driver #nvadd:disabled{opacity:1;color:var(--teal)}
+#nvhint{display:block;margin-top:8px}#driver .nvsheet #nvhint b{display:inline;margin:0;font-size:inherit;letter-spacing:0;color:var(--ink)}#nvhint[hidden],#install #ins-hint[hidden]{display:none}:is(#nvhint,#ins-hint) svg{width:17px;height:17px;vertical-align:-3px;fill:none;stroke:var(--teal);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#install #ins-hint b{display:inline;padding:0;font-size:inherit}
 /* the banner that offers the app: in the place of the trip card, which is never there at the same time */
 #install{position:absolute;z-index:6;left:0;right:0;margin:0 auto;bottom:var(--foot);box-sizing:border-box;width:min(377px,100% - 178px);padding:13px;display:grid;grid-template-columns:44px 1fr;gap:8px 13px;align-items:center;border-radius:21px;background:var(--pnl);color:var(--ink);border:1px solid var(--edge);box-shadow:0 8px 34px -13px var(--sh),inset 0 1px 0 var(--hi);translate:0 calc(100% + 89px);visibility:hidden;transition:translate .61s cubic-bezier(.2,.8,.2,1),visibility 0s .61s}
 #install[hidden]{display:none}#install.up{translate:none;visibility:visible;transition:translate .61s cubic-bezier(.2,.8,.2,1)}

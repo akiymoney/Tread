@@ -42,7 +42,8 @@ def test_bayou_x_is_open_but_the_server_look_is_not():
     assert page.status_code == 200 and "BXDriver" in page.text
     man = c.get("/app/manifest.json"); assert man.status_code == 200 and man.headers["content-type"].startswith("application/manifest+json")
     assert all(c.get(i["src"]).content[:4] == b"\x89PNG" for i in man.json()["icons"]) and c.get("/app/other.png").status_code == 404
-    get = c.get("/get"); assert get.status_code == 200 and 'rel="manifest"' in get.text
+    down = c.get("/download"); assert down.status_code == 200 and 'rel="manifest"' in down.text and "TreadApp" in down.text and "<!--SCRIPT-->" not in down.text
+    old = c.get("/get", follow_redirects=False); assert old.status_code == 307 and old.headers["location"] == "/download"
     home = c.get("/admin"); assert home.status_code == 200 and "BXDriver" not in home.text and 'href="/admin/toy"' in home.text
     old = c.get("/admin?detect", follow_redirects=False); assert old.status_code == 307 and old.headers["location"] == "/admin/toy?detect"
     assert c.get("/api/x/model/lx").status_code == 404                 # that door is gone
