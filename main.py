@@ -22,6 +22,7 @@ import bayou_x
 import autobahn
 import chatter
 import directions
+import drivers
 import recording_rules
 import stills
 import memory_db
@@ -204,7 +205,7 @@ def home(request: Request):
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("traffic.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("traffic.js"), _read("drivers.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -305,7 +306,7 @@ def maps_status():
 @app.post("/api/route")
 def maps_route(request: Request, payload: dict = Body(...)):
     try:
-        return directions.route(payload.get("from"), payload.get("to"), **_who(request))
+        return directions.route(payload.get("from"), payload.get("to"), way=payload.get("way", "car"), busy=payload.get("busy"), **_who(request))
     except directions.Refused as e:
         return _no(e)
 
@@ -333,6 +334,34 @@ def maps_traffic(payload: dict = Body(...)):
         return {"ahead": autobahn.ahead(payload.get("roads"))}
     except ValueError:
         raise HTTPException(400, "Bad request.")
+
+
+@app.get("/api/traffic")
+def maps_traffic_works():
+    """Does the German feed answer? For a check after a deploy."""
+    got = autobahn.ahead(["A1", "A3", "A7", "A8"])
+    return {"answers": sum(1 for r in ("A1", "A3", "A7", "A8") if autobahn.heard(r)), "of": 4, "reports": len(got)}
+
+
+@app.post("/api/drivers")
+def maps_drivers(request: Request, payload: dict = Body(...)):
+    """Where other drivers were slowed down, in these squares of map."""
+    try:
+        return {"ahead": drivers.ahead(payload.get("tiles"), **_who(request))}
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
+
+
+@app.post("/api/drivers/tell")
+def maps_drivers_tell(request: Request, payload: dict = Body(...)):
+    """A stretch that was slow, or flows again. Kept in memory for 21 minutes, never written down."""
+    try:
+        drivers.tell(payload, **_who(request))
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
+    except drivers.Slow:
+        return Response(status_code=429)
+    return Response(status_code=204)
 
 
 @app.post("/api/nearby")

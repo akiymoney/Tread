@@ -87,6 +87,10 @@ def _one(road):
             return had
 
 
+def heard(road):
+    return time.time() - _kept.get(road, (0, [], 0))[2] < OLD
+
+
 def ahead(roads):
     if not isinstance(roads, list):
         raise ValueError("roads")

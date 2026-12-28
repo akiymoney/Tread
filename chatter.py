@@ -279,7 +279,7 @@ def trip(p, phone="", address=""):
         raise ValueError("trip")
     to = {"home": "home", "work": "to work"}.get(p.get("where")) or ("to " + place(p.get("to")) if place(p.get("to")) else "")
     text = " ".join(([random.choice(("Heading %s.", "We're headed %s.", "We're on our way %s.")) % to] if to else []) + [
-        random.choice(("We'll be there %s.", "We should get there %s.", "You'll arrive %s.")) % when, random.choice(("%s to go.", "That's %s to go.")) % far(m, p.get("imp") is not False)])
+        random.choice(("We'll be there %s.", "We should get there %s.", "You'll arrive %s.")) % when, random.choice(("%s to go.", "That's %s to go.")) % far(m, p.get("imp") is not False)] + maybe(p.get("more")))
     allow(phone, address, "trip ", TRIP_DAY)
     try:
         return {"text": text, "sound": base64.b64encode(speak(text)).decode()}
@@ -287,22 +287,33 @@ def trip(p, phone="", address=""):
         return {"text": text, "sound": ""}
 
 
+def maybe(more):
+    """How much longer it may take on a busy day. An estimate, and he says it like one."""
+    try:
+        n = round(float(more or 0))
+    except (TypeError, ValueError, OverflowError):
+        return []
+    return ["Maybe %d minutes more if it's busy." % n] if 2 <= n <= 240 else []
+
+
 ROADS = {"jam": "Traffic on the %s%s. It adds about %s.", "closed": "The %s is reported closed%s.", "crash": "An accident is reported on the %s%s.",
          "people": "People or animals are reported on the %s%s.", "object": "Something is reported lying on the %s%s.", "breakdown": "A broken-down vehicle is reported on the %s%s.",
+         "drivers": "Other drivers report traffic%s%s. It adds about %s.", "one": "A driver was slowed down%s%s, by about %s.",
          "wrongway": "Careful. A wrong-way driver is reported on the %s%s. Keep right and do not pass anyone."}
 
 
 def road(p, phone="", address=""):
     """What is ahead on the motorway, in his own voice. The words are fixed; the phone only fills in the road, the distance and the minutes."""
     try:
-        name, m, n = re.fullmatch(r"A([1-9]\d{0,2})", str(p["road"])).group(1), float(p["m"]), round(float(p.get("min") or 0))
-        text = ROADS[p["what"]]
+        ours = p["what"] in ("drivers", "one")               # from Treadrive phones: no road name
+        name = "" if ours else "A " + re.fullmatch(r"A([1-9]\d{0,2})", str(p["road"])).group(1)
+        m, n, text = float(p["m"]), round(float(p.get("min") or 0)), ROADS[p["what"]]
     except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
         raise ValueError("road")
     if not 0 <= m <= 9e6 or not 0 <= n <= 1000:
         raise ValueError("road")
     where = ", %s ahead" % far(m, p.get("imp") is not False) if m > 89 else ""
-    text = text % (("A " + name, where) + (("%d minute%s" % (max(1, n), "" if n <= 1 else "s"),) if p["what"] == "jam" else ()))
+    text = text % ((name, where) + (("%d minute%s" % (max(1, n), "" if n <= 1 else "s"),) if ours or p["what"] == "jam" else ()))
     allow(phone, address, "road ", TRIP_DAY)
     try:
         return {"text": text, "sound": base64.b64encode(speak(text)).decode()}

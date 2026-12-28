@@ -93,11 +93,17 @@ html{-webkit-tap-highlight-color:transparent}
 #m-nav .nvsum>.tile:last-child{left:89px;width:calc(100% - 110px)}
 #m-nav:has(#dock.open) .nvsum>.tile:last-child{visibility:hidden}
 }
-#driver .turnzone{filter:drop-shadow(0 0 13px var(--color-1))}
-#driver .turnarrow{display:block;width:89px;height:89px;font-size:0;line-height:0;text-shadow:none;background:var(--color-1);clip-path:polygon(0 50%,45% 10%,45% 30%,100% 30%,100% 70%,45% 70%,45% 90%)}
+/* the turn arrow is made of the lane's own light: a lit head and three lights behind it, long to short like the lane sides down the road. They light up one after the other toward the turn */
+#driver .turnzone{filter:none}
+#driver .turnarrow{display:block;width:89px;height:55px;font-size:0;line-height:0;text-shadow:none;background:none;clip-path:none;opacity:0;transition:opacity .34s;filter:drop-shadow(0 0 3px rgba(148,215,195,.55)) drop-shadow(0 0 13px rgba(148,215,195,.34))}
+#driver .turnarrow svg{display:block;width:100%;height:100%;overflow:visible}
 #driver #turn-r{transform:scaleX(-1)}
-#driver .turnarrow.blink{animation:turnblink 1s ease-in-out 3,turnout .5s linear 8s forwards}
-@keyframes turnout{from{opacity:.55}to{opacity:0}}
+#driver .turnarrow.on{opacity:1}
+#driver .turnarrow.blink{animation:turnout .5s linear 8s forwards}
+.turnarrow.blink g{animation:turnrun 1.3s ease-in-out 3 both}.turnarrow.blink .k3{animation-delay:.13s}.turnarrow.blink .k2{animation-delay:.26s}.turnarrow.blink .k1{animation-delay:.39s}
+@keyframes turnrun{0%,100%{opacity:1}13%{opacity:.21}55%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.turnarrow.blink g{animation:none}}
+@keyframes turnout{from{opacity:1}to{opacity:0}}
 #nvrc{top:auto;left:auto;right:max(21px,env(safe-area-inset-right));bottom:max(21px,env(safe-area-inset-bottom));width:55px;height:55px;min-height:55px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:0;background:rgba(148,215,195,.55);color:#0a1726;border:0}
 
 #m-nav .nvsum>.tile:last-child{width:min(377px,calc(100% - 309px))}
@@ -228,7 +234,7 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
 :root .mepin,:root .menav{color:var(--mk)}
 :root .mepin path[fill],:root .menav path[fill]{fill:var(--mkbg)}
 :root .mepin svg,:root .menav svg{filter:drop-shadow(0 0 2px var(--mkbg)) drop-shadow(0 0 5px var(--mkbg))}
-:root[data-theme="light"] #driver .turnarrow{background:#0589ab}
+
 :root[data-theme="dark"] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.89)}
 /* ===== SHORTER STATUS BOX ===== */
 #m-nav#m-nav:not(:has(#nvstage.road)) .pills{min-height:89px}
@@ -305,7 +311,7 @@ body:not([data-route]) #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) 
    not the screen, so the portrait arrangement is identical at every U.
    U=0: no transform, sheet = screen, layout unchanged. */
 #driver{position:absolute;inset:0;z-index:10;pointer-events:none;container-type:size;container-name:driver}
-#driver button,#driver input,#driver select,#driver textarea,#driver a,#driver .fp,#driver .nvsheet,#driver #nvpanel,#driver .nvsum,#driver #rec-alert,#driver #rec-tip,#driver #turn-note,#driver #sponsor,#driver #rec-pick,#driver #teach,#driver #login-sheet{pointer-events:auto}
+#driver button,#driver input,#driver select,#driver textarea,#driver a,#driver .fp,#driver .nvsheet,#driver #nvpanel,#driver .nvsum,#driver #rec-alert,#driver #rec-tip,#driver #turn-note,#driver #sponsor,#driver #tell,#driver #rec-pick,#driver #teach,#driver #login-sheet{pointer-events:auto}
 #driver .dk{pointer-events:none}
 #driver #dock.open .dk{pointer-events:auto}
 html[data-up="180"] #driver{transform:rotate(180deg)}
@@ -347,7 +353,7 @@ body:not([data-near]) #dock,body:not([data-near]) #dock *{visibility:hidden}
 #driver #nvpl[data-kind="food"]{--up:123px;--in:63px}
 #driver #nvpl[data-kind="parking"]{--up:60px;--in:89px}
 #m-nav:has(#nvstage.road) #nvpl{display:none}
-#nvvoice,#nvtongue,#nvteach{min-height:34px;padding:5px 13px;border-radius:987px}
+#nvvoice,#nvtongue,#nvteach,#nvtell{min-height:34px;padding:5px 13px;border-radius:987px}
 #nvvoice{margin-right:8px}#nvvoice[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}   /* off: just like the language button beside it. On: it lights up */
 #nvtongue{min-width:55px;letter-spacing:.06em}
 /* one line at the top left, the same in both views: GPS. Trae is only written there in the live view, and only while there is a warning */
@@ -428,7 +434,7 @@ body:not([data-route]) #m-nav:has(#nvstage:not(.road)) #rec-alert{top:calc(max(8
 /* the floor for cards at the bottom: 1px above the map credit */
 :root{--foot:calc(max(1px,env(safe-area-inset-bottom)) + 9px)}
 /* the sponsor: slides up from the edge of the screen and stands on that floor. A trip card rises with it, same time, same curve, and stops 5px above it: 55 + 5 */
-#sponsor{position:absolute;z-index:6;left:0;right:0;margin:0 auto;bottom:var(--foot);box-sizing:border-box;width:min(233px,calc(100% - 178px));height:55px;padding:0 13px 0 8px;display:flex;align-items:center;gap:8px;border-radius:21px;background:var(--card);color:var(--ink);border:1px solid var(--edge);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2);box-shadow:0 8px 34px -13px var(--sh),inset 0 1px 0 var(--hi);text-decoration:none;font-size:13px;line-height:1.3;translate:0 calc(100% + var(--foot) + 5px);visibility:hidden;transition:translate .61s cubic-bezier(.2,.8,.2,1),visibility 0s .61s}
+#sponsor{position:absolute;z-index:6;left:0;right:0;margin:0 auto;bottom:var(--foot);box-sizing:border-box;width:calc(min(377px,100% - 178px)*.89);height:55px;padding:0 13px 0 8px;display:flex;align-items:center;gap:8px;border-radius:21px;background:var(--card);color:var(--ink);border:1px solid var(--edge);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2);box-shadow:0 8px 34px -13px var(--sh),inset 0 1px 0 var(--hi);text-decoration:none;font-size:13px;line-height:1.3;translate:0 calc(100% + var(--foot) + 5px);visibility:hidden;transition:translate .61s cubic-bezier(.2,.8,.2,1),visibility 0s .61s}
 #sponsor.up{translate:0 0;visibility:visible;transition:translate .61s cubic-bezier(.2,.8,.2,1),visibility 0s}
 body[data-route].sponsored #m-nav .nvsum{translate:0 -60px}
 body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}   /* never without the trip card */
@@ -442,3 +448,18 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 /* what is ahead on the road, on the trip card */
 #nvjam{display:block;font-style:normal;font-size:13px;font-weight:700;line-height:1.3;color:#ffb25a}#nvjam[data-k="risk"]{color:#ff8f85}#nvjam[hidden]{display:none}
 @media(prefers-color-scheme:light){:root:not([data-theme="dark"]) #nvjam{color:#8a4b00}:root:not([data-theme="dark"]) #nvjam[data-k="risk"]{color:#b3261e}}
+#nvjam[data-k="maybe"]{color:var(--mut);font-weight:600}
+/* car, bike or on foot: the first row under the open search */
+#driver .nvlist:has(.nvway){max-height:240px;scroll-padding-top:68px}
+.nvway{display:grid;grid-template-columns:repeat(3,1fr);box-sizing:border-box;height:34px;border-bottom:1px solid var(--edge);position:sticky;top:0;z-index:2;background:var(--bg1)}
+.nvway+.nvhw{top:34px}
+.nvway button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:33px;height:33px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--mut);font-size:13px;font-weight:700;cursor:pointer}
+.nvway button+button{border-left:1px solid var(--edge)}
+.nvway button[aria-pressed="true"]{color:var(--teal);background:rgba(148,215,195,.13)}
+.nvway svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#nvtg.locked{opacity:.55}
+/* asked once, on the floor where the trip card stands */
+#tell{position:absolute;z-index:1200;left:0;right:0;margin:0 auto;bottom:var(--foot);box-sizing:border-box;width:min(377px,calc(100% - 178px));padding:13px;border-radius:21px;background:var(--bg1);color:var(--ink);border:1px solid var(--edge);box-shadow:0 8px 34px -13px var(--sh),inset 0 1px 0 var(--hi);font-size:13px;line-height:1.382}
+#tell p{margin:5px 0 8px}#tell div{display:flex;flex-wrap:wrap;gap:8px}#tell button{flex:1 1 auto;min-height:34px;padding:5px 13px;border-radius:987px}#tell small{display:block;margin-top:8px;color:var(--mut)}
+#nvtell{margin-top:5px}#nvtell[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}
+@container driver (max-width:340px){#sponsor:has(.logo[hidden]){padding:0}#sponsor b{letter-spacing:-.3px}}
