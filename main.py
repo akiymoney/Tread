@@ -24,6 +24,7 @@ import chatter
 import directions
 import drivers
 import recording_rules
+import sponsors
 import stills
 import memory_db
 
@@ -221,6 +222,61 @@ def _owner(request: Request):
     if not PASSWORD:
         raise HTTPException(503, "Real eyes are off: TREAD_PASSWORD must be set")
     require_auth(request)
+
+
+# ---- the sponsor card. Phones read; only the owner writes.
+@app.get("/admin/sponsors")
+def sponsor_desk():
+    return HTMLResponse((BASE / "banners" / "desk.html").read_text(encoding="utf-8"), headers={"X-Frame-Options": "DENY"})
+
+
+@app.get("/api/sponsors")
+def sponsor_list():
+    return JSONResponse({"sponsors": sponsors.public()}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/sponsors/{name}.webp")
+def sponsor_picture(name: str):
+    b = sponsors.picture(name)
+    if not b:
+        raise HTTPException(404, "No such picture")
+    return Response(b, media_type="image/webp", headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
+
+
+async def _desk(request: Request, work):
+    if not PASSWORD:
+        raise HTTPException(503, "TREAD_PASSWORD must be set")
+    require_auth(request)
+    if int(request.headers.get("content-length") or 0) > 13_000_000:
+        raise HTTPException(413, "Too big")
+    try:
+        d = await request.json() if request.method == "POST" else {}
+        if not isinstance(d, dict):
+            raise ValueError
+    except ValueError:
+        raise HTTPException(400, "That could not be read")
+    try:
+        return JSONResponse({"sponsors": await run_in_threadpool(work, d)}, headers={"Cache-Control": "no-store"})
+    except sponsors.No as e:
+        raise HTTPException(e.status, e.text)
+    except Exception as e:
+        print("[sponsors] %s" % type(e).__name__)
+        raise HTTPException(503, "The database did not answer. Try again")
+
+
+@app.get("/api/admin/sponsors")
+async def desk_list(request: Request):
+    return await _desk(request, lambda d: sponsors.desk())
+
+
+@app.post("/api/admin/sponsors")
+async def desk_save(request: Request):
+    return await _desk(request, sponsors.save)
+
+
+@app.post("/api/admin/sponsors/delete")
+async def desk_delete(request: Request):
+    return await _desk(request, lambda d: sponsors.remove(d.get("id")))
 
 
 @app.get("/api/light")
