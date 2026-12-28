@@ -287,7 +287,32 @@ def trip(p, phone="", address=""):
         return {"text": text, "sound": ""}
 
 
+ROADS = {"jam": "Traffic on the %s%s. It adds about %s.", "closed": "The %s is reported closed%s.", "crash": "An accident is reported on the %s%s.",
+         "people": "People or animals are reported on the %s%s.", "object": "Something is reported lying on the %s%s.", "breakdown": "A broken-down vehicle is reported on the %s%s.",
+         "wrongway": "Careful. A wrong-way driver is reported on the %s%s. Keep right and do not pass anyone."}
+
+
+def road(p, phone="", address=""):
+    """What is ahead on the motorway, in his own voice. The words are fixed; the phone only fills in the road, the distance and the minutes."""
+    try:
+        name, m, n = re.fullmatch(r"A([1-9]\d{0,2})", str(p["road"])).group(1), float(p["m"]), round(float(p.get("min") or 0))
+        text = ROADS[p["what"]]
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+        raise ValueError("road")
+    if not 0 <= m <= 9e6 or not 0 <= n <= 1000:
+        raise ValueError("road")
+    where = ", %s ahead" % far(m, p.get("imp") is not False) if m > 89 else ""
+    text = text % (("A " + name, where) + (("%d minute%s" % (max(1, n), "" if n <= 1 else "s"),) if p["what"] == "jam" else ()))
+    allow(phone, address, "road ", TRIP_DAY)
+    try:
+        return {"text": text, "sound": base64.b64encode(speak(text)).decode()}
+    except Quiet:
+        return {"text": text, "sound": ""}
+
+
 def line(payload, phone="", address=""):
+    if isinstance(payload, dict) and payload.get("kind") == "road":
+        return road(payload, phone, address)
     if isinstance(payload, dict) and payload.get("kind") == "trip":
         return trip(payload, phone, address)
     if not on():

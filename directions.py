@@ -9,6 +9,7 @@ without touching the app. Where people start and where they go is never stored a
 import json
 import math
 import os
+import re
 import threading
 import time
 import urllib.error
@@ -135,6 +136,18 @@ def _bearing(pts, i):
     return None
 
 
+def motorways(steps, pts):
+    """German motorways on the way, by name, for the live traffic (autobahn.py). Other countries number theirs the same, so only for a route that touches Germany."""
+    if not any(47.2 < p[1] < 55.1 and 5.8 < p[0] < 15.1 for p in pts):
+        return []
+    got = []
+    for s in steps:
+        names = (s.get("instruction") or {}).get("streets") or []
+        for n in names if isinstance(names, (list, tuple)) else [names]:
+            got += ["A" + x for x in re.findall(r"\bA ?([1-9]\d{0,2})\b", str(n))]
+    return list(dict.fromkeys(got))
+
+
 def to_app(j):
     """Geoapify's answer in the shape the app already reads."""
     f = j["features"][0]
@@ -165,8 +178,10 @@ def to_app(j):
         raise ValueError("empty route")
     if steps[-1]["maneuver"]["type"] != "arrive":
         steps.append({"name": "", "maneuver": {"type": "arrive", "location": pts[-1][:2]}, "distance": 0, "duration": 0})
-    return {"duration": p["time"], "distance": p["distance"],
-            "geometry": {"type": "LineString", "coordinates": [c[:2] for c in pts]}, "legs": [{"steps": steps}]}
+    out = {"duration": p["time"], "distance": p["distance"],
+           "geometry": {"type": "LineString", "coordinates": [c[:2] for c in pts]}, "legs": [{"steps": steps}]}
+    roads = motorways(p["legs"][0]["steps"], pts)
+    return {**out, "roads": roads} if roads else out
 
 
 def route(a, b, phone="", address=""):

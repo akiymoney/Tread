@@ -97,6 +97,7 @@ api.route=function(a,b,signal){return post('/api/route',{from:[a.lat,a.lon],to:[
 api.find=function(q,pos){return post('/api/find',{q:q,near:pos||null}).then(answer).then(function(j){return j.place})};
 api.suggest=function(q,pos,signal){return post('/api/suggest',{q:q,near:pos||null},signal).then(answer).then(function(j){return j.places||[]})};   /* when the public search is out */
 api.nearby=function(kind,pos){return post('/api/nearby',{kind:kind,near:pos}).then(answer).then(function(j){return j.places||[]})};
+api.traffic=function(roads){return post('/api/traffic',{roads:roads}).then(answer).then(function(j){return j.ahead||[]})};   /* names of motorways only */
 api.askRule=function(pos,acc){return post('/api/recording-rule',{lat:pos[0],lon:pos[1],acc:acc||0}).then(answer)};
 root.TreadMaps=api;
 api.own().then(function(yes){if(!yes)return;document.body.dataset.near='1';      // gas, food and parking need our own service

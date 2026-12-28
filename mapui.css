@@ -439,3 +439,6 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #sponsor .logo{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:8px;overflow:hidden;font-size:21px;font-weight:800;background:rgba(148,215,195,.21)}
 #sponsor .logo:has(img){background:none}#sponsor img{display:block;max-width:34px;max-height:34px;object-fit:contain}
 #sponsor .words{min-width:0;flex:1}#sponsor b,#sponsor small{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sponsor small{opacity:.8}
+/* what is ahead on the road, on the trip card */
+#nvjam{display:block;font-style:normal;font-size:13px;font-weight:700;line-height:1.3;color:#ffb25a}#nvjam[data-k="risk"]{color:#ff8f85}#nvjam[hidden]{display:none}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]) #nvjam{color:#8a4b00}:root:not([data-theme="dark"]) #nvjam[data-k="risk"]{color:#b3261e}}

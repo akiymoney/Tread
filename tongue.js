@@ -171,7 +171,7 @@ function road(l,a){
     case'both_very_close':return look+W[g][1]+nears+both+'.';
     default:return big(W[v][0]+' '+z+'.')}
 }
-var SAY={on:{fr:'Voix activée.',de:'Stimme an.',zh:'语音已开启。',es:'Voz activada.'},route:{fr:'Nouvel itinéraire. ',de:'Neue Route. ',zh:'新路线。',es:'Nueva ruta. '}};
+var SAY={on:{fr:'Voix activée.',de:'Stimme an.',zh:'语音已开启。',es:'Voz activada.'},ready:{fr:'Votre itinéraire est prêt.',de:'Ihre Route ist fertig.',zh:'路线已准备好。',es:'Su ruta está lista.'},route:{fr:'Nouvel itinéraire. ',de:'Neue Route. ',zh:'新路线。',es:'Nueva ruta. '}};
 
 var now='en';try{var kept=localStorage.getItem('trae-lang');if(ABOUT[kept])now=kept}catch(e){}
 function voices(){try{return speechSynthesis.getVoices()||[]}catch(e){return[]}}
