@@ -19,6 +19,7 @@ nav a[aria-current]{border-color:var(--accent);color:var(--accent)}
 .card{position:relative;height:var(--f55);border-radius:var(--f21);overflow:hidden;border:1px solid #1d3a52;container-type:inline-size;flex:none;max-width:100%}
 .card .back{position:absolute;inset:-13px;background-size:cover;background-position:center;filter:blur(13px)}
 .card img{position:absolute;left:50%;top:50%;translate:-50% -50%;aspect-ratio:4/1;height:min(100%,29.4cqw);max-width:none;-webkit-mask-image:linear-gradient(90deg,#0000,#000 6%,#000 94%,#0000);mask-image:linear-gradient(90deg,#0000,#000 6%,#000 94%,#0000)}
+.pin{position:relative;width:34px;height:34px;margin:5px}.pin img{display:block;width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 2px #0a1726,0 0 0 3.5px #cfe2f2}.pin small{position:absolute;right:-8px;bottom:-5px;padding:0 3px;border:1px solid #cfe2f2;border-radius:5px;background:#0a1726;font:700 8px/11px system-ui;opacity:1}.see .ghost{margin:0 0 0 var(--f13)}
 small{opacity:.8}
 </style></head><body><main>
 <nav><a href="/admin">Admin</a><a href="/admin/toy">Toy world</a><a href="/admin/sponsors" aria-current="page">Sponsors</a><a href="/admin/results">Results</a><a href="/">Tread Maps</a></nav>
@@ -39,6 +40,11 @@ small{opacity:.8}
 <div id="near" hidden><label for="town">Town or address</label><input id="town" autocomplete="off" placeholder="Houston, Texas"><button type="button" class="ghost" id="findit" style="margin-top:8px">Find</button>
 <div id="found"></div><p id="spot"></p>
 <label for="miles">How far around it</label><select id="miles"><option value="8">8 miles (13 km)</option><option value="13">13 miles (21 km)</option><option value="21" selected>21 miles (34 km)</option><option value="34">34 miles (55 km)</option><option value="55">55 miles (89 km)</option><option value="89">89 miles (144 km)</option></select></div>
+<label for="onmap">Logo on the map</label><select id="onmap"><option value="">no</option><option value="yes">yes, where the shop is</option></select>
+<div id="mapbox" hidden><label for="addr">Shop address</label><input id="addr" autocomplete="off" placeholder="1200 Main Street, Houston"><button type="button" class="ghost" id="findshop" style="margin-top:8px">Find</button>
+<div id="foundshop"></div><p id="shopspot"></p>
+<label for="logo">Logo (square is best)</label><input id="logo" type="file" accept="image/jpeg,image/png,image/webp">
+<div id="logosee" class="see" hidden><div class="pin"><img id="logoimg" alt="The logo as it looks on the map"><small>Ad</small></div><button type="button" class="ghost" id="logofit" hidden></button></div></div>
 <label for="until">Last day (empty = no end)</label><input id="until" type="date">
 <label for="status">Status</label><select id="status"><option value="live">live</option><option value="draft">draft</option></select>
 <button id="save">SAVE SPONSOR</button> <button type="button" class="ghost" id="fresh" hidden>Cancel</button></form>
@@ -56,7 +62,7 @@ QUALITY: crisp vector look, no blur, no JPEG noise, no shadows that make letters
 </div></main>
 <script>
 'use strict';
-const $=i=>document.getElementById(i),W=960,H=240;let pics=[],editing='',rows=[],turn=0,spot=null;
+const $=i=>document.getElementById(i),W=960,H=240;let pics=[],editing='',rows=[],turn=0,spot=null,shop=null,logo=null;
 const make=(t,o,...k)=>{const e=Object.assign(document.createElement(t),o||{});e.append(...k);return e},say=t=>{$('msg').textContent=t};
 const ghost=(t,f)=>make('button',{type:'button',className:'ghost',textContent:t,onclick:f});
 async function ask(u,body){
@@ -88,20 +94,31 @@ function where(z){spot=z?{lat:z.lat,lon:z.lon,name:z.name}:null;$('where').value
 function spotline(){$('near').hidden=$('where').value!=='near';$('spot').textContent=spot?'Around: '+spot.name:'No place picked yet'}
 $('where').onchange=spotline;
 const label=p=>[p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.city,p.state,p.country].filter((x,i,l)=>x&&l.indexOf(x)===i).join(', ');
-async function find(){const q=$('town').value.trim();if(q.length<3){say('Type a bit more of the place');return}
+async function find(box,out,done){const q=$(box).value.trim();if(q.length<3){say('Type a bit more of the place');return}
  try{const l=(await ask('/api/suggest',{q})).places||[];say(l.length?'':'Nothing found. Try the town and the state');
-  $('found').replaceChildren(...l.slice(0,5).map(p=>ghost(label(p),()=>{spot={lat:p.lat,lon:p.lon,name:label(p)};$('found').replaceChildren();$('town').value='';spotline()})))}catch(e){say(e.status===401?e.message:'The address search did not answer. Try again')}}
-$('findit').onclick=find;$('town').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find()}};
-function clear(){editing='';pics=[];$('form').reset();where(null);$('formhead').textContent='New sponsor';$('fresh').hidden=true;draw()}
+  $(out).replaceChildren(...l.slice(0,5).map(p=>ghost(label(p),()=>{$(out).replaceChildren();$(box).value='';done({lat:p.lat,lon:p.lon,name:label(p)})})))}catch(e){say(e.status===401?e.message:'The address search did not answer. Try again')}}
+for(const [b,i,o,f] of [['findit','town','found',p=>{spot=p;spotline()}],['findshop','addr','foundshop',p=>{shop=p;shopline()}]]){const run=()=>find(i,o,f);$(b).onclick=run;$(i).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}}}
+/* the shop on the map: its address, and a square logo. Whole on its own background, or filling the circle */
+function onmap(s){shop=s?{lat:s.lat,lon:s.lon,name:s.name}:null;logo=s?{src:s.src}:null;$('onmap').value=s?'yes':'';$('addr').value='';$('foundshop').replaceChildren();shopline();showlogo()}
+function shopline(){$('mapbox').hidden=!$('onmap').value;$('shopspot').textContent=shop?'At: '+shop.name:'No address picked yet'}
+$('onmap').onchange=shopline;
+function square(){const n=288,c=make('canvas',{width:n,height:n}),x=c.getContext('2d'),i=logo.img,w=i.naturalWidth,h=i.naturalHeight,s=logo.whole?n*.72/Math.max(w,h)*(Math.min(w,h)/Math.max(w,h)<.6?1.2:1):n/Math.min(w,h);
+ x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,n,n);
+ if(logo.whole){const t=make('canvas',{width:1,height:1}),y=t.getContext('2d');y.drawImage(i,0,0,Math.max(1,w*.03),Math.max(1,h*.03),0,0,1,1);const p=y.getImageData(0,0,1,1).data;if(p[3]>250){x.fillStyle='rgb('+p[0]+','+p[1]+','+p[2]+')';x.fillRect(0,0,n,n)}}   // the color of its own corner
+ x.drawImage(i,(n-w*s)/2,(n-h*s)/2,w*s,h*s);logo.src=c.toDataURL('image/png');showlogo()}
+function showlogo(){$('logosee').hidden=!logo;if(!logo)return;$('logoimg').src=logo.src;$('logofit').hidden=!logo.img;$('logofit').textContent=logo.whole?'Fill the circle':'Show it whole'}
+$('logofit').onclick=()=>{logo.whole=!logo.whole;square()};
+$('logo').onchange=async()=>{const f=$('logo').files[0];$('logo').value='';if(!f)return;const i=new Image();i.src=URL.createObjectURL(f);try{await i.decode()}catch(e){say('Could not open '+f.name);return}say('');logo={img:i,whole:true};square()};
+function clear(){editing='';pics=[];$('form').reset();where(null);onmap(null);$('formhead').textContent='New sponsor';$('fresh').hidden=true;draw()}
 $('fresh').onclick=clear;
-function fill(s,copy){editing=copy?'':s.id;$('sname').value=s.name;$('link').value=s.link;$('until').value=s.until;where(s.area);$('status').value=s.live&&!copy?'live':'draft';pics=s.pics.map(p=>({src:p.src,link:p.link}));
+function fill(s,copy){editing=copy?'':s.id;$('sname').value=s.name;$('link').value=s.link;$('until').value=s.until;where(s.area);onmap(s.shop);$('status').value=s.live&&!copy?'live':'draft';pics=s.pics.map(p=>({src:p.src,link:p.link}));
  $('formhead').textContent=copy?'Copy of '+s.name:'Edit '+s.name;$('fresh').hidden=false;draw();scrollTo(0,0)}
 function list(){const n=new Date(),day=n.getFullYear()+'-'+('0'+(n.getMonth()+1)).slice(-2)+'-'+('0'+n.getDate()).slice(-2);
  $('list').replaceChildren(...(rows.length?rows.map(s=>make('div',{className:'prod'},make('div',{className:'strip'},...s.pics.map(p=>make('img',{src:p.src,alt:''}))),make('b',{textContent:s.name}),
-  make('p',{textContent:[s.live?(s.until&&s.until<day?'ended':'live'):'draft',s.until?'last day '+s.until:'no end',s.area?s.area.miles+' miles around '+s.area.name:'everywhere',s.pics.length+(s.pics.length>1?' photos':' photo'),s.link||'no link'].join(' · ')}),
+  make('p',{textContent:[s.live?(s.until&&s.until<day?'ended':'live'):'draft',s.until?'last day '+s.until:'no end',s.area?s.area.miles+' miles around '+s.area.name:'everywhere',s.pics.length+(s.pics.length>1?' photos':' photo'),s.shop?'logo on the map':'',s.link||'no link'].filter(Boolean).join(' · ')}),
   ghost('Edit',()=>fill(s)),ghost('Duplicate',()=>fill(s,true)),ghost('Delete',async()=>{if(!confirm('Delete '+s.name+' and its photos and results? This cannot be undone.'))return;try{rows=(await ask('/api/admin/sponsors/delete',{id:s.id})).sponsors;if(editing===s.id)clear();list();say('Deleted')}catch(e){fail(e)}}))):[make('p',{textContent:'No sponsors yet. The card advertises itself.'})]))}
-$('form').onsubmit=async e=>{e.preventDefault();if(!pics.length){say('Add at least one photo');return}if($('where').value==='near'&&!spot){say('Pick the place first: type it and tap Find');return}$('save').disabled=true;say('Saving…');
- try{rows=(await ask('/api/admin/sponsors',{id:editing,name:$('sname').value,link:$('link').value,until:$('until').value,live:$('status').value==='live',area:$('where').value==='near'?{...spot,miles:+$('miles').value}:null,pics:pics.map(p=>({src:p.src,link:p.link}))})).sponsors;const on=$('status').value==='live';clear();list();say(on?'Saved. New visits to Tread get it now':'Saved as a draft')}catch(x){fail(x)}$('save').disabled=false};
+$('form').onsubmit=async e=>{e.preventDefault();if(!pics.length){say('Add at least one photo');return}if($('where').value==='near'&&!spot){say('Pick the place first: type it and tap Find');return}if($('onmap').value&&!shop){say('Pick the shop address first: type it and tap Find');return}if($('onmap').value&&!logo){say('Add the logo for the map');return}$('save').disabled=true;say('Saving…');
+ try{rows=(await ask('/api/admin/sponsors',{id:editing,name:$('sname').value,link:$('link').value,until:$('until').value,live:$('status').value==='live',area:$('where').value==='near'?{...spot,miles:+$('miles').value}:null,shop:$('onmap').value?{...shop,src:logo.src}:null,pics:pics.map(p=>({src:p.src,link:p.link}))})).sponsors;const on=$('status').value==='live';clear();list();say(on?'Saved. New visits to Tread get it now':'Saved as a draft')}catch(x){fail(x)}$('save').disabled=false};
 $('copy').onclick=async()=>{const t=$('prompt');try{await navigator.clipboard.writeText(t.value);say('Prompt copied')}catch(e){t.focus();t.select();say('Press copy on your keyboard')}};
 open_();
 </script></body></html>

@@ -61,16 +61,16 @@ class Fake:
         if q.startswith("ALTER") or "sponsor_counts (sponsor text" in q:
             pass
         elif q.startswith("INSERT INTO sponsor_counts"):
-            x = Fake.counts.setdefault(a[0], [0, 0]); x[0] += a[1]; x[1] += a[2]
+            x = Fake.counts.setdefault(a[0], [0] * 4); x[:] = [m + n for m, n in zip(x, a[1:])]
         elif q.startswith("SELECT sponsor"):
             assert a in ((0, 0), (7, 7), (30, 30))
-            return Rows([{"sponsor": k, "seen": v[0], "taps": v[1], "since": "2026-12-28"} for k, v in Fake.counts.items()])
+            return Rows([{"sponsor": k, "seen": v[0], "taps": v[1], "pins": v[2], "went": v[3], "since": "2026-12-28"} for k, v in Fake.counts.items()])
         elif q.startswith("DELETE FROM sponsor_counts"):
             Fake.counts.pop(a[0], None)
         elif q.startswith("CREATE"):
             Fake.table = {}
         elif q.startswith("INSERT"):
-            Fake.table[a[0]] = dict(zip(("id", "name", "link", "until", "live"), a), pics=json.loads(a[5]), area=json.loads(a[6]) if a[6] else None)
+            Fake.table[a[0]] = dict(zip(("id", "name", "link", "until", "live"), a), pics=json.loads(a[5]), area=json.loads(a[6]) if a[6] else None, shop=json.loads(a[7]) if a[7] else None)
         elif q.startswith("DELETE"):
             Fake.table.pop(a[0], None)
         elif q.startswith("SELECT 1"):
@@ -118,6 +118,18 @@ assert d[1]["area"] == Z and S.public()[1]["area"] == Z and S.public()[0]["area"
 for bad in (dict(Z, miles=22), dict(Z, lat=91), dict(Z, lat="x"), dict(Z, name=" "), dict(Z, lon=float("nan")), {"miles": 21}, "Houston"):
     no(400, S.save, dict(one, area=bad))
 assert S.save(dict(one, area=None))[1]["area"] is None
+# the shop on the map: an exact spot and a square logo, kept when it is saved again without sending it
+M = {"lat": 29.760412, "lon": -95.369803, "name": "1200 Main Street, Houston", "src": b64(288, 288)}
+d = S.save(dict(one, shop=M)); m = S.public()[1]["shop"]
+assert (m["lat"], m["lon"], m["name"]) == (M["lat"], M["lon"], M["name"]) and S.public()[0]["shop"] is None
+logo = cv2.imdecode(np.frombuffer(S.picture(m["src"][14:35]), np.uint8), cv2.IMREAD_COLOR)
+assert logo.shape == (144, 144, 3) and S.save(dict(one, shop=m))[1]["shop"] == m
+for bad in (dict(M, src=""), dict(M, src=b64(960, 240)), dict(M, src=b64(55, 55)), dict(M, lat=91), dict(M, lon="x"), dict(M, name=""), {"src": M["src"]}, "Houston"):
+    no(400, S.save, dict(one, shop=bad))
+no(409, S.save, dict(one, shop=dict(M, src="/api/sponsors/%s.webp" % ("0" * 21))))
+S.count(one["id"], "pin", "z"); S.count(one["id"], "pin", "z"); S.count(one["id"], "go", "z"); no(400, S.count, "plus", "pin")
+assert [(x["pins"], x["went"], x["shop"]) for x in S.results() if x["id"] == one["id"]] == [(2, 1, True)]
+Fake.counts.clear(); assert S.save(dict(one, shop=None))[1]["shop"] is None
 # seen and tapped: totals, only for what is live, and not without end
 S.count("first", "seen", "a"); S.count("first", "seen", "b"); S.count("first", "tap", "a")
 no(400, S.count, "first", "love"); no(400, S.count, "gone", "seen"); no(400, S.count, None, "seen")
@@ -152,7 +164,7 @@ page = (HERE / "banners/desk.html").read_text(encoding="utf-8")
 assert "innerHTML" not in page and "innerHTML" not in (HERE / "banners/results.html").read_text(encoding="utf-8")
 price = (HERE / "advertise.html").read_text(encoding="utf-8")
 assert all(x in price for x in ("$34", "$89", "$233"))
-assert price.count("<span>Sample ad</span>") == 2 and "Coming soon" in price and "can not be booked yet" in price
+assert price.count("<span>Sample ad</span>") == 2 and "The shops are made up" in price and "<dt>0</dt><dd>cards while the car is moving</dd>" in price, "the promise is about the card; logos stay while driving"
 bars = [(HERE / "banners" / (n + ".html")).read_text(encoding="utf-8") for n in ("home", "desk", "results")]
 bars = [(b.split("<nav>")[1].split("</nav>")[0], "innerHTML" in b) for b in bars]
 assert len({b.replace(' aria-current="page"', "") for b, _ in bars}) == 1 and all(b.count("aria-current") == 1 and not x for b, x in bars), "one menu on every admin page"

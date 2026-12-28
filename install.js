@@ -23,6 +23,10 @@ function install(){var q=ask;if(!q)return;ask=null;paint();q.prompt();q.userChoi
 root.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ask=e;var k=K();if(k.has){delete k.has;set(k)}paint()});   // the browser offers it, so it is not installed (any more)
 root.addEventListener('appinstalled',function(){ask=null;var k=K();k.has=1;set(k);show(false);paint(true)});
 add.onclick=install;
+/* the link for a friend: /get, a page with one button. The phone's own share window, or the link copied where there is none */
+var send=$('#nvsend');if(send)send.onclick=function(){var u='https://www.treadrive.com/get',say=function(t){send.textContent=t;setTimeout(function(){send.textContent='Send the link'},5000)};
+ if(navigator.share){navigator.share({title:'Treadrive',text:'Maps that see the road.',url:u}).catch(function(){});return}
+ (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){say('Link copied')},function(){say('treadrive.com/get')})};
 $('#ins-x').onclick=function(){show(false);set(later(K(),Date.now(),LATER))};
 $('#ins-go').onclick=function(){show(false);if(ask){install();return}set(later(K(),Date.now(),HOWTO));var i=$('#nvinfo');if(i&&$('#nvsheet').hidden)i.click();$('#nvsheet').scrollTop=0};
 var k=K();k.visits=(k.visits||0)+1;set(k);paint();show(false);c.hidden=true;
@@ -30,7 +34,7 @@ function seen(q){var e=$(q);return !!(e&&!e.hidden&&e.getClientRects().length)}
 setInterval(function(){var now=Date.now(),nav=root.TreadNav,g=nav&&nav.gps(),t=nav&&nav.trip(),k=K();
  if(g&&g.pos){var r=Math.PI/180,far=at?6371000*Math.hypot((g.pos[0]-at[0])*r,(g.pos[1]-at[1])*r*Math.cos(at[0]*r)):0;if(!at||far>Math.max(55,2*(g.acc||0))){if(at)moved=now;at=g.pos.slice()}if(g.speed>FAST)moved=now}
  if(t&&t.arrived&&!k.arrived){k.arrived=1;set(k)}
- var route=!!document.body.dataset.route,busy=document.hidden||$('#nvstage').classList.contains('road')||!!$('#dock.open')||!$('#nvpanel.collapsed')||['#nvsheet','#nvpl','#tell','#teach','#login-sheet','#rec-pick','#turn-note'].some(seen);
+ var route=!!document.body.dataset.route,busy=document.hidden||$('#nvstage').classList.contains('road')||!!$('#dock.open')||!$('#nvpanel.collapsed')||['#nvsheet','#nvpl','#shop','#tell','#teach','#login-sheet','#rec-pick','#turn-note'].some(seen);
  if(busy||route)free=now;
  if(up){if(busy||route||now-moved<1000)show(false);return}
  if(may(k,{inside:inside(),busy:busy,route:route,now:now,free:free,moved:moved})){set(later(k,now,SOON));paint();show(true)}},1000);
