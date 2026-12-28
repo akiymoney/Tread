@@ -207,7 +207,7 @@ def home(request: Request):
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("traffic.js"), _read("drivers.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("traffic.js"), _read("drivers.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
