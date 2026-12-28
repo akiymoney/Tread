@@ -25,5 +25,7 @@ for i in m["icons"]:
 for n in (48, 180):
     assert size("icon-%d.png" % n) == (n, n) and "/app/icon-%d.png" % n in page and '"icon-%d.png"' % n in main
 assert 'rel="manifest" href="/app/manifest.json"' in page and '@app.get("/app/{name}")' in main
-assert "beforeinstallprompt" in ui and "Add to Home Screen" in ui and "navigator.standalone===true" in ui
+js = (HERE / "install.js").read_text(encoding="utf-8")
+assert "beforeinstallprompt" in js and "Add to Home Screen" in js and "navigator.standalone===true" in js and "fetch(" not in js
+assert 'id="nvhome"' in ui and '_read("install.js")' in main
 print("home screen: ok")
