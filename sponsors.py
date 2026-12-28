@@ -2,7 +2,8 @@
 
 Kept in the database Tread already has (DATABASE_URL), in one table of its own that is made on first use and starts with
 what is in the banners folder. Without a database, or while it does not answer, that folder is what the phones get.
-Only what the sponsor wants shown is in here. Nothing about a driver is asked, counted or kept.
+Only what the sponsor wants shown is in here. A campaign may be for everywhere or for the surroundings of one place; the phone checks that
+itself and never says where it is. Counted is how often a card was seen and tapped, one total per campaign and day. Never by whom.
 """
 import base64
 import binascii
@@ -24,7 +25,14 @@ W, H, MOST, BIGGEST = 960, 240, 3, 3_000_000       # one picture; pictures per s
 FRESH, AGAIN = 610, 21                             # seconds an answer is good; after a failure
 TABLE = """CREATE TABLE sponsors (id text PRIMARY KEY, name text NOT NULL, link text NOT NULL DEFAULT '',
  until text NOT NULL DEFAULT '', live boolean NOT NULL DEFAULT false, pics jsonb NOT NULL, made timestamptz NOT NULL DEFAULT now())"""
+MILES = (8, 13, 21, 34, 55, 89)
+TODAY = "(now() AT TIME ZONE 'America/Chicago')::date"                     # the owner's day
+LATER = ("ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS area jsonb",       # added after the first version
+         "CREATE TABLE IF NOT EXISTS sponsor_counts (sponsor text NOT NULL, day date NOT NULL, seen integer NOT NULL DEFAULT 0, taps integer NOT NULL DEFAULT 0, PRIMARY KEY (sponsor, day))")
+ADDRESS_DAY = 610                                  # counts taken from one internet address in a day
 _lock = threading.Lock()
+_ready = [False]
+_told = {"day": "", "by": {}}                      # address -> counts today. In memory only
 _now = {"rows": None, "till": 0.0}
 
 
@@ -44,7 +52,7 @@ def folder():
             # Pictures ship as .b64 text (the repo tool cannot carry binary); content is unchanged.
             data = (HOME / (p["file"] + ".b64")).read_text().strip() if not f.exists() else base64.b64encode(f.read_bytes()).decode()
             pics.append({"data": data, "link": p.get("link", "")})
-        out.append({"id": s["id"], "name": s["name"], "link": s.get("link", ""), "until": s.get("until", ""), "live": True, "pics": pics})
+        out.append({"id": s["id"], "name": s["name"], "link": s.get("link", ""), "until": s.get("until", ""), "live": True, "pics": pics, "area": None})
     return out
 
 
@@ -56,11 +64,14 @@ def _open():
     from psycopg.rows import dict_row
     c = psycopg.connect(url, connect_timeout=5, row_factory=dict_row)
     try:
-        if c.execute("SELECT to_regclass('sponsors') AS t").fetchone()["t"] is None:
-            c.execute(TABLE)
-            for s in folder():
+        if not _ready[0]:
+            new = c.execute("SELECT to_regclass('sponsors') AS t").fetchone()["t"] is None
+            for q in ((TABLE,) if new else ()) + LATER:
+                c.execute(q)
+            for s in folder() if new else ():
                 _write(c, s)
             c.commit()
+            _ready[0] = True
     except Exception:
         c.close()
         raise
@@ -68,14 +79,14 @@ def _open():
 
 
 def _write(c, s):
-    c.execute("INSERT INTO sponsors (id,name,link,until,live,pics) VALUES (%s,%s,%s,%s,%s,%s::jsonb) ON CONFLICT (id) DO UPDATE SET "
-              "name=EXCLUDED.name, link=EXCLUDED.link, until=EXCLUDED.until, live=EXCLUDED.live, pics=EXCLUDED.pics",
-              (s["id"], s["name"], s["link"], s["until"], s["live"], json.dumps(s["pics"])))
+    c.execute("INSERT INTO sponsors (id,name,link,until,live,pics,area) VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb) ON CONFLICT (id) DO UPDATE SET "
+              "name=EXCLUDED.name, link=EXCLUDED.link, until=EXCLUDED.until, live=EXCLUDED.live, pics=EXCLUDED.pics, area=EXCLUDED.area",
+              (s["id"], s["name"], s["link"], s["until"], s["live"], json.dumps(s["pics"]), json.dumps(s["area"]) if s.get("area") else None))
 
 
 def _read():
     with _open() as c:
-        return c.execute("SELECT id,name,link,until,live,pics FROM sponsors ORDER BY made, id").fetchall()
+        return c.execute("SELECT id,name,link,until,live,pics,area FROM sponsors ORDER BY made, id").fetchall()
 
 
 def rows(fresh=False):
@@ -101,7 +112,7 @@ def mark(p):
 
 
 def _show(s):
-    return {"name": s["name"], "link": s["link"], "until": s["until"],
+    return {"id": s["id"], "name": s["name"], "link": s["link"], "until": s["until"], "area": s.get("area"),
             "pics": [{"src": "/api/sponsors/%s.webp" % mark(p), "link": p.get("link", "")} for p in s["pics"]]}
 
 
@@ -119,7 +130,7 @@ def picture(name):
 
 
 def desk():
-    return [dict(_show(s), id=s["id"], live=s["live"]) for s in rows(True)]
+    return [dict(_show(s), live=s["live"]) for s in rows(True)]
 
 
 def _link(v):
@@ -129,6 +140,19 @@ def _link(v):
     if v and not (re.fullmatch(r"https://[^\s<>\"'\\]+\.[^\s<>\"'\\]+", v) and len(v) <= 610):
         raise No(400, "A link must look like https://name.com")
     return v
+
+
+def _area(v):
+    """None = everywhere. Otherwise a place and how far around it."""
+    if not v:
+        return None
+    try:
+        lat, lon, miles, name = float(v["lat"]), float(v["lon"]), int(v["miles"]), " ".join(str(v["name"]).split())[:89]
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180 and miles in MILES and name):
+            raise ValueError
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise No(400, "Pick the place from the list")
+    return {"lat": round(lat, 4), "lon": round(lon, 4), "miles": miles, "name": name}
 
 
 def shrink(raw):
@@ -160,7 +184,7 @@ def save(d):
                 raise ValueError
         except ValueError:
             raise No(400, "The last day must be a date")
-    link, asked = _link(d.get("link")), d.get("pics")
+    link, asked, area = _link(d.get("link")), d.get("pics"), _area(d.get("area"))
     if not isinstance(asked, list) or not 1 <= len(asked) <= MOST or not all(isinstance(p, dict) for p in asked):
         raise No(400, "One, two or three pictures")
     have = {mark(p): p["data"] for s in rows(True) for p in s["pics"]}
@@ -182,11 +206,41 @@ def save(d):
     with _open() as c:
         if sid and not c.execute("SELECT 1 FROM sponsors WHERE id=%s", (sid,)).fetchone():
             raise No(404, "That sponsor is gone")
-        _write(c, {"id": sid or secrets.token_hex(8), "name": name, "link": link, "until": until, "live": d.get("live") is True, "pics": pics})
+        _write(c, {"id": sid or secrets.token_hex(8), "name": name, "link": link, "until": until, "live": d.get("live") is True, "pics": pics, "area": area})
     return desk()
 
 
 def remove(sid):
     with _open() as c:
+        c.execute("DELETE FROM sponsor_counts WHERE sponsor=%s", (str(sid),))
         c.execute("DELETE FROM sponsors WHERE id=%s", (str(sid),))
     return desk()
+
+
+def count(sid, what, address=""):
+    """One more. Only for a campaign that is live, and one address can not run a number up for ever. Nothing about the phone is kept."""
+    if what not in ("seen", "tap") or not any(s["id"] == sid for s in public()):
+        raise No(400, "Bad request")
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    with _lock:
+        if _told["day"] != today:
+            _told.update(day=today, by={})
+        n = _told["by"][address] = _told["by"].get(address, 0) + 1
+    if n > ADDRESS_DAY:
+        raise No(429, "Enough for today")
+    a, b = (1, 0) if what == "seen" else (0, 1)
+    with _open() as c:
+        c.execute("INSERT INTO sponsor_counts (sponsor,day,seen,taps) VALUES (%s," + TODAY + ",%s,%s) ON CONFLICT (sponsor,day) DO UPDATE SET "
+                  "seen=sponsor_counts.seen+EXCLUDED.seen, taps=sponsor_counts.taps+EXCLUDED.taps", (sid, a, b))
+
+
+def results(days=0):
+    """Every campaign with its totals, the most seen first. days = how many days back, today included; 0 = since the beginning."""
+    days = days if days in (7, 30) else 0
+    with _open() as c:
+        got = c.execute("SELECT sponsor, sum(seen)::int AS seen, sum(taps)::int AS taps, min(day)::text AS since FROM sponsor_counts WHERE %s=0 OR day > "
+                        + TODAY + " - %s GROUP BY sponsor", (days, days)).fetchall()
+    by = {g["sponsor"]: g for g in got}
+    zero = {"seen": 0, "taps": 0, "since": ""}
+    out = [{"id": s["id"], "name": s["name"], "live": s["live"], "until": s["until"], **{k: by.get(s["id"], zero)[k] for k in zero}} for s in rows(True)]
+    return sorted(out, key=lambda s: -s["seen"])

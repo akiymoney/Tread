@@ -236,6 +236,24 @@ def sponsor_desk():
     return HTMLResponse((BASE / "banners" / "desk.html").read_text(encoding="utf-8"), headers={"X-Frame-Options": "DENY"})
 
 
+@app.get("/admin/results")
+def result_desk():
+    return HTMLResponse((BASE / "banners" / "results.html").read_text(encoding="utf-8"), headers={"X-Frame-Options": "DENY"})
+
+
+@app.post("/api/sponsors/count")
+def sponsor_count(request: Request, payload: dict = Body(...)):
+    """A card was seen or tapped: one total per campaign and day goes up. No phone and no place is kept."""
+    try:
+        sponsors.count(payload.get("id"), payload.get("what"), _who(request)["address"])
+    except sponsors.No as e:
+        return Response(status_code=e.status)
+    except Exception as e:
+        print("[sponsors] count: %s" % type(e).__name__)
+        return Response(status_code=503)
+    return Response(status_code=204)
+
+
 @app.get("/api/sponsors")
 def sponsor_list():
     return JSONResponse({"sponsors": sponsors.public()}, headers={"Cache-Control": "no-store"})
@@ -273,6 +291,11 @@ async def _desk(request: Request, work):
 @app.get("/api/admin/sponsors")
 async def desk_list(request: Request):
     return await _desk(request, lambda d: sponsors.desk())
+
+
+@app.get("/api/admin/results")
+async def desk_results(request: Request, days: int = 0):
+    return await _desk(request, lambda d: sponsors.results(days))
 
 
 @app.post("/api/admin/sponsors")

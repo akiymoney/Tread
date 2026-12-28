@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>TREAD / Results</title>
+<style>
+:root{--f5:5px;--f8:8px;--f13:13px;--f21:21px;--f34:34px;--f610:610px;--ink:#101214;--paper:#f2f1ed;--accent:#f5c518;--bar:#b58700}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--ink);color:var(--paper);font:13px system-ui,sans-serif;padding:var(--f21)}
+main{max-width:var(--f610);margin:auto}h1{letter-spacing:.13em}label{display:block;margin:var(--f13) 0 var(--f5);opacity:.8}
+input:not([type=checkbox]){width:100%;padding:var(--f8) var(--f13);border:1px solid #444;border-radius:var(--f8);background:#1a1d20;color:var(--paper);font:inherit}
+button{background:var(--accent);color:var(--ink);border:0;border-radius:var(--f8);padding:var(--f13) var(--f21);font:inherit;font-weight:800;cursor:pointer;margin-top:var(--f21)}
+button.ghost,nav a{display:inline-block;background:none;color:var(--paper);border:1px solid #555;border-radius:var(--f8);font-weight:800;text-decoration:none;padding:var(--f8) var(--f13);margin:0 var(--f5) var(--f5) 0}
+nav a[aria-current],.ghost[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+#msg{color:var(--accent);min-height:var(--f21);margin:0}#sum{font-size:21px;margin:var(--f21) 0 var(--f34)}
+.s{margin:0 0 var(--f34)}.s .l{display:flex;justify-content:space-between;gap:var(--f13);align-items:baseline;margin-bottom:var(--f5)}.s b{font-size:17px;overflow-wrap:anywhere}.s strong{font-size:21px;white-space:nowrap}.s strong small{font-size:13px;font-weight:400;opacity:.8}
+.t{height:var(--f13);border-radius:0 4px 4px 0;background:#1a1d20}.t i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--bar)}.s:hover .t i{background:var(--accent)}
+.s p{display:flex;justify-content:space-between;align-items:center;gap:var(--f13);margin:var(--f8) 0 0}.s p span{opacity:.8}.s .ghost{margin:0;flex:none}
+.own{display:flex;gap:var(--f8);align-items:center;margin-top:var(--f34);opacity:1}.own input{width:21px;height:21px;margin:0;accent-color:var(--accent)}small{opacity:.8}
+</style></head><body><main>
+<nav><a href="/admin">Toy world</a><a href="/admin/sponsors">Sponsors</a><a href="/admin/results" aria-current="page">Results</a><a href="/">Tread Maps</a></nav>
+<h1>TREAD / RESULTS</h1><p id="msg" role="status"></p>
+<form id="loginbox"><input name="username" value="tread" autocomplete="username" hidden><label for="pw">Your Tread password</label><input id="pw" type="password" autocomplete="current-password"><button>Log in</button></form>
+<div id="desk" hidden>
+<div role="group" aria-label="Time"><button class="ghost" data-d="7">7 days</button><button class="ghost" data-d="30">30 days</button><button class="ghost" data-d="0">All time</button></div>
+<p id="sum"></p><div id="chart"></div>
+<label class="own"><input type="checkbox" id="own"> Do not count this phone</label>
+<p><small>Seen: the card stood on a phone's screen for at least 5 seconds. Tapped: somebody opened the link. Only totals are kept, never who.</small></p>
+</div></main>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),make=(t,o,...k)=>{const e=Object.assign(document.createElement(t),o||{});e.append(...k);return e},say=t=>{$('msg').textContent=t},num=n=>n.toLocaleString('en-US'),many=(n,w)=>num(n)+' '+w+(n===1?'':'s');
+let days=30,asked=0;
+async function ask(u,body){let r;try{r=await fetch(u,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch(e){throw Error('No connection. Try again')}
+ const d=await r.json().catch(()=>({}));if(!r.ok){const e=Error(typeof d.detail==='string'?d.detail:'That did not work. Try again');e.status=r.status;throw e}return d}
+async function load(){const my=++asked;try{const l=(await ask('/api/admin/results?days='+days)).sponsors;if(my!==asked)return;$('loginbox').hidden=true;$('desk').hidden=false;say('');draw(l)}catch(e){if(e.status===401){$('desk').hidden=true;$('loginbox').hidden=false}else say(e.message)}}
+const span=()=>days?'the last '+days+' days':'all time';
+function draw(l){document.querySelectorAll('[data-d]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===days));
+ const top=Math.max(1,...l.map(s=>s.seen)),all=l.reduce((n,s)=>n+s.seen,0),taps=l.reduce((n,s)=>n+s.taps,0);
+ $('sum').textContent=all||taps?'Seen '+many(all,'time')+', tapped '+many(taps,'time'):'Nothing counted yet. It starts with the next card somebody sees.';
+ $('chart').replaceChildren(...l.map(s=>{const bar=make('i');bar.style.width=(s.seen/top*100)+'%';if(s.seen)bar.style.minWidth='2px';const rate=s.seen?(s.taps/s.seen*100).toFixed(1).replace('.0','')+'% of views':'';
+  const c=make('button',{type:'button',className:'ghost',textContent:'Copy',onclick:async()=>{const t=s.name+' on Treadrive, '+span()+': seen '+many(s.seen,'time')+', tapped '+many(s.taps,'time')+'.';try{await navigator.clipboard.writeText(t);say('Copied: '+t)}catch(e){say(t)}}});c.setAttribute('aria-label','Copy the numbers of '+s.name);
+  return make('div',{className:'s'},make('div',{className:'l'},make('b',{textContent:s.name+(s.live?'':' (draft)')}),make('strong',{},num(s.seen),make('small',{textContent:s.seen===1?' view':' views'}))),make('div',{className:'t'},bar),make('p',{},make('span',{textContent:many(s.taps,'tap')+(rate?', '+rate:'')}),c))}))}
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{days=+b.dataset.d;load()});
+$('loginbox').onsubmit=async e=>{e.preventDefault();try{await ask('/api/login',{password:$('pw').value});$('pw').value='';await load()}catch(x){say(x.message)}};
+try{$('own').checked=!!localStorage.getItem('tread-nocount')}catch(e){}
+$('own').onchange=()=>{try{if($('own').checked)localStorage.setItem('tread-nocount','1');else localStorage.removeItem('tread-nocount');say($('own').checked?'This phone is not counted any more':'This phone is counted again')}catch(e){say('This browser does not remember that')}};
+load();
+</script></body></html>
