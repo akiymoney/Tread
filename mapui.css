@@ -185,9 +185,9 @@ body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,en
 #nvrc{right:calc(max(21px,env(safe-area-inset-right)) + 10.5px)}
 #nvstage .leaflet-top.leaflet-left{right:max(21px,env(safe-area-inset-right));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 136px)}
 #m-nav#driver>.hd{left:50%!important;right:auto!important;transform:translateX(-50%)!important;margin:0!important;width:max-content;max-width:calc(100% - 26px)}
-#nvrc::after{content:"";position:absolute;inset:0;background:currentColor;transform:rotate(var(--north,0deg));
- -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='17' cy='17' r='13'/%3E%3Cpath d='M17 4v2M17 28v2M4 17h2M28 17h2M12.5 19.1L11 23l6-3 6 3-6-15-1.5 3.7M14 15.4h.01'/%3E%3C/svg%3E") center/34px 34px no-repeat;
- mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='17' cy='17' r='13'/%3E%3Cpath d='M17 4v2M17 28v2M4 17h2M28 17h2M12.5 19.1L11 23l6-3 6 3-6-15-1.5 3.7M14 15.4h.01'/%3E%3C/svg%3E") center/34px 34px no-repeat}
+#nvrc::after{content:"";position:absolute;inset:-2px;background:currentColor;transform:rotate(var(--north,0deg));
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 4v2M17 28v2M4 17h2M28 17h2M12.5 19.1L11 23l6-3 6 3-6-15-1.5 3.7M14 15.4h.01'/%3E%3C/svg%3E") center/34px 34px no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 4v2M17 28v2M4 17h2M28 17h2M12.5 19.1L11 23l6-3 6 3-6-15-1.5 3.7M14 15.4h.01'/%3E%3C/svg%3E") center/34px 34px no-repeat}
 #nvgo{width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border-radius:50%}
 /* ===== LIVE VIEW HEADER ===== */
 #m-nav:has(#nvstage.road) #nv-live-badge{width:144px;justify-content:center;gap:5px;padding-left:8px;padding-right:8px;white-space:nowrap;overflow:hidden}
@@ -207,9 +207,9 @@ body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,en
  #m-nav#m-nav:has(#nvstage.road) #driver>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 97px)!important}
 }
 /* ===== CORNERS: i button, live badge, map status box ===== */
-#nvinfo{width:21px;height:21px;min-height:21px}
-#nvinfo svg{width:13px;height:13px}
-#nvinfo::after{content:"";position:absolute;inset:-8px;border-radius:50%}
+#nvinfo{width:34px;height:34px;min-height:34px}
+#nvinfo svg{width:21px;height:21px}
+#nvinfo::after{content:"";position:absolute;inset:-5px;border-radius:50%}
 #m-nav:has(#nvstage.road) #nv-live-badge{width:233px;height:34px;font-size:21px;gap:8px;padding:0 13px}
 #m-nav#m-nav:has(#nvstage.road) #driver>.hd{left:calc(max(5px,env(safe-area-inset-left)) + 241px)!important;right:calc(max(5px,env(safe-area-inset-right)) + 29px)!important}
 #m-nav#m-nav:not(:has(#nvstage.road)) #driver>.hd{display:flex!important;left:max(8px,env(safe-area-inset-left))!important;top:max(8px,env(safe-area-inset-top))!important;right:auto!important;transform:none!important;width:144px!important;max-width:none!important;margin:0!important}
@@ -473,3 +473,8 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #m-nav#m-nav#m-nav#m-nav#m-nav:has(#nvstage.road) .pills{position:relative;width:100%;max-width:none;flex-flow:row nowrap;justify-content:flex-start;margin:0;padding:0 0 0 max(5px,env(safe-area-inset-left))}
 #m-nav#m-nav#m-nav#m-nav#m-nav:has(#nvstage.road) .pills .trs{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max-content;max-width:calc(100% - 110px)}
 #m-nav:has(#nvstage.road) .pills .trs .trw:not([hidden]){display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* map view: every round button wears the light of the search button, the small one that of the GPS circle beside it in size.
+   Not in camera view: there the light around the camera button means that Trae sees */
+#dock #dock-fab,#dock .dk,#m-nav:not(:has(#nvstage.road)) #nvtg:not(.locked){background:var(--card);color:var(--ink);border:1px solid var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
+#dock .dk[aria-expanded="true"]{background:var(--teal);color:var(--bg1);border-color:var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 21px 2px var(--glow)}
+#nvrc,#nvrc:hover{background:var(--card);color:var(--ink);border:2px solid var(--teal);box-shadow:0 0 13px -2px var(--teal),inset 0 0 13px -5px var(--teal)}

@@ -1,7 +1,7 @@
 /* The sponsor's card. Who is on it comes from /api/sponsors, which the owner fills on /admin/sponsors: a name, a link, up to three pictures
    (4:1, they take turns while the card stands there) and a last day. With nobody on it, it advertises itself, like an empty billboard.
    It takes its cues from the trip card and is never there without it. The route starts: the trip card first, this one 5 seconds later, up from the bottom edge, then away again.
-   It comes back every 3 minutes for as long as the car stands there with the trip card up, and at the next stop. The route ends: both are gone together. The trip card moves up to make room and is otherwise left alone.
+   It comes back about every minute for as long as the car stands there with the trip card up, and at the next stop. The route ends: both are gone together. The trip card moves up to make room and is otherwise left alone.
    Only while the car stands still, and only when the phone knows where it is. Never in Trae's voice.
    A campaign may be meant for the surroundings of one place: this phone checks that itself, its position goes nowhere. What is sent is that a card was seen or tapped, and nothing about the driver. */
 (function(root){
@@ -9,7 +9,7 @@
 var BOARD=[['Your business here','Advertise with us'],['Own a business?','Put it on the map'],['This spot is open','Right here, every trip']].map(function(b){return{name:b[0],tag:b[1],link:'/advertise',text:true}});
 /* several campaigns share the place: see draw */
 var STAY=24000,AFTER=5000,STILL=55000,PARKED=5000,FAST=2.5;            // in sight (ms); behind the trip card; standing still that long to be a stop, and once arrived; moving (m/s)
-var GAP=180000;                                                        // the car still stands there: the next campaign this long after the last one left
+var GAP=55000;                                                         // the car still stands there: the next campaign this long after the last one left
 var SEEN=5000;                                                         // it counts as seen after this long
 var EACH=8000;                                                         // several pictures take turns, this long each. One alone stays the whole time
 var safe=function(l){return !l||/^https:\/\//.test(l)};
@@ -27,7 +27,7 @@ function quiet(o){return !o.road&&!o.busy&&o.now-(o.fix||0)<STILL&&o.now-o.moved
 /* what is waiting: 'start' once per trip, gone when the car sets off; 'stop' at every stop after that. It lasts until the car rolls again. t = the trip or null, k = what is remembered */
 function moment(k,t,rolling,over){if(over)k.id=null;                      // the route has ended: the next one is a new trip, even to the same place
  if(t&&t.live&&t.id!==k.id){k.id=t.id;k.wait='start';k.drove=false}
- if(!t||rolling){k.wait='';k.drove=k.drove||!!rolling}else if(k.drove){k.drove=false;k.wait='stop'}return k.wait||''}
+ if(rolling){k.wait='';k.drove=true}else if(t&&k.drove){k.drove=false;k.wait='stop'}return t&&k.wait||''}   // the trip can blink away for a moment while a wobbling position is off the route: what is waiting stays
 /* moving: the phone says so, or, where it gives no speed, the place itself has changed by more than the position can wobble */
 function motion(m,g){if(!g||!g.pos)return false;var r=Math.PI/180,p=m.at,far=p?6371000*Math.hypot((g.pos[0]-p[0])*r,(g.pos[1]-p[1])*r*Math.cos(p[0]*r)):0;
  if(p&&far<=Math.max(55,2*Math.max(g.acc||0,m.acc||0))){if((g.acc||0)<(m.acc||0)){m.at=g.pos.slice();m.acc=g.acc||0}return g.speed>FAST}   // a rough position that turns exact jumps, and that is no driving
@@ -59,10 +59,10 @@ function tell(what){if(!cur.id)return;try{if(localStorage.getItem('tread-nocount
 a.addEventListener('click',function(){if(a.hasAttribute('href'))tell('tap')});   // a picture without a link opens nothing, so it is no tap
 function up(s){var e=$(s);return !!e&&!e.hidden&&e.getClientRects().length>0}
 function show(on){a.classList.toggle('up',on);document.body.classList.toggle('sponsored',on);a.tabIndex=on?0:-1;a.setAttribute('aria-hidden',String(!on))}
-function look(){var nav=root.TreadNav,g=nav&&nav.gps(),t=nav&&nav.trip(),now=Date.now(),on=till>0,rolling=motion(track,g),id=trip.id;if(rolling){moved=now;due=0}   // a drive in between: the next stop does not wait for the three minutes
+function look(){var nav=root.TreadNav,g=nav&&nav.gps(),t=nav&&nav.trip(),now=Date.now(),on=till>0,rolling=motion(track,g),id=trip.id;if(rolling){moved=now;due=0}   // a drive in between: the next stop does not wait for that minute
  var m=moment(trip,t,rolling,!document.body.dataset.route);if(trip.id!==id){due=now+AFTER;if(on){show(false);till=0;on=false}}   // a new route: never together with its trip card
  var ok=!!m&&!!document.body.dataset.route&&quiet({end:!!(t&&t.arrived),road:$('#nvstage').classList.contains('road'),busy:!!$('#dock.open')||!!$('#nvpanel:not(.collapsed):focus-within')||up('#nvsheet')||up('#nvpl'),fix:g&&g.pos?g.ts:0,now:now,moved:moved});
- if(on&&(!ok||now>=till)){show(false);due=now+(now>=till?GAP:AFTER);till=0}   // seen: the next one in three minutes. Cut short: again a little later. Either way it is drawn anew
+ if(on&&(!ok||now>=till)){show(false);due=now+(now>=till?GAP:AFTER);till=0}   // seen: the next one in about a minute. Cut short: again a little later. Either way it is drawn anew
  else if(!on&&!up('.nvsum'))due=Math.max(due,now+AFTER);   // the trip card is out of sight: when it is back, it comes first
  else if(!on&&ok&&now>=due){till=now+STAY;since=now;pick(g.pos);show(true)}
  else if(on){if(!told&&now-since>=SEEN&&!document.hidden){told=true;tell('seen')}if(shots.length)face(order[turn(shots.length,now-since)%shots.length])}}
