@@ -1,6 +1,6 @@
 const fs=require('fs'),assert=require('assert');
 const html=fs.readFileSync(__dirname+'/index.html','utf8');
-assert(html.includes('Turn the phone sideways for lanes'),'label');
+assert(html.includes('Turn your phone sideways for lane and vehicle detection.'),'label');
 assert(html.includes("m.type==='lanes'"),'separate lane message');
 assert(html.includes('Date.now()-L.t<=(L.engine?LANE_MAX:3000)')&&html.includes('LANE_MAX=8000'),'old lanes clear, measured from when the picture was taken');
 assert(html.includes('lm.rot===meta.rot'),'lanes hidden after the phone is turned');

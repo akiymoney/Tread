@@ -196,14 +196,14 @@ def _moved(request: Request):
 
 @app.get("/")
 def home(request: Request):
-    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js), maps.js, Trae's languages (tongue.js) his recorded voice (voice.js) his small talk (chat.js) and the teaching pictures (stills.js) added when those files are present."""
+    """index.html, with the map-first layer (mapui.css, mapui.js) the lane corridor (corridor.js), the box follower (follow.js), the phone's own eyes (x/eyes.js, light.js), maps.js, Trae's languages (tongue.js) his recorded voice (voice.js) his small talk (chat.js) the teaching pictures (stills.js) and the sponsor card (sponsor.js) added when those files are present."""
     if _moved(request):
         return Response(status_code=302, headers={"Location": SITE, "Cache-Control": "no-store"})
     html = (BASE / "index.html").read_text(encoding="utf-8")
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
