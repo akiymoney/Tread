@@ -426,7 +426,7 @@ body[data-route] #m-nav#m-nav .nvsum{bottom:var(--foot);transition:translate .61
 body:not([data-route]) #m-nav:has(#nvstage:not(.road)) #rec-alert{top:calc(max(8px,env(safe-area-inset-top)) + 71px)!important}/* on the map: under the search button, never over it */
 #rec-pick .nvopt.none{justify-content:center;opacity:.8}
 /* the way back to the map wears the marker that shows you on it, same mint */
-#nvtg svg[viewBox="0 0 34 55"]{width:21px;height:34px;color:#94D7C3}
+#nvtg .pinb{width:13px;height:21px;overflow:visible;stroke-width:1.8;color:var(--ink)}   /* the download icon's color and line */
 /* held upright: the note in the middle of the live view */
 #turn-note{position:absolute;z-index:1200;inset:0;margin:auto;width:min(377px,calc(100% - 42px));height:fit-content;padding:21px;border-radius:21px;background:var(--card);color:var(--ink);border:1px solid var(--edge);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2);box-shadow:0 8px 34px -13px var(--sh),inset 0 1px 0 var(--hi);text-align:center;line-height:1.382;text-wrap:balance;cursor:pointer}
 #turn-note b{display:block;font-size:21px;font-weight:700}#turn-note span{display:block;margin-top:8px;font-size:13px}

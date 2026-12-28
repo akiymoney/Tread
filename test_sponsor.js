@@ -22,5 +22,5 @@ const s=r('sponsor.js');assert(/#sponsor\{[^}]*width:calc\(min\(377px,100% - 178
 assert(/body\[data-route\]\.sponsored #m-nav \.nvsum\{translate:0 -60px\}/.test(r('mapui.css')),'the trip card makes room: 55 and 5');assert(r('main.py').includes('_read("sponsor.js")'));
 const h=r('index.html'),c=r('mapui.css');
 assert(h.includes('Turn your phone sideways for lane and vehicle detection.')&&h.includes('Please keep your eyes on the road.')&&!h.includes('Turn the phone sideways for lanes'),'one note, not on the recording');
-assert(h.includes("$('#nvtg').innerHTML=road?PIN:CAMERA"),'back to the map: the marker itself');assert(/#nvtg svg\[viewBox="0 0 34 55"\]\{width:21px;height:34px/.test(c));
+assert(h.includes("$('#nvtg').innerHTML=road?PINB:CAMERA"),'back to the map: the marker itself');assert(/#nvtg \.pinb\{width:13px;height:21px;[^}]*stroke-width:1\.8;color:var\(--ink\)/.test(c));
 console.log('sponsor: ok');
