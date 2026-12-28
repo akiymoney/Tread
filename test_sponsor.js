@@ -4,7 +4,7 @@ const pic=(n,l)=>({src:'/api/sponsors/'+n+'.webp',link:l||''}),A={name:'A',link:
 assert.strictEqual(S.running([A],'2027-01-31').length,1,'its last day counts');assert.strictEqual(S.running([A],'2027-02-01').length,0,'then it is gone');
 assert(one({})&&one({link:''})&&!one({link:'javascript:alert(1)'})&&!one({link:'http://c.example'})&&!one({name:''})&&!one({pics:[]})&&!one({pics:[pic('a',"javascript:1")]})&&!one({pics:[{src:'https://else.example/x.webp'}]}),'https, a name and our own pictures, or not at all');
 assert.deepStrictEqual(S.running(undefined,'2027-01-01'),[]);assert.deepStrictEqual(S.running([null],'2027-01-01'),[]);
-assert.deepStrictEqual([0,2999,3000,6000,20999].map(t=>S.turn(2,t)),[0,0,1,0,0]);assert.deepStrictEqual([0,3000,6000,9000].map(t=>S.turn(3,t)),[0,1,2,0]);assert.strictEqual(S.turn(1,20999),0,'one alone stays');
+assert.deepStrictEqual([0,4999,5000,10000,15000,20999].map(t=>S.turn(2,t)),[0,0,1,0,1,1],'5 seconds each, and the last one keeps the rest');assert.deepStrictEqual([0,5000,10000,15000,20999].map(t=>S.turn(3,t)),[0,1,2,0,0]);assert.strictEqual(S.turn(1,20999),0,'one alone stays');
 const q=o=>S.quiet(Object.assign({road:false,busy:false,trip:false,arrived:false,now:1e6,fix:1e6,moved:-1e12},o));
 assert(q({}));assert(!q({road:true}),'not on the camera');assert(!q({busy:true}));assert(!q({moved:1e6-54000}),'not in a moving car');assert(q({moved:1e6-55000}));
 assert(!q({fix:0}),'no position, no card');assert(!q({fix:1e6-55000}),'nor an old one');
