@@ -1,4 +1,5 @@
 """Tread server: upload a clip, detect vehicles and people, serve results to Tread Lab."""
+import base64
 import hashlib
 import hmac
 import json
@@ -271,6 +272,16 @@ def sponsor_count(request: Request, payload: dict = Body(...)):
 @app.get("/api/sponsors")
 def sponsor_list():
     return JSONResponse({"sponsors": sponsors.public()}, headers={"Cache-Control": "no-store"})
+
+
+# ---- the home screen: what a phone needs to put Treadrive beside its other apps. The pictures ship as .b64 text, like the banners
+@app.get("/app/{name}")
+def home_screen(name: str):
+    if name == "manifest.json":
+        return Response(_read("app/manifest.json"), media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
+    if name not in ("icon-48.png", "icon-180.png", "icon-192.png", "icon-512.png"):
+        raise HTTPException(404, "No such file")
+    return Response(base64.b64decode(_read("app/" + name + ".b64")), media_type="image/png", headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/api/sponsors/{name}.webp")

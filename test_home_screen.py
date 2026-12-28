@@ -1,0 +1,29 @@
+"""The home screen version: every file it names exists, has the size it claims, and is offered in the page."""
+import base64
+import json
+import pathlib
+import struct
+
+HERE = pathlib.Path(__file__).parent
+m = json.loads((HERE / "app/manifest.json").read_text(encoding="utf-8"))
+main = (HERE / "main.py").read_text(encoding="utf-8")
+page = (HERE / "index.html").read_text(encoding="utf-8")
+ui = (HERE / "mapui.js").read_text(encoding="utf-8")
+
+
+def size(name):
+    b = base64.b64decode((HERE / "app" / (name + ".b64")).read_text())
+    assert b[:8] == b"\x89PNG\r\n\x1a\n", name
+    return struct.unpack(">II", b[16:24])
+
+
+assert m["start_url"] == m["scope"] == m["id"] == "/" and m["display"] == "standalone" and m["name"] == "Treadrive"
+assert {i["purpose"] for i in m["icons"]} == {"any", "maskable"}
+for i in m["icons"]:
+    n = i["src"].rsplit("/", 1)[1]
+    assert i["src"] == "/app/" + n and "%dx%d" % size(n) == i["sizes"] and '"%s"' % n in main, n
+for n in (48, 180):
+    assert size("icon-%d.png" % n) == (n, n) and "/app/icon-%d.png" % n in page and '"icon-%d.png"' % n in main
+assert 'rel="manifest" href="/app/manifest.json"' in page and '@app.get("/app/{name}")' in main
+assert "beforeinstallprompt" in ui and "Add to Home Screen" in ui and "navigator.standalone===true" in ui
+print("home screen: ok")
