@@ -468,3 +468,8 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #tell p{margin:5px 0 8px}#tell div{display:flex;flex-wrap:wrap;gap:8px}#tell button{flex:1 1 auto;min-height:34px;padding:5px 13px;border-radius:987px}#tell small{display:block;margin-top:8px;color:var(--mut)}
 #nvtell{margin-top:5px}#nvtell[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}
 @container driver (max-width:340px){#sponsor{padding:0}#sponsor b{letter-spacing:-.3px}}
+/* camera view: what Trae says stands in the middle of the top edge, upright and sideways, between the GPS circle and the info button. Too long for the room: it ends in dots */
+#m-nav#m-nav#m-nav#m-nav#m-nav:has(#nvstage.road) #driver>.hd{left:0!important;right:0!important;width:auto!important;margin:0;padding-left:0;padding-right:0;pointer-events:none}
+#m-nav#m-nav#m-nav#m-nav#m-nav:has(#nvstage.road) .pills{position:relative;width:100%;max-width:none;flex-flow:row nowrap;justify-content:flex-start;margin:0;padding:0 0 0 max(5px,env(safe-area-inset-left))}
+#m-nav#m-nav#m-nav#m-nav#m-nav:has(#nvstage.road) .pills .trs{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max-content;max-width:calc(100% - 110px)}
+#m-nav:has(#nvstage.road) .pills .trs .trw:not([hidden]){display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
