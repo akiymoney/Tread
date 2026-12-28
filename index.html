@@ -747,7 +747,9 @@ function pickVoice(){
 function vLabel(){
   var b=$('#vb');if(!b)return;
   if(!VOICE.ok){b.textContent='Voice unavailable';b.disabled=true;b.setAttribute('aria-pressed','false');return}
-  b.textContent='Voice';   // the glow says on or off
+  b.textContent=VOICE.on?'Voice on':'Voice off';
+  var s=$('#nvsay');s.textContent=VOICE.on?'SAY ETA':'VOICE OFF';   // a silent trip says why, right on its card. One touch: he is back, and says the trip
+  s.setAttribute('aria-label',VOICE.on?'Hear the destination and arrival time':'Trae’s voice is off. Turn it on and hear the trip');
   b.setAttribute('aria-pressed',String(VOICE.on&&!VOICE.blocked));
   b.setAttribute('aria-label',VOICE.on?'Turn Trae’s voice off':'Turn Trae’s voice on');
 }
@@ -802,7 +804,7 @@ document.addEventListener('pointerdown',vWake,{passive:true});
 if(VOICE.ok){pickVoice();if('onvoiceschanged' in speechSynthesis)speechSynthesis.onvoiceschanged=pickVoice}
 vLabel();
 
-window.TreadAI={wake:vWake,heard:function(){return VOICE.ok&&VOICE.on},speak:function(){   // the next language this phone has a voice for, and a word in it
+window.TreadAI={wake:vWake,on:function(){if(!VOICE.ok||VOICE.on)return;VOICE.on=true;VOICE.blocked=false;try{localStorage.setItem('trae-voice','on')}catch(x){}vLabel();vWake()},heard:function(){return VOICE.ok&&VOICE.on},speak:function(){   // the next language this phone has a voice for, and a word in it
   var T=window.TreadTongue;if(!T||!VOICE.ok)return;T.set(T.after());TreadAI.hush();vSay(T.about[T.lang()].hello,{rec:[['s:hello']],now:true})},hush:function(){VOICE.chat=0;VOICE.chatU=null;VOICE.q=[];VOICE.busy=false;VOICE.free=0;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}},quiet:function(){return VOICE.ok&&VOICE.on&&!VOICE.blocked&&!VOICE.busy&&!VOICE.q.length&&!VOICE.chat&&VOICE.free<Date.now()&&!LIVE.pending&&!(window.TreadTongue&&TreadTongue.other())},
   chat:function(text,sound){   // small talk: only into silence. His own voice, or the phone's own when no sound came or it can't be played
     var V=window.TreadVoice;if(!V||!TreadAI.quiet())return false;
@@ -1672,7 +1674,7 @@ function sayTrip(o){
     if(!there())return;var s=atob(j.sound||''),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
     tell(j.text,Object.assign({sound:s?u.buffer:null},o))},function(){if(there())tell(text,o)});
 }
-$('#nvsay').onclick=function(){var b=this;if(!ROUTE||b.getAttribute('aria-busy')==='true')return;update();if(ROUTE.off)return;b.setAttribute('aria-busy','true');sayTrip({urgent:true}).then(function(){b.removeAttribute('aria-busy')})};
+$('#nvsay').onclick=function(){var b=this;if(!ROUTE||b.getAttribute('aria-busy')==='true')return;if(window.TreadAI)TreadAI.on();update();if(ROUTE.off)return;b.setAttribute('aria-busy','true');sayTrip({urgent:true}).then(function(){b.removeAttribute('aria-busy')})};
 
 
 var STAGES=[100,300,800];   // metres before a maneuver at which Trae speaks up
