@@ -7,8 +7,8 @@
 'use strict';
 var BOARD=[['Your business here','Advertise with us'],['Own a business?','Put it on the map'],['This spot is open','Right here, every trip']].map(function(b){return{name:b[0],tag:b[1],text:true}});
 /* several sponsors share the place: every phone begins with another one, then they take turns, so nobody is always first */
-var STAY=21000,AFTER=5000,STILL=55000,PARKED=5000,FAST=2.5;            // in sight (ms); behind the trip card; standing still that long to be a stop, and once arrived; moving (m/s)
-var EACH=5000;                                                         // several pictures take turns, this long each. One alone stays the whole time
+var STAY=24000,AFTER=5000,STILL=55000,PARKED=5000,FAST=2.5;            // in sight (ms); behind the trip card; standing still that long to be a stop, and once arrived; moving (m/s)
+var EACH=8000;                                                         // several pictures take turns, this long each. One alone stays the whole time
 var safe=function(l){return !l||/^https:\/\//.test(l)};
 function running(list,day){return (Array.isArray(list)?list:[]).filter(function(s){return s&&s.name&&s.pics&&s.pics.length&&s.pics.length<4&&safe(s.link)&&s.pics.every(function(p){return safe(p.link)&&/^\/api\/sponsors\/[0-9a-f]+\.webp$/.test(p.src)})&&(!s.until||day<=s.until)})}
 /* which picture stands there after ms */
