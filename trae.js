@@ -95,6 +95,7 @@ function shrug(t,serious){var me=turn;say('Let me see…');return TreadKnow.shru
 function tell(q){var me=turn;say('Let me see…');TreadKnow.answer(q).then(function(r){if(me!==turn)return;if(!r)return shrug('');say(r.text);
   if(r.photo&&/^\/api\/place\/[0-9a-f]+$/.test(r.photo.src)){var f=document.createElement('figure'),i=new Image(),c=document.createElement('a'),n=document.createElement('i');i.alt='';n.textContent=r.photo.by;c.append(n,' · '+r.photo.licence);c.target='_blank';c.rel='noopener noreferrer';if(/^https:\/\/commons\.wikimedia\.org\//.test(r.photo.link))c.href=r.photo.link;i.onerror=function(){f.remove()};i.src=r.photo.src;f.append(i,c);list.appendChild(f);inp.blur()}
   if(r.go){var b=document.createElement('button'),s=document.createElement('small');b.type='button';b.className='go';b.textContent='Take me there';s.textContent=N.far(r.go);b.appendChild(s);b.onclick=function(){inp.blur();start(r.go)};list.appendChild(b)}
+  if(r.list)return show(r.list,r.text);
   if(r.kind)N.where().then(function(ok){return ok?N.around(r.kind):[]}).then(function(L){if(me===turn&&L.length)show(L.slice().sort(function(x,y){return far(x)-far(y)}).slice(0,ASKS),r.text)}).catch(function(){});
   fit()})}
 box.addEventListener('submit',function(e){e.preventDefault();var t=inp.value.trim(),me=++turn;if(!t)return;clearTimeout(shutT);inp.value='';var k0=TreadKnow.parse(t);if(k0){wants=null;return tell(k0)}var a=parse(t);

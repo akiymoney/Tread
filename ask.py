@@ -9,7 +9,7 @@ import chatter as C
 import directions as D
 
 DO = ("go", "list", "cancel", "eta", "quiet", "talk", "know", "say")
-BOOK = ("weather", "warnings", "airports", "sun", "traffic", "place", "help", "time")      # what know.js answers from the live feeds
+BOOK = ("weather", "warnings", "airports", "sun", "traffic", "heritage", "place", "help", "time")      # what know.js answers from the live feeds
 WHEN = ("today", "tonight", "tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 WAYS = ("car", "bike", "foot")
 LONGEST, DAY, WORDS = 144, 89, 144      # letters typed; questions a phone may ask in a day; letters he answers
@@ -21,7 +21,7 @@ do:
  list   = only show what is close by ("any coffee around?"). Set kind OR place.
  cancel = end the trip.   eta = when do we arrive, how long, how far.
  quiet  = Trae should stop talking.   talk = Trae should talk again.
- know   = a question the app's live book can answer. Set about: weather (rain, heat, what to wear; also on the way), warnings (storm, flood, tornado), airports (late flights), sun (sunrise, sunset), traffic, place (what is or tell me about a town, park, landmark or building), help (what can you do), time. Set place in every case where they name one, when for a day, trip true when they mean the weather along the drive, up true for sunrise.
+ know   = a question the app's live book can answer. Set about: weather (rain, heat, what to wear; also on the way), warnings (storm, flood, tornado), airports (late flights), sun (sunrise, sunset), traffic, heritage (UNESCO World Heritage sites near here or near a place), place (what is or tell me about a town, park, landmark or building), help (what can you do), time. Set place in every case where they name one, when for a day, trip true when they mean the weather along the drive, up true for sunrise.
  say    = anything else. Put the answer in "say".
 kind: one of KINDS, when they want any place of that sort. Empty when they name one.
 place: the name or address exactly as they mean it, without words like "take me to". "home" and "work" are places. A brand ("Starbucks") is a place.

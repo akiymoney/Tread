@@ -17,7 +17,7 @@ WIDE, BIGGEST = 500, 300_000
 KEEP, NONE, MOST, HOUR, EACH = 7 * 86400, 6 * 3600, 233, 987, 144     # seconds a find and a miss count; pictures in memory; questions an hour, all together and from one address
 FREE = re.compile(r"^(CC BY|CC0|Public domain|PDM|No restrictions|Attribution|OGL|GODL)", re.I)
 NO = re.compile(r"\.(svg|gif|tiff?|webm|ogv|pdf)$|logo|\bmap\b|locator|\bseal\b|\bflag\b|coat of arms|\bicon\b|\bsign\b|diagram|wordmark", re.I)
-FAR = {"peaks": 144, "forest": 144, "beach": 89, "downtown": 34}      # km the page may lie from the sticker, 8 for all others
+FAR = {"peaks": 144, "forest": 144, "beach": 89, "downtown": 34, "town": 21, "relic": 34, "columns": 21, "castle": 21, "church": 21, "dome": 21}      # km the page may lie from the sticker, 8 for all others
 ALIAS = {"The Alamo": "Alamo Mission", "Acropolis": "Acropolis of Athens", "Christ the Redeemer": "Christ the Redeemer (statue)", "Reichstag": "Reichstag building"}
 PINNED = {  # their pages show a logo
     "Johnson Space Center": "JSC Aerial View - GPN-2000-001275.jpg", "Kennedy Space Center": "VAB Aerial - GPN-2000-000869 (cropped).jpg", "CN Tower": "Toronto - ON - Toronto Harbourfront7.jpg",
