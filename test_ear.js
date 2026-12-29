@@ -22,6 +22,8 @@ assert.deepStrictEqual(show('12 Oak Lane is the closest, 4.1 mi away. Want to go
 assert.deepStrictEqual(show('Big Bend: U.S. National park. 81° and clear. Windy, up to 25 mph.'),['Big Bend: U.S. National park. 81 degrees and clear. Windy, up to 25 miles an hour.'],'one breath');
 assert.deepStrictEqual(show('You got me. That one isn’t in my book. But I do know this: sunset is at 5:31 PM.'),['#','#','But I do know this: sunset is at 5:31 PM.']);
 assert.strictEqual(E.best("that's around",['bats around','any gas around'],x=>K.parse(x)||T.parse(x)),'any gas around','the guess that makes sense');assert.strictEqual(E.best('Miller Theatre',['miller theater'],x=>T.parse(x)),'Miller Theatre');assert(L.includes("I didn't catch that. Say it one more time?"));
+{const p=(...a)=>a.map(t=>({transcript:t}));assert.deepStrictEqual(E.others([p('any','annie'),p('gas around','glass around')]),['annie gas around','any glass around'],'pieces');assert.deepStrictEqual(E.others([p('a','b','c')]),['b','c']);assert.deepStrictEqual(E.others([p('a')]),[])}
+assert(/faces and license plates/.test(r('stills.js')),'people are told what a picture can show');
 // the ear itself, with a pretend phone: one that gives up before the first word, and one that never hears anything
 {const vm=require('vm'),run=script=>new Promise(ok=>{let n=0,log=[];const w={setTimeout,clearTimeout,navigator:{}};w.window=w;
   w.SpeechRecognition=function(){const me=this,go=script[n++];me.start=()=>setTimeout(()=>{me.onaudiostart();if(go)me.onresult({results:[[{transcript:go}]]});else me.onerror({error:'no-speech'});me.onend()},5);me.stop=me.abort=()=>{}};
