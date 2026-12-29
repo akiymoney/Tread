@@ -7,7 +7,7 @@ assert(html.includes('lm.rot===meta.rot'),'lanes hidden after the phone is turne
 assert(html.includes('laneShow={seq:m.seq'),'newest lanes stay up between box results');
 const mapui=fs.readFileSync(__dirname+'/mapui.js','utf8');
 assert(!/L\.engine\+|CL\.engine\+/.test(html),'no model name on the road picture');assert(mapui.includes('id="mdl"')&&mapui.includes('TreadLight.running()')&&mapui.includes("fetch('/api/models'")&&!/BaYou-/.test(mapui.replace(/\/\*[\s\S]*?\*\//g,'')),'it is behind the info button, asked for and never typed in');
-assert(mapui.includes('AakiymoLabs'),'who made it');assert(!html.includes('m-models'),'not in Perception any more');
+assert(mapui.includes('<p>aakiymoLabs</p>'),'who made it');assert(!html.includes('m-models'),'not in Perception any more');
 {let at=null;const f=eval('('+html.match(/function laneSay\(ctx,t\)\{.*?ctx\.restore\(\)\}/)[0]+')');f({save(){},restore(){},measureText:()=>({width:9}),fillRect:(x,y)=>at=y,fillText(){}},'x');assert(at>=55,'below the LIVE badge')}
 assert(html.includes('laneBySeq'),'sidecar stash');
 // the lanes themselves never go to Trae: only one word per box does (lanePlaces), on a copy
