@@ -12,21 +12,23 @@ function reply(s){
   if(/^(?:no ?)?(?:the )?(?:next|next one|another|another one|other one|something else|what else|a different one|anything else)$/.test(l))return'next';
   if(/^(?:no|nope|nah|no thanks|never ?mind|cancel|stop|forget it|not now|nein|non)$/.test(l))return'no';
   m=/^(?:the |number )?(first|second|third|one|two|three|1|2|3)(?: one)?$/.exec(l);return m?{first:0,one:0,1:0,second:1,two:1,2:1,third:2,three:2,3:2}[m[1]]:''}
-var api={tidy:tidy,reply:reply};
+/* the phone is not sure what it heard and has a few guesses: the first one that makes sense to him (ok) */
+function best(t,alts,ok){return[t].concat(alts||[]).filter(function(x){return x&&ok(x)})[0]||t}
+var api={best:best,tidy:tidy,reply:reply};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 var R=root.SpeechRecognition||root.webkitSpeechRecognition,off=false,now=null;
 function sound(kind){try{if(navigator.audioSession)navigator.audioSession.type=kind}catch(e){}}   // iPhone: ears and voice are two settings
 api.can=function(){return !!R&&!off};
-/* o: lang, open() once the microphone is really on, part(words so far), done(words), fail(why). byHand: a finger asked for it */
+/* o: lang, open() once the microphone is really on, part(words so far), done(words, what else it could have been), fail(why). byHand: a finger asked for it */
 api.hear=function(o,byHand){
-  api.drop();var r,me=now={},text='',t=0,over=false,on=false,tries=0;
+  api.drop();var r,me=now={},text='',alts=[],t=0,over=false,on=false,tries=0;
   function open(){if(!on&&!over&&!me.gone){on=true;if(o.open)o.open()}}
   function end(why){if(over)return;
     if(why==='nothing'&&byHand&&!tries&&!me.enough&&!me.gone){tries=1;clearTimeout(t);setTimeout(start,144);return}   // some phones give up before the first word: once more, by itself
-    over=true;clearTimeout(t);if(now===me)now=null;sound('playback');if(me.gone)return;if(why)o.fail(tries&&why==='blocked'?'nothing':why);else o.done(tidy(text))}
+    over=true;clearTimeout(t);if(now===me)now=null;sound('playback');if(me.gone)return;if(why)o.fail(tries&&why==='blocked'?'nothing':why);else o.done(tidy(text),alts)}
   function start(){if(me.gone||over)return;if(me.enough){end('nothing');return}
-  try{var q=r=new R();me.r=r;r.onstart=function(){setTimeout(open,987)};r.onaudiostart=open;sound('play-and-record');r.lang=o.lang||'en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
-    r.onresult=function(e){if(q!==r)return;open();text='';for(var i=0;i<e.results.length;i++)text+=e.results[i][0].transcript+' ';text=text.trim();if(!me.gone&&!over&&text){clearTimeout(t);t=setTimeout(function(){api.enough()},LONG);o.part(text)}};
+  try{var q=r=new R();me.r=r;r.onstart=function(){setTimeout(open,987)};r.onaudiostart=open;sound('play-and-record');r.lang=o.lang||'en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=5;
+    r.onresult=function(e){if(q!==r)return;open();text='';for(var i=0;i<e.results.length;i++)text+=e.results[i][0].transcript+' ';text=text.trim();var z=e.results.length===1&&e.results[0];alts=[];for(i=1;z&&i<z.length;i++)alts.push(tidy(z[i].transcript));if(!me.gone&&!over&&text){clearTimeout(t);t=setTimeout(function(){api.enough()},LONG);o.part(text)}};
     r.onerror=function(e){if(q!==r)return;q.bad=1;var k=e.error;if(!tries&&(k==='not-allowed'||k==='service-not-allowed')&&byHand)off=true;if(text&&k!=='not-allowed')end();else end(k==='no-speech'||k==='aborted'?'nothing':k==='network'?'network':k==='not-allowed'||k==='service-not-allowed'||k==='audio-capture'?'blocked':'nothing')};
     r.onend=function(){if(q!==r||q.bad&&tries)return;end(text?'':'nothing')};
     t=setTimeout(function(){api.enough()},DEAF+3000);r.start()}

@@ -83,7 +83,7 @@ function listen(byHand){
     E.drop();stop();if(me!==turn)return;if(!offer&&!wants)say('One second…');if(again++>2)return done('Press me and say it again.');
     (function wait(n){if(me!==turn)return;if(TreadAI.idle()||n>55)listen(false);else setTimeout(function(){wait(n+1)},200)})(0)}
   E.hear({lang:root.TreadTongue?TreadTongue.about[TreadTongue.lang()].tag:'en-US',open:function(){if(me===turn&&!offer&&!wants)say('Listening…')},part:function(t){if(me===turn)put('“'+t+'”')},
-    done:function(t){stop();if(me!==turn)return;TreadAI.free();if(!t)return nothing('nothing');put('“'+t+'”');heard(t)},
+    done:function(t,alts){stop();if(me!==turn)return;TreadAI.free();if(!t)return nothing('nothing');if(!wants)t=E.best(t,alts,function(x){return offer&&E.reply(x)!==''||TreadKnow.parse(x)||parse(x)});put('“'+t+'”');heard(t)},
     fail:function(k){stop();if(me!==turn)return;TreadAI.free();nothing(k)}},byHand);
   function nothing(k){if(k==='nothing'&&(offer||wants)&&!byHand){shutT=setTimeout(shut,8000);return}
     say(k==='blocked'?byHand?'The microphone is off for Treadrive on this phone.':'Press me and say it.':k==='network'?'I can’t hear you without a signal.':'I didn’t hear anything.');clearTimeout(shutT);shutT=setTimeout(shut,k==='blocked'?5500:2100)}}
@@ -109,6 +109,7 @@ function start(p,stop){
   return N.begin(p).then(function(ok){if(ok)after=then?{stop:p,p:then,at:null}:null;if(me!==turn)return;if(ok){say(name(p)+(then?' first, then '+name(then)+'.':'. Have a good trip.'));inp.blur();clearTimeout(shutT);shutT=setTimeout(shut,1300)}else{var e=document.getElementById('nvmsg');out(e&&!e.hidden&&e.textContent||'I couldn’t start that route.')}})}
 function show(L,t,stop){say(t);L.forEach(function(p){var b=document.createElement('button'),s=document.createElement('small');b.type='button';b.textContent=name(p);s.textContent=[p.label.split(',').slice(1,2).join().trim(),N.far(p)].filter(Boolean).join(' · ');b.appendChild(s);b.onclick=function(){hands();start(p,stop)};list.appendChild(b)});fit();if(voice)propose(L,0,stop)}
 function hands(){inp.blur();offer=null;if(voice){turn++;outs++;E.drop();wrap.classList.remove('hearing');TreadAI.free()}}   // a finger was faster than the answer
+var AGAIN='I didn’t catch that. Say it one more time?';
 function place(a){                                                       // go somewhere, or list what is there
   var me=turn,trip=N.dest(),stop=!!trip&&(a.stop||!!a.kind&&!STAY[a.kind]);
   if(a.place==='home'||a.place==='work'){var h=N.places()[a.place];if(h)return start(h,a.stop);wants={k:a.place};out('What’s your '+a.place+' address?',true);if(!voice)inp.focus();return}
@@ -116,9 +117,11 @@ function place(a){                                                       // go s
   say('Looking…');
   return N.where().then(function(ok){if(!ok)throw new Error('say:I need your location for that.');return a.kind?N.around(a.kind):N.find(a.place)}).then(function(L){if(me!==turn)return;
     if(a.kind)L=called(L,a.kind);
+    if(!L.length&&a.guess)return out(AGAIN,true);
     if(!L.length)return out(a.kind?'I found none close by.':'I couldn’t find that. Try the full name or the address.');
     if(a.do==='list')return show(L.slice().sort(function(x,y){return far(x)-far(y)}).slice(0,ASKS),stop?'On which one do we stop?':'Closest ones:',stop);
     var r=stop&&a.kind?N.road():null,C=r?onWay(L,r.rt,r.along,far):pick(L,a.place||'',a.nearest,far);
+    if(a.guess&&far(C[0])>233000&&words(name(C[0])).join(' ')!==words(a.place).join(' '))return out(AGAIN,true);      // misheard: not a trail in California that happens to have that word
     return C.length===1?start(C[0],stop):show(C,'Which one?',stop)})
   .catch(function(e){if(me!==turn)return;var m=String(e&&e.message||'');out(m.indexOf('say:')===0?m.slice(4):'I can’t look right now. Try again in a moment.')})}
 /* a place without a name of its own is called what it is, and where: "Gas on Hempstead Road", never just the street */
@@ -146,7 +149,7 @@ function take(t){var me=++turn,k0=TreadKnow.parse(t);if(k0){wants=null;return te
   if(wants&&a&&(a.do!=='go'||a.kind))wants=null;                         // he asked for an address and got another wish
   if(wants){var k=wants.k;wants=null;say('Looking…');N.where().then(function(){return N.find(t)}).then(function(L){if(me!==turn)return;if(!L[0]){wants={k:k};return out('I couldn’t find that address. Try adding the city.',true)}N.save(k,L[0]);return start(L[0])}).catch(function(){if(me===turn)out('I can’t look right now. Try again in a moment.')});return}
   if(a)return act(a);
-  say('One moment…');TreadMaps.ask(t,!!N.dest()).catch(function(){return null}).then(function(a){if(me!==turn)return;act(a||(t.length<34&&t.split(' ').length<5?{do:'go',place:t}:{do:'say',say:'I didn’t get that one. '+TreadKnow.HELP,serious:true}))})}
+  say('One moment…');TreadMaps.ask(t,!!N.dest()).catch(function(){return null}).then(function(a){if(me!==turn)return;if(voice&&a&&a.do==='go')a.guess=true;act(a||(t.length<34&&t.split(' ').length<5?{do:'go',place:t,guess:voice}:{do:'say',say:'I didn’t get that one. '+TreadKnow.HELP,serious:true}))})}
 pill.addEventListener('click',function(){if(wrap.classList.contains('drive'))talk();else open()});ears();
 document.addEventListener('pointerdown',function(e){if(wrap.classList.contains('open')&&!wrap.contains(e.target))shut()},true);
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&wrap.classList.contains('open')){shut();pill.focus()}});
