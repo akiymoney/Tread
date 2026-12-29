@@ -536,3 +536,6 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #traebox .tr svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #m-nav:has(#nvstage.road) #trae,#m-nav:has(#nvpanel:focus-within) #trae,#m-nav:has(#dock.open) #trae,#m-nav:has(#nvsheet:not([hidden])) #trae{display:none}
 @media(prefers-reduced-motion:reduce){#traebox,#traepill{transition:none}}
+/* Stickers: public places, a little smaller than Home and Work and always underneath */
+#nvmap#nvmap .piece.sticker{width:47px;height:47px;z-index:0}.sticker svg{width:47px;height:47px}#nvmap#nvmap .piece.sticker.ask{z-index:4}
+.sticker span{padding:8px 13px;border-radius:13px;text-align:center}.sticker b,.sticker i{display:block;font-style:normal}.sticker i{font-size:13px;font-weight:600}

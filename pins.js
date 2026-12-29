@@ -34,6 +34,7 @@ function look(){var g=root.__treadGL,m=g&&g.map,road=$('#nvstage').classList.con
  if(!m||!root.maplibregl||road||document.hidden)return;
  var want=[];if(all.length&&m.getZoom()>=NEAR){var b=m.getBounds(),k=m.getContainer(),P=TreadNav.places?TreadNav.places():{},held=[P.home,P.work].filter(Boolean).map(function(p){return m.project([p.lon,p.lat])});
   want=choose(all.filter(function(s){return b.contains([s.shop.lon,s.shop.lat])}).map(function(s){var q=m.project([s.shop.lon,s.shop.lat]);return{s:s,x:q.x,y:q.y,turn:cur===s?-1:s.turn}}),k.clientWidth,k.clientHeight,held)}
+ root.TreadShops=want.map(function(q){return{x:q.x,y:q.y}});                                        // the stickers make room for them
  var up=root.TreadUp?TreadUp.get():0,keep={};
  want.forEach(function(p){var s=p.s;keep[s.id]=1;if(!on[s.id]){var e=pin(s);on[s.id]={e:e,m:new maplibregl.Marker({element:e,anchor:'center'}).setLngLat([s.shop.lon,s.shop.lat]).addTo(m)};paint()}on[s.id].m.setRotation(up)});
  for(var id in on)if(!keep[id]){on[id].m.remove();delete on[id]}}
