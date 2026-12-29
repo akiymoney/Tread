@@ -253,8 +253,13 @@ details[open]>summary{margin-bottom:5px}
 .menav svg{display:block;filter:drop-shadow(0 0 2px #0a1726) drop-shadow(0 0 5px #0a1726)}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<style>#hello{display:none}#hello.on{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:21px;background:#0a1726;color:#e8f3fb;transition:opacity .34s}#hello.off{opacity:0;pointer-events:none}#hello img{border-radius:34px}#hello b{font:800 34px/1.1 Manrope,Inter,system-ui,sans-serif;letter-spacing:-.02em}</style>
 </head>
 <body>
+<div id="hello" aria-hidden="true"><img src="/app/icon-192.png?v=2" width="144" height="144" alt=""><b>Treadrive</b></div>
+<script>/* opened as an app: the logo with its name, until the map is there. In a browser it never shows */
+(function(){var h=document.getElementById('hello'),app=navigator.standalone===true||window.matchMedia&&matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches,t0=Date.now();if(!app||window.TREAD_CARDS){h.remove();return}h.className='on';
+var t=setInterval(function(){var g=window.__treadGL,d=Date.now()-t0;if(d<987||d<2584&&!(g&&g.map&&g.map.loaded&&g.map.loaded()))return;clearInterval(t);h.className='on off';setTimeout(function(){h.remove()},377)},89)})()</script>
 <main>
 <header class="brand" id="m-header">
   <h1>Tread Lab</h1><span class="pill" id="hp">Simulated data</span>
@@ -1482,6 +1487,15 @@ else if(window.L){
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
   map.on('dragstart',function(){follow=false});
 }else{msg('The map library could not load. Check your connection and reload.')}
+/* moved by a finger while driving: 13 seconds after the last touch the map is back on the car, at the zoom it had. Standing still, or with a card open, it stays where it was put */
+function comeBack(o){return !o.follow&&o.trip&&o.driving&&!o.held&&!o.card&&o.now-o.last>=13000}
+(function(){var box=$('#nvmap'),last=0,held=0,zoom=0,trail=[],coming=0;
+ function touch(e){if(e.type==='pointerdown'){held++;if(follow&&!coming&&map)zoom=map.getZoom();coming=0}else if(e.type!=='wheel')held=0;last=Date.now()}
+ ['pointerdown','pointerup','pointercancel','wheel'].forEach(function(n){box.addEventListener(n,touch,{capture:true,passive:true})});window.addEventListener('pointerup',function(){if(held){held=0;last=Date.now()}},true);
+ setInterval(function(){if(!map||!fresh()||mode==='road')return;var now=Date.now(),x;trail.push([now,G.pos]);while(trail.length>2&&now-trail[0][0]>5000)trail.shift();x=trail[0];
+  if(coming||!comeBack({now:now,last:last,held:held,follow:follow,trip:!!(ROUTE&&!ROUTE.arrived),card:!!document.querySelector('#shop.up,.piece.ask,#nvpanel:focus-within'),driving:G.speed>2.5||now-x[0]>2000&&hav(x[1],G.pos)>21}))return;
+  var me=coming=now,z=zoom||Math.max(map.getZoom(),15);if(map._gl)map._gl.easeTo({center:[G.pos[1],G.pos[0]],zoom:z,duration:610});
+  setTimeout(function(){if(coming!==me)return;coming=0;follow=true;map.setView(G.pos,z)},650)},1000)})();
 function northUp(){if(map&&map._gl)map._gl.jumpTo({bearing:-(window.TreadUp?TreadUp.get():0),pitch:0})}   // straight again, north on top: the needle turns with the map
 $('#nvrc').onclick=function(){follow=true;northUp();if(map&&fresh())map.setView(G.pos,Math.max(map.getZoom(),15));else if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()};
 
@@ -1799,7 +1813,7 @@ function applyMode(){
   else{if(window.TreadLab)TreadLab.pause();if(window.TreadLive)TreadLive.detachNav();if(map)setTimeout(function(){map.invalidateSize()},0)}
 }
 $('#nvtg').onclick=function(){msg('');if(WAY!=='car'&&mode==='map'){msg('The camera is for driving. Choose Car under the search to use it.');hintT=setTimeout(function(){msg('')},5000);return}mode=mode==='map'?'road':'map';applyMode()};   // a message belongs to the view it was said in
-window.TreadNav={gps:function(){return G},to:function(p){A_to.start(p)},places:function(){return saved().all()},far:function(p){return fresh()?fmtDist(farOf(p),IMP):''},startGps:startGps,source:function(){return displaySource},showLab:function(){if(window.TREAD_CARDS)return;displaySource='lab';mode='road';applyMode()},enterCamera:function(){if(displaySource==='camera'&&mode==='road')return false;displaySource='camera';mode='road';applyMode();return true},onFrame:function(c){if(window.TREAD_CARDS){if(window.TreadCards)TreadCards.frame(c);return}if(mode!=='road'||displaySource!=='lab')return;var nr=$('#nvroad');if(nr.width!==c.width||nr.height!==c.height){nr.width=c.width;nr.height=c.height}rc.drawImage(c,0,0,nr.width,nr.height)},facts:function(){return NAVF},been:function(){return saved().all().recent.length>0},
+window.TreadNav={gps:function(){return G},to:function(p){A_to.start(p)},places:function(){return saved().all()},movePlace:function(k,pos){var p=saved().all()[k];return !!p&&saved().set(k,{label:p.label,lat:pos[0],lon:pos[1]})},far:function(p){return fresh()?fmtDist(farOf(p),IMP):''},startGps:startGps,source:function(){return displaySource},showLab:function(){if(window.TREAD_CARDS)return;displaySource='lab';mode='road';applyMode()},enterCamera:function(){if(displaySource==='camera'&&mode==='road')return false;displaySource='camera';mode='road';applyMode();return true},onFrame:function(c){if(window.TREAD_CARDS){if(window.TreadCards)TreadCards.frame(c);return}if(mode!=='road'||displaySource!=='lab')return;var nr=$('#nvroad');if(nr.width!==c.width||nr.height!==c.height){nr.width=c.width;nr.height=c.height}rc.drawImage(c,0,0,nr.width,nr.height)},facts:function(){return NAVF},been:function(){return saved().all().recent.length>0},
   road:function(){return ROUTE?{rt:ROUTE.rt,along:ROUTE.left?ROUTE.rt.total-ROUTE.left.m:0,live:!!(ROUTE.left&&ROUTE.left.live&&fresh()),off:!!ROUTE.off,arrived:!!ROUTE.arrived,way:WAY,acc:G.acc||0,jams:ROUTE.jams}:null},
   trip:function(){var L=ROUTE&&ROUTE.left;if(!L||ROUTE.off)return null;var P=saved().all(),at=function(p){return p&&ROUTE.b&&hav([p.lat,p.lon],[ROUTE.b.lat,ROUTE.b.lon])<89};
     return{id:ROUTE.b,way:WAY,live:L.live,min:L.sec/60,arrived:!!ROUTE.arrived,next:NAVF.distance_m,speed:G.speed||0,to:at(P.home)?'home':at(P.work)?'work':''}}};
