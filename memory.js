@@ -1,6 +1,7 @@
 /* Trae remembers the roads you drive. All of it lives on this phone, in its own storage, and goes nowhere. "Forget my roads" under About wipes it.
    YOUR TIMES  every 233 m of a trip: how long it really took against what the route said, by direction, kind of road, and time of the week. The next trip over the same road counts with it, a little more each time.
    YOUR WAY    left the suggested route at the same place three trips in a row? Then your way is the route.
+   YOUR HOURS  from the same place, around the same time, to the same goal, on three different days: then Trae asks about it before you do.
    YOUR DOOR   where the car really stood at the end, two of the last three times at the same spot: that is where the next route leads. */
 (function(root){
 'use strict';
@@ -52,8 +53,15 @@ function alike(p,q){return km(p,q)<=SAME&&(!(p[2]&&q[2])||Math.abs(p[2]-q[2])<=.
 function way(M,a,b){var t=M.t[trip(a,b)],w=t&&t.w;return w&&w.length===3&&w.every(Boolean)&&alike(w[0],w[1])&&alike(w[1],w[2])&&alike(w[0],w[2])?w[2]:null}
 function park(M,b,p){var d=km(b,p);if(d>610)return;var k=where(b,2000);M.d[k]=(M.d[k]||[]).concat([[+p[0].toFixed(5),+p[1].toFixed(5)]]).slice(-3)}
 function door(M,b){var L=(M.d[where(b,2000)]||[]).slice().reverse();for(var i=0;i<L.length;i++)for(var k=i+1;k<L.length;k++)if(km(L[i],L[k])<=55){var p=[(L[i][0]+L[k][0])/2,(L[i][1]+L[k][1])/2];return km(p,b)>=34?p:null}return null}
+/* where do you usually go from here, at this hour? L: [day, minutes since midnight, weekend, from lat, lon, to lat, lon, name]. One clear answer or null */
+function clockOf(now){var d=new Date(now);return[day(now-d.getTimezoneOffset()*6e4),d.getHours()*60+d.getMinutes(),d.getDay()%6===0?1:0]}
+function went(M,a,b,name,now){var c=clockOf(now);M.h=(M.h||[]).concat([[c[0],c[1],c[2],+a[0].toFixed(3),+a[1].toFixed(3),+b[0].toFixed(5),+b[1].toFixed(5),String(name||'').slice(0,89)]]).slice(-144)}
+function usual(M,pos,now){
+  var c=clockOf(now),G=[],all=0;(M.h||[]).forEach(function(x){var d=Math.abs(x[1]-c[1]);if(c[0]-x[0]>34||x[2]!==c[2]||Math.min(d,1440-d)>55||km([x[3],x[4]],pos)>610||km([x[5],x[6]],pos)<=610)return;all++;
+    var g=G.filter(function(q){return km(q.p,[x[5],x[6]])<=233})[0];if(!g){g={p:[x[5],x[6]],days:{},n:0};G.push(g)}g.days[x[0]]=1;g.n++;g.p=[x[5],x[6]];g.name=x[7]});
+  var best=G.sort(function(a,b){return b.n-a.n})[0];return best&&Object.keys(best.days).length>=3&&best.n>=.6*all&&best.name?{lat:best.p[0],lon:best.p[1],label:best.name}:null}
 function trim(M){var k=Object.keys(M.c);if(k.length>CELLS)k.sort(function(a,b){return M.c[a][0]-M.c[b][0]}).slice(0,k.length-CELLS+610).forEach(function(x){delete M.c[x]});k=Object.keys(M.t);if(k.length>TRIPS)k.sort(function(a,b){return M.t[a].d-M.t[b].d}).slice(0,k.length-TRIPS+21).forEach(function(x){delete M.t[x]});k=Object.keys(M.d);if(k.length>TRIPS)k.slice(0,k.length-TRIPS+21).forEach(function(x){delete M.d[x]});return M}
-var api={part:part,night:night,cell:cell,learn:learn,recall:recall,late:late,both:both,sure:sure,trip:trip,apart:apart,finish:finish,way:way,park:park,door:door,trim:trim,step:step,fresh:fresh,at:at,PIECE:PIECE};
+var api={went:went,usual:usual,part:part,night:night,cell:cell,learn:learn,recall:recall,late:late,both:both,sure:sure,trip:trip,apart:apart,finish:finish,way:way,park:park,door:door,trim:trim,step:step,fresh:fresh,at:at,PIECE:PIECE};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 if(root.TREAD_CARDS||!root.TreadNav||!root.TreadDrivers)return;
 
@@ -65,6 +73,7 @@ root.TreadMemory={night:function(){return night(Date.now())},both:both,sure:sure
   late:function(rt,along){return late(this.of(rt),along)},
   door:function(b){var d=door(read(),[b.lat,b.lon]);return d?Object.assign({},b,{lat:d[0],lon:d[1]}):b},
   way:function(a,b){return way(read(),[a.lat,a.lon],[b.lat,b.lon])},
+  usual:function(){var g=N.gps();return g.pos&&Date.now()-g.ts<30000?usual(read(),g.pos,Date.now()):null},
   forget:function(){M=fresh();dirty=false;T=p=null;try{localStorage.removeItem(KEY)}catch(e){}}};
 /* the car stands near the goal: this may be the door. The last such place counts, once the trip is over */
 function close(){if(T&&T.stood&&T.done){park(read(),T.b,T.stood);dirty=true}T=null;p=null;write()}
@@ -78,7 +87,7 @@ function tick(){
   var moved=km(T.pos,g.pos);if(moved>=21){T.pos=g.pos.slice();T.still=now}
   if(now-T.still>21000&&km(g.pos,T.b)<=610&&km(g.pos,T.a)>610){T.stood=g.pos.slice();if(km(g.pos,T.b)<=233)T.done=true}
   var last=T.line[T.line.length-1],d=km(last,g.pos);if(d>=144&&T.line.length<2584){T.line.push(g.pos.slice());T.len+=d}
-  if(r.arrived){T.done=true;if(!T.told&&T.len>987){T.told=true;var v=apart(T.line,T.rt),old=way(read(),T.a,T.b);finish(M,trip(T.a,T.b),0,v?[+v[0].toFixed(5),+v[1].toFixed(5),Math.round(T.len)]:T.rt.mine&&old||null,now);dirty=true;write()}return}
+  if(r.arrived){T.done=true;if(!T.told&&T.len>987){T.told=true;went(read(),T.a,T.b,b.label,T.id);var v=apart(T.line,T.rt),old=way(read(),T.a,T.b);finish(M,trip(T.a,T.b),0,v?[+v[0].toFixed(5),+v[1].toFixed(5),Math.round(T.len)]:T.rt.mine&&old||null,now);dirty=true;write()}return}
   if(!r.live||r.off){p=null;return}
   var got=step(p,r.rt,r.along,now);p=got.p;
   got.done.forEach(function(d){var due=TreadDrivers.should(r.rt,d.a,d.b);if(due>0){learn(read(),cell(r.rt,d.a,d.b,due),d.sec/due,part(now),T.id%1e6,now);dirty=true}});if(dirty&&now-wrote>89000)write()}

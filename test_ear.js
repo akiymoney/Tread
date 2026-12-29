@@ -7,7 +7,7 @@ assert.strictEqual(E.reply('the second one'),1);assert.strictEqual(E.reply('firs
 for(const [s,k] of [['any gas around','gas'],['is there any coffee nearby','coffee'],['where can I get coffee','coffee'],['I’m hungry','food'],['we’re low on gas','gas'],['I need to pee','restroom'],['find parking close by','parking']]){const p=T.parse(s);assert(p&&p.do==='list'&&p.kind===k,s+' '+JSON.stringify(p))}
 const e=r('ear.js'),j=r('trae.js'),m=r('mapui.js'),h=r('index.html');
 assert(!/getUserMedia|MediaRecorder|fetch\(|sendBeacon|localStorage/.test(e)&&/continuous=false/.test(e),'one press, words only, nothing kept');
-assert((j.match(/\btalk\(\)/g)||[]).length===3&&!/setInterval\([^)]*listen/.test(j),'only a press starts it');assert(/Talking to Trae/.test(m)&&/only after you press him/.test(m),'people are told');
+assert((j.match(/\btalk\((?:true)?\)/g)||[]).length===3&&!/setInterval\([^)]*listen/.test(j),'only a press starts it');assert(/Talking to Trae/.test(m)&&/only after you press him/.test(m),'people are told');
 assert(/VOICE\.held\)\{if\(hurry!==true&&!VOICE\.q\[0\]\.now\)return/.test(h),'a turn right here or a warning is said even while he listens');
 assert(r('main.py').indexOf('_read("ear.js")')<r('main.py').indexOf('_read("trae.js")'));
 // just talking: answered right here, in sentences that are recorded
