@@ -73,7 +73,7 @@ function show(L,t,stop){say(t);L.forEach(function(p){var b=document.createElemen
 function place(a){                                                       // go somewhere, or list what is there
   var me=turn,trip=N.dest(),stop=!!trip&&(a.stop||!!a.kind&&!STAY[a.kind]);
   if(a.place==='home'||a.place==='work'){var h=N.places()[a.place];if(h)return start(h,a.stop);wants={k:a.place};say('What’s your '+a.place+' address?');inp.focus();return}
-  var known=a.place&&!a.kind&&mine(a.place,N.places());if(known&&a.do==='go')return start(known,a.stop);
+  var known=a.place&&!a.kind&&mine(a.place,N.places());if(!known&&a.do==='go'&&a.place&&!a.kind&&root.TreadFamous)known=TreadFamous(a.place);if(known&&a.do==='go')return start(known,a.stop);
   say('Looking…');
   return N.where().then(function(ok){if(!ok)throw new Error('say:I need your location for that.');return a.kind?N.around(a.kind):N.find(a.place)}).then(function(L){if(me!==turn)return;
     L=L.map(function(p){return p.label==='Unnamed place'?Object.assign({},p,{label:SAY[a.kind]||'Here'}):p});

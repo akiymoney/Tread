@@ -57,7 +57,12 @@ var MOST=8,TRIP=3,UP=26,ROOM=55,EDGE=29;
 function choose(L,w,h,held,most){var out=[];L.filter(function(s){return s.x>=EDGE&&s.y>=EDGE&&s.x<=w-EDGE&&s.y<=h-EDGE}).sort(function(a,b){return a.w-b.w||(a.name<b.name?-1:1)}).forEach(function(s){
   if(out.length<most&&out.every(function(o){return Math.hypot(s.x-o.x,s.y-o.y)>=ROOM})&&(held||[]).every(function(o){return Math.hypot(s.x-o.x,s.y-o.y)>=55}))out.push(s)});return out}
 var api={ART:ART,svg:svg,LAND:LAND,read:read,once:once,choose:choose,MOST:MOST,TRIP:TRIP};
+/* a famous place by the name people really use: "Big Bend" is the national park, not the river bend in South Dakota. The whole name, or a national park without those two words */
+function plain(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’.]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/^the /,'')}
+function famous(q){var w=plain(q),p=w&&LAND.filter(function(p){var n=plain(p.name);return n===w||n.replace(/ national (park|seashore)$/,'')===w})[0];return p?{label:p.name,lat:p.lat,lon:p.lon,k:p.k}:null}
+api.famous=famous;
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
+root.TreadFamous=famous;famous.all=LAND;
 if(root.TREAD_CARDS||!root.TreadNav||!document.getElementById('driver'))return;
 var GO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.500 6l6 6-6 6"/></svg>',BUTTONS=['#nvtg','#nvrc','#dock-fab','#traepill','#nvinfo'],on={},all=LAND,seen='',when=0,hush=0;
 function quiet(){clearTimeout(hush);for(var n in on)if(on[n].e.classList.contains('ask')){on[n].e.classList.remove('ask');on[n].e.firstChild.setAttribute('aria-expanded','false')}}
