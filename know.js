@@ -23,9 +23,10 @@ var TALK=[['fine',/^(?:how (?:are|r) (?:you|u|ya)(?: doing| feeling)?|how(?:'s| 
 function chat(s){var l=String(s||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z' ]/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:(?:hey|ok|hi|so|and|well) )?trae?y? (?=.)/,'').replace(/ (?:trae|trey)$/,'').replace(/^(?:hey|hi|hello|so|well) (?=(?:how|what|who|are|tell|you|i)\b)/,'').trim();
   for(var i=0;i<TALK.length;i++)if(TALK[i][1].test(l))return{know:'chat',about:TALK[i][0]};return null}
 var DANGER=/\b(?:heart attack|stroke|can'?t breathe|not breathing|unconscious|overdos\w*|bleeding|been (?:shot|stabbed)|(?:had|in) (?:an? |a bad )?(?:accident|crash|wreck)|(?:call|need) (?:911|112|an ambulance)|(?:kill|hurt|harm) (?:myself|me|himself|herself)|suicid\w*|want to die|end my life)\b/;
+var LONG=/\b(?:last (?:year|month|week|summer|winter)|(?:years?|months?|weeks?) ago|when i was)\b/;      // an accident long ago is a story. Everything else on that list stays an emergency, whenever it was
 /* a sentence -> what to look up, or null: then somebody else has to understand it */
 function parse(s){
-  var l=clean(s),m;if(!l)return chat(s);if(DANGER.test(l))return{know:'danger',talk:/myself|suicid|want to die|end my life/.test(l)};
+  var l=clean(s),m;if(!l)return chat(s);if(DANGER.test(l)&&!(LONG.test(l)&&!DANGER.test(l.replace(/(?:had|in) (?:an? |a bad )?(?:accident|crash|wreck)/g,' '))))return{know:'danger',talk:/myself|suicid|want to die|end my life/.test(l)};
   if((m=chat(s)))return m;
   if(/^(?:help|what can (?:you|i) (?:do|ask)(?: you)?|what do you know|what else (?:can you do|do you know)|surprise me|tell me something(?: i don'?t know)?|tell me a fact|fun fact)$/.test(l))return{know:/surprise|something|fact/.test(l)?'fact':'help'};
   if(/^(?:what time is it|the time|time|what(?:'s| is) the time|what day is it|what(?:'s| is) (?:today'?s date|the date))$/.test(l))return{know:'time'};

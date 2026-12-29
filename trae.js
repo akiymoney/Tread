@@ -97,6 +97,7 @@ function settle(yes){var f=quiz,me=turn;quiz=null;if(!f)return;Promise.resolve(f
 /* he saw something. He shares: it goes out right away, and a no takes it back. He doesn't, or it was the server's guess: Trae asks, and only a yes tells the others */
 function report(a,unsure){
   var h=mark||V.here(),me=turn;mark=null;if(!h)return out('I need your location for that.');
+  if(a.gone)return V.clear(a,h).then(function(t){if(me===turn)out(t)});
   if(V.shares()&&!unsure){say('One moment…');return V.tell(a,h).then(function(id){if(me!==turn)return;sent={id:id,t:Date.now()};out(V.ASK[a.kind]+' '+V.TELLS);
       if(!voice){var b=document.createElement('button');b.type='button';b.textContent='Undo';b.onclick=function(){turn++;undo()};list.appendChild(b);fit();clearTimeout(shutT);shutT=setTimeout(shut,8000)}},function(e){if(me===turn)out(e&&e.message==='usa'?V.USA:V.FAILED)})}
   choose(V.ASK[a.kind]+' '+V.ASKS,function(yes){return yes?V.tell(a,h).then(function(){return V.SENT},function(e){return e&&e.message==='usa'?V.USA:V.FAILED}):'Okay.'})}
@@ -176,7 +177,7 @@ function tell(q){var me=turn;say('Let me see…');TreadKnow.answer(q).then(funct
 box.addEventListener('submit',function(e){e.preventDefault();var t=inp.value.trim();if(!t){if(E.can())talk();return}if(voice){E.drop();TreadAI.free(true);voice=false;wrap.classList.remove('hearing')}offer=quiz=mark=null;clearTimeout(shutT);inp.value='';ears();kept('type');take(t)});
 inp.addEventListener('input',ears);
 inp.addEventListener('focus',function(){if(!voice)return;var h=wrap.classList.contains('hearing');E.drop();TreadAI.free(true);voice=false;turn++;outs++;clearTimeout(shutT);wrap.classList.remove('hearing');ears();if(h)greet()});      // he would rather type
-function take(t){var me=++turn,k0=TreadKnow.parse(t),r0=V&&!(k0&&k0.know==='danger')&&V.said(t);if(r0&&!wants)return report(r0);if(k0){wants=null;return tell(k0)}var a=parse(t);
+function take(t){var me=++turn,k0=TreadKnow.parse(t),r0=V&&!(k0&&k0.know==='danger')&&V.said(t);if(r0&&!wants)return report(r0,r0.unsure);if(k0){wants=null;return tell(k0)}var a=parse(t);
   if(wants&&a&&(a.do!=='go'||a.kind))wants=null;                         // he asked for an address and got another wish
   if(wants){var k=wants.k;wants=null;say('Looking…');N.where().then(function(){return N.find(t)}).then(function(L){if(me!==turn)return;if(!L[0]){wants={k:k};return out('I couldn’t find that address. Try adding the city.',true)}N.save(k,L[0]);return start(L[0])}).catch(function(){if(me===turn)out('I can’t look right now. Try again in a moment.')});return}
   if(a)return act(a);
