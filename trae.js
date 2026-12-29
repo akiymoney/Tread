@@ -1,0 +1,109 @@
+/* Trae's box: one small pill on the edge of the map. Tap it, say in your own words what you want, put the phone down.
+   The common sentences and every address are understood right here. Only the rest is asked of the server (ask.py), as bare words, without where you are.
+   While the car moves the pill is gone: nobody types and drives. */
+(function(root){
+'use strict';
+var KIND={gas:'gas( station)?s?|petrol|fuel',food:'food|restaurants?|something to eat|places? to eat|lunch|dinner|breakfast',parking:'parking( lot| garage| spot)?',coffee:'coffee( shop)?s?|caf[eé]s?',charging:'(ev |car )?(charger|charging( station)?)s?',
+  restroom:'restrooms?|bathrooms?|toilets?',atm:'atms?|cash( machine)?',bank:'banks?',supermarket:'supermarkets?|grocery( store)?s?|groceries',pharmacy:'pharmac(y|ies)|drug ?stores?',hospital:'hospitals?|emergency room|er',hotel:'hotels?|motels?',
+  carwash:'car ?wash(es)?',mechanic:'mechanics?|auto repair( shop)?|car repair( shop)?|garage',park:'parks?',mall:'malls?|shopping (mall|center)s?',police:'police( station)?',post:'post office',airport:'airports?'};
+var SAY={gas:'Gas',food:'Food',parking:'Parking',coffee:'Coffee',charging:'Charging',restroom:'Restroom',atm:'ATM',bank:'Bank',supermarket:'Groceries',pharmacy:'Pharmacy',hospital:'Hospital',hotel:'Hotel',carwash:'Car wash',mechanic:'Mechanic',park:'Park',mall:'Mall',police:'Police station',post:'Post office',airport:'Airport'};
+var STAY={airport:1,hospital:1,hotel:1};                                 // these are where a trip ends, the others are stops on the way
+var FAST=2.2,CALM=3400,ASKS=3;                                           // m/s; ms the car has to stand before the pill is back; how many to choose from
+function kind(t){for(var k in KIND)if(new RegExp('^('+KIND[k]+')$','i').test(t))return k;return''}
+var GO=/^(?:(?:i (?:want|need|would like|have)|i'd like|let'?s|we need) to (?:go|get|drive|head)|(?:please )?(?:take|bring|drive|get|guide|navigate) (?:me|us)|go|drive|navigate|head|directions?|route|let'?s go)(?: to| back)?(?: to)? /i,
+    ROUTE=/^(?:(?:find|get|give|show|start|plan)(?: me)?|i need|what(?:'s| is))?(?: (?:the|a|my))?(?: (?:fast|fastest|quick|quickest|best|current|shortest|short))*(?: current)? ?(?:route|way|directions?) to /i,
+    FIND=/^(?:find|show|where(?:'s| is| are)|any|is there(?: any)?|look for|search(?: for)?|i need|i want|need)(?: me)?(?: (?:a|an|the|some|any))? /i,
+    NEAR=/^(?:the |a |an |some )?(?:nearest|closest|next) /i;
+/* a sentence -> what to do, or null: then the server is asked */
+function parse(s){
+  var t=String(s||'').replace(/[“”"]/g,'').replace(/\s+/g,' ').trim().replace(/^(?:hey |ok |hi )?trae[,:]? /i,'').replace(/^(?:can|could|would) you (?:please )?|^please /i,'').replace(/[\s.!?,]*(?:please|thanks|thank you)?[\s.!?]*$/i,''),l=t.toLowerCase(),m;
+  if(!t)return null;
+  if(/^(?:stop|cancel|end|clear|quit)(?: (?:the|this|my))?(?: (?:route|trip|navigation|drive|directions))?$/.test(l))return{do:'cancel'};
+  if(/^(?:be |keep )?(?:quiet|silent|silence|mute|hush|shh+|shut up)(?: trae)?$|^stop talking$/.test(l))return{do:'quiet'};
+  if(/^(?:unmute|speak|talk|talk to me|you can talk(?: again| now)?|speak up)$/.test(l))return{do:'talk'};
+  if(/^(?:eta|say eta|(?:when|what time) (?:do|will|are|am|would) (?:we|i|you) .*(?:there|arrive|home|be there)|(?:how (?:long|far|much longer))(?: (?:is it|to go|left|until .*|till .*|do we have|now))?(?: left)?|are we there yet)$/.test(l))return{do:'eta'};
+  var r=t.replace(/[.,;]?\s*(?:and |then |and then )?(?:please )?(?:start|begin|go|start (?:it|the route|driving|now)|start it now)$/i,'')||t,stop=/ (?:on the way|along the way|first|on my route|on our way)$/i.test(r),go=false,near=false,show=false;
+  r=r.replace(/ (?:on the way|along the way|first|on my route|on our way)$/i,'').replace(/[\s.,;]+$/,'');
+  if(ROUTE.test(r)){r=r.replace(ROUTE,'');go=true}else if(GO.test(r+' ')&&GO.test(r)){r=r.replace(GO,'');go=true}
+  else if(FIND.test(r)){r=r.replace(FIND,'');show=true}
+  if(/ (?:near me|nearby|close by|around here|near here)$/i.test(r)){r=r.replace(/ (?:near me|nearby|close by|around here|near here)$/i,'');near=true}
+  if(NEAR.test(r)){r=r.replace(NEAR,'');near=true;if(show){show=false;go=true}}
+  r=r.replace(/^(?:the|a|an|some|my|to) /i,'').trim();
+  if(/^home$/i.test(r)||/^(?:nach hause|à la maison|a casa|回家)$/i.test(l))return{do:'go',place:'home',stop:stop};
+  if(/^(?:work|the office|office|job)$/i.test(r)||/^(?:zur arbeit|au travail|al trabajo|去上班)$/i.test(l))return{do:'go',place:'work',stop:stop};
+  var k=kind(r);if(k)return{do:go||stop?'go':'list',kind:k,nearest:near||!STAY[k],stop:stop};
+  if(/^\d+[a-z]?\s+\S*[^\d\s]/i.test(r)&&r.length<89&&!/\b(?:minutes?|hours?|miles?|km|dollars?|people)\b/i.test(r))return{do:'go',place:r,stop:stop};
+  if(go&&r.length>1&&r.length<55&&!/\b(?:and|then|but|with|without|avoid|after|before|via|where|somewhere|something)\b|[,;?]/i.test(r))return{do:'go',place:r,nearest:near,stop:stop};
+  return null}
+function words(s){return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean)}
+/* a place this phone already knows, by its name: the bakery you went to last week */
+function mine(q,P){var W=words(q);if(!W.length||W.join('').length<3)return null;return(P.recent||[]).filter(function(p){var N=words(p.label.split(',')[0]);return W.every(function(w){return N.some(function(n){return n===w||w.length>3&&n.indexOf(w)===0})})})[0]||null}
+/* one clear answer, or the few it could be. far(p) = meters */
+function pick(L,q,near,far){
+  L=L.filter(function(p,i){return !L.slice(0,i).some(function(o){return o.label.split(',')[0]===p.label.split(',')[0]&&Math.abs(o.lat-p.lat)<.002&&Math.abs(o.lon-p.lon)<.002})});if(L.length<2)return L;      // the same place twice
+  var by=L.slice().sort(function(a,b){return far(a)-far(b)});if(near)return by.slice(0,1);
+  var W=words(q).join(' '),same=by.filter(function(p){return words(p.label.split(',')[0]).join(' ')===W});
+  if(W&&same.length===1&&(same[0]===L[0]||far(same[0])<48280))return same;                // it is called exactly that, and only one is
+  if(W&&same.length>1&&far(same[0])<48280&&far(same[1])>5*far(same[0]))return same.slice(0,1);
+  var top=L[0],C=[top].concat(by.filter(function(p){return p!==top})).slice(0,ASKS);return C.sort(function(a,b){return far(a)-far(b)})}
+/* a stop: the first one along the road still ahead, within 1.5 km of it. None there: simply the closest */
+function onWay(L,rt,along,far){
+  var best=null,RAD=Math.PI/180;L.forEach(function(p){var k=Math.cos(p.lat*RAD);for(var i=0;i<rt.pts.length;i++){if(rt.cum[i]<along+300)continue;var d=111195*Math.hypot(rt.pts[i][0]-p.lat,(rt.pts[i][1]-p.lon)*k);if(d<1500){if(!best||rt.cum[i]+3*d<best.s)best={s:rt.cum[i]+3*d,p:p};}}});
+  return best?[best.p]:L.slice().sort(function(a,b){return far(a)-far(b)}).slice(0,1)}
+var api={parse:parse,kind:kind,mine:mine,pick:pick,onWay:onWay,KIND:KIND,SAY:SAY};
+if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
+if(root.TREAD_CARDS||!root.TreadNav||!document.getElementById('driver'))return;
+
+var N=TreadNav,host=document.getElementById('driver'),wrap=document.createElement('div'),turn=0,shutT=0,after=null,wants=null,calm=0,last=null;
+wrap.id='trae';wrap.innerHTML='<button type="button" id="traepill" aria-label="Ask Trae" aria-expanded="false"><span>Trae</span></button><form id="traebox" role="dialog" aria-label="Ask Trae" hidden autocomplete="off"><p id="traesay" aria-live="polite"></p><div id="traelist"></div><div class="tr"><input id="traein" type="text" maxlength="144" enterkeyhint="send" placeholder="Ask Trae" aria-label="Ask Trae"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500L12 5l6.500 6.500"/></svg></button></div></form>';
+host.appendChild(wrap);
+var pill=wrap.firstChild,box=wrap.lastChild,line=box.querySelector('p'),list=box.querySelector('#traelist'),inp=box.querySelector('input');
+function say(t){line.textContent=t;list.textContent='';fit()}
+function open(){clearTimeout(shutT);wants=null;say(N.dest()?'What do you need?':'Where to?');box.hidden=false;pill.setAttribute('aria-expanded','true');void box.offsetWidth;wrap.classList.add('open');inp.focus({preventScroll:true});fit()}
+function shut(){clearTimeout(shutT);turn++;wants=null;wrap.classList.remove('open');pill.setAttribute('aria-expanded','false');inp.blur();inp.value='';shutT=setTimeout(function(){box.hidden=true},340)}
+function done(t,ms){say(t);inp.blur();clearTimeout(shutT);shutT=setTimeout(shut,ms||2100)}
+function fit(){var v=root.visualViewport,h=v?v.height+v.offsetTop:innerHeight,r=host.getBoundingClientRect();wrap.style.setProperty('--room',Math.round(Math.max(0,r.bottom-h))+'px')}      // stay above the keyboard
+if(root.visualViewport)visualViewport.addEventListener('resize',fit);
+function far(p){var m=N.meters(p);return m===null?0:m}
+function name(p){return p.label.split(',')[0]}
+function start(p,stop){
+  var me=turn,on=N.dest(),then=stop&&on||null;say(name(p)+(then?' first, then '+name(then)+'.':'. On it.'));
+  return N.begin(p).then(function(ok){if(ok)after=then?{stop:p,p:then,at:null}:null;if(me!==turn)return;if(ok)done(name(p)+(then?' first, then '+name(then)+'.':'. Have a good trip.'),1300);else{var e=document.getElementById('nvmsg');say(e&&!e.hidden&&e.textContent||'I couldn’t start that route.')}})}
+function show(L,t,stop){say(t);L.forEach(function(p){var b=document.createElement('button'),s=document.createElement('small');b.type='button';b.textContent=name(p);s.textContent=[p.label.split(',').slice(1,2).join().trim(),N.far(p)].filter(Boolean).join(' · ');b.appendChild(s);b.onclick=function(){inp.blur();start(p,stop)};list.appendChild(b)});fit()}
+function place(a){                                                       // go somewhere, or list what is there
+  var me=turn,trip=N.dest(),stop=!!trip&&(a.stop||!!a.kind&&!STAY[a.kind]);
+  if(a.place==='home'||a.place==='work'){var h=N.places()[a.place];if(h)return start(h,a.stop);wants={k:a.place};say('What’s your '+a.place+' address?');inp.focus();return}
+  var known=a.place&&!a.kind&&mine(a.place,N.places());if(known&&a.do==='go')return start(known,a.stop);
+  say('Looking…');
+  return N.where().then(function(ok){if(!ok)throw new Error('say:I need your location for that.');return a.kind?N.around(a.kind):N.find(a.place)}).then(function(L){if(me!==turn)return;
+    L=L.map(function(p){return p.label==='Unnamed place'?Object.assign({},p,{label:SAY[a.kind]||'Here'}):p});
+    if(!L.length)return say(a.kind?'I found none close by.':'I couldn’t find that. Try the full name or the address.');
+    if(a.do==='list')return show(L.slice().sort(function(x,y){return far(x)-far(y)}).slice(0,ASKS),stop?'On which one do we stop?':'Closest ones:',stop);
+    var r=stop&&a.kind?N.road():null,C=r?onWay(L,r.rt,r.along,far):pick(L,a.place||'',a.nearest,far);
+    return C.length===1?start(C[0],stop):show(C,'Which one?',stop)})
+  .catch(function(e){if(me!==turn)return;var m=String(e&&e.message||'');say(m.indexOf('say:')===0?m.slice(4):'I can’t look right now. Try again in a moment.')})}
+function act(a){
+  if(a.way&&!N.dest())N.way(a.way);else if(a.way&&(a.do==='go')){N.end();N.way(a.way)}
+  if(a.do==='go'||a.do==='list')return place(a);
+  if(a.do==='cancel'){if(!N.dest())return say('No trip is running.');after=null;N.end();return done('Trip ended.')}
+  if(a.do==='eta'){var f=N.facts();return N.dest()&&f&&f.remaining_trip?done(f.remaining_trip.replace(/, arrive /,'. We arrive at ')+'.',5000):say('No trip is running. Where to?')}
+  if(a.do==='quiet'||a.do==='talk'){var v=TreadAI.heard(),b=document.getElementById('vb');if(a.do==='talk'){if(!v)TreadAI.on();return done('I’m back.')}if(v&&b)b.click();return done('Quiet it is.')}
+  say(a.say||'I can take you places, find what’s close by, or tell you when we get there.')}
+box.addEventListener('submit',function(e){e.preventDefault();var t=inp.value.trim(),me=++turn;if(!t)return;clearTimeout(shutT);inp.value='';var a=parse(t);
+  if(wants&&a&&(a.do!=='go'||a.kind))wants=null;                         // he asked for an address and got another wish
+  if(wants){var k=wants.k;wants=null;say('Looking…');N.where().then(function(){return N.find(t)}).then(function(L){if(me!==turn)return;if(!L[0]){wants={k:k};return say('I couldn’t find that address. Try adding the city.')}N.save(k,L[0]);return start(L[0])}).catch(function(){if(me===turn)say('I can’t look right now. Try again in a moment.')});return}
+  if(a)return act(a);
+  say('One moment…');TreadMaps.ask(t,!!N.dest()).catch(function(){return null}).then(function(a){if(me!==turn)return;act(a||(t.length<34&&t.split(' ').length<5?{do:'go',place:t}:{do:'say'}))})});
+pill.addEventListener('click',open);
+document.addEventListener('pointerdown',function(e){if(wrap.classList.contains('open')&&!wrap.contains(e.target))shut()},true);
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&wrap.classList.contains('open')){shut();pill.focus()}});
+/* moving? Some phones tell no speed: then two positions do */
+function speed(){var g=N.gps(),v=g.speed;if(!g.pos||Date.now()-g.ts>30000)return 0;if(v==null&&last&&g.ts>last.t){var r=Math.PI/180;v=6371000*Math.hypot((g.pos[0]-last.p[0])*r,(g.pos[1]-last.p[1])*r*Math.cos(g.pos[0]*r))/Math.max(1,(g.ts-last.t)/1000);last.v=v}else if(v==null)v=last&&last.v||0;if(!last||g.ts>last.t)last={t:g.ts,p:g.pos.slice(),v:v||0};return(g.acc||0)>89?0:v||0}
+setInterval(function(){
+  var now=Date.now();if(speed()>FAST)calm=now;var away=now-calm<CALM;if(away!==wrap.classList.contains('away')){wrap.classList.toggle('away',away);if(away&&wrap.classList.contains('open'))shut()}
+  if(!after)return;var r=N.road(),g=N.gps();                             // the stop is done and the car rolls again: on to where we were going
+  if(!r){after=null;return}
+  if(!after.at){var b=N.dest();if(b&&(Math.abs(b.lat-after.stop.lat)>1e-4||Math.abs(b.lon-after.stop.lon)>1e-4))after=null;else if(r.arrived)after.at=g.pos.slice()}
+  else{var m=N.meters({lat:after.at[0],lon:after.at[1]});if(m!==null&&m>89){var p=after.p;after=null;N.begin(p)}}
+},1000);
+})(typeof window!=='undefined'?window:globalThis);

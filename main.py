@@ -20,6 +20,7 @@ from live import make_live_endpoint
 import clip_lanes
 import bayou_light
 import bayou_x
+import ask
 import autobahn
 import chatter
 import directions
@@ -208,7 +209,7 @@ def home(request: Request):
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("traffic.js"), _read("drivers.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("trae.js"), _read("traffic.js"), _read("drivers.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -515,6 +516,17 @@ def trae_small_talk(request: Request, payload: dict = Body(...)):
     """One friendly line in Trae's own voice, or nothing. 204: stay quiet. 503: not set up, stop asking."""
     try:
         return chatter.line(payload, **_who(request))
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
+    except chatter.Quiet as e:
+        return Response(status_code=503 if e.off else 204)
+
+
+@app.post("/api/ask")
+def trae_ask(request: Request, payload: dict = Body(...)):
+    """Somebody typed to Trae: which one thing should the app do? 204: not understood. 503: not set up."""
+    try:
+        return ask.understand(payload, **_who(request))
     except ValueError:
         raise HTTPException(400, "Bad request.")
     except chatter.Quiet as e:

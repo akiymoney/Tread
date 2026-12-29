@@ -277,7 +277,25 @@ NEAR = {                      # what the driver taps -> Geoapify's names for it
     "gas": "service.vehicle.fuel",
     "food": "catering.restaurant,catering.fast_food,catering.cafe",
     "parking": "parking.cars",
+    # and what somebody can ask Trae for (trae.js)
+    "coffee": "catering.cafe",
+    "charging": "service.vehicle.charging_station",
+    "restroom": "amenity.toilet",
+    "atm": "service.financial.atm",
+    "bank": "service.financial.bank",
+    "supermarket": "commercial.supermarket",
+    "pharmacy": "healthcare.pharmacy",
+    "hospital": "healthcare.hospital",
+    "hotel": "accommodation.hotel",
+    "carwash": "service.vehicle.car_wash",
+    "mechanic": "service.vehicle.repair.car",
+    "park": "leisure.park",
+    "mall": "commercial.shopping_mall",
+    "police": "service.police",
+    "post": "service.post.office",
+    "airport": "airport",
 }
+NAMELESS = ("gas", "parking", "charging", "restroom", "atm", "post")      # these help without a name, the others do not
 NEAR_M = 48_280               # how far around the car we look: 30 miles
 WIDE_M = 233_000              # and this far when that finds too few
 NEAR_FEW = 5                  # too few: not enough to fill the card
@@ -288,13 +306,15 @@ CLOSED = ("no_access", "access_limited.private", "access_limited.with_permit")
 def nearby(kind, near, phone="", address=""):
     """The nearest gas, food or parking, closest first. 20 places cost one credit, so we ask for 20 and keep the 13 closest that are any use."""
     if not isinstance(kind, str) or kind not in NEAR:
-        raise Refused(400, "bad", "I can look for gas, food or parking.")
+        raise Refused(400, "bad", "I can’t look for that.")
     lat, lon = point(near)
     if not key():
         raise Refused(503, "nokey", "Places are not set up on this server.")
     allow("a:" + address, ADDRESS_HOUR)
     allow("n:" + (phone or address), 2 * PHONE_HOUR)
     here = lat, lon
+    if kind == "airport":
+        return _airports(here)
     spend(1)
     found, all_of_them = _places(kind, here, NEAR_M)
     if len(found) >= NEAR_FEW or not all_of_them:
@@ -318,8 +338,31 @@ def _places(kind, here, around):
         p = f.get("properties") or {}
         if p.get("lat") is None or p.get("lon") is None or any(str(c).startswith(CLOSED) for c in p.get("categories") or []):
             continue
-        if kind == "food" and not p.get("name"):
+        if kind not in NAMELESS and not p.get("name"):
             continue                                       # a nameless restaurant is no help
+        if kind == "airport" and not ((p.get("datasource") or {}).get("raw") or {}).get("iata"):
+            continue                                       # a grass strip
         out.append({k: p.get(k) for k in ("lat", "lon", "name", "housenumber", "street", "city", "county", "state", "country")})
     out.sort(key=lambda p: meters(here, (p["lat"], p["lon"])))
     return out, len(got) < 20
+
+
+def _airports(here):
+    """The airports people fly from. In the US the big ones we know (feeds/airports.py), led to a terminal and not to the middle of the runways; elsewhere every one with an airline code."""
+    from feeds.airports import AIRPORTS
+    big = sorted((meters(here, (a[1], a[2])), a) for c, a in AIRPORTS.items() if c != "TEB")
+    out = []
+    for _, (name, lat, lon) in [x for x in big if x[0] < 144_000][:3]:
+        door = lat, lon
+        try:
+            spend(1)
+            got = _get("v2/places", {"categories": "airport.terminal", "filter": f"circle:{lon:.4f},{lat:.4f},3000", "bias": f"proximity:{lon:.4f},{lat:.4f}", "limit": 5, "lang": "en"}).get("features") or []
+            p = next((f["properties"] for f in got if (f.get("properties") or {}).get("lat") is not None and f["properties"].get("lon") is not None), None)
+            door = (p["lat"], p["lon"]) if p else door
+        except Refused:
+            pass                                           # the airport itself is still right
+        out.append({"lat": door[0], "lon": door[1], "name": name + " Airport", "housenumber": None, "street": None, "city": None, "county": None, "state": None, "country": None})
+    if out:
+        return sorted(out, key=lambda p: meters(here, (p["lat"], p["lon"])))
+    spend(1)
+    return _places("airport", here, 144_000)[0][:3]
