@@ -34,14 +34,22 @@ function wake(){   // must run inside a tap: phones only let a page make sound a
     if(CTX.state!=='running'&&CTX.resume){var p=CTX.resume();if(p&&p.catch)p.catch(function(){})}}catch(e){}}
 
 function find(rec,text){   // what to play, or null when a piece of it was never recorded
-  if(!BOX||!CTX)return null;rec=rec||[['r:'+text]];
-  for(var i=0;i<rec.length;i++)for(var k=0;k<rec[i].length;k++)if(!rec[i][k]||!Object.prototype.hasOwnProperty.call(BOX.lines,rec[i][k]))return null;
+  if(!CTX)return null;rec=rec||[['r:'+text]];
+  for(var i=0;i<rec.length;i++)for(var k=0;k<rec[i].length;k++)if(!rec[i][k]||!KEPT[rec[i][k]]&&(!BOX||!Object.prototype.hasOwnProperty.call(BOX.lines,rec[i][k])))return null;
   return rec}
 function clip(key){
   if(KEPT[key])return Promise.resolve(KEPT[key]);
   var l=BOX.lines[key],from=BOX.at+l[0];
   return new Promise(function(ok,no){var p=CTX.decodeAudioData(BOX.buf.slice(from,from+l[1]),ok,no);if(p&&p.catch)p.catch(no)}).then(function(b){
     KEPT[key]=b;ORDER.push(key);if(ORDER.length>40)delete KEPT[ORDER.shift()];return b})}
+/* a sound from the server, kept under a name so it can run together with the recordings, and as loud as they are */
+function keep(key,buf){
+  if(KEPT[key])return Promise.resolve(key);if(!CTX)return Promise.reject();
+  return new Promise(function(ok,no){var p=CTX.decodeAudioData(buf,ok,no);if(p&&p.catch)p.catch(no)}).then(function(b){
+    var x=b.getChannelData(0),s=0,n=0,i;for(i=0;i<x.length;i+=7)if(Math.abs(x[i])>.02){s+=x[i]*x[i];n++}
+    var g=n?Math.min(2,Math.max(.5,.17/Math.sqrt(s/n))):1;for(i=0;i<x.length;i++)x[i]*=g;
+    KEPT[key]=b;ORDER.push(key);if(ORDER.length>40)delete KEPT[ORDER.shift()];return key})}
+function has(key){return !!KEPT[key]||!!BOX&&Object.prototype.hasOwnProperty.call(BOX.lines,key)}
 function cut(){token++;LIVE.forEach(function(s){try{s.onended=null;s.stop()}catch(e){}});LIVE=[]}
 function play(rec,pause,done,fail){   // pause(): seconds between two sentences
   cut();var my=token,flat=[].concat.apply([],rec);
@@ -62,6 +70,6 @@ function raw(buf,begin,done,fail){   // one sound that is not in the box, as lou
     q.buffer=b;q.connect(g);g.connect(CTX.destination);LIVE.push(q);q.onended=function(){if(my===token){LIVE=[];done()}};q.start();begin()
   }).catch(function(){if(my===token)fail()})}
 
-root.TreadVoice={raw:raw,load:load,wake:wake,find:find,play:play,cut:cut,callout:callout,far:far,turn:turn,open:open,ready:function(){return!!BOX}};
+root.TreadVoice={keep:keep,has:has,raw:raw,load:load,wake:wake,find:find,play:play,cut:cut,callout:callout,far:far,turn:turn,open:open,ready:function(){return!!BOX}};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.TreadVoice;
 })(typeof window!=='undefined'?window:globalThis);

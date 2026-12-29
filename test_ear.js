@@ -10,4 +10,15 @@ assert(!/getUserMedia|MediaRecorder|fetch\(|sendBeacon|localStorage/.test(e)&&/c
 assert((j.match(/\btalk\(\)/g)||[]).length===3&&!/setInterval\([^)]*listen/.test(j),'only a press starts it');assert(/Talking to Trae/.test(m)&&/only after you press him/.test(m),'people are told');
 assert(/VOICE\.held\)\{if\(hurry!==true&&!VOICE\.q\[0\]\.now\)return/.test(h),'a turn right here or a warning is said even while he listens');
 assert(r('main.py').indexOf('_read("ear.js")')<r('main.py').indexOf('_read("trae.js")'));
+// just talking: answered right here, in sentences that are recorded
+const K=require('./know.js'),L=r('voice/lines.txt').trim().split('\n'),pick=n=>(h.match(new RegExp('function '+n+'\\([\\s\\S]*?\\n'+(n==='spoken'?'':'}\\n')))||h.match(new RegExp('function '+n+'\\([^\\n]*')))[0];
+for(const c in K.CHAT)for(const s of K.CHAT[c])assert(L.includes(s),'not in voice/lines.txt: '+s);
+for(const [s,c] of [['how are you today','fine'],['Hey Trae, how are you?','fine'],['what’s up','fine'],['thank you','thanks'],['thanks Trae','thanks'],['who are you','who'],['tell me a joke','joke'],['I’m tired','tired'],['I had a rough day','rough'],['are you real','real'],['good morning','hey']]){const p=K.parse(s);assert(p&&p.know==='chat'&&p.about===c,s+' '+JSON.stringify(p))}
+for(const s of ['how are the roads','take me home','what is up there','I had a heart attack','are you open on Sunday'])assert(!(K.parse(s)||{}).about,s);
+const spoken=eval('('+h.match(/function spoken\(t\)\{.*\}/)[0]+')'),P=eval('('+h.match(/function vPieces\([\s\S]*?\n  return out\}/)[0]+')'),book={};L.forEach((x,i)=>book[x]=i+1);
+const show=t=>P(spoken(t),book).map(x=>x.id?'#':x.say);
+assert.deepStrictEqual(show('Shell is the closest, 0.3 mi away. Want to go?'),['Shell is the closest, 0.3 miles away.','#']);assert.deepStrictEqual(show('That’s all I found.'),['#']);assert.deepStrictEqual(show('I’m good. Fully charged and nowhere better to be.'),['#'],'two sentences recorded together');
+assert.deepStrictEqual(show('12 Oak Lane is the closest, 4.1 mi away. Want to go?'),['Oak Lane is the closest, 4.1 miles away.','#'],'never a house number');
+assert.deepStrictEqual(show('Big Bend: U.S. National park. 81° and clear. Windy, up to 25 mph.'),['Big Bend: U.S. National park. 81 degrees and clear. Windy, up to 25 miles an hour.'],'one breath');
+assert.deepStrictEqual(show('You got me. That one isn’t in my book. But I do know this: sunset is at 5:31 PM.'),['#','#','But I do know this: sunset is at 5:31 PM.']);
 console.log('ear: ok');

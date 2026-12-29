@@ -28,6 +28,7 @@ import drivers
 import feeds
 import heritage
 import know
+import lines
 import places
 import recording_rules
 import sponsors
@@ -212,6 +213,7 @@ def home(request: Request):
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
+    html = html.replace("</body>", "<script>window.TreadLines=" + json.dumps(lines.book()).replace("<", "\\u003c") + "</script>\n</body>", 1)
     for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("ear.js"), _read("trae.js"), _read("traffic.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
@@ -378,6 +380,18 @@ def trae_voice(request: Request):
     if request.headers.get("if-none-match", "").removeprefix("W/") == h["ETag"]:
         return Response(status_code=304, headers=h)
     return FileResponse(p, media_type="application/octet-stream", headers=h)
+
+
+@app.get("/api/voice/line/{key}")
+def trae_line(key: str):
+    """One of the sentences Trae always says the same way. A phone fetches it once and keeps it."""
+    try:
+        got = lines.sound(key)
+    except chatter.Quiet:
+        return Response(status_code=503)
+    if not got:
+        raise HTTPException(404, "No such line")
+    return Response(got, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @app.post("/api/x/look")

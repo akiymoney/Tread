@@ -4,6 +4,7 @@ import json, os, urllib.error
 import chatter as C
 
 os.environ.update(OPENAI_API_KEY="", ELEVENLABS_API_KEY="")
+C._look = lambda: None        # nobody is asked for a balance here
 HELLO = {"kind": "hello", "hour": 8, "day": 5}
 TRIP = {"kind": "start", "hour": 18, "day": 6, "minutes": 22, "to": "home"}
 
@@ -145,4 +146,26 @@ for i in range(C.TRIP_DAY):
 quiet(lambda: C.line(T, "p", "a")); fake(["Good morning, friend."]); assert C.line(HELLO, "p", "a")["text"], "small talk is counted apart"
 fresh(); fake([], fail=("elevenlabs", 401)); assert C.line(T, "p", "a")["sound"] == "" and "Goodwill" in C.line(T, "p", "a")["text"], "out of credits: the phone says it"
 assert C.maybe(6) == ["Maybe 6 minutes more if it's busy."] and C.maybe(1) == C.maybe(None) == C.maybe("x") == C.maybe(1e9) == []
+# his answers: his voice, no house number, nothing kept, and always something left for the trips
+fresh(); SENT.clear(); fake([])
+A = lambda t, who="p": C.line({"kind": "answer", "text": t}, who, who)
+r = A("Shell is the closest, 0.3 miles away."); assert r["sound"] and len(SENT) == 1 and SENT[0][2]["text"] == r["text"] and not C._kept
+for ok in ("72 degrees and clear in Houston right now.", "Rain around 5 PM, 12 miles in.", "Interstate 10 is slow.", "We arrive at 9:05 AM."):
+    A(ok)
+for bad in ("12 Oak Lane is the closest.", "Go to 1200B N. Main Street now", "", "x", "y" * 234, "see https://x.y", "<b>hi</b>", None):
+    try:
+        A(bad); raise SystemExit("let in %r" % bad)
+    except ValueError:
+        pass
+os.environ["TRAE_DAY_CREDITS"] = "100"; fresh(); n = 0
+for i in range(20):
+    try:
+        A("A sentence of about forty letters, okay.", "q%d" % i); n += 1
+    except C.Quiet:
+        break
+assert n >= 3 and C._day[1] <= 100 * C.ANSWERS and C.line({**T, "to": ""}, "p", "a")["text"], (n, C._day[1]); del os.environ["TRAE_DAY_CREDITS"]
+D = 86400; S = {"character_limit": 40000, "character_count": 12000, "next_character_count_reset_unix": 28 * D}
+assert C.share(S, 0) == 2000 and C.share(S, 0, 280) == 2020, "twice an even share of what is left"
+assert C.share({**S, "character_count": 39990}, 0) == 0 and C.share({**S, "character_count": 40000}, 0) == 0 and C.share(S, 27.9 * D) == 28000, "never more than there is"
+fresh(); C._purse[:] = [900, 9e18]; assert C._limit() == 900; C._purse[:] = [2000, 9e18]; assert C._limit() == 2000
 print("chatter: ok")
