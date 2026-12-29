@@ -77,12 +77,12 @@ function talk(){                                                         // the 
 function listen(byHand){
   var me=turn;clearTimeout(shutT);shutT=setTimeout(shut,34000);
   if(!TreadAI.hold(first))return first();
-  wrap.classList.add('hearing');ears();if(!offer&&!wants)say('Listening…');
+  wrap.classList.add('hearing');ears();if(!offer&&!wants)say('One second…');
   function stop(){wrap.classList.remove('hearing');ears()}
   function first(){                                                      // the road comes first: he says that, then he listens again
     E.drop();stop();if(me!==turn)return;if(!offer&&!wants)say('One second…');if(again++>2)return done('Press me and say it again.');
     (function wait(n){if(me!==turn)return;if(TreadAI.idle()||n>55)listen(false);else setTimeout(function(){wait(n+1)},200)})(0)}
-  E.hear({lang:root.TreadTongue?TreadTongue.about[TreadTongue.lang()].tag:'en-US',part:function(t){if(me===turn)put('“'+t+'”')},
+  E.hear({lang:root.TreadTongue?TreadTongue.about[TreadTongue.lang()].tag:'en-US',open:function(){if(me===turn&&!offer&&!wants)say('Listening…')},part:function(t){if(me===turn)put('“'+t+'”')},
     done:function(t){stop();if(me!==turn)return;TreadAI.free();if(!t)return nothing('nothing');put('“'+t+'”');heard(t)},
     fail:function(k){stop();if(me!==turn)return;TreadAI.free();nothing(k)}},byHand);
   function nothing(k){if(k==='nothing'&&(offer||wants)&&!byHand){shutT=setTimeout(shut,8000);return}
@@ -115,12 +115,14 @@ function place(a){                                                       // go s
   var known=a.place&&!a.kind&&mine(a.place,N.places());if(!known&&a.do==='go'&&a.place&&!a.kind&&root.TreadFamous)known=TreadFamous(a.place);if(known&&a.do==='go')return start(known,a.stop);
   say('Looking…');
   return N.where().then(function(ok){if(!ok)throw new Error('say:I need your location for that.');return a.kind?N.around(a.kind):N.find(a.place)}).then(function(L){if(me!==turn)return;
-    L=L.map(function(p){return p.label==='Unnamed place'?Object.assign({},p,{label:SAY[a.kind]||'Here'}):p});
+    if(a.kind)L=called(L,a.kind);
     if(!L.length)return out(a.kind?'I found none close by.':'I couldn’t find that. Try the full name or the address.');
     if(a.do==='list')return show(L.slice().sort(function(x,y){return far(x)-far(y)}).slice(0,ASKS),stop?'On which one do we stop?':'Closest ones:',stop);
     var r=stop&&a.kind?N.road():null,C=r?onWay(L,r.rt,r.along,far):pick(L,a.place||'',a.nearest,far);
     return C.length===1?start(C[0],stop):show(C,'Which one?',stop)})
   .catch(function(e){if(me!==turn)return;var m=String(e&&e.message||'');out(m.indexOf('say:')===0?m.slice(4):'I can’t look right now. Try again in a moment.')})}
+/* a place without a name of its own is called what it is, and where: "Gas on Hempstead Road", never just the street */
+function called(L,kind){return L.map(function(p){if(!p.bare)return p;var w=SAY[kind]||'Here',R=p.label.split(', ').slice(p.street?1:0).filter(function(x){return x!=='Unnamed place'});return Object.assign({},p,{label:[w+(p.street?' on '+p.street:'')].concat(R).join(', ')})})}
 function act(a){
   if(a.way&&!N.dest())N.way(a.way);else if(a.way&&(a.do==='go')){N.end();N.way(a.way)}
   if(a.do==='go'||a.do==='list')return place(a);
@@ -136,7 +138,7 @@ function tell(q){var me=turn;say('Let me see…');TreadKnow.answer(q).then(funct
   if(r.photo&&/^\/api\/place\/[0-9a-f]+$/.test(r.photo.src)){var f=document.createElement('figure'),i=new Image(),c=document.createElement('a'),n=document.createElement('i');i.alt='';n.textContent=r.photo.by;c.append(n,' · '+r.photo.licence);c.target='_blank';c.rel='noopener noreferrer';if(/^https:\/\/commons\.wikimedia\.org\//.test(r.photo.link))c.href=r.photo.link;i.onerror=function(){f.remove()};i.src=r.photo.src;f.append(i,c);list.appendChild(f);inp.blur()}
   if(r.go){var b=document.createElement('button'),s=document.createElement('small');b.type='button';b.className='go';b.textContent='Take me there';s.textContent=N.far(r.go);b.appendChild(s);b.onclick=function(){hands();start(r.go)};list.appendChild(b);if(voice)propose([r.go],0,false,r.text)}
   if(r.list)return show(r.list,r.text);
-  if(r.kind)N.where().then(function(ok){return ok?N.around(r.kind):[]}).then(function(L){if(me===turn&&L.length){show(L.slice().sort(function(x,y){return far(x)-far(y)}).slice(0,ASKS),r.text);if(voice)put(r.text+' '+line.textContent)}}).catch(function(){});
+  if(r.kind)N.where().then(function(ok){return ok?N.around(r.kind):[]}).then(function(L){L=called(L,r.kind);if(me===turn&&L.length){show(L.slice().sort(function(x,y){return far(x)-far(y)}).slice(0,ASKS),r.text);if(voice)put(r.text+' '+line.textContent)}}).catch(function(){});
   fit()})}
 box.addEventListener('submit',function(e){e.preventDefault();var t=inp.value.trim();if(!t){if(E.can())talk();return}if(voice){E.drop();TreadAI.free(true);voice=false;wrap.classList.remove('hearing')}offer=null;clearTimeout(shutT);inp.value='';ears();take(t)});
 inp.addEventListener('input',ears);

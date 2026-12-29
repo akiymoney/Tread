@@ -21,4 +21,9 @@ assert.deepStrictEqual(show('Shell is the closest, 0.3 mi away. Want to go?'),['
 assert.deepStrictEqual(show('12 Oak Lane is the closest, 4.1 mi away. Want to go?'),['Oak Lane is the closest, 4.1 miles away.','#'],'never a house number');
 assert.deepStrictEqual(show('Big Bend: U.S. National park. 81° and clear. Windy, up to 25 mph.'),['Big Bend: U.S. National park. 81 degrees and clear. Windy, up to 25 miles an hour.'],'one breath');
 assert.deepStrictEqual(show('You got me. That one isn’t in my book. But I do know this: sunset is at 5:31 PM.'),['#','#','But I do know this: sunset is at 5:31 PM.']);
-console.log('ear: ok');
+// the ear itself, with a pretend phone: one that gives up before the first word, and one that never hears anything
+{const vm=require('vm'),run=script=>new Promise(ok=>{let n=0,log=[];const w={setTimeout,clearTimeout,navigator:{}};w.window=w;
+  w.SpeechRecognition=function(){const me=this,go=script[n++];me.start=()=>setTimeout(()=>{me.onaudiostart();if(go)me.onresult({results:[[{transcript:go}]]});else me.onerror({error:'no-speech'});me.onend()},5);me.stop=me.abort=()=>{}};
+  vm.runInNewContext(e,w);w.TreadEar.hear({open:()=>log.push('open'),part:()=>{},done:t=>ok(log.concat('done '+t,n)),fail:k=>ok(log.concat('fail '+k,n))},true)});
+ Promise.all([run(['','any gas around']),run(['','']),run(['hey tray stop'])]).then(R=>{assert.deepStrictEqual(R,[['open','done any gas around',2],['open','fail nothing',2],['open','done stop',1]]);console.log('ear: ok')}).catch(x=>{console.error(x);process.exit(1)})}
+assert(/place without a name of its own/.test(j)&&/bare:!p\.name/.test(h)&&h.includes("'You’re here'")&&/ROUTE\.here\)>233\)\{stopNav\(\)/.test(h));

@@ -1715,16 +1715,18 @@ function update(){
     ROUTE.offAt=0;
     ROUTE.off=false;
     along=loc.along;
+    if(ROUTE.arrived&&ROUTE.here&&hav(G.pos,ROUTE.here)>233){stopNav();return}   // been there, driving on: that trip is over
     if(follow&&map)map.panTo(G.pos,{animate:true});
   }
-  var k=nextStep(rt,along),st=rt.steps[k],rem=Math.max(0,rt.total-along);if(live&&rem<34)ROUTE.arrived=true;
+  var k=nextStep(rt,along),st=rt.steps[k],rem=Math.max(0,rt.total-along);if(live&&rem<34&&!ROUTE.arrived){ROUTE.arrived=true;ROUTE.here=G.pos.slice();ROUTE.hereAt=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
   $('#nvman').textContent=st?mtxt(st.s):'Follow the route';
   $('#nvdist').textContent=st?'in '+fmtDist(Math.max(0,st.at-along),IMP):'';
   jams(along,live);news(along,live);var sec=rt.dur*(rt.total?rem/rt.total:0)+(function(){var j=window.TreadTraffic?TreadTraffic.late(ROUTE.jams,along)*60:0,Me=WAY==='car'&&window.TreadMemory;return Me?Me.both(j,Me.late(rt,along)):j})(),eta=etaText(sec);
   ROUTE.left={sec:sec,m:rem,live:live};
-  $('#nvdest').textContent=ROUTE.dest?'To '+ROUTE.dest:'';$('#nvsay').hidden=!ROUTE.dest;
+  $('#nvdest').textContent=ROUTE.dest?'To '+ROUTE.dest:'';$('#nvsay').hidden=!ROUTE.dest||!!ROUTE.arrived;
   $('#nvtot').textContent=(live?'':'If you left now: ')+fmtDur(sec)+' · '+fmtDist(rem,IMP)+' · arrive '+eta;
   var _side=st&&st.s.maneuver&&/right/.test(st.s.maneuver.modifier||'')?'right':st&&st.s.maneuver&&/left/.test(st.s.maneuver.modifier||'')?'left':'';var _dm=st?Math.max(0,st.at-along):null;NAVF={active:true,live:live,off_route:false,destination:ROUTE.dest||'',next_maneuver:st?mtxt(st.s):'Follow the route',turn_side:_side,distance_m:_dm,distance_to_maneuver:st?'in '+fmtDist(_dm,IMP):'',remaining_trip:fmtDur(sec)+', '+fmtDist(rem,IMP)+', arrive '+eta};if(window.TreadArrows)TreadArrows(_side,_dm,k);
+  if(ROUTE.arrived&&ROUTE.hereAt){$('#nvman').textContent='You’re here';$('#nvdist').textContent='';$('#nvtot').textContent='Arrived at '+ROUTE.hereAt}   // no countdown to a place he is at
   if(live)callouts(rt,k,st,along);
 }
 
@@ -1889,7 +1891,7 @@ function findAll(q){if(wantNum(q))return geocodeOne(q).then(function(r){return r
   return Promise.race([fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=21&lang=en'+bias()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(parsePhoton),new Promise(function(_,no){setTimeout(no,3400)})]).catch(function(){return TreadMaps.suggest(q,fresh()?G.pos:null).then(function(P){return P.map(function(p){return{lat:+p.lat,lon:+p.lon,label:label(p)}})})}).then(function(L){return L.filter(function(p){return p.label})})}
 function begin(p){if(busy)return Promise.resolve(false);A_to.start(p);return new Promise(function(done){var t=Date.now();(function look(){if(!busy)done(!!(ROUTE&&ROUTE.b&&hav([p.lat,p.lon],[ROUTE.b.lat,ROUTE.b.lon])<21));else if(Date.now()-t>34000)done(false);else setTimeout(look,200)})()})}
 window.TreadNav={begin:begin,find:findAll,end:function(){if(navOn())stopNav()},way:function(w){if(WAY!==w){if(navOn())stopNav();setWay(w)}},save:function(k,p){return saved().set(k,p)},where:function(){return startGps()?fresh()?Promise.resolve(true):waitFix(12000):Promise.resolve(false)},
-  around:function(kind){return TreadMaps.nearby(kind,G.pos).then(function(L){return L.map(function(p){return{lat:+p.lat,lon:+p.lon,label:label(p)||p.street||''}})})},meters:function(p){return fresh()?farOf(p):null},dest:function(){return ROUTE&&!ROUTE.arrived?ROUTE.b:null},goal:function(){return ROUTE?ROUTE.b:null},
+  around:function(kind){return TreadMaps.nearby(kind,G.pos).then(function(L){return L.map(function(p){return{lat:+p.lat,lon:+p.lon,label:label(p)||p.street||'',bare:!p.name,street:p.street||''}})})},meters:function(p){return fresh()?farOf(p):null},dest:function(){return ROUTE&&!ROUTE.arrived?ROUTE.b:null},goal:function(){return ROUTE?ROUTE.b:null},
   gps:function(){return G},to:function(p){A_to.start(p)},places:function(){return saved().all()},movePlace:function(k,pos){var p=saved().all()[k];return !!p&&saved().set(k,{label:p.label,lat:pos[0],lon:pos[1]})},far:function(p){return fresh()?fmtDist(farOf(p),IMP):''},startGps:startGps,source:function(){return displaySource},showLab:function(){if(window.TREAD_CARDS)return;displaySource='lab';mode='road';applyMode()},enterCamera:function(){if(displaySource==='camera'&&mode==='road')return false;displaySource='camera';mode='road';applyMode();return true},onFrame:function(c){if(window.TREAD_CARDS){if(window.TreadCards)TreadCards.frame(c);return}if(mode!=='road'||displaySource!=='lab')return;var nr=$('#nvroad');if(nr.width!==c.width||nr.height!==c.height){nr.width=c.width;nr.height=c.height}rc.drawImage(c,0,0,nr.width,nr.height)},facts:function(){return NAVF},been:function(){return saved().all().recent.length>0},
   road:function(){return ROUTE?{rt:ROUTE.rt,along:ROUTE.left?ROUTE.rt.total-ROUTE.left.m:0,live:!!(ROUTE.left&&ROUTE.left.live&&fresh()),off:!!ROUTE.off,arrived:!!ROUTE.arrived,way:WAY,acc:G.acc||0,jams:ROUTE.jams}:null},
   trip:function(){var L=ROUTE&&ROUTE.left;if(!L||ROUTE.off)return null;var P=saved().all(),at=function(p){return p&&ROUTE.b&&hav([p.lat,p.lon],[ROUTE.b.lat,ROUTE.b.lon])<89};

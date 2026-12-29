@@ -348,6 +348,10 @@ def _places(kind, here, around):
         if kind == "airport" and not ((p.get("datasource") or {}).get("raw") or {}).get("iata"):
             continue                                       # a grass strip
         out.append({k: p.get(k) for k in ("lat", "lon", "name", "housenumber", "street", "city", "county", "state", "country")})
+        if not p.get("name"):                              # many gas stations carry only their brand on the map
+            raw = (p.get("datasource") or {}).get("raw") or {}
+            brand = next((str(raw[k]).split(";")[0].strip()[:34] for k in ("brand", "operator") if isinstance(raw.get(k), str) and raw[k].strip()), None)
+            out[-1]["name"] = brand if kind in NAMELESS else None
     out.sort(key=lambda p: meters(here, (p["lat"], p["lon"])))
     return out, len(got) < 20
 

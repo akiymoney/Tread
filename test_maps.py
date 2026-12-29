@@ -159,6 +159,8 @@ def test_nearby():
     with geo({"features": [spot("Lot", 29.761, -95.37, ["parking.cars", "access_limited.private"]), spot("Gate", 29.762, -95.37, ["no_access"]), spot(None, 29.763, -95.37, ["parking.cars"])]}):
         assert [x["lat"] for x in D.nearby("parking", HERE)] == [29.763], "private lots are left out"
         assert D._day[1] == 2, "too few close by, so it looked farther"
+    f = spot(None, 29.761, -95.37); f["properties"]["datasource"] = {"raw": {"brand": "Shell;x", "operator": "Joe"}}
+    with geo({"features": [f, spot(None, 29.762, -95.37)]}): assert [x["name"] for x in D.nearby("gas", HERE)] == ["Shell", None], "the brand, when the map has no name"
     with geo({"features": [spot(None, 29.761, -95.37), spot("Taco", 29.762, -95.37)]}): assert [x["name"] for x in D.nearby("food", HERE)] == ["Taco"]
     with geo({"features": []}) as asked:
         assert D.nearby("gas", HERE) == []
