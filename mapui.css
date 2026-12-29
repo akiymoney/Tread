@@ -353,7 +353,7 @@ body:not([data-near]) #dock,body:not([data-near]) #dock *{visibility:hidden}
 #driver #nvpl[data-kind="food"]{--up:123px;--in:63px}
 #driver #nvpl[data-kind="parking"]{--up:60px;--in:89px}
 #m-nav:has(#nvstage.road) #nvpl{display:none}
-#nvvoice,#nvtongue,#nvteach,#nvtell{min-height:44px;padding:5px 13px;font-size:15px;border-radius:987px}
+#nvvoice,#nvtongue,#nvteach,#nvtell,#nvforget{min-height:44px;padding:5px 13px;font-size:15px;border-radius:987px}
 #nvvoice[aria-pressed="false"]{opacity:1;color:var(--ink);border-color:var(--edge);box-shadow:0 3px 13px -5px var(--sh),inset 0 1px 0 var(--hi)}   /* off: just like the language button beside it. On: it lights up */
 #nvtongue{min-width:55px;letter-spacing:.06em}
 /* one line at the top left, the same in both views: GPS. Trae is only written there in the live view, and only while there is a warning */

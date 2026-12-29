@@ -56,12 +56,14 @@ function say(w,d,l,far){var t=w.say[l];if(!t)return'';return t.replace('{d}',d>8
 function brief(w,d,far){return w.short+(d>89&&!w.there?' in '+far:'')}
 /* said on another trip not long ago, and still the same: a river can stand high for weeks */
 function known(w,now){if(!w.once)return false;try{return now-(JSON.parse(root.localStorage.getItem('tread-news')||'{}')[w.key]||0)<w.once*36e5}catch(e){return false}}
-function told(w,now){if(!w.once)return;try{var m=JSON.parse(root.localStorage.getItem('tread-news')||'{}'),o={};Object.keys(m).forEach(function(k){if(now-m[k]<864e5)o[k]=m[k]});o[w.key]=now;root.localStorage.setItem('tread-news',JSON.stringify(o))}catch(e){}}
+function told(w,now){if(!w.once)return;try{var m=JSON.parse(root.localStorage.getItem('tread-news')||'{}'),o={};Object.keys(m).forEach(function(k){if(now-m[k]<7e8)o[k]=m[k]});o[w.key]=now;root.localStorage.setItem('tread-news',JSON.stringify(o))}catch(e){}}
 var api={stops:stops,mine:mine,sun:sun,glare:glare,place:place,called:called,ahead:ahead,say:say,brief:brief,known:known,told:told,EVERY:EVERY,SOON:SOON,
-  look:function(rt,from,dest,now,places){
+  look:function(rt,from,dest,now,places,mem){
     var g=glare(rt,from,now),S=stops(rt,from),M=mine(rt,from,places,dest),sq=function(v){return(Math.floor(v*10+1e-9)/10).toFixed(1)};
     return root.TreadMaps.feeds(root.TreadDrivers.tiles(rt,from),g?sq(g.lat)+','+sq(g.lon):null,S.map(function(p){return[sq(p.lat)+','+sq(p.lon),p.m]})).then(function(L){
       return L.map(function(i){if(i.stop!=null){var p=S[i.stop];return p&&{id:i.id,key:i.key,say:i.say,short:i.short,risk:false,once:0,soon:0,n:i.n,at:p.s,end:p.s+3000}}
+        if(i.id==='known')return mem&&mem.known>=.8&&mem.drives>=3&&from<987?{id:i.id,key:i.key,say:i.say,short:'',hide:true,risk:false,low:true,once:i.once,soon:0,n:0,at:0,end:3400}:null;
+        if(i.id==='slow')return mem&&mem.slow&&mem.slow.end>from?{id:i.id,key:i.key,say:i.say,short:i.short,risk:false,once:0,soon:i.soon,n:0,at:Math.max(from,mem.slow.at),end:mem.slow.end}:null;
         if(i.id==='mine')return M&&{id:i.id,key:'mine '+M.label,say:i.say,short:M.label,risk:false,low:true,once:21,soon:i.soon,n:0,at:M.at,end:M.at+89};
         return i.id==='sun'?g&&{id:'sun',key:'sun',say:i.say,short:i.short,risk:false,once:0,soon:i.soon,n:g.n,at:g.at,end:g.end}:place(rt,i,from,dest,now)}).filter(Boolean)})}};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}

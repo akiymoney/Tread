@@ -84,7 +84,7 @@ assert P.read(rows[1:], pl) == [], "a closed visitor center changes no drive"
 
 # the folder as a whole. What he says about our own places is always there and tested above
 ahead = F.ahead
-F.ahead = lambda *a: [i for i in ahead(*a) if i["id"] != "mine"]
+F.ahead = lambda *a: [i for i in ahead(*a) if i["id"] not in ("mine", "known", "slow")]
 calls = []
 def load(n, r): return lambda: calls.append(n) or r()
 W.load, A.load = load("w", lambda: [{**i, "until": time.time() + 999}, {"id": "broken"}, {**i, "id": "z", "area": [[999, 0]]}]), load("a", lambda: 1 / 0)

@@ -43,7 +43,7 @@ var LAND=[
 ].map(function(a){return{k:a[0],name:a[1],lat:a[2],lon:a[3],w:0,from:5}});
 /* what the map itself knows. Each: the layer, and a feature -> look, how important (smaller goes first) and from which zoom on. null = no sticker */
 var FROM={
- aerodrome_label:function(q){return q.iata&&(q.class==='international'||q.class==='public'||q.class==='regional')?{k:'airport',w:q.class==='international'?1:2,from:q.class==='international'?8:10}:null},
+ aerodrome_label:function(q){return q.iata&&(q.class==='international'||q.class==='public'||q.class==='regional')?{k:'airport',w:q.class==='international'?1:2,from:q.class==='regional'?10:8}:null},
  park:function(q){var c=String(q.class||'');if(!(q.rank<=2))return null;return/^national_park/.test(c)?{k:'peaks',w:2,from:7}:/national_(seashore|lakeshore)/.test(c)?{k:'beach',w:2,from:7}:/national_forest/.test(c)?{k:'forest',w:2,from:7}:/state_(park|forest)/.test(c)?{k:'forest',w:4,from:10}:null},
  poi:function(q){if(q.class==='hospital'&&q.subclass==='hospital')return{k:'hospital',w:3,from:12};if(q.class==='stadium'&&q.rank<=13)return{k:'stadium',w:5,from:13};if(q.class==='college'&&q.subclass==='university')return{k:'university',w:5,from:13};return null}};
 function read(layer,features){var out=[];(features||[]).forEach(function(f){var q=f.properties||{},g=f.geometry||{},n=q['name:latin']||q.name;if(!n||n.length>55||g.type!=='Point')return;var s=FROM[layer](q);if(s)out.push({k:s.k,w:s.w,from:s.from,name:n,lat:g.coordinates[1],lon:g.coordinates[0]})});return out}

@@ -7,7 +7,7 @@ and may have
     OLD = 900                        seconds the last answer still counts when the source is silent
     def sky(square): return item     instead of load(), for something the phone works out itself and only wants a yes for (sun.py)
     def along(stops): return [item]  instead of load(), for what depends on where the car is when. stops = [(square, minutes from now), ...] (rain.py)
-    ALWAYS = item                    instead of load(), for what only the phone knows (mine.py)
+    ALWAYS = item or [item, ...]                    instead of load(), for what only the phone knows (mine.py)
     def on(): return bool            False = off, for example while its key is missing
 An item is a dict:
     id      its own name
@@ -104,6 +104,11 @@ def _touches(i, squares):
     return any(s[0] - r <= y <= s[0] + .1 + r and s[1] - r * 1.6 <= x <= s[1] + .1 + r * 1.6 for s in squares)
 
 
+def _always(f):
+    a = getattr(f, "ALWAYS", [])
+    return a if isinstance(a, list) else [a]
+
+
 def ahead(tiles, sky=None, stops=None):
     """Everything known in these squares. sky = the one square where the phone sees the sun coming: is there a sun to see?"""
     squares, now = _squares(tiles), time.time()
@@ -115,13 +120,13 @@ def ahead(tiles, sky=None, stops=None):
     if isinstance(stops, list):
         S = [(s[0], s[1]) for s in stops[:8] if isinstance(s, list) and len(s) == 2 and isinstance(s[0], str) and TILE.fullmatch(s[0]) and isinstance(s[1], int) and 0 <= s[1] <= 600]
         out += [i for f in FEEDS.values() if hasattr(f, "along") for i in f.along(S)] if S else []
-    out += [f.ALWAYS for f in FEEDS.values() if hasattr(f, "ALWAYS")] if squares else []
+    out += [i for f in FEEDS.values() for i in _always(f)] if squares else []
     return out
 
 
 def find(name):
     """An item this server gave out itself, by its id. The voice only ever says these."""
-    return next((i for k in list(_kept.values()) for i in k[1] if i["id"] == name), None) or next((i for f in FEEDS.values() for i in [getattr(f, "ITEM", None), getattr(f, "ALWAYS", None), *getattr(f, "ITEMS", {}).values()] if i and i["id"] == name), None)
+    return next((i for k in list(_kept.values()) for i in k[1] if i["id"] == name), None) or next((i for f in FEEDS.values() for i in [getattr(f, "ITEM", None), *_always(f), *getattr(f, "ITEMS", {}).values()] if i and i["id"] == name), None)
 
 
 def works():
