@@ -68,3 +68,26 @@ I only do roads.
 Ask me about the weather anywhere or along your whole trip, storm warnings, late airports, sunset, traffic, World Heritage sites, or what a place is.
 I also find gas, food and parking, and take you there.
 I didn't catch that. Say it one more time?
+A crash, right here.
+Is that crash still there?
+Something on the road, right here.
+Is that still on the road?
+A stopped vehicle, right here.
+Is that vehicle still there?
+A pothole, right here.
+Is that pothole still there?
+The road is closed here.
+Is the road still closed?
+High water, right here.
+Is the water still there?
+An animal on the road, right here.
+Is that animal still there?
+The traffic light is out.
+Is that light still out?
+Construction, right here.
+Is that construction still there?
+Should I tell the other drivers?
+Done. Thanks for looking out.
+I couldn't send it.
+Good to know. I'll keep it up.
+Got it. Thanks.

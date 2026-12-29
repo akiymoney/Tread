@@ -29,6 +29,7 @@ import feeds
 import heritage
 import know
 import lines
+import reports
 import places
 import recording_rules
 import sponsors
@@ -214,7 +215,7 @@ def home(request: Request):
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
     html = html.replace("</body>", "<script>window.TreadLines=" + json.dumps(lines.book()).replace("<", "\\u003c") + "</script>\n</body>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("ear.js"), _read("trae.js"), _read("traffic.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("ear.js"), _read("reports.js"), _read("trae.js"), _read("traffic.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -513,6 +514,38 @@ def maps_drivers_tell(request: Request, payload: dict = Body(...)):
     """A stretch that was slow, or flows again. Kept in memory for 21 minutes, never written down."""
     try:
         drivers.tell(payload, **_who(request))
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
+    except drivers.Slow:
+        return Response(status_code=429)
+    return Response(status_code=204)
+
+
+@app.post("/api/reports")
+def road_reports(request: Request, payload: dict = Body(...)):
+    """What drivers reported in these squares of map."""
+    try:
+        return {"items": reports.around(payload.get("tiles"), **_who(request))}
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
+
+
+@app.post("/api/reports/tell")
+def road_reports_tell(request: Request, payload: dict = Body(...)):
+    """A driver said what he sees, and yes to telling the others. What, where, which way: never who."""
+    try:
+        return {"id": reports.tell(payload, **_who(request))}
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
+    except drivers.Slow:
+        return Response(status_code=429)
+
+
+@app.post("/api/reports/still")
+def road_reports_still(request: Request, payload: dict = Body(...)):
+    """Somebody just passed it: still there, or gone."""
+    try:
+        reports.still(payload, **_who(request))
     except ValueError:
         raise HTTPException(400, "Bad request.")
     except drivers.Slow:

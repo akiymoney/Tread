@@ -346,6 +346,26 @@ def road(p, phone="", address=""):
         return {"text": text, "sound": ""}
 
 
+REPORTS = {"crash": "a crash", "object": "something on the road", "stalled": "a stopped vehicle", "pothole": "a pothole", "closed": "the road closed", "water": "high water",
+           "animal": "an animal on the road", "light": "a traffic light out", "works": "construction"}
+
+
+def report(p, phone="", address=""):
+    """What another driver said he saw (reports.py), and that a driver said so. The words are fixed."""
+    try:
+        what, m, n = REPORTS[p["what"]], float(p["m"]), int(p["n"])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise ValueError("report")
+    if not 0 <= m <= 9e6:
+        raise ValueError("report")
+    text = "%s reported %s%s." % ("Drivers" if n > 1 else "A driver", what, ", %s ahead" % far(m, p.get("imp") is not False) if m > 89 else "")
+    allow(phone, address, "road ", TRIP_DAY)
+    try:
+        return {"text": text, "sound": base64.b64encode(speak(text)).decode()}
+    except Quiet:
+        return {"text": text, "sound": ""}
+
+
 def feed(p, phone="", address=""):
     """News from a free public feed (feeds/), in his own voice. The phone names the item, the words are the server's own."""
     import feeds
@@ -379,6 +399,8 @@ def answer(p, phone="", address=""):
 def line(payload, phone="", address=""):
     if isinstance(payload, dict) and payload.get("kind") == "answer":
         return answer(payload, phone, address)
+    if isinstance(payload, dict) and payload.get("kind") == "report":
+        return report(payload, phone, address)
     if isinstance(payload, dict) and payload.get("kind") == "feed":
         return feed(payload, phone, address)
     if isinstance(payload, dict) and payload.get("kind") == "road":
