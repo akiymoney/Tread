@@ -529,6 +529,8 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #traesay{margin:0 3px 8px;font-size:16px;line-height:1.4;font-weight:600}
 #traelist button{display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;min-height:44px;margin:0 0 5px;padding:8px 13px;text-align:left;border-radius:13px;font-size:15px;background:var(--card);color:var(--ink);border:1px solid var(--edge)}
 #traelist small{color:var(--mut);font-size:13px;text-align:right}
+#traelist figure{position:relative;width:233px;height:144px;max-width:100%;margin:0 auto 8px;border-radius:13px;overflow:hidden;background:var(--edge)}#traelist figure img{display:block;width:100%;height:100%;object-fit:cover}#traelist figure a{position:absolute;right:0;bottom:0;max-width:100%;box-sizing:border-box;display:flex;padding:3px 8px;white-space:pre;border-radius:8px 0 0 0;background:rgba(6,16,27,.68);color:#e8f3fb;font:500 10px/1.4 system-ui,sans-serif;text-decoration:none}#traelist figure i{overflow:hidden;text-overflow:ellipsis;font-style:normal}
+#traelist .go{align-items:center;background:#94d7c3;color:#06101b;border:0;border-radius:22px;padding:0 21px;font-weight:700}#traelist .go small{color:#06101b}
 #traebox .tr{display:flex;gap:5px}
 #traein{flex:1;min-width:0;height:44px;padding:0 13px;border-radius:22px;font-size:16px;background:var(--card);color:var(--ink);border:1px solid var(--edge)}
 #traein:focus{outline:0;border-color:var(--teal)}

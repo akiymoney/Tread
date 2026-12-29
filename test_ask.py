@@ -17,8 +17,11 @@ assert r["do"] == "go" and r["kind"] == "airport"
 assert sent[-1]["store"] is False and json.loads(sent[-1]["input"][6:]) == {"typed": "fly me to the moon", "trip_under_way": True}, "no position, no saved place"
 assert say({"do": "go", "place": "Big  Bend\nPark", "kind": "volcano", "way": "rocket"}) == {"do": "go", "kind": "", "place": "Big Bend Park", "nearest": False, "stop": False, "way": "", "say": ""}
 assert say({"do": "say", "say": "I only do roads."})["say"] == "I only do roads."
+k = say({"do": "know", "about": "weather", "place": "Dallas", "when": "tomorrow", "trip": "yes", "say": "It will rain."})
+assert (k["about"], k["place"], k["when"], k["trip"], k["say"]) == ("weather", "Dallas", "tomorrow", False, ""), "he never answers with a fact of the AI"
+assert say({"do": "say", "say": "Please call a doctor.", "serious": True})["serious"] is True
 for made_up in ("It is 72 degrees.", "See https://x.y", "word " * 60): assert say({"do": "say", "say": made_up})["say"] == "", made_up
-for bad in ({"do": "buy"}, {"do": "go"}, {"do": "list", "kind": "volcano"}, [], "not json", {}, {"do": None}):
+for bad in ({"do": "buy"}, {"do": "know", "about": "stocks"}, {"do": "know", "about": "place"}, {"do": "go"}, {"do": "list", "kind": "volcano"}, [], "not json", {}, {"do": None}):
     try: say(bad); raise SystemExit("no")
     except C.Quiet as e: assert not e.off
 for text in ("", "x", None, "x" * 145, 7):

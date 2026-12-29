@@ -1,5 +1,5 @@
 /* Trae's box: one small pill on the edge of the map. Tap it, say in your own words what you want, put the phone down.
-   The common sentences and every address are understood right here. Only the rest is asked of the server (ask.py), as bare words, without where you are.
+   The common sentences, every address and most questions his book can answer (know.js) are understood right here. Only the rest is asked of the server (ask.py), as bare words, without where you are.
    While the car moves the pill is gone: nobody types and drives. */
 (function(root){
 'use strict';
@@ -88,12 +88,20 @@ function act(a){
   if(a.do==='cancel'){if(!N.dest())return say('No trip is running.');after=null;N.end();return done('Trip ended.')}
   if(a.do==='eta'){var f=N.facts();return N.dest()&&f&&f.remaining_trip?done(f.remaining_trip.replace(/, arrive /,'. We arrive at ')+'.',5000):say('No trip is running. Where to?')}
   if(a.do==='quiet'||a.do==='talk'){var v=TreadAI.heard(),b=document.getElementById('vb');if(a.do==='talk'){if(!v)TreadAI.on();return done('I’m back.')}if(v&&b)b.click();return done('Quiet it is.')}
-  say(a.say||'I can take you places, find what’s close by, or tell you when we get there.')}
-box.addEventListener('submit',function(e){e.preventDefault();var t=inp.value.trim(),me=++turn;if(!t)return;clearTimeout(shutT);inp.value='';var a=parse(t);
+  if(a.do==='know')return tell({know:a.about,place:a.place,when:a.when,trip:a.trip,up:a.up,q:a.place});
+  return shrug(a.say,a.serious)}
+/* a question his book can answer (know.js): in words, sometimes with a photo and the way there */
+function shrug(t,serious){var me=turn;say('Let me see…');return TreadKnow.shrug(t,serious).then(function(x){if(me===turn)say(x)})}
+function tell(q){var me=turn;say('Let me see…');TreadKnow.answer(q).then(function(r){if(me!==turn)return;if(!r)return shrug('');say(r.text);
+  if(r.photo&&/^\/api\/place\/[0-9a-f]+$/.test(r.photo.src)){var f=document.createElement('figure'),i=new Image(),c=document.createElement('a'),n=document.createElement('i');i.alt='';n.textContent=r.photo.by;c.append(n,' · '+r.photo.licence);c.target='_blank';c.rel='noopener noreferrer';if(/^https:\/\/commons\.wikimedia\.org\//.test(r.photo.link))c.href=r.photo.link;i.onerror=function(){f.remove()};i.src=r.photo.src;f.append(i,c);list.appendChild(f);inp.blur()}
+  if(r.go){var b=document.createElement('button'),s=document.createElement('small');b.type='button';b.className='go';b.textContent='Take me there';s.textContent=N.far(r.go);b.appendChild(s);b.onclick=function(){inp.blur();start(r.go)};list.appendChild(b)}
+  if(r.kind)N.where().then(function(ok){return ok?N.around(r.kind):[]}).then(function(L){if(me===turn&&L.length)show(L.slice().sort(function(x,y){return far(x)-far(y)}).slice(0,ASKS),r.text)}).catch(function(){});
+  fit()})}
+box.addEventListener('submit',function(e){e.preventDefault();var t=inp.value.trim(),me=++turn;if(!t)return;clearTimeout(shutT);inp.value='';var k0=TreadKnow.parse(t);if(k0){wants=null;return tell(k0)}var a=parse(t);
   if(wants&&a&&(a.do!=='go'||a.kind))wants=null;                         // he asked for an address and got another wish
   if(wants){var k=wants.k;wants=null;say('Looking…');N.where().then(function(){return N.find(t)}).then(function(L){if(me!==turn)return;if(!L[0]){wants={k:k};return say('I couldn’t find that address. Try adding the city.')}N.save(k,L[0]);return start(L[0])}).catch(function(){if(me===turn)say('I can’t look right now. Try again in a moment.')});return}
   if(a)return act(a);
-  say('One moment…');TreadMaps.ask(t,!!N.dest()).catch(function(){return null}).then(function(a){if(me!==turn)return;act(a||(t.length<34&&t.split(' ').length<5?{do:'go',place:t}:{do:'say'}))})});
+  say('One moment…');TreadMaps.ask(t,!!N.dest()).catch(function(){return null}).then(function(a){if(me!==turn)return;act(a||(t.length<34&&t.split(' ').length<5?{do:'go',place:t}:{do:'say',say:'I didn’t get that one. '+TreadKnow.HELP,serious:true}))})});
 pill.addEventListener('click',open);
 document.addEventListener('pointerdown',function(e){if(wrap.classList.contains('open')&&!wrap.contains(e.target))shut()},true);
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&wrap.classList.contains('open')){shut();pill.focus()}});

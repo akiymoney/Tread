@@ -26,6 +26,7 @@ import chatter
 import directions
 import drivers
 import feeds
+import know
 import places
 import recording_rules
 import sponsors
@@ -210,7 +211,7 @@ def home(request: Request):
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("trae.js"), _read("traffic.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("trae.js"), _read("traffic.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -540,6 +541,17 @@ def place_picture(key: str):
     if not got:
         raise HTTPException(404, "No such picture")
     return Response(got[0], media_type=got[1], headers={"Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff"})
+
+
+@app.post("/api/know")
+def trae_know(request: Request, payload: dict = Body(...)):
+    """What the live feeds know about one question to Trae: weather, storm warnings, airports."""
+    try:
+        return know.look(payload, _who(request)["address"])
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
+    except directions.Refused as e:
+        return _no(e)
 
 
 @app.post("/api/ask")

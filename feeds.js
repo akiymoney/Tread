@@ -57,7 +57,7 @@ function brief(w,d,far){return w.short+(d>89&&!w.there?' in '+far:'')}
 /* said on another trip not long ago, and still the same: a river can stand high for weeks */
 function known(w,now){if(!w.once)return false;try{return now-(JSON.parse(root.localStorage.getItem('tread-news')||'{}')[w.key]||0)<w.once*36e5}catch(e){return false}}
 function told(w,now){if(!w.once)return;try{var m=JSON.parse(root.localStorage.getItem('tread-news')||'{}'),o={};Object.keys(m).forEach(function(k){if(now-m[k]<7e8)o[k]=m[k]});o[w.key]=now;root.localStorage.setItem('tread-news',JSON.stringify(o))}catch(e){}}
-var api={stops:stops,mine:mine,sun:sun,glare:glare,place:place,called:called,ahead:ahead,say:say,brief:brief,known:known,told:told,EVERY:EVERY,SOON:SOON,
+var api={inside:inside,stops:stops,mine:mine,sun:sun,glare:glare,place:place,called:called,ahead:ahead,say:say,brief:brief,known:known,told:told,EVERY:EVERY,SOON:SOON,
   look:function(rt,from,dest,now,places,mem){
     var g=glare(rt,from,now),S=stops(rt,from),M=mine(rt,from,places,dest),sq=function(v){return(Math.floor(v*10+1e-9)/10).toFixed(1)};
     return root.TreadMaps.feeds(root.TreadDrivers.tiles(rt,from),g?sq(g.lat)+','+sq(g.lon):null,S.map(function(p){return[sq(p.lat)+','+sq(p.lon),p.m]})).then(function(L){
