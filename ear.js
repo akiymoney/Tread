@@ -17,18 +17,23 @@ if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 var R=root.SpeechRecognition||root.webkitSpeechRecognition,off=false,now=null;
 function sound(kind){try{if(navigator.audioSession)navigator.audioSession.type=kind}catch(e){}}   // iPhone: ears and voice are two settings
 api.can=function(){return !!R&&!off};
-/* o: lang, part(words so far), done(words), fail(why). byHand: a finger asked for it */
+/* o: lang, open() once the microphone is really on, part(words so far), done(words), fail(why). byHand: a finger asked for it */
 api.hear=function(o,byHand){
-  api.drop();var r,me=now={},text='',t=0,over=false;
-  function end(why){if(over)return;over=true;clearTimeout(t);if(now===me)now=null;sound('playback');if(me.gone)return;if(why)o.fail(why);else o.done(tidy(text))}
-  try{r=new R();me.r=r;sound('play-and-record');r.lang=o.lang||'en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
-    r.onresult=function(e){text='';for(var i=0;i<e.results.length;i++)text+=e.results[i][0].transcript+' ';text=text.trim();if(!me.gone&&!over&&text){clearTimeout(t);t=setTimeout(function(){api.enough()},LONG);o.part(text)}};
-    r.onerror=function(e){var k=e.error;if((k==='not-allowed'||k==='service-not-allowed')&&byHand)off=true;if(text&&k!=='not-allowed')end();else end(k==='no-speech'||k==='aborted'?'nothing':k==='network'?'network':k==='not-allowed'||k==='service-not-allowed'||k==='audio-capture'?'blocked':'nothing')};
-    r.onend=function(){end(text?'':'nothing')};
+  api.drop();var r,me=now={},text='',t=0,over=false,on=false,tries=0;
+  function open(){if(!on&&!over&&!me.gone){on=true;if(o.open)o.open()}}
+  function end(why){if(over)return;
+    if(why==='nothing'&&byHand&&!tries&&!me.enough&&!me.gone){tries=1;clearTimeout(t);setTimeout(start,144);return}   // some phones give up before the first word: once more, by itself
+    over=true;clearTimeout(t);if(now===me)now=null;sound('playback');if(me.gone)return;if(why)o.fail(tries&&why==='blocked'?'nothing':why);else o.done(tidy(text))}
+  function start(){if(me.gone||over)return;if(me.enough){end('nothing');return}
+  try{var q=r=new R();me.r=r;r.onstart=function(){setTimeout(open,987)};r.onaudiostart=open;sound('play-and-record');r.lang=o.lang||'en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+    r.onresult=function(e){if(q!==r)return;open();text='';for(var i=0;i<e.results.length;i++)text+=e.results[i][0].transcript+' ';text=text.trim();if(!me.gone&&!over&&text){clearTimeout(t);t=setTimeout(function(){api.enough()},LONG);o.part(text)}};
+    r.onerror=function(e){if(q!==r)return;q.bad=1;var k=e.error;if(!tries&&(k==='not-allowed'||k==='service-not-allowed')&&byHand)off=true;if(text&&k!=='not-allowed')end();else end(k==='no-speech'||k==='aborted'?'nothing':k==='network'?'network':k==='not-allowed'||k==='service-not-allowed'||k==='audio-capture'?'blocked':'nothing')};
+    r.onend=function(){if(q!==r||q.bad&&tries)return;end(text?'':'nothing')};
     t=setTimeout(function(){api.enough()},DEAF+3000);r.start()}
-  catch(e){end('blocked')}};
+  catch(e){end('blocked')}}
+  start()};
 /* that was all: take what was said */
-api.enough=function(){var m=now;if(!m||!m.r)return;try{m.r.stop()}catch(e){}setTimeout(function(){if(now===m)try{m.r.onend()}catch(e){}},1300)};
+api.enough=function(){var m=now;if(!m||!m.r)return;m.enough=true;try{m.r.stop()}catch(e){}setTimeout(function(){if(now===m)try{m.r.onend()}catch(e){}},1300)};
 api.drop=function(){var m=now;if(!m)return;m.gone=true;now=null;try{m.r.abort()}catch(e){}sound('playback')};
 api.on=function(){return !!now};
 root.TreadEar=api;
