@@ -64,5 +64,5 @@ try:
 except D.Refused:
     pass
 src = open("main.py", encoding="utf-8").read()
-assert '@app.post("/api/know")' in src and '_read("know.js"), _read("ear.js"), _read("trae.js")' in src
+assert '@app.post("/api/know")' in src and '_read("know.js"), _read("ear.js"), _read("reports.js"), _read("trae.js")' in src
 print("know: ok")

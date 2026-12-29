@@ -537,6 +537,10 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #traebox .tr button{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--teal);color:var(--bg1);border:0}
 #traebox .tr svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #m-nav:has(#nvstage.road) #trae,#m-nav:has(#nvpanel:focus-within) #trae,#m-nav:has(#dock.open) #trae,#m-nav:has(#nvsheet:not([hidden])) #trae{display:none}
+#traelist .yn{display:flex;gap:5px}#traelist .yn button{justify-content:center;font-weight:700}#traelist .yn button:first-child{background:#94d7c3;color:#06101b;border:0}
+/* what a driver reported: one amber sign on the map, the words after a tap */
+.rep{display:block;width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;z-index:3}.rep svg{display:block;width:34px;height:34px;margin:5px;fill:#ffb25a;stroke:#06101b;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 3px 5px rgba(6,16,27,.34))}
+.rep span{display:none;position:absolute;left:50%;top:44px;transform:translateX(-50%);padding:5px 13px;border-radius:13px;background:var(--pnl);color:var(--ink);border:1px solid var(--edge);font-size:13px;font-weight:600;white-space:nowrap}.rep.ask span{display:block}.rep.ask{z-index:5}
 /* moving: the same pill, one press to talk. Nothing to type and nothing to choose from on the screen, his voice does that */
 #traepill .mic,#traebox .tr .mic,#trae.ears #traein:placeholder-shown+button .send{display:none}#trae.ears #traein:placeholder-shown+button .mic{display:block}
 #trae.drive #traepill{width:68px;display:grid;place-items:center}#trae.drive #traepill span{display:none}#trae.drive #traepill .mic{display:block;width:34px;height:34px;fill:none;stroke:var(--teal);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
