@@ -3,7 +3,7 @@
 (function(root){
 'use strict';
 var ROAD='(?: (?:in|on|across|all over|blocking|off) (?:the|my|our|this) (?:road|street|highway|freeway|lane|way|shoulder|left lane|right lane|middle|bridge|ramp|exit|left|right))*';
-var KIND=[['light',/\b(?:(?:traffic|stop|red)[ -]?)?(?:lights?|signals?) (?:here )?(?:is|are|'s|looks?) (?:out|down|broken|dead|not working|off|flashing)\b|\b(?:broken|dead) (?:traffic )?(?:light|signal)\b/],
+var KIND=[['police',/\b(?:police(?! station| department)|cops?|(?:state )?troopers?|sheriff|highway patrol|speed trap|patrol car)\b/],['light',/\b(?:(?:traffic|stop|red)[ -]?)?(?:lights?|signals?) (?:here )?(?:is|are|'s|looks?) (?:out|down|broken|dead|not working|off|flashing)\b|\b(?:broken|dead) (?:traffic )?(?:light|signal)\b/],
  ['closed',/\b(?:road|street|lane|exit|ramp|bridge|highway|freeway) (?:is |'s |are )?(?:closed|blocked|shut)\b|\b(?:road|lane) ?(?:closure|block)\b|\bclosed (?:road|street|lane|exit|bridge)\b/],
  ['water',/\b(?:high water|flood(?:ed|ing|s|water)?|standing water|deep water|water (?:on|over|across) the (?:road|street|highway))\b/],
  ['crash',/\b(?:crash(?:ed)?|accidents?|wreck(?:s|ed)?|collision|fender bender|pile ?up)\b/],
@@ -15,24 +15,24 @@ var KIND=[['light',/\b(?:(?:traffic|stop|red)[ -]?)?(?:lights?|signals?) (?:here
 /* a driver who tells, not one who asks: "there is a crash here", never "is there a crash" */
 function said(s){
   var l=String(s||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[.,!“”"]/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:hey |ok |hi )?tra[ey]+ /,'').replace(/^please /,'').replace(/ (?:please|trae|trey)$/,''),i,k='',back;
-  if(!l||/\?/.test(l)||l.split(' ').length>17||/^(?:is|are|was|were|any|what|what's|where|where's|when|why|who|how|do|does|did|can|could|will|would|should|if|take|go|drive|navigate|bring|find|avoid|show|directions?|route|i want|i need|i'd|let's|how's|tell me|play)\b/.test(l))return null;
+  if(!l||/\?/.test(l)||l.split(' ').length>17||/^(?:is|are|was|were|any|what|what's|where|where's|when|why|who|how|do|does|did|can|could|will|would|should|if|take|go|drive|navigate|bring|find|avoid|show|directions?|route|i want|i need|we need|call|get|help|i'd|let's|how's|tell me|play)\b/.test(l))return null;
   for(i=0;i<KIND.length&&!k;i++)if(KIND[i][1].test(l))k=KIND[i][0];if(!k)return null;
   back=/\b(?:other side|other direction|opposite (?:side|direction|lane)|oncoming|going the other way)\b/.test(l);
   var tells=/^(?:there(?:'s| is| are|'re)|(?:i|we) (?:just )?(?:see|saw|passed|got|have|hit|drove)|i'm (?:seeing|passing|looking at)|report|mark|warn|tell (?:them|everyone|everybody|the others|other drivers|people)|watch out|careful|heads up|it'?s|looks like|this|the|we(?:'re| are) (?:passing|behind))\b/.test(l),
       here=/\b(?:here|ahead|right there|up front|just passed|on the (?:road|highway|freeway|shoulder|left|right|street)|in (?:the|my|our) (?:road|lane|street|way|middle|left lane|right lane)|other side)\b/.test(l),
-      bare=l.split(' ').length<=(k==='animal'?0:4);                                     // "big pothole", "crash right here"
+      bare=/^(?:a )?speed trap$/.test(l)||l.split(' ').length<=(k==='animal'||k==='police'?0:4);                                     // "big pothole", "crash right here"
   return tells&&(here||l.split(' ').length<=9)&&!(k==='animal'&&!here)||here||bare?{do:'report',kind:k,back:back}:null}
-var NAME={crash:'crash',object:'object',stalled:'car',pothole:'pothole',closed:'closure',water:'water',animal:'animal',light:'light',works:'construction'};
-var ASK={crash:'A crash, right here.',object:'Something on the road, right here.',stalled:'A stopped vehicle, right here.',pothole:'A pothole, right here.',closed:'The road is closed here.',water:'High water, right here.',animal:'An animal on the road, right here.',light:'The traffic light is out.',works:'Construction, right here.'};
-var STILL={crash:'Is that crash still there?',object:'Is that still on the road?',stalled:'Is that vehicle still there?',pothole:'Is that pothole still there?',closed:'Is the road still closed?',water:'Is the water still there?',animal:'Is that animal still there?',light:'Is that light still out?',works:'Is that construction still there?'};
-var ASKS='Should I tell the other drivers?',SENT='Done. Thanks for looking out.',FAILED='I couldn’t send it. Try again in a moment.',KEPT='Good to know. I’ll keep it up.',GONE='Got it. Thanks.';
-var LABEL={crash:'Crash',object:'Object on the road',stalled:'Stopped vehicle',pothole:'Pothole',closed:'Road closed',water:'High water',animal:'Animal on the road',light:'Traffic light out',works:'Construction'};
+var NAME={police:'police',crash:'crash',object:'object',stalled:'car',pothole:'pothole',closed:'closure',water:'water',animal:'animal',light:'light',works:'construction'};
+var ASK={police:'Police, right here.',crash:'A crash, right here.',object:'Something on the road, right here.',stalled:'A stopped vehicle, right here.',pothole:'A pothole, right here.',closed:'The road is closed here.',water:'High water, right here.',animal:'An animal on the road, right here.',light:'The traffic light is out.',works:'Construction, right here.'};
+var STILL={police:'Are the police still there?',crash:'Is that crash still there?',object:'Is that still on the road?',stalled:'Is that vehicle still there?',pothole:'Is that pothole still there?',closed:'Is the road still closed?',water:'Is the water still there?',animal:'Is that animal still there?',light:'Is that light still out?',works:'Is that construction still there?'};
+var ASKS='Should I tell the other drivers?',SENT='Done. Thanks for looking out.',USA='I only pass on police reports in the United States.',FAILED='I couldn’t send it. Try again in a moment.',KEPT='Good to know. I’ll keep it up.',GONE='Got it. Thanks.';
+var LABEL={police:'Police',crash:'Crash',object:'Object on the road',stalled:'Stopped vehicle',pothole:'Pothole',closed:'Road closed',water:'High water',animal:'Animal on the road',light:'Traffic light out',works:'Construction'};
 /* one sentence, always with who says so. The English ones are also in chatter.py, for his voice */
-var W={en:{one:'A driver reported ',more:'Drivers reported ',d:', {x} ahead',end:'.',crash:'a crash',object:'something on the road',stalled:'a stopped vehicle',pothole:'a pothole',closed:'the road closed',water:'high water',animal:'an animal on the road',light:'a traffic light out',works:'construction'},
-  de:{one:'Ein Fahrer meldet {d}',more:'Mehrere Fahrer melden {d}',d:'in {x} ',end:'.',crash:'einen Unfall',object:'einen Gegenstand auf der Straße',stalled:'ein stehendes Fahrzeug',pothole:'ein Schlagloch',closed:'eine gesperrte Straße',water:'Wasser auf der Straße',animal:'ein Tier auf der Straße',light:'eine ausgefallene Ampel',works:'eine Baustelle'},
-  fr:{one:'Un conducteur signale ',more:'Des conducteurs signalent ',d:' dans {x}',end:'.',crash:'un accident',object:'un objet sur la route',stalled:'un véhicule arrêté',pothole:'un nid-de-poule',closed:'une route fermée',water:'de l’eau sur la route',animal:'un animal sur la route',light:'un feu en panne',works:'des travaux'},
-  es:{one:'Un conductor avisa de ',more:'Varios conductores avisan de ',d:' a {x}',end:'.',crash:'un accidente',object:'un objeto en la vía',stalled:'un vehículo detenido',pothole:'un bache',closed:'una calle cerrada',water:'agua en la vía',animal:'un animal en la vía',light:'un semáforo averiado',works:'obras'},
-  zh:{one:'{d}有司机报告',more:'{d}多位司机报告',d:'前方{x}，',end:'。',crash:'交通事故',object:'路上有障碍物',stalled:'有停驶车辆',pothole:'路面有坑',closed:'道路封闭',water:'路面积水',animal:'路上有动物',light:'红绿灯故障',works:'道路施工'}};
+var W={en:{one:'A driver reported ',more:'Drivers reported ',d:', {x} ahead',end:'.',police:'police',crash:'a crash',object:'something on the road',stalled:'a stopped vehicle',pothole:'a pothole',closed:'the road closed',water:'high water',animal:'an animal on the road',light:'a traffic light out',works:'construction'},
+  de:{one:'Ein Fahrer meldet {d}',more:'Mehrere Fahrer melden {d}',d:'in {x} ',end:'.',police:'Polizei',crash:'einen Unfall',object:'einen Gegenstand auf der Straße',stalled:'ein stehendes Fahrzeug',pothole:'ein Schlagloch',closed:'eine gesperrte Straße',water:'Wasser auf der Straße',animal:'ein Tier auf der Straße',light:'eine ausgefallene Ampel',works:'eine Baustelle'},
+  fr:{one:'Un conducteur signale ',more:'Des conducteurs signalent ',d:' dans {x}',end:'.',police:'la police',crash:'un accident',object:'un objet sur la route',stalled:'un véhicule arrêté',pothole:'un nid-de-poule',closed:'une route fermée',water:'de l’eau sur la route',animal:'un animal sur la route',light:'un feu en panne',works:'des travaux'},
+  es:{one:'Un conductor avisa de ',more:'Varios conductores avisan de ',d:' a {x}',end:'.',police:'policía',crash:'un accidente',object:'un objeto en la vía',stalled:'un vehículo detenido',pothole:'un bache',closed:'una calle cerrada',water:'agua en la vía',animal:'un animal en la vía',light:'un semáforo averiado',works:'obras'},
+  zh:{one:'{d}有司机报告',more:'{d}多位司机报告',d:'前方{x}，',end:'。',police:'有警察',crash:'交通事故',object:'路上有障碍物',stalled:'有停驶车辆',pothole:'路面有坑',closed:'道路封闭',water:'路面积水',animal:'路上有动物',light:'红绿灯故障',works:'道路施工'}};
 function say(r,d,l,far){var T=W[l]||W.en,x=d>89?T.d.replace('{x}',far):'',a=r.n>1?T.more:T.one;return a.indexOf('{d}')>=0?a.replace('{d}',x)+T[r.kind]+T.end:a+T[r.kind]+x+T.end}
 /* ---- where it lies for this car: meters ahead (behind: negative), or null when it is none of our business ---- */
 var K=Math.PI/180;
@@ -44,7 +44,7 @@ function on(rt,r,along){                                                        
 function free(r,g){var p=[r.lat,r.lon],d=km(g.pos,p);if(d>1600||turn(r.way,g.heading)>45)return null;var off=turn(dir(g.pos,p),g.heading);return off<=(d<233?45:21)?d:off>=135&&d<610?-d:null}      // no route: what is in front of the car, on this road or close to it
 function lead(v){return Math.min(1600,Math.max(377,(v||0)*34))}                            // half a minute's warning
 function tiles(p){var o=[],s={};[[-.03,-.03],[-.03,.03],[.03,-.03],[.03,.03]].forEach(function(q){var t=(Math.floor((p[0]+q[0])*10+1e-9)/10).toFixed(1)+','+(Math.floor((p[1]+q[1])*10+1e-9)/10).toFixed(1);if(!s[t]){s[t]=1;o.push(t)}});return o}
-var api={said:said,say:say,on:on,free:free,lead:lead,tiles:tiles,NAME:NAME,ASK:ASK,STILL:STILL,ASKS:ASKS,SENT:SENT,FAILED:FAILED,KEPT:KEPT,GONE:GONE,W:W,LABEL:LABEL};
+var api={said:said,say:say,on:on,free:free,lead:lead,tiles:tiles,NAME:NAME,ASK:ASK,STILL:STILL,ASKS:ASKS,SENT:SENT,USA:USA,FAILED:FAILED,KEPT:KEPT,GONE:GONE,W:W,LABEL:LABEL};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadReports=api;if(root.TREAD_CARDS||!root.TreadNav||!root.TreadMaps)return;
 

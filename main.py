@@ -535,6 +535,8 @@ def road_reports_tell(request: Request, payload: dict = Body(...)):
     """A driver said what he sees, and yes to telling the others. What, where, which way: never who."""
     try:
         return {"id": reports.tell(payload, **_who(request))}
+    except reports.Abroad:
+        return JSONResponse({"code": "usa"}, status_code=403)
     except ValueError:
         raise HTTPException(400, "Bad request.")
     except drivers.Slow:
