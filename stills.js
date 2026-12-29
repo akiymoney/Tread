@@ -28,7 +28,7 @@ function ask(){   // true: go on and record. false: he closed the card
   if(said())return Promise.resolve(true);
   return Promise.race([ready(),new Promise(function(r){setTimeout(r,3000,false)})]).then(function(yes){if(!yes||said())return true;
     if(!card){card=document.createElement('div');card.id='teach';card.className='nvlist';card.setAttribute('role','dialog');card.setAttribute('aria-label','Help BaYou learn the road');
-      card.innerHTML='<b>Help BaYou learn the road?</b><p>While you record, Treadrive takes a still picture from time to time and uses it to train its road vision. Sent without your name or GPS location. Your video stays on your phone.</p><div><button type="button" data-a="yes">Yes</button><button type="button" data-a="no">No, just record</button></div><small>You can change this behind ⓘ.</small>';
+      card.innerHTML='<b>Help BaYou learn the road?</b><p>While you record, Treadrive takes a still picture from time to time and uses it to train its road vision. Sent without your name or GPS location. A picture can show other cars, people, faces and license plates. Your video stays on your phone.</p><div><button type="button" data-a="yes">Yes</button><button type="button" data-a="no">No, just record</button></div><small>You can change this behind ⓘ.</small>';
       card.onclick=function(e){var a=e.target.dataset&&e.target.dataset.a;if(!a)return;choose(a);close(true)};(document.getElementById('driver')||document.body).appendChild(card)}
     card.hidden=false;return new Promise(function(r){answer=r})})}
 function choose(a){said(a);if(a!=='yes')box('readwrite',function(s){return s.clear()}).catch(function(){});label()}
