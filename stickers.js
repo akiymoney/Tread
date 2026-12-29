@@ -1,6 +1,6 @@
 /* Stickers: the big public places on the map, free of charge for everybody, in the same board-piece style as Home and Work. Never an ad, so never the word Ad.
    Two sources. The famous ones are the list below. Airports, hospitals, parks, forests, universities and stadiums come out of the map that is already on the phone, so they are there in every country and nobody is asked for them.
-   A shop, Home and Work always go first; there are few at a time, none touches another; a tap tells the name, a second one goes there.
+   A shop, Home and Work always go first; there are few at a time, none touches another; a tap opens its card: a photo, what it is, how far, and the way there.
    ADD A PLACE: one line in LAND. ADD A LOOK: one drawing in ART (64 x 64, light from the left, base at y 50). */
 (function(root){
 'use strict';
@@ -60,9 +60,20 @@ var api={ART:ART,svg:svg,LAND:LAND,read:read,once:once,choose:choose,MOST:MOST,T
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 if(root.TREAD_CARDS||!root.TreadNav||!document.getElementById('driver'))return;
 var GO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.500 6l6 6-6 6"/></svg>',BUTTONS=['#nvtg','#nvrc','#dock-fab','#traepill','#nvinfo'],on={},all=LAND,seen='',when=0,hush=0;
-function quiet(){clearTimeout(hush);for(var n in on)on[n].e.classList.remove('ask')}
-function make(s){var e=document.createElement('button'),w=document.createElement('span'),b=document.createElement('b'),i=document.createElement('i'),m=document.createElement('small');e.type='button';e.className='piece sticker';e.innerHTML=svg(s.k);b.textContent=s.name;i.innerHTML='Take me there'+GO;w.append(b,m,i);e.appendChild(w);e.setAttribute('aria-label',s.name);
- e.addEventListener('click',function(v){v.stopPropagation();if(e.classList.contains('ask')){quiet();TreadNav.to({lat:s.lat,lon:s.lon,label:s.name});return}quiet();w.style.marginLeft='';m.textContent=TreadNav.far(s);e.classList.add('ask');var r=w.getBoundingClientRect(),h=document.getElementById('nvmap').getBoundingClientRect(),o=Math.max(0,h.left+8-r.left)-Math.max(0,r.right-h.right+8);if(o&&!(root.TreadUp&&TreadUp.get()))w.style.marginLeft=o+'px';hush=setTimeout(quiet,5000)});return e}
+function quiet(){clearTimeout(hush);for(var n in on)if(on[n].e.classList.contains('ask')){on[n].e.classList.remove('ask');on[n].e.firstChild.setAttribute('aria-expanded','false')}}
+/* the piece and its card: a photo (233 x 144), what it is, how far, and one button. The photo comes when it comes, the card does not wait for it */
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
+function make(s){var e=el('div','piece sticker'),t=el('button','st'),w=el('div','card'),b=el('b','',s.name),what=el('p'),m=el('small'),go=el('button','go'),f=el('figure','wait'),asked=false;t.type=go.type='button';t.innerHTML=svg(s.k);t.setAttribute('aria-label',s.name);t.setAttribute('aria-expanded','false');e.dataset.name=s.name;go.innerHTML='Take me there'+GO;w.setAttribute('role','dialog');w.setAttribute('aria-label',s.name);w.append(f,b,what,m,go);e.append(t,w);what.hidden=true;
+ function fit(){if(!e.classList.contains('ask'))return;w.style.marginLeft=w.style.marginTop='';w.classList.remove('up');if(root.TreadUp&&TreadUp.get())return;var h=document.getElementById('nvmap').getBoundingClientRect(),r=w.getBoundingClientRect(),end=h.right-8;if(r.bottom>h.bottom-8&&t.getBoundingClientRect().top-r.height>h.top+8){w.classList.add('up');r=w.getBoundingClientRect()}
+  ['#traepill','#dock-fab','#nvrc'].forEach(function(q){var b=document.querySelector(q);b=b&&b.getBoundingClientRect();if(b&&b.width&&b.left<h.right&&b.left>h.left+h.width/2&&b.top<r.bottom&&b.bottom>r.top)end=Math.min(end,b.left-8)});       // never under a button
+  var o=r.right>end?Math.max(end-r.right,h.left+8-r.left):Math.max(0,h.left+8-r.left);if(o)w.style.marginLeft=o+'px'}
+ function none(){f.remove();fit()}
+ function show(d){what.textContent=d&&d.what||'';what.hidden=!what.textContent;var q=d&&d.photo;if(!q||!/^\/api\/place\/[0-9a-f]+$/.test(q.src))return none();var i=new Image();i.alt='';i.onerror=none;i.onload=function(){var c=el('a');c.append(el('i','',q.by),' · '+q.licence);c.target='_blank';c.rel='noopener noreferrer';if(/^https:\/\/commons\.wikimedia\.org\//.test(q.link))c.href=q.link;f.className='';f.append(i,c)};i.src=q.src;fit()}
+ t.addEventListener('click',function(v){v.stopPropagation();var open=e.classList.contains('ask');quiet();if(open)return;m.textContent=TreadNav.far(s);e.classList.add('ask');t.setAttribute('aria-expanded','true');fit();stay();if(!asked){asked=true;TreadMaps.place(s).then(show,function(){show(null)})}});
+ w.addEventListener('click',function(v){v.stopPropagation();stay()});
+ go.addEventListener('click',function(){quiet();TreadNav.to({lat:s.lat,lon:s.lon,label:s.name})});
+ return e}
+function stay(){clearTimeout(hush);hush=setTimeout(quiet,21000)}
 document.addEventListener('pointerdown',function(e){if(!(e.target.closest&&e.target.closest('.sticker')))quiet()},true);
 function look(){var g=root.__treadGL,m=g&&g.map;if(!m||!root.maplibregl||document.hidden||document.getElementById('nvstage').classList.contains('road'))return;
  var z=m.getZoom(),c=m.getCenter(),at=[z.toFixed(1),c.lat.toFixed(z>11?3:1),c.lng.toFixed(z>11?3:1)].join(),now=Date.now();
