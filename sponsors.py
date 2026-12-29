@@ -26,10 +26,13 @@ LOGO = 144                                         # the shop's logo on the map:
 FRESH, AGAIN = 610, 21                             # seconds an answer is good; after a failure
 TABLE = """CREATE TABLE sponsors (id text PRIMARY KEY, name text NOT NULL, link text NOT NULL DEFAULT '',
  until text NOT NULL DEFAULT '', live boolean NOT NULL DEFAULT false, pics jsonb NOT NULL, made timestamptz NOT NULL DEFAULT now())"""
+OFFER = 34                                         # letters of an offer: two lines on the smallest card
+ACTS = ("go", "call", "order", "book", "more")     # get directions, call now, order now, book now, learn more (sponsor.js)
 MILES = (8, 13, 21, 34, 55, 89)
 TODAY = "(now() AT TIME ZONE 'America/Chicago')::date"                     # the owner's day
 LATER = ("ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS area jsonb",       # added after the first version
          "ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS shop jsonb",
+         "ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS story jsonb",
          "CREATE TABLE IF NOT EXISTS sponsor_counts (sponsor text NOT NULL, day date NOT NULL, seen integer NOT NULL DEFAULT 0, taps integer NOT NULL DEFAULT 0, PRIMARY KEY (sponsor, day))",
          "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS pins integer NOT NULL DEFAULT 0",
          "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS went integer NOT NULL DEFAULT 0")
@@ -57,7 +60,7 @@ def folder():
             # Pictures ship as .b64 text (the repo tool cannot carry binary); content is unchanged.
             data = (HOME / (p["file"] + ".b64")).read_text().strip() if not f.exists() else base64.b64encode(f.read_bytes()).decode()
             pics.append({"data": data, "link": p.get("link", "")})
-        out.append({"id": s["id"], "name": s["name"], "link": s.get("link", ""), "until": s.get("until", ""), "live": True, "pics": pics, "area": None, "shop": None})
+        out.append({"id": s["id"], "name": s["name"], "link": s.get("link", ""), "until": s.get("until", ""), "live": True, "pics": pics, "area": None, "shop": None, "story": None})
     return out
 
 
@@ -84,14 +87,14 @@ def _open():
 
 
 def _write(c, s):
-    c.execute("INSERT INTO sponsors (id,name,link,until,live,pics,area,shop) VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb) ON CONFLICT (id) DO UPDATE SET "
-              "name=EXCLUDED.name, link=EXCLUDED.link, until=EXCLUDED.until, live=EXCLUDED.live, pics=EXCLUDED.pics, area=EXCLUDED.area, shop=EXCLUDED.shop",
-              (s["id"], s["name"], s["link"], s["until"], s["live"], json.dumps(s["pics"]), json.dumps(s["area"]) if s.get("area") else None, json.dumps(s["shop"]) if s.get("shop") else None))
+    c.execute("INSERT INTO sponsors (id,name,link,until,live,pics,area,shop,story) VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s::jsonb) ON CONFLICT (id) DO UPDATE SET "
+              "name=EXCLUDED.name, link=EXCLUDED.link, until=EXCLUDED.until, live=EXCLUDED.live, pics=EXCLUDED.pics, area=EXCLUDED.area, shop=EXCLUDED.shop, story=EXCLUDED.story",
+              (s["id"], s["name"], s["link"], s["until"], s["live"], json.dumps(s["pics"]), json.dumps(s["area"]) if s.get("area") else None, json.dumps(s["shop"]) if s.get("shop") else None, json.dumps(s["story"]) if s.get("story") else None))
 
 
 def _read():
     with _open() as c:
-        return c.execute("SELECT id,name,link,until,live,pics,area,shop FROM sponsors ORDER BY made, id").fetchall()
+        return c.execute("SELECT id,name,link,until,live,pics,area,shop,story FROM sponsors ORDER BY made, id").fetchall()
 
 
 def rows(fresh=False):
@@ -124,7 +127,7 @@ def _files(s):
 def _show(s):
     p = s.get("shop")
     return {"shop": {"lat": p["lat"], "lon": p["lon"], "name": p["name"], "src": "/api/sponsors/%s.webp" % mark(p)} if p else None,
-            "id": s["id"], "name": s["name"], "link": s["link"], "until": s["until"], "area": s.get("area"),
+            "id": s["id"], "name": s["name"], "link": s["link"], "until": s["until"], "area": s.get("area"), "story": s.get("story"),
             "pics": [{"src": "/api/sponsors/%s.webp" % mark(p), "link": p.get("link", "")} for p in s["pics"]]}
 
 
@@ -213,6 +216,40 @@ def _shop(v, have):
     return {"lat": round(lat, 6), "lon": round(lon, 6), "name": name, "data": _data(str(v["src"]), have, w=LOGO, h=LOGO, least=89)}
 
 
+def _story(v, link):
+    """None = the pictures take turns by chance. "order" = they play in their own order. "story" = the photo, then an offer and a button that the phone draws in the sponsor's color."""
+    if not v:
+        return None
+    if not isinstance(v, dict) or v.get("kind") not in ("order", "story"):
+        raise No(400, "Pick how the cards play")
+    if v["kind"] == "order":
+        return {"kind": "order"}
+    offer, color, act = " ".join(str(v.get("offer") or "").split()), str(v.get("color") or "").lower(), v.get("act")
+    if not 1 <= len(offer) <= OFFER:
+        raise No(400, "Write the offer, up to %d letters" % OFFER)
+    if not re.fullmatch(r"#[0-9a-f]{6}", color):
+        raise No(400, "Pick a color")
+    if act not in ACTS:
+        raise No(400, "Pick the button")
+    out = {"kind": "story", "offer": offer, "color": color, "act": act}
+    if act == "call":
+        out["phone"] = re.sub(r"[\s().-]", "", str(v.get("phone") or ""))
+        if not re.fullmatch(r"\+?[0-9]{7,15}", out["phone"]):
+            raise No(400, "That phone number does not look right")
+    elif act == "go":
+        try:
+            t = v["to"]
+            lat, lon, name = float(t["lat"]), float(t["lon"]), " ".join(str(t["name"]).split())[:144]
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180 and name):
+                raise ValueError
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise No(400, "Pick the address the button leads to")
+        out["to"] = {"lat": round(lat, 6), "lon": round(lon, 6), "name": name}
+    elif not link:
+        raise No(400, "This button needs the web link")
+    return out
+
+
 def save(d):
     name = " ".join(str(d.get("name") or "").split())
     if not 1 <= len(name) <= 55:
@@ -225,8 +262,11 @@ def save(d):
         except ValueError:
             raise No(400, "The last day must be a date")
     link, asked, area = _link(d.get("link")), d.get("pics"), _area(d.get("area"))
+    story = _story(d.get("story"), link)
     if not isinstance(asked, list) or not 1 <= len(asked) <= MOST or not all(isinstance(p, dict) for p in asked):
         raise No(400, "One, two or three pictures")
+    if story and story["kind"] == "story" and len(asked) != 1:
+        raise No(400, "A story has one photo. The app draws the other two cards")
     have = {mark(p): p["data"] for s in rows(True) for p in _files(s)}
     sid = str(d.get("id") or "")
     pics = []
@@ -236,7 +276,7 @@ def save(d):
     with _open() as c:
         if sid and not c.execute("SELECT 1 FROM sponsors WHERE id=%s", (sid,)).fetchone():
             raise No(404, "That sponsor is gone")
-        _write(c, {"id": sid or secrets.token_hex(8), "name": name, "link": link, "until": until, "live": d.get("live") is True, "pics": pics, "area": area, "shop": shop})
+        _write(c, {"id": sid or secrets.token_hex(8), "name": name, "link": link, "until": until, "live": d.get("live") is True, "pics": pics, "area": area, "shop": shop, "story": story})
     return desk()
 
 
