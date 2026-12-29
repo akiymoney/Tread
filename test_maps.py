@@ -60,6 +60,13 @@ def test_route_in_the_shape_the_app_reads():
     assert SECRET not in json.dumps(r)
 
 
+def test_his_own_way():
+    with geo(trip()) as asked: r = D.route(HERE, THERE, "v", via=[29.77, -95.38])
+    assert "waypoints=29.760000,-95.370000|29.770000,-95.380000|29.750000,-95.400000" in asked[0] and "intermediate_waypoint_mode=pass_through" in asked[0] and r["duration"] == 700, asked
+    with geo(trip()) as asked: D.route(HERE, THERE, "v", way="bike", via=[29.77, -95.38]); assert "pass_through" not in asked[0]
+    with geo(trip()) as asked: refused(lambda: D.route(HERE, THERE, "v", via="x"), 400, "bad"); assert not asked
+
+
 def test_by_car_by_bike_and_on_foot():
     for way, mode in (("car", "drive"), ("bike", "bicycle"), ("foot", "walk")):
         with geo(trip()) as asked:

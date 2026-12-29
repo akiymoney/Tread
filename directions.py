@@ -199,7 +199,7 @@ def busy_time(args):
         return 0
 
 
-def route(a, b, phone="", address="", way="car", busy=False):
+def route(a, b, phone="", address="", way="car", busy=False, via=None):
     a, b = point(a), point(b)
     if not isinstance(way, str) or way not in WAYS:
         raise Refused(400, "bad", "I know the way by car, by bike and on foot.")
@@ -210,6 +210,11 @@ def route(a, b, phone="", address="", way="car", busy=False):
     spend(1)
     args = {"waypoints": f"{a[0]:.6f},{a[1]:.6f}|{b[0]:.6f},{b[1]:.6f}", "mode": WAYS[way],
             "details": "instruction_details", "units": "metric", "lang": "en", "format": "geojson"}
+    if via is not None and way == "car":                    # the driver's own way (memory.js): through this point, without a stop
+        v = point(via)
+        args["waypoints"] = f"{a[0]:.6f},{a[1]:.6f}|{v[0]:.6f},{v[1]:.6f}|{b[0]:.6f},{b[1]:.6f}"
+        args["intermediate_waypoint_mode"] = "pass_through"
+        spend(1)
     later = _pool.submit(busy_time, args) if busy is True and way == "car" else None
     j = _get("v1/routing", args)
     try:
