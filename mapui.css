@@ -90,7 +90,6 @@ html{-webkit-tap-highlight-color:transparent}
 #m-nav .nvsum>.tile:last-child{left:220px;transform:none;bottom:max(21px,env(safe-area-inset-bottom));width:min(377px,calc(100% - 241px))}
 @container driver (max-width:609px){
 #m-nav .nvsum>.tile:last-child{left:89px;width:calc(100% - 110px)}
-#m-nav:has(#dock.open) .nvsum>.tile:last-child{visibility:hidden}
 }
 /* the turn arrow is made of the lane's own light: a lit head and three lights behind it, long to short like the lane sides down the road. They light up one after the other toward the turn */
 #driver .turnzone{filter:none}
@@ -123,10 +122,9 @@ body[data-route] #m-nav .nvsum{display:grid;grid-template-columns:1fr;gap:8px;po
 /* messages stay at the top now that the turn card has moved */
 body[data-route] #m-nav #nvmsg{top:calc(max(8px,env(safe-area-inset-top)) + 89px)}
 
-/* narrower screens: card sits above the corner buttons, hides while the arc is open */
+/* narrower screens: card sits above the corner buttons */
 @container driver (max-width:779px){
 body[data-route] #m-nav .nvsum{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 68px);width:min(377px,calc(100% - 26px))}
-body[data-route] #m-nav:has(#dock.open) .nvsum{visibility:hidden}
 }
 
 /* card: bottom edge level with + and C, centered between them on every screen */
@@ -139,8 +137,8 @@ body[data-route] #m-nav .nvsum{padding:8px;gap:5px}
 #m-nav#m-nav .nvsum>.tile:last-child{gap:5px}
 #m-nav#m-nav .nvsum>.tile>.nvsay,#m-nav#m-nav .nvsum>.tile>.nvexpand{padding:3px 0}
 }
-/* hide the card only while the open arc would cover it */
-@container driver (max-width:816px){body[data-route] #m-nav:has(#dock.open) .nvsum{visibility:hidden}}
+/* the open arc lies over the trip card and the sponsor card. It hides neither: nobody gets rid of an ad by opening the places */
+#dock.open{z-index:7}
 
 /* C one Fibonacci step smaller: 55 to 34 */
 #nvrc{width:34px;height:34px;min-height:34px}

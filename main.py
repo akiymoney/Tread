@@ -30,6 +30,7 @@ import heritage
 import know
 import lines
 import reports
+import rests
 import places
 import recording_rules
 import sponsors
@@ -597,6 +598,15 @@ def place_picture(key: str):
 def heritage_list():
     """The World Heritage sites for the map. The same list for everybody."""
     got = heritage.sites()
+    if not got:
+        return Response(status_code=503)
+    return JSONResponse(got, headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/api/rests")
+def rest_stops():
+    """The rest stops along the big US highways. The same list for everybody."""
+    got = rests.stops()
     if not got:
         return Response(status_code=503)
     return JSONResponse(got, headers={"Cache-Control": "public, max-age=86400"})

@@ -299,6 +299,7 @@ NEAR = {                      # what the driver taps -> Geoapify's names for it
     "police": "service.police",
     "post": "service.post.office",
     "airport": "airport",
+    "camping": "camping.camp_site,camping.caravan_site",
 }
 NAMELESS = ("gas", "parking", "charging", "restroom", "atm", "post")      # these help without a name, the others do not
 NEAR_M = 48_280               # how far around the car we look: 30 miles
