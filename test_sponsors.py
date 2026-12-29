@@ -70,7 +70,7 @@ class Fake:
         elif q.startswith("CREATE"):
             Fake.table = {}
         elif q.startswith("INSERT"):
-            Fake.table[a[0]] = dict(zip(("id", "name", "link", "until", "live"), a), pics=json.loads(a[5]), area=json.loads(a[6]) if a[6] else None, shop=json.loads(a[7]) if a[7] else None)
+            Fake.table[a[0]] = dict(zip(("id", "name", "link", "until", "live"), a), pics=json.loads(a[5]), area=json.loads(a[6]) if a[6] else None, shop=json.loads(a[7]) if a[7] else None, story=json.loads(a[8]) if a[8] else None)
         elif q.startswith("DELETE"):
             Fake.table.pop(a[0], None)
         elif q.startswith("SELECT 1"):
@@ -130,6 +130,18 @@ no(409, S.save, dict(one, shop=dict(M, src="/api/sponsors/%s.webp" % ("0" * 21))
 S.count(one["id"], "pin", "z"); S.count(one["id"], "pin", "z"); S.count(one["id"], "go", "z"); no(400, S.count, "plus", "pin")
 assert [(x["pins"], x["went"], x["shop"]) for x in S.results() if x["id"] == one["id"]] == [(2, 1, True)]
 Fake.counts.clear(); assert S.save(dict(one, shop=None))[1]["shop"] is None
+# a story: one photo, an offer, a color and a button. The app draws the last two cards
+T = {"kind": "story", "offer": " Free cookie  with any coffee", "color": "#FF8A5C", "act": "go", "to": {"lat": 29.760412, "lon": -95.369803, "name": "1200 Main Street, Houston"}}
+P1 = one["pics"][:1]
+d = S.save(dict(one, pics=P1, story=T)); t = S.public()[1]["story"]
+assert t == {"kind": "story", "offer": "Free cookie with any coffee", "color": "#ff8a5c", "act": "go", "to": T["to"]} == d[1]["story"] and S.public()[0]["story"] is None
+assert S.save(dict(one, pics=P1, story=dict(T, act="call", phone="+1 (713) 555-0100")))[1]["story"] == {"kind": "story", "offer": "Free cookie with any coffee", "color": "#ff8a5c", "act": "call", "phone": "+17135550100"}
+assert "to" not in S.save(dict(one, pics=P1, story=dict(T, act="order")))[1]["story"]
+for bad in (dict(T, offer=""), dict(T, offer="x" * 35), dict(T, color="red"), dict(T, color="#fff"), dict(T, color="#ff8a5c;x"), dict(T, act="buy"), dict(T, to=None), dict(T, to={"lat": 91, "lon": 1, "name": "x"}), dict(T, act="call"), dict(T, act="call", phone="tel:1"), dict(T, act="call", phone="555"), dict(T, kind="x"), "story"):
+    no(400, S.save, dict(one, pics=P1, story=bad))
+no(400, S.save, dict(one, link="", pics=P1, story=dict(T, act="book")))
+no(400, S.save, dict(one, story=T))
+assert S.save(dict(one, pics=new["pics"], story={"kind": "order", "x": 1}))[1]["story"] == {"kind": "order"} and S.save(dict(one, story=None))[1]["story"] is None
 # seen and tapped: totals, only for what is live, and not without end
 S.count("first", "seen", "a"); S.count("first", "seen", "b"); S.count("first", "tap", "a")
 no(400, S.count, "first", "love"); no(400, S.count, "gone", "seen"); no(400, S.count, None, "seen")
