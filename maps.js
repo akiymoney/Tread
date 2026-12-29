@@ -84,6 +84,7 @@ function phone(){   /* a random number so the server can count routes for one ph
   try{var k=localStorage.getItem('tread.phone');if(!k){k=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);localStorage.setItem('tread.phone',k)}return k}catch(e){return''}
 }
 function post(path,body,signal){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Tread-Phone':phone()},body:JSON.stringify(body),signal:signal})}
+api.place=function(p){return post('/api/place',{name:p.name,k:p.k,lat:p.lat,lon:p.lon}).then(function(r){return r.status===200?r.json():null})};   /* a public place: what it is and how it looks */
 api.ask=function(text,trip){return post('/api/ask',{text:text,trip:trip}).then(function(r){return r.status===200?r.json():null})};   /* only what the phone does not understand by itself */
 api.trae=function(facts){return post('/api/trae',facts)};   /* Trae's small talk */
 api.still=function(blob,name){return fetch('/api/stills',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Tread-Phone':phone(),'X-Still':name},body:blob})};   /* stills.js */

@@ -26,6 +26,7 @@ import chatter
 import directions
 import drivers
 import feeds
+import places
 import recording_rules
 import sponsors
 import stills
@@ -520,6 +521,25 @@ def trae_small_talk(request: Request, payload: dict = Body(...)):
         raise HTTPException(400, "Bad request.")
     except chatter.Quiet as e:
         return Response(status_code=503 if e.off else 204)
+
+
+@app.post("/api/place")
+def place_look(request: Request, payload: dict = Body(...)):
+    """A public place on the map: what it is, and a free photo of it."""
+    try:
+        return places.look(payload, _who(request)["address"])
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
+    except places.Slow:
+        return Response(status_code=429)
+
+
+@app.get("/api/place/{key}")
+def place_picture(key: str):
+    got = places.picture(key)
+    if not got:
+        raise HTTPException(404, "No such picture")
+    return Response(got[0], media_type=got[1], headers={"Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff"})
 
 
 @app.post("/api/ask")
