@@ -108,6 +108,7 @@ function name(p){return p.label.split(',')[0].trim()}
 function mine(){return N.where().then(function(ok){var p=me();if(!ok||!p)throw new Error('say:I need your location for that.');return p})}
 /* a place by its name: home, work, one he knows, or the search */
 function find(q){var P=N.places();if(q==='home'||q==='work'){if(P[q])return Promise.resolve(Object.assign({},P[q],{as:q==='home'?'home':'work'}));throw new Error('say:I don’t know your '+q+' address yet. Say “take me '+(q==='home'?'home':'to work')+'” and I’ll ask for it.')}
+  var f=root.TreadFamous&&TreadFamous(q);if(f)return Promise.resolve(f);
   return N.find(q).then(function(L){if(!L[0])throw new Error('say:I couldn’t find that place. Try adding the state or country.');return L[0]})}
 function far(p){var a=me();return a?Math.abs(a.lon-p.lon)>11:false}
 function weather(a){
@@ -141,11 +142,13 @@ function traffic(){var r=N.road(),on=N.dest();if(!on||!r)return Promise.resolve(
 /* what a place is, with its photo, and the way there */
 function place(a){return find(a.place).then(function(p){var n=name(p),W=a.place.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(function(w){return w.length>2&&!/^(the|and|national|park|city)$/.test(w)}),L=p.label.toLowerCase();
   if(!W.some(function(w){return L.indexOf(w)>=0}))return null;
-  var k=/park|forest|mountain|canyon|wilderness/i.test(n)?'forest':/beach|seashore|island/i.test(n)?'beach':'';
+  var k=p.k||(/park|forest|mountain|canyon|wilderness/i.test(n)?'forest':/beach|seashore|island/i.test(n)?'beach':'');
   return M.place({name:n,k:k,lat:p.lat,lon:p.lon}).then(function(d){return d&&d.what?d:k?d:M.place({name:n,k:'downtown',lat:p.lat,lon:p.lon})}).then(function(d){return d&&(d.what||d.photo)?{text:n+': '+(d.what||'here it is')+'.',photo:d.photo,go:p}:{text:n+' is on my map, but my book has no page on it.',go:p}})})}
 /* something true, right now, that he does know. Another one each time */
+function elsewhere(){var L=root.TreadFamous?TreadFamous.all:[],q=L[Math.floor(Math.random()*L.length)];if(!q)return Promise.resolve('');      // he doesn't know where we are: how it looks at one of the famous places
+  return M.know({about:'weather',stops:[[sq(q),0]]}).then(function(j){var r=j.rows&&j.rows[0];return r?'it’s '+deg(r[1])+(r[2]?' with '+WHAT[r[2]]:' and '+r[3])+' at '+(/^(?:Texas Capitol|Washington Mon|Lincoln|Statue|Golden|Gateway|Space|White|United|Eiffel|Arc|Colosseum|Leaning|Acropolis|Great Pyramid|Sydney Opera|Burj|CN|Taj|San Jac|Schwarz|Reichs|Brand)/.test(q.name)?'the ':'')+q.name+' right now.':''}).catch(function(){return''})}
 function fact(){
-  var p=me(),n=turn++;if(!p)return Promise.resolve('');
+  var p=me(),n=turn++;if(!p)return elsewhere();
   var A=[function(){return sunny({up:TreadFeeds.sun(Date.now(),p.lat,p.lon).alt<0}).then(function(t){return t.replace(/^S/,'s').replace(/ in about/,' in about')})},function(){return weather({}).then(function(t){return t===GONE?'':N.dest()?t:'it’s '+t.replace(/^(\S+)( right now\.| and| with)/,'$1$2')})},function(){return airports({q:''}).then(function(t){return/lists no|late|held/.test(t)&&!/^My|reach/.test(t)?t.replace(/ Your own.*$/,'').replace(/^The /,'the ').replace(/^Flights/,'flights').replace(/^Dep/,'dep').replace(/^Arr/,'arr'):''})}];
   return A[n%3]().then(function(t){return t||A[0]()}).catch(function(){return A[0]()}).catch(function(){return''})}
 /* he doesn't know: he says so, and tells something he does know instead. Never when it is serious */
