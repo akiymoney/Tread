@@ -26,6 +26,7 @@ import chatter
 import directions
 import drivers
 import feeds
+import heritage
 import know
 import places
 import recording_rules
@@ -541,6 +542,15 @@ def place_picture(key: str):
     if not got:
         raise HTTPException(404, "No such picture")
     return Response(got[0], media_type=got[1], headers={"Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff"})
+
+
+@app.get("/api/heritage")
+def heritage_list():
+    """The World Heritage sites for the map. The same list for everybody."""
+    got = heritage.sites()
+    if not got:
+        return Response(status_code=503)
+    return JSONResponse(got, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.post("/api/know")
