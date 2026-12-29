@@ -6,11 +6,28 @@ var DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'
 function clean(s){return String(s||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[“”"?!]/g,'').replace(/\s+/g,' ').replace(/^(?:hey |ok |hi )?trae[,:]? /,'').replace(/^(?:can|could|would) you (?:please )?|^please /,'').replace(/^(?:tell me|check|show me|do you know|give me|look up)(?: me)? (?!about)/,'').replace(/[\s.,]*(?:please|thanks|thank you)?[\s.,]*$/,'').trim()}
 function when(t){var m=/\b(today|tonight|tomorrow|this (?:morning|afternoon|evening)|(?:on |this |next )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)|(?:this |the |on the )?weekend)\b/.exec(t);if(!m)return{t:t,when:''};
   return{t:t.replace(m[0],' ').replace(/\s+/g,' ').trim(),when:m[2]||(/weekend/.test(m[1])?'saturday':/morning|afternoon/.test(m[1])?'today':/evening/.test(m[1])?'tonight':m[1])}}
+/* just talking. Answered right here, with sentences he recorded (voice/lines.txt) */
+var CHAT={fine:["Doing great. I get to ride around all day with you.","I'm good. Fully charged and nowhere better to be.","Better now. It was a little quiet in here."],
+  who:["I'm Trae. I ride along, I watch the road with you, and I try not to talk too much."],thanks:["Anytime.","That's what I'm here for."],hey:["Hey. Good to hear your voice.","Hey there. I'm all ears."],bye:["Take care. I'll be right here."],
+  nice:["Careful. I could get used to that."],real:["I'm an AI. But my sense of direction is very real."],
+  joke:["I would tell you a joke about the road, but it's a long one.","I used to get lost a lot. Then I became a map.","Why did the traffic light turn red? You would too, if you had to change in front of everybody."],
+  kitt:["KITT could jump over trucks. I just tell you when to turn."],rough:["That sounds rough. I'm right here with you."],good:["Glad to hear it. Good days are even better with the windows down."],tired:["If you're tired, let's stop for a bit."]};
+var TALK=[['fine',/^(?:how (?:are|r) (?:you|u|ya)(?: doing| feeling)?|how(?:'s| is) it going|how(?:'s| is) (?:your day|life|everything)(?: going)?|how(?:'ve| have) you been|how do you (?:do|feel)|how you doing|what'?s up|sup|you (?:good|ok|okay|alright))(?: today| tonight| this morning| buddy| man| my friend)?$/],
+  ['who',/^(?:who are you|what(?:'s| is) your name|what are you|tell me about yourself)$/],['thanks',/^(?:ok |okay |great |perfect |cool |nice )?(?:thanks|thank you|thx|merci|danke|gracias)(?: (?:so much|a lot|very much|man|buddy|my friend|you))*$/],
+  ['hey',/^(?:hey|hi|hello|yo|hey there|hi there|good (?:morning|afternoon|evening))(?: buddy| man| my friend)?$/],['bye',/^(?:bye|goodbye|good night|see you(?: later| tomorrow)?|talk to you later)$/],
+  ['nice',/^(?:you(?:'re| are) (?:so |really |very |pretty |the )?(?:funny|great|awesome|amazing|cool|smart|the best|best|good|nice|sweet)|i (?:love|like) you|good (?:job|boy|bot)|well done|nice (?:job|work))$/],
+  ['real',/^are you (?:a )?(?:real|human|person|robot|machine|ai|an ai|alive|a real person)$/],['joke',/^(?:(?:tell|give) me a(?:nother)? joke|(?:say|got) (?:something|anything) funny|make me laugh|another joke|do you know (?:a|any) jokes?|joke)$/],
+  ['kitt',/\b(?:kitt|knight rider)\b/],['tired',/^(?:i'?m|i am|i feel) (?:so |really |very |getting |a (?:little|bit) )*(?:tired|sleepy|exhausted)$/],
+  ['rough',/^(?:i(?:'m| am) (?:having|had)|i had|it'?s been|what) (?:a|an) (?:really |very |such )?(?:bad|rough|hard|tough|long|stressful) (?:day|week|morning|night)$|^i(?:'m| am) (?:so |really |very )?stressed(?: out)?$/],
+  ['good',/^(?:i(?:'m| am) (?:doing )?(?:good|great|fine|well|happy)|i(?:'m| am) having a (?:good|great) day|(?:it'?s|what) a (?:good|great|beautiful) day)(?: today)?$/]];
+function chat(s){var l=String(s||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z' ]/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:(?:hey|ok|hi|so|and|well) )?trae?y? (?=.)/,'').replace(/ (?:trae|trey)$/,'').replace(/^(?:hey|hi|hello|so|well) (?=(?:how|what|who|are|tell|you|i)\b)/,'').trim();
+  for(var i=0;i<TALK.length;i++)if(TALK[i][1].test(l))return{know:'chat',about:TALK[i][0]};return null}
 var DANGER=/\b(?:heart attack|stroke|can'?t breathe|not breathing|unconscious|overdos\w*|bleeding|been (?:shot|stabbed)|(?:had|in) (?:an? |a bad )?(?:accident|crash|wreck)|(?:call|need) (?:911|112|an ambulance)|(?:kill|hurt|harm) (?:myself|me|himself|herself)|suicid\w*|want to die|end my life)\b/;
 /* a sentence -> what to look up, or null: then somebody else has to understand it */
 function parse(s){
-  var l=clean(s),m;if(!l)return null;if(DANGER.test(l))return{know:'danger',talk:/myself|suicid|want to die|end my life/.test(l)};
-  if(/^(?:help|what can (?:you|i) (?:do|ask)(?: you)?|what do you know|what else (?:can you do|do you know)|who are you|surprise me|tell me something(?: i don'?t know)?|tell me a fact|fun fact)$/.test(l))return{know:/surprise|something|fact/.test(l)?'fact':'help'};
+  var l=clean(s),m;if(!l)return chat(s);if(DANGER.test(l))return{know:'danger',talk:/myself|suicid|want to die|end my life/.test(l)};
+  if((m=chat(s)))return m;
+  if(/^(?:help|what can (?:you|i) (?:do|ask)(?: you)?|what do you know|what else (?:can you do|do you know)|surprise me|tell me something(?: i don'?t know)?|tell me a fact|fun fact)$/.test(l))return{know:/surprise|something|fact/.test(l)?'fact':'help'};
   if(/^(?:what time is it|the time|time|what(?:'s| is) the time|what day is it|what(?:'s| is) (?:today'?s date|the date))$/.test(l))return{know:'time'};
   if(/^(?:(?:take|bring|drive|guide|navigate|get) (?:me|us)|go|drive|navigate|directions?|route|find|where(?:'s| is))\b/.test(l))return null;
   if(/\b(?:unesco|world heritage)\b/.test(l)){m=/ (?:in|near|around) (?!me\b|here\b|the (?:world|area)|by\b)([a-z].+)$/.exec(l);return{know:'heritage',place:m?m[1]:''}}
@@ -98,7 +115,7 @@ function flights(L,ok){
   var late=L.filter(function(p){return p[4]}),fine=L.filter(function(p){return!p[4]}).map(function(p){return p[1]});
   return late.map(function(p){return p[4]}).concat(fine.length?['The FAA lists no big delays at '+(fine.length>1?fine.slice(0,-1).join(', ')+' or '+fine[fine.length-1]:fine[0])+' right now.']:[]).concat('Your own flight can still differ.').join(' ')}
 var DUNNO=['That page isn’t in my book.','You got me. That one isn’t in my book.','Not my road, that one.'],HELP='Ask me about the weather anywhere or along your whole trip, storm warnings, late airports, sunset, traffic, World Heritage sites, or what a place is. I also find gas, food and parking, and take you there.';
-var api={parse:parse,clean:clean,here:here,day:day,trip:trip,points:points,sun:sun,ports:ports,flights:flights,HELP:HELP,DUNNO:DUNNO,span:span};
+var api={CHAT:CHAT,parse:parse,clean:clean,here:here,day:day,trip:trip,points:points,sun:sun,ports:ports,flights:flights,HELP:HELP,DUNNO:DUNNO,span:span};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadKnow=api;if(root.TREAD_CARDS||!root.TreadNav||!root.TreadMaps)return;
 
@@ -157,10 +174,11 @@ function fact(){
   return A[n%3]().then(function(t){return t||A[0]()}).catch(function(){return A[0]()}).catch(function(){return''})}
 /* he doesn't know: he says so, and tells something he does know instead. Never when it is serious */
 function shrug(said,serious){if(serious)return Promise.resolve(said||'That’s one for somebody who really knows. I only do roads.');return fact().then(function(t){return(said||DUNNO[turn%3])+(t?' But I do know this: '+t:'')})}
-api.shrug=shrug;
+api.shrug=shrug;var nth={};
 /* -> {text, photo, go, kind} */
 api.answer=function(a){var k=a.know;return Promise.resolve().then(function(){
   if(k==='danger')return a.talk?{text:'Please don’t stay alone with this. Call or text 988 in the US, or your local emergency number. They are there right now.'}:{text:'Call 911 now, or the emergency number where you are.',kind:'hospital'};
+  if(k==='chat'){var C=CHAT[a.about],n=nth[a.about]=((nth[a.about]===undefined?Math.floor(Math.random()*C.length):nth[a.about]+1)%C.length);return{text:C[n].replace(/'/g,'’'),kind:a.about==='tired'?'coffee':''}}
   if(k==='help')return HELP;if(k==='time')return'It’s '+clock(Date.now())+', '+new Date().toLocaleDateString(US?'en-US':undefined,{weekday:'long',month:'long',day:'numeric'})+'.';
   if(k==='fact')return fact().then(function(t){return t?cap(t):HELP});
   return k==='weather'?weather(a):k==='sun'?sunny(a):k==='traffic'?traffic():k==='airports'?airports(a):k==='warnings'?warnings():k==='heritage'?heritage(a):k==='place'?place(a):null})

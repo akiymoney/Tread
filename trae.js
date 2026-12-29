@@ -128,6 +128,7 @@ function act(a){
   if(a.do==='eta'){var f=N.facts();return N.dest()&&f&&f.remaining_trip?done(f.remaining_trip.replace(/, arrive /,'. We arrive at ')+'.',5000):out('No trip is running. Where to?',true)}
   if(a.do==='quiet'||a.do==='talk'){var v=TreadAI.heard(),b=document.getElementById('vb');if(a.do==='talk'){if(!v)TreadAI.on();return done('I’m back.')}if(v&&b)b.click();return done('Quiet it is.')}
   if(a.do==='know')return tell({know:a.about,place:a.place,when:a.when,trip:a.trip,up:a.up,q:a.place});
+  if(a.friendly&&a.say)return out(a.say);
   return shrug(a.say,a.serious)}
 /* a question his book can answer (know.js): in words, sometimes with a photo and the way there */
 function shrug(t,serious){var me=turn;say('Let me see…');return TreadKnow.shrug(t,serious).then(function(x){if(me===turn)out(x)})}

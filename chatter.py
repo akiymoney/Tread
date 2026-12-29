@@ -4,7 +4,10 @@ voice says it. ElevenLabs is asked again by itself after the rest below, so his 
 
 A hello, trip talk, and the trip itself: where to, when we get there and how far. Turns and warnings are recordings on the phone (voice.js) and never come from here.
 Render settings: OPENAI_API_KEY (without it this is simply off) and ELEVENLABS_API_KEY.
-Optional: ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL, TRAE_DAY_CREDITS.
+Optional: ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL, TRAE_DAY_CREDITS (a fixed limit a day instead of the one below).
+
+What a day may cost follows what is really left on the ElevenLabs account: twice an even share of it until the next refill, asked once an hour.
+A quiet day leaves more for a busy one, a bigger plan counts by itself, and it can never run dry. A key that may not see the balance: 900.
 
 The phone sends the kind of moment, its hour and weekday, the minutes left, whether the trip goes to home or work,
 and a few small counts from the trip so far, which it keeps itself.
@@ -26,8 +29,10 @@ VOICE = "vTbKs2Em7QTWNOxgX8DT"     # Trae M.
 MODEL = "eleven_v4_turbo"          # the quick one, half a credit a letter
 PHONE_DAY = 13                     # lines one phone may ask for in a day
 TRIP_DAY = 34                      # and how often it may hear where the trip goes and when it gets there
-TALK = .68                         # small talk may use this much of the day's credits. The rest is kept for the trips
-ADDRESS_DAY = 89                   # and everyone behind one internet address
+TALK = .5                          # small talk may use this much of the day's credits
+ANSWERS = .89                      # and with his answers to what people ask him, this much. The rest is kept for the trips
+ANSWER_DAY, ANSWER = 89, 233       # answers one phone may hear in a day, letters in one of them
+ADDRESS_DAY = 233                  # and everyone behind one internet address
 DAY = 987                          # and all phones together: what OpenAI may be asked, whoever does the talking
 LONGEST = 120                      # letters in one line
 KINDS = ("hello", "start", "middle", "arrived")
@@ -67,6 +72,7 @@ class Quiet(Exception):
 
 _lock = threading.Lock()
 _day = [None, 0.0, {}]             # which day, credits used, who -> lines asked for. In memory only
+_purse = [900, 0.0]               # credits for today, and when to ask for the balance again
 _rest = {}                         # service -> no asking before this time, after it said no
 _said = deque(maxlen=13)           # Trae's own last lines, so he does not repeat himself
 _kept = {}                         # (moment, part of day) -> lines without a time in them, said again when there is nothing new to say
@@ -78,9 +84,28 @@ def on():
 
 def _limit():
     try:
-        return max(0, int(os.environ.get("TRAE_DAY_CREDITS", "900")))
-    except ValueError:
-        return 900
+        return max(0, int(os.environ["TRAE_DAY_CREDITS"]))
+    except (KeyError, ValueError):
+        pass
+    if time.time() > _purse[1] and os.environ.get("ELEVENLABS_API_KEY", "").strip():
+        _purse[1] = time.time() + 3600
+        threading.Thread(target=_look, daemon=True).start()              # nobody waits for it
+    return _purse[0]
+
+
+def _look():
+    try:
+        r = urllib.request.Request("https://api.elevenlabs.io/v1/user/subscription", headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"].strip()})
+        with urllib.request.urlopen(r, timeout=8) as a:
+            _purse[0] = share(json.loads(a.read()), time.time(), _day[1])
+    except Exception as e:
+        print("[trae] balance: %s" % (getattr(e, "code", 0) or type(e).__name__))
+
+
+def share(d, now, used=0):
+    """Today's limit from what is left on the account. used: already spent today, so it is not counted twice."""
+    left, days = d["character_limit"] - d["character_count"], max(1, (d["next_character_count_reset_unix"] - now) / 86400)
+    return max(0, int(min(left, (left + used) / days * 2)))
 
 
 def _today():
@@ -339,7 +364,21 @@ def feed(p, phone="", address=""):
         return {"text": text, "sound": ""}
 
 
+STREET = re.compile(r"\b\d{1,6}[A-Za-z]?\s+(?:[NSEW]\.?\s+)?[A-Z][\w'’.-]*(?:\s+[A-Z][\w'’.-]*){0,3}\s+(?:Street|St|Road|Rd|Lane|Ln|Drive|Dr|Avenue|Ave|Boulevard|Blvd|Court|Ct|Circle|Parkway|Pkwy|Highway|Hwy|Trail|Terrace)\b")
+
+
+def answer(p, phone="", address=""):
+    """What he answers to somebody who asked him something. The phone made the sentence (know.js); here it only gets his voice. Never a house number. Not kept, not logged."""
+    text = " ".join(str(p.get("text") or "").split())
+    if not 2 <= len(text) <= ANSWER or STREET.search(text) or re.search(r"https?:|www\.|[<>{}\[\]|\\]", text):
+        raise ValueError("answer")
+    allow(phone, address, "say ", ANSWER_DAY)
+    return {"text": text, "sound": base64.b64encode(speak(text, ANSWERS)).decode()}
+
+
 def line(payload, phone="", address=""):
+    if isinstance(payload, dict) and payload.get("kind") == "answer":
+        return answer(payload, phone, address)
     if isinstance(payload, dict) and payload.get("kind") == "feed":
         return feed(payload, phone, address)
     if isinstance(payload, dict) and payload.get("kind") == "road":
