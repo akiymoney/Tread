@@ -25,7 +25,7 @@ def test_endpoints():
     assert c.post("/api/agent", json={}).status_code in (404, 405) and c.post("/api/journey/heartbeat", json={}).status_code in (404, 405)   # the old narrator and its trip memory are gone
     assert c.get("/api/stills").json() == {"on": False} and c.post("/api/stills", content=b"x").status_code == 503   # teaching pictures: off without the storage settings
     assert c.post("/api/stills", content=b"x" * 1_700_000).status_code == 413
-    assert c.get("/api/jobs/" + "0" * 32).status_code == 404
+    assert all(c.get("/api/jobs/" + "0" * 32 + p).status_code == 401 for p in ("", "/result", "/video")), "a clip of a drive is not for everybody"
     assert c.post("/api/login", json={"password": "wrong"}).status_code == 401
     r = c.post("/api/login", json={"password": os.environ["TREAD_PASSWORD"]})
     assert r.status_code == 200

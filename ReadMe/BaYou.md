@@ -14,7 +14,9 @@ BaYou sees. Trae speaks. Neither one steers. The driver drives.
 
 ## Departments
 
-| Name | Masters | Where it stands (Dec 25, 2026) |
+**In the app today (Dec 29, 2026): BaYou-Light-V1, and nothing else.** It runs on the phone and finds vehicles and lane paint. People, animals and signs are not in it. The table below is how things stood on Dec 25.
+
+| Name | Masters | Where it stood (Dec 25, 2026) |
 |---|---|---|
 | **BaYou-Lx** | Lane lines, crosswalks, stop lines, arrows, painted words | v3 in the app, v2 kept as the backup |
 | **BaYou-Rx** | Any drivable surface and where it ends: curbs, ditches, grass and dirt edges, dirt roads, one-lane roads, roads whose paint is gone | Rules and first drafts, not trained |

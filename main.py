@@ -76,7 +76,7 @@ def _valid(token: str) -> bool:
     return exp > time.time() and hmac.compare_digest(_sign(exp), token)
 
 
-def require_auth(request: Request):  # dormant: no route depends on this since the password gate was removed
+def require_auth(request: Request):  # uploading a clip, and seeing one that was uploaded
     if PASSWORD and not _valid(request.cookies.get("tread_session", "")):
         raise HTTPException(401, "Login required")
 
@@ -732,14 +732,16 @@ async def upload(request: Request, bg: BackgroundTasks, file: UploadFile = File(
 
 
 @app.get("/api/jobs/{job_id}")
-def status(job_id: str):
+def status(job_id: str, request: Request):
+    require_auth(request)                      # a clip of a drive: only for whoever may upload one
     d = job_dir(job_id)
     p = d / "status.json"
     return json.loads(p.read_text()) if p.exists() else {"state": "queued", "progress": 0}
 
 
 @app.get("/api/jobs/{job_id}/result")
-def result(job_id: str):
+def result(job_id: str, request: Request):
+    require_auth(request)
     p = job_dir(job_id) / "result.json"
     if not p.exists():
         raise HTTPException(404, "Not finished yet")
@@ -747,7 +749,8 @@ def result(job_id: str):
 
 
 @app.get("/api/jobs/{job_id}/video")
-def video(job_id: str):
+def video(job_id: str, request: Request):
+    require_auth(request)
     return FileResponse(job_dir(job_id) / "video.mp4", media_type="video/mp4")
 
 

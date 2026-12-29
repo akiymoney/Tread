@@ -66,7 +66,9 @@ A detection is not automatically a confirmed object identity. An OCR reading is 
 3. PHASE 1 — STABILIZE AND REFINE VEHICLE / PERSON RECOGNITION
    (BaYou-Cx and BaYou-Px)
 
-Status, Dec 25, 2026: YOLOv8n still draws the vehicle and person boxes in the app.
+Status, Dec 29, 2026: BaYou-Light-V1 is the only model in the app. It runs on the phone and finds vehicles and lane paint. It does not know people, animals or signs, so Trae does not announce them from the camera. YOLO is out of the app since Dec 26.
+
+History, Dec 25, 2026: YOLOv8n still drew the vehicle and person boxes in the app.
 Our first vehicle model was tuned from YOLO and lost to it, 70.5 to 74.6. It is retired.
 BaYou-Cx and Px will start clean, never from YOLO. YOLO keeps the job until ours wins.
 
@@ -92,9 +94,10 @@ Do not advance merely because code was added. Advance when the capability works 
 4. PHASE 2 — LANE AND ROAD GEOMETRY RECOGNITION
    (BaYou-Lx and BaYou-Rx)
 
-Current focus (Dec 25, 2026).
-Status: BaYou Lx v3 scored 85.5 out of 100 on our 20-photo exam. v2 scored 84.3, v1 75.5.
-It is in the app, with v2 as the backup. BaYou-Rx has rules and first drafts, but no trained model.
+Status, Dec 29, 2026: BaYou-Light-V1 finds the lane paint in the app.
+
+History, Dec 25, 2026: BaYou Lx v3 scored 85.5 out of 100 on our 20-photo exam. v2 scored 84.3, v1 75.5.
+It was in the app then, with v2 as the backup. BaYou-Rx has rules and first drafts, but no trained model.
 Lx says "I see paint." Rx says "you can drive here, and it ends there." Never mix the two.
 
 Objective:
