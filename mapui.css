@@ -508,7 +508,7 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #driver #shop .x{float:right;margin:3px -3px 0 0;width:44px;height:44px;min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--mut);display:grid;place-items:center}#shop .x svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 @media(prefers-reduced-motion:reduce){#shop{transition:none}}
 /* the info card: every row is words on the left and pills on the right, all pills alike, and 3px between everything: rows, pills, words and the edge */
-#driver #nvsheet{width:max-content;min-width:0;max-width:calc(100% - 16px);padding:3px;border-radius:16px}#nvhome,#nvsheet .set{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin:0 0 3px;padding:0}#nvsheet .set[hidden]{display:none}
+#driver #nvsheet{width:max-content;min-width:0;max-width:calc(100% - 16px);padding:8px;border-radius:21px}#nvhome,#nvsheet .set{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin:0 0 8px;padding:0}#nvsheet .set[hidden]{display:none}
 #driver #nvsheet :is(#nvhome,.set)>b{flex:1;display:block;margin:0;padding:0 13px 0 0;font-size:15px;line-height:1.4;font-weight:700;letter-spacing:0;color:var(--ink);white-space:nowrap}#nvhome .duo{display:flex;flex:none;gap:3px;margin:0}
 #driver #nvsheet :is(.duo,.set) button{position:relative;flex:none;min-height:0;margin:0;padding:2px 8px;border-radius:987px;font-size:15px;font-weight:700;line-height:1.4}#driver #nvsheet #nvadd:not(:disabled){border:1px solid #94d7c3}#nvsheet .set{cursor:pointer}
 #nvsheet #nvhint{flex-basis:100%;width:0;min-width:100%;margin:0;padding:0;font-size:13px}#nvsheet #nvhint[hidden]{display:none}
