@@ -1497,11 +1497,33 @@ function comeBack(o){return !o.follow&&o.trip&&o.driving&&!o.held&&!o.card&&o.no
  function touch(e){if(e.type==='pointerdown'){held++;if(follow&&!coming&&map)zoom=map.getZoom();coming=0}else if(e.type!=='wheel')held=0;last=Date.now()}
  ['pointerdown','pointerup','pointercancel','wheel'].forEach(function(n){box.addEventListener(n,touch,{capture:true,passive:true})});window.addEventListener('pointerup',function(){if(held){held=0;last=Date.now()}},true);
  setInterval(function(){if(!map||!fresh()||mode==='road')return;var now=Date.now(),x;trail.push([now,G.pos]);while(trail.length>2&&now-trail[0][0]>5000)trail.shift();x=trail[0];
-  if(coming||!comeBack({now:now,last:last,held:held,follow:follow,trip:!!(ROUTE&&!ROUTE.arrived),card:!!document.querySelector('#shop.up,.piece.ask,#nvpanel:focus-within'),driving:G.speed>2.5||now-x[0]>2000&&hav(x[1],G.pos)>21}))return;
+  if(WHOLE===1)return;if(coming||!comeBack({now:now,last:last,held:held,follow:follow,trip:!!(ROUTE&&!ROUTE.arrived),card:!!document.querySelector('#shop.up,.piece.ask,#nvpanel:focus-within'),driving:G.speed>2.5||now-x[0]>2000&&hav(x[1],G.pos)>21}))return;
+  if(WHOLE){whole();return}
   var me=coming=now,z=zoom||Math.max(map.getZoom(),15);if(map._gl)map._gl.easeTo({center:[G.pos[1],G.pos[0]],zoom:z,duration:610});
   setTimeout(function(){if(coming!==me)return;coming=0;follow=true;map.setView(G.pos,z)},650)},1000)})();
 function northUp(){if(map&&map._gl)map._gl.jumpTo({bearing:-(window.TreadUp?TreadUp.get():0),pitch:0})}   // straight again, north on top: the needle turns with the map
-$('#nvrc').onclick=function(){follow=true;northUp();if(map&&fresh())map.setView(G.pos,Math.max(map.getZoom(),15));else if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()};
+/* one button, two looks. Close to the car: a tap shows the whole trip, from door to door, and it stays like that: nothing pulls the map back in. Any other look: a tap goes back to the car. The look he used last is how his next trip starts */
+var WHOLE=0,closeZ=0;                                    // 1: the whole trip is in sight, 2: and then moved by a finger
+function wholeWish(v){try{if(v===undefined)return localStorage.getItem('tread-whole')==='1';localStorage.setItem('tread-whole',v?'1':'0')}catch(e){return false}}
+/* where to look so that all points lie inside the free part of the map: box = [left,top,right,bottom] in a view of w x h */
+function fitAll(pts,w,h,box){var x0=9,x1=-9,y0=9,y1=-9;pts.forEach(function(p){var x=p[1]/360+.5,s=Math.sin(Math.max(-85,Math.min(85,p[0]))*Math.PI/180),y=.5-Math.log((1+s)/(1-s))/4/Math.PI;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+ var z=Math.max(1,Math.min(15,Math.log(Math.min((box[2]-box[0])/Math.max(1e-9,x1-x0),(box[3]-box[1])/Math.max(1e-9,y1-y0))/512)/Math.LN2)),k=512*Math.pow(2,z),x=(x0+x1)/2+(w/2-(box[0]+box[2])/2)/k,y=(y0+y1)/2+(h/2-(box[1]+box[3])/2)/k;
+ return{center:[(x-.5)*360,Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI],zoom:z}}
+function freeBox(){var m=$('#nvmap').getBoundingClientRect(),w=m.width,h=m.height,U=window.TreadUp?TreadUp.get():0,b=[0,0,w,h];
+ [$('#nvpanel'),document.querySelector('.nvsum')].forEach(function(e){var r=e.getBoundingClientRect(),q=[r.left-m.left,r.top-m.top,r.right-m.left,r.bottom-m.top];if(!r.width||!r.height)return;   // the search bar and the trip card, each at its side of the screen
+  var cut=[q[2],q[3],w-q[0],h-q[1]],n=0;for(var k=1;k<4;k++)if(cut[k]/(k%2?h:w)<cut[n]/(n%2?h:w))n=k;if(cut[n]>.5*(n%2?h:w))return;if(n<2)b[n]=Math.max(b[n],cut[n]);else b[n]=Math.min(b[n],(n%2?h:w)-cut[n])});
+ var a=U*Math.PI/180,c=Math.round(Math.cos(a)),s=Math.round(Math.sin(a)),W=c?w:h,H=c?h:w,t=function(x,y){x-=w/2;y-=h/2;return[W/2+x*c+y*s,H/2-x*s+y*c]},p=t(b[0],b[1]),q=t(b[2],b[3]);   // held sideways: north is at the side
+ b=[Math.min(p[0],q[0])+34,Math.min(p[1],q[1])+34+(c>0?21:0),Math.max(p[0],q[0])-34,Math.max(p[1],q[1])-(c>0?21:34)];return[W,H,b[2]-b[0]>89&&b[3]-b[1]>89?b:[34,34,W-34,H-34]]}   // the pin stands 41 px above its spot
+function whole(){if(!map||!ROUTE)return;var P=ROUTE.rt.pts.concat(fresh()?[G.pos]:[]),f=freeBox(),v=fitAll(P,f[0],f[1],f[2]);WHOLE=1;follow=false;northUp();
+ if(map._gl)map._gl.easeTo({center:v.center,zoom:v.zoom,duration:610});else map.fitBounds(L.latLngBounds(P),{padding:[55,55]});lookLabel()}
+function near(){WHOLE=0;follow=true;northUp();if(map&&fresh()){var z=map.getZoom()>=15?map.getZoom():Math.max(closeZ,15);if(map._gl&&ROUTE){follow=false;map._gl.easeTo({center:[G.pos[1],G.pos[0]],zoom:z,duration:610});setTimeout(function(){if(!WHOLE){follow=true;if(fresh())map.setView(G.pos,z)}},650)}else map.setView(G.pos,z)}else if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps();lookLabel()}
+/* what the next tap does */
+function tapShowsAll(o){return !!(o.trip&&!o.whole&&o.follow&&o.zoom>=13.5)}
+function lookNext(){return tapShowsAll({trip:!!(ROUTE&&!ROUTE.arrived),whole:WHOLE,follow:follow,zoom:map?map.getZoom():0})}
+function lookLabel(){var b=$('#nvrc'),t=lookNext()?'Show the whole trip':'Center the map on me, north up';if(b.getAttribute('aria-label')!==t)b.setAttribute('aria-label',t)}
+$('#nvrc').onclick=function(){if(lookNext()){closeZ=map.getZoom();wholeWish(true);whole()}else{if(ROUTE&&!ROUTE.arrived)wholeWish(false);near()}};
+if(map&&map._gl)['dragstart','zoomstart'].forEach(function(n){map._gl.on(n,function(e){if(WHOLE&&e&&e.originalEvent)WHOLE=2})});
+setInterval(function(){if(WHOLE&&(!ROUTE||ROUTE.arrived)){if(ROUTE)near();else{WHOLE=0;follow=true}}lookLabel()},1000);
 
 
 function bias(){var p=fresh()?G.pos:null;return p?'&lat='+p[0].toFixed(4)+'&lon='+p[1].toFixed(4):''}
@@ -1625,6 +1647,7 @@ function drawRoute(rt,a,b,startIsGps,stay){
      m.addLayer({id:id, type:'line',source:id,paint:{'line-color':PAL[THEME].route,'line-width':5},layout:{'line-cap':'round','line-join':'round'}});});
     layers.push({_id:id+'-case'},{_id:id});
     var dm=new maplibregl.Marker({color:'#D7A194',rotation:window.TreadUp?TreadUp.get():0}).setLngLat([b.lon,b.lat]).addTo(m);dm.getElement().classList.add('dest');layers.push({_marker:dm});   /* default marker anchors at its tip */
+    if(WHOLE===1){setTimeout(whole,0);return}   // a new route: again all of it
     if(stay)return;
     var lats=rt.pts.map(function(p){return p[0]}),lons=rt.pts.map(function(p){return p[1]});
     map.fitBounds({_west:Math.min.apply(null,lons),_east:Math.max.apply(null,lons),_south:Math.min.apply(null,lats),_north:Math.max.apply(null,lats)});return}
@@ -1801,7 +1824,7 @@ function go(played){   // played: the play button itself was pressed
       var Me=WAY==='car'&&window.TreadMemory,d=Me?Me.door(b):b,v=Me&&Me.way(a,b);   // his own door, and his own way when he always takes it (memory.js)
       return fetchRoute(a,d,true,v).then(function(r){if(v&&r.distance>v[2]*1.21){v=null;return fetchRoute(a,d,true)}return r},function(e){if(!v)throw e;v=null;return fetchRoute(a,d,true)}).then(function(r){
         var rt=buildRoute(r);rt.mine=!!v;ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label,b:b,door:d===b?null:d,from:[a.lat,a.lon]};saved().add(b);NAVF={active:false};
-        follow=true;drawRoute(rt,a,d,a.gps);ROUTE.hold=true;update();syncMe();if(a.gps)tell(window.TreadTongue&&TreadTongue.say('ready')||'Your route is ready.',{rec:[['s:ready']],now:true});   // at once
+        WHOLE=wholeWish()?1:0;follow=!WHOLE;drawRoute(rt,a,d,a.gps);if(WHOLE)setTimeout(function(){if(WHOLE===1)whole()},987);ROUTE.hold=true;update();syncMe();if(a.gps)tell(window.TreadTongue&&TreadTongue.say('ready')||'Your route is ready.',{rec:[['s:ready']],now:true});   // at once
         var R=ROUTE;jamLook(R,R.rt.roads?3400:1300).then(function(){if(ROUTE!==R)return;update();return sayTrip({now:true})}).then(function(){if(ROUTE!==R)return;var w=window.TreadTraffic&&TreadTraffic.next(R.jams,0);if(w)return jamSay(R,w,0,{now:true})}).then(function(){if(ROUTE!==R)return;var w=newsNext(R,0);if(w)return newsSay(R,w,0,{now:true})}).then(function(){R.hold=false;if(ROUTE===R)update()});   // then where to, when and how far, and then the first turn
         setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
