@@ -30,4 +30,10 @@ M.park(m,B,[29.8010,-95.3300]);assert.strictEqual(M.door(m,B),null);M.park(m,B,[
 M.park(m,A,[29.7001,-95.40]);M.park(m,A,[29.7001,-95.40]);assert.strictEqual(M.door(m,A),null,'the pin was right');M.park(m,A,[29.75,-95.40]);assert.strictEqual(m.d[Object.keys(m.d).find(x=>x.startsWith('59400'))].length,2,'too far away to be the door');
 for(let i=0;i<9000;i++)m.c['x'+i]=[i,0,0,0,0,0,0];M.trim(m);assert(Object.keys(m.c).length<=8000&&m.c.x8999&&!m.c.x0,'old roads fade');assert(JSON.stringify(m).length<9e5);
 const j=r('memory.js'),h=r('index.html');assert(!/fetch\(|sendBeacon|post\(/.test(j),'it goes nowhere');assert(r('mapui.js').includes('id=\\"nvforget\\"')||r('mapui.js').includes('id="nvforget"'));assert(/fetchRoute\(a,d,true,v\)/.test(h)&&h.includes('TreadMemory.night()')&&r('main.py').includes('_read("memory.js")'));
+// your hours: three different days, around the same time, from the same place
+{const m=require('./memory.js'),M=m.fresh(),H=[29.7,-95.4],W=[29.8,-95.5],S=[29.75,-95.3],at=(d,h,q)=>new Date(2026,10,d,h,q||0).getTime();              // November 2026: the 2nd is a Monday
+ m.went(M,H,W,'Work Street 5, Houston',at(2,7,40));m.went(M,H,W,'Work Street 5, Houston',at(3,7,55));assert.strictEqual(m.usual(M,H,at(4,7,50)),null,'two days are no habit');
+ m.went(M,H,W,'Work Street 5, Houston',at(3,8,10));assert.strictEqual(m.usual(M,H,at(4,7,50)),null,'twice in one day is one day');m.went(M,H,W,'Work Street 5, Houston',at(4,7,30));
+ const u=m.usual(M,H,at(5,7,45));assert(u&&u.lat===29.8&&/^Work/.test(u.label));assert.strictEqual(m.usual(M,H,at(5,12)),null,'another hour');assert.strictEqual(m.usual(M,H,at(7,7,45)),null,'Saturday');assert.strictEqual(m.usual(M,S,at(5,7,45)),null,'from somewhere else');assert.strictEqual(m.usual(M,W,at(5,7,45)),null,'already there');assert.strictEqual(m.usual(M,H,at(28,7,45)+15*864e5),null,'long ago');
+ for(const d of [2,3,4])m.went(M,H,S,'Gym',at(d,7,45));assert.strictEqual(m.usual(M,H,at(5,7,45)),null,'no clear answer: he does not guess');assert(!/fetch\(|sendBeacon/.test(require('fs').readFileSync(__dirname+'/memory.js','utf8')),'stays on the phone')}
 console.log('memory: ok');

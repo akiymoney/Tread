@@ -121,6 +121,7 @@ def tell(p, phone="", address="", now=None):
 def still(p, phone="", address="", now=None):
     """Somebody just drove past it. Yes: it counts from now again. No: gone, but what several drivers said takes more than one no, and so does a pothole."""
     now = time.time() if now is None else now
+    undo = isinstance(p, dict) and p.get("undo") is True      # he was misheard: his own word back, nobody else's
     if not isinstance(p, dict) or not isinstance(p.get("id"), str) or not ID.fullmatch(p["id"]) or type(p.get("here")) is not bool:
         raise ValueError("still")
     with _lock:
@@ -131,6 +132,11 @@ def still(p, phone="", address="", now=None):
         r = _all.get(p["id"])
         if not r:
             return
+        if undo:
+            r["yes"].discard(who)
+            if not r["yes"]:
+                del _all[r["id"]]
+            return _save(r, not r["yes"])
         if p["here"]:
             r["yes"].add(who); r["no"].clear(); r["till"] = now + LIFE[r["kind"]]
             return _save(r)

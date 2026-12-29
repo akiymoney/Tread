@@ -20,6 +20,8 @@ fresh(); i = [tell("q%d" % k) for k in range(5)][0]; R.still({"id": i, "here": F
 R.still({"id": i, "here": False}, "z1", "ip", T); assert see(), "the same no twice is one"; R.still({"id": i, "here": False}, "z2", "ip", T); R.still({"id": i, "here": False}, "z3", "ip", T); assert not see()
 fresh(); i = tell(kind="pothole"); R.still({"id": i, "here": False}, "z1", "ip", T); assert see(T + 30 * 86400); R.still({"id": i, "here": False}, "z2", "ip", T); assert not see()
 fresh(); i = tell(kind="pothole"); R.still({"id": i, "here": False}, "p1", "ip", T); assert not see(), "his own he may take back"
+fresh(); i = tell(); R.still({"id": i, "here": False, "undo": True}, "p1", "ip", T); assert not see(), "misheard: taken back"
+i = tell(); tell("p2"); R.still({"id": i, "here": False, "undo": True}, "p2", "ip", T); assert see()[0]["n"] == 1, "his own word only"; R.still({"id": i, "here": False, "undo": True}, "p9", "ip", T); assert see(), "not somebody else's"
 R.still({"id": "0" * 12, "here": True}, "p", "ip", T)
 for bad in ({}, None, {**A, "kind": "ufo"}, {**A, "kind": ["crash"]}, {**A, "lat": "x"}, {**A, "lat": 91}, {**A, "way": "x"}, {**A, "lon": float("nan")}):
     try: R.tell(bad, "p", "ip", T); raise SystemExit("let in %r" % (bad,))

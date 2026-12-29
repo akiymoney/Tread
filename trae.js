@@ -58,7 +58,7 @@ var api={parse:parse,kind:kind,mine:mine,pick:pick,onWay:onWay,KIND:KIND,SAY:SAY
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 if(root.TREAD_CARDS||!root.TreadNav||!document.getElementById('driver'))return;
 
-var N=TreadNav,host=document.getElementById('driver'),wrap=document.createElement('div'),turn=0,shutT=0,after=null,wants=null,calm=0,last=null,voice=false,offer=null,quiz=null,mark=null,V=root.TreadReports,outs=0,again=0,E=root.TreadEar||{can:function(){return false},drop:function(){}};
+var N=TreadNav,host=document.getElementById('driver'),wrap=document.createElement('div'),turn=0,shutT=0,after=null,wants=null,calm=0,last=null,voice=false,offer=null,quiz=null,mark=null,sent=null,took=null,soft=false,V=root.TreadReports,outs=0,again=0,E=root.TreadEar||{can:function(){return false},drop:function(){}};
 wrap.id='trae';wrap.innerHTML='<button type="button" id="traepill" aria-label="Ask Trae" aria-expanded="false"><span>Trae</span><svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button><form id="traebox" role="dialog" aria-label="Ask Trae" hidden autocomplete="off"><p id="traesay" aria-live="polite"></p><div id="traelist"></div><div class="tr"><input id="traein" type="text" maxlength="144" enterkeyhint="send" placeholder="Ask Trae" aria-label="Ask Trae"><button type="submit" aria-label="Send"><svg class="send" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500L12 5l6.500 6.500"/></svg><svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button></div></form>';
 host.appendChild(wrap);
 var pill=wrap.firstChild,box=wrap.lastChild,line=box.querySelector('p'),list=box.querySelector('#traelist'),inp=box.querySelector('input'),key=box.querySelector('.tr button');
@@ -72,10 +72,10 @@ function out(t,ask,keep){
   if(!keep)say(t);else put(t);if(!voice)return;
   var me=turn,n=++outs;clearTimeout(shutT);shutT=setTimeout(shut,34000);
   TreadAI.answer(t,function(){if(me!==turn||n!==outs)return;if(ask)return listen(false);clearTimeout(shutT);shutT=setTimeout(shut,ask===null?13000:2100)})}
-function talk(){                                                         // the press
-  if(E.on())return E.enough();clearTimeout(shutT);if(!wrap.classList.contains('open'))offer=wants=quiz=null;turn++;voice=true;again=0;mark=V&&V.here();inp.blur();bubble();listen(true)}
+function talk(gently){                                                   // the press. gently: he only opened the box
+  if(E.on())return E.enough();clearTimeout(shutT);soft=gently===true;if(soft)greet();if(soft)wants=quiz=null;else if(!wrap.classList.contains('open'))offer=wants=quiz=null;turn++;voice=true;again=0;mark=V&&V.here();inp.blur();bubble();listen(true)}
 function listen(byHand){
-  var me=turn;clearTimeout(shutT);shutT=setTimeout(shut,34000);
+  var me=turn,gentle=soft;soft=false;clearTimeout(shutT);shutT=setTimeout(shut,34000);
   if(!TreadAI.hold(first))return first();
   wrap.classList.add('hearing');ears();if(!offer&&!wants&&!quiz)say('One second…');
   function stop(){wrap.classList.remove('hearing');ears()}
@@ -83,9 +83,10 @@ function listen(byHand){
     E.drop();stop();if(me!==turn)return;if(!offer&&!wants&&!quiz)say('One second…');if(again++>2)return done('Press me and say it again.');
     (function wait(n){if(me!==turn)return;if(TreadAI.idle()||n>55)listen(false);else setTimeout(function(){wait(n+1)},200)})(0)}
   E.hear({lang:root.TreadTongue?TreadTongue.about[TreadTongue.lang()].tag:'en-US',open:function(){if(me===turn&&!offer&&!wants&&!quiz)say('Listening…')},part:function(t){if(me===turn)put('“'+t+'”')},
-    done:function(t,alts){stop();if(me!==turn)return;TreadAI.free();if(!t)return nothing('nothing');if(!wants)t=E.best(t,alts,function(x){return offer&&E.reply(x)!==''||quiz&&sure(x)!==null||V&&V.said(x)||TreadKnow.parse(x)||parse(x)});put('“'+t+'”');heard(t)},
-    fail:function(k){stop();if(me!==turn)return;TreadAI.free();nothing(k)}},byHand);
-  function nothing(k){if(k==='nothing'&&(offer||wants||quiz)&&!byHand){shutT=setTimeout(shut,8000);return}
+    done:function(t,alts){stop();if(me!==turn)return;TreadAI.free();if(!t)return nothing('nothing');kept('voice');if(!wants)t=E.best(t,alts,function(x){return offer&&E.reply(x)!==''||quiz&&sure(x)!==null||again1(x)||V&&V.said(x)||TreadKnow.parse(x)||parse(x)});put('“'+t+'”');heard(t)},
+    fail:function(k){stop();if(me!==turn)return;TreadAI.free();nothing(k)}},byHand,gentle);
+  function nothing(k){
+    if(gentle&&k==='nothing'){voice=false;TreadAI.free(true);greet();clearTimeout(shutT);return}      // nothing said: the box is simply openif(k==='nothing'&&(offer||wants||quiz)&&!byHand){shutT=setTimeout(shut,8000);return}
     say(k==='blocked'?byHand?'The microphone is off for Treadrive on this phone.':'Press me and say it.':k==='network'?'I can’t hear you without a signal.':'I didn’t hear anything.');clearTimeout(shutT);shutT=setTimeout(shut,k==='blocked'?5500:2100)}}
 /* yes or no to a question of his (reports.js) */
 function sure(t){var r=E.reply(t),l=E.tidy(t).toLowerCase().replace(/[^a-z' ]/g,'').trim();
@@ -93,32 +94,46 @@ function sure(t){var r=E.reply(t),l=E.tidy(t).toLowerCase().replace(/[^a-z' ]/g,
   return r==='yes'||/^(?:yes|yeah|yep|yup)\b|^(?:it(?:'?s| is)|still|they(?:'re| are))(?: still)?(?: (?:there|here|closed|out))?$|^tell (?:them|everyone|everybody)$/.test(l)?true:null}
 function choose(q,f){quiz=f;out(q,true);list.textContent='';var two=document.createElement('div');two.className='yn';list.appendChild(two);[['Yes',true],['No',false]].forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[0];b.onclick=function(){var g=quiz;hands();quiz=g;settle(x[1])};two.appendChild(b)});fit()}
 function settle(yes){var f=quiz,me=turn;quiz=null;if(!f)return;Promise.resolve(f(yes)).then(function(t){if(me===turn){if(voice)out(t);else done(t,2100)}})}
-/* he saw something: once more in Trae's words, and only a yes tells the others */
-function report(a){
-  var h=mark||V.here();mark=null;if(!h)return out('I need your location for that.');
+/* he saw something. He shares: it goes out right away, and a no takes it back. He doesn't, or it was the server's guess: Trae asks, and only a yes tells the others */
+function report(a,unsure){
+  var h=mark||V.here(),me=turn;mark=null;if(!h)return out('I need your location for that.');
+  if(V.shares()&&!unsure){say('One moment…');return V.tell(a,h).then(function(id){if(me!==turn)return;sent={id:id,t:Date.now()};out(V.ASK[a.kind]+' '+V.TELLS);
+      if(!voice){var b=document.createElement('button');b.type='button';b.textContent='Undo';b.onclick=function(){turn++;undo()};list.appendChild(b);fit();clearTimeout(shutT);shutT=setTimeout(shut,8000)}},function(e){if(me===turn)out(e&&e.message==='usa'?V.USA:V.FAILED)})}
   choose(V.ASK[a.kind]+' '+V.ASKS,function(yes){return yes?V.tell(a,h).then(function(){return V.SENT},function(e){return e&&e.message==='usa'?V.USA:V.FAILED}):'Okay.'})}
 root.TreadTalk={free:function(){return !wrap.classList.contains('open')&&E.can()&&!document.getElementById('nvstage').classList.contains('road')&&!document.querySelector('#dock.open,#nvpanel:focus-within')},
   ask:function(q,f){offer=wants=null;turn++;voice=true;again=0;bubble();choose(q,f)}};
+/* right after: "no" takes a report back, "another one" goes to the next place of that name */
+function again1(t){var now=Date.now();return !quiz&&!offer&&(sent&&now-sent.t<89000&&(E.reply(t)==='no'||/\b(?:take (?:it|that) back|undo|not what i said|that'?s wrong|delete (?:it|that))\b/i.test(t))?'undo':took&&now-took.t<144000&&E.reply(t)==='next'?'next':'')}
+function undo(){var s=sent;sent=null;if(s)V.undo(s.id).then(out,function(){out(V.FAILED)})}
 function heard(t){
+  var g=again1(t);if(g==='undo'){turn++;return undo()}
+  if(g==='next'){var q=took.L[++took.i];if(!q){took=null;return out('That’s all I found.')}took.t=Date.now();turn++;return start(q,took.stop,after&&after.p)}
   if(quiz){var u=sure(t);if(u!==null)return settle(u);quiz=null}
   if(offer){var o=offer,r=E.reply(t),p=null;
-    if(r==='yes')p=o.L[o.i];else if(r==='next')return propose(o.L,o.i+1,o.stop);else if(r==='no'){offer=null;return out('Okay.')}else if(typeof r==='number')p=o.L[r];
+    if(r==='yes')p=o.L[o.i];else if(r==='next')return propose(o.L,o.i+1,o.stop);else if(r==='no'){offer=null;return o.habit?out('Where to?',true):out('Okay.')}else if(typeof r==='number')p=o.L[r];
     else{var W=words(t);p=o.L.filter(function(x){var N=words(x.label);return W.length&&W.every(function(w){return N.indexOf(w)>=0})})[0]}
     offer=null;if(p){turn++;return start(p,o.stop)}}
+  else if(!wants&&E.reply(t)==='no')return out('Okay.');
   take(t)}
 /* one place at a time, closest first: "Want to go?" */
 function propose(L,i,stop,lead){
   var p=L[i];if(!p){offer=null;return out('That’s all I found.')}
   offer={L:L,i:i,stop:stop};var d=N.far(p);out((lead?lead+' ':'')+(lead?'':i?'Next one: '+name(p)+(d?', '+d+' away':'')+'. ':L.length>1?name(p)+' is the closest'+(d?', '+d+' away':'')+'. ':name(p)+(d?', '+d+' away':'')+'. ')+(stop?'Want to stop there?':'Want to go?'),true,true)}
-function open(){clearTimeout(shutT);wants=offer=quiz=null;voice=false;ears();say(N.dest()?'What do you need?':'Where to?');box.hidden=false;pill.setAttribute('aria-expanded','true');void box.offsetWidth;wrap.classList.add('open');inp.focus({preventScroll:true});fit()}
+/* he opens the way you used him last: listening, or with the keyboard. And when you go to the same place around this hour, he asks first */
+function kept(v){try{if(v)localStorage.setItem('trae-talk',v);return localStorage.getItem('trae-talk')}catch(e){return''}}
+function greet(){
+  var g=!N.dest()&&root.TreadMemory&&TreadMemory.usual?TreadMemory.usual():null,P=N.places(),as='';if(g)['home','work'].forEach(function(k){var p=P[k];if(p&&Math.abs(p.lat-g.lat)<.002&&Math.abs(p.lon-g.lon)<.002)as=k});
+  offer=g?{L:[g],i:0,stop:false,habit:true}:null;say(N.dest()?'What do you need?':g?(as==='home'?'Going home?':'To '+(as||name(g))+'?'):'Where to?');
+  if(g){var b=document.createElement('button'),s=document.createElement('small');b.type='button';b.className='go';b.textContent='Let’s go';s.textContent=N.far(g);b.appendChild(s);b.onclick=function(){hands();start(g)};list.appendChild(b);fit()}}
+function open(){if(kept()==='voice'&&E.can()){bubble();return talk(true)}clearTimeout(shutT);wants=quiz=null;voice=false;ears();greet();box.hidden=false;pill.setAttribute('aria-expanded','true');void box.offsetWidth;wrap.classList.add('open');inp.focus({preventScroll:true});fit()}
 function shut(){clearTimeout(shutT);turn++;wants=offer=quiz=null;if(voice){E.drop();TreadAI.free(true);voice=false}wrap.classList.remove('hearing');wrap.classList.remove('open');pill.setAttribute('aria-expanded','false');inp.blur();inp.value='';shutT=setTimeout(function(){box.hidden=true},340)}
 function done(t,ms){if(voice)return out(t);say(t);inp.blur();clearTimeout(shutT);shutT=setTimeout(shut,ms||2100)}
 function fit(){var v=root.visualViewport,h=v?v.height+v.offsetTop:innerHeight,r=host.getBoundingClientRect();wrap.style.setProperty('--room',Math.round(Math.max(0,r.bottom-h))+'px')}      // stay above the keyboard
 if(root.visualViewport)visualViewport.addEventListener('resize',fit);
 function far(p){var m=N.meters(p);return m===null?0:m}
 function name(p){return p.label.split(',')[0]}
-function start(p,stop){
-  var me=turn,on=N.dest(),then=stop&&on||null;say(name(p)+(then?' first, then '+name(then)+'.':'. On it.'));
+function start(p,stop,then0){
+  var me=turn,on=N.dest(),then=then0||stop&&on||null;say(name(p)+(then?' first, then '+name(then)+'.':'. On it.'));
   return N.begin(p).then(function(ok){if(ok)after=then?{stop:p,p:then,at:null}:null;if(me!==turn)return;if(ok){say(name(p)+(then?' first, then '+name(then)+'.':'. Have a good trip.'));inp.blur();clearTimeout(shutT);shutT=setTimeout(shut,1300)}else{var e=document.getElementById('nvmsg');out(e&&!e.hidden&&e.textContent||'I couldn’t start that route.')}})}
 function show(L,t,stop){say(t);L.forEach(function(p){var b=document.createElement('button'),s=document.createElement('small');b.type='button';b.textContent=name(p);s.textContent=[p.label.split(',').slice(1,2).join().trim(),N.far(p)].filter(Boolean).join(' · ');b.appendChild(s);b.onclick=function(){hands();start(p,stop)};list.appendChild(b)});fit();if(voice)propose(L,0,stop)}
 function hands(){inp.blur();offer=quiz=null;clearTimeout(shutT);if(voice){turn++;outs++;E.drop();wrap.classList.remove('hearing');TreadAI.free()}}   // a finger was faster than the answer
@@ -135,6 +150,7 @@ function place(a){                                                       // go s
     if(a.do==='list')return show(L.slice().sort(function(x,y){return far(x)-far(y)}).slice(0,ASKS),stop?'On which one do we stop?':'Closest ones:',stop);
     var r=stop&&a.kind?N.road():null,C=r?onWay(L,r.rt,r.along,far):pick(L,a.place||'',a.nearest,far);
     if(a.guess&&far(C[0])>233000&&words(name(C[0])).join(' ')!==words(a.place).join(' '))return out(AGAIN,true);      // misheard: not a trail in California that happens to have that word
+    if(voice&&a.do==='go'&&C.length>1&&C.every(function(p){return name(p)===name(C[0])})){took={L:C,i:0,stop:stop,t:Date.now()};return start(C[0],stop)}      // "go to Starbucks": the closest one. "Another one" goes to the next
     return C.length===1?start(C[0],stop):show(C,'Which one?',stop)})
   .catch(function(e){if(me!==turn)return;var m=String(e&&e.message||'');out(m.indexOf('say:')===0?m.slice(4):'I can’t look right now. Try again in a moment.')})}
 /* a place without a name of its own is called what it is, and where: "Gas on Hempstead Road", never just the street */
@@ -145,7 +161,7 @@ function act(a){
   if(a.do==='cancel'){if(!N.dest())return out('No trip is running.');after=null;N.end();return done('Trip ended.')}
   if(a.do==='eta'){var f=N.facts();return N.dest()&&f&&f.remaining_trip?done(f.remaining_trip.replace(/, arrive /,'. We arrive at ')+'.',5000):out('No trip is running. Where to?',true)}
   if(a.do==='quiet'||a.do==='talk'){var v=TreadAI.heard(),b=document.getElementById('vb');if(a.do==='talk'){if(!v)TreadAI.on();return done('I’m back.')}if(v&&b)b.click();return done('Quiet it is.')}
-  if(a.do==='report'&&V&&V.ASK[a.kind])return report(a);
+  if(a.do==='report'&&V&&V.ASK[a.kind])return report(a,true);
   if(a.do==='know')return tell({know:a.about,place:a.place,when:a.when,trip:a.trip,up:a.up,q:a.place});
   if(a.friendly&&a.say)return out(a.say);
   return shrug(a.say,a.serious)}
@@ -157,8 +173,9 @@ function tell(q){var me=turn;say('Let me see…');TreadKnow.answer(q).then(funct
   if(r.list)return show(r.list,r.text);
   if(r.kind)N.where().then(function(ok){return ok?N.around(r.kind):[]}).then(function(L){L=called(L,r.kind);if(me===turn&&L.length){show(L.slice().sort(function(x,y){return far(x)-far(y)}).slice(0,ASKS),r.text);if(voice)put(r.text+' '+line.textContent)}}).catch(function(){});
   fit()})}
-box.addEventListener('submit',function(e){e.preventDefault();var t=inp.value.trim();if(!t){if(E.can())talk();return}if(voice){E.drop();TreadAI.free(true);voice=false;wrap.classList.remove('hearing')}offer=quiz=mark=null;clearTimeout(shutT);inp.value='';ears();take(t)});
+box.addEventListener('submit',function(e){e.preventDefault();var t=inp.value.trim();if(!t){if(E.can())talk();return}if(voice){E.drop();TreadAI.free(true);voice=false;wrap.classList.remove('hearing')}offer=quiz=mark=null;clearTimeout(shutT);inp.value='';ears();kept('type');take(t)});
 inp.addEventListener('input',ears);
+inp.addEventListener('focus',function(){if(!voice)return;var h=wrap.classList.contains('hearing');E.drop();TreadAI.free(true);voice=false;turn++;outs++;clearTimeout(shutT);wrap.classList.remove('hearing');ears();if(h)greet()});      // he would rather type
 function take(t){var me=++turn,k0=TreadKnow.parse(t),r0=V&&!(k0&&k0.know==='danger')&&V.said(t);if(r0&&!wants)return report(r0);if(k0){wants=null;return tell(k0)}var a=parse(t);
   if(wants&&a&&(a.do!=='go'||a.kind))wants=null;                         // he asked for an address and got another wish
   if(wants){var k=wants.k;wants=null;say('Looking…');N.where().then(function(){return N.find(t)}).then(function(L){if(me!==turn)return;if(!L[0]){wants={k:k};return out('I couldn’t find that address. Try adding the city.',true)}N.save(k,L[0]);return start(L[0])}).catch(function(){if(me===turn)out('I can’t look right now. Try again in a moment.')});return}

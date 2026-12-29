@@ -25,7 +25,7 @@ function said(s){
 var NAME={police:'police',crash:'crash',object:'object',stalled:'car',pothole:'pothole',closed:'closure',water:'water',animal:'animal',light:'light',works:'construction'};
 var ASK={police:'Police, right here.',crash:'A crash, right here.',object:'Something on the road, right here.',stalled:'A stopped vehicle, right here.',pothole:'A pothole, right here.',closed:'The road is closed here.',water:'High water, right here.',animal:'An animal on the road, right here.',light:'The traffic light is out.',works:'Construction, right here.'};
 var STILL={police:'Are the police still there?',crash:'Is that crash still there?',object:'Is that still on the road?',stalled:'Is that vehicle still there?',pothole:'Is that pothole still there?',closed:'Is the road still closed?',water:'Is the water still there?',animal:'Is that animal still there?',light:'Is that light still out?',works:'Is that construction still there?'};
-var ASKS='Should I tell the other drivers?',SENT='Done. Thanks for looking out.',USA='I only pass on police reports in the United States.',FAILED='I couldn’t send it. Try again in a moment.',KEPT='Good to know. I’ll keep it up.',GONE='Got it. Thanks.';
+var ASKS='Should I tell the other drivers?',TELLS='I’m telling the others.',BACK='Okay, I took it back.',SENT='Done. Thanks for looking out.',USA='I only pass on police reports in the United States.',FAILED='I couldn’t send it. Try again in a moment.',KEPT='Good to know. I’ll keep it up.',GONE='Got it. Thanks.';
 var LABEL={police:'Police',crash:'Crash',object:'Object on the road',stalled:'Stopped vehicle',pothole:'Pothole',closed:'Road closed',water:'High water',animal:'Animal on the road',light:'Traffic light out',works:'Construction'};
 /* one sentence, always with who says so. The English ones are also in chatter.py, for his voice */
 var W={en:{one:'A driver reported ',more:'Drivers reported ',d:', {x} ahead',end:'.',police:'police',crash:'a crash',object:'something on the road',stalled:'a stopped vehicle',pothole:'a pothole',closed:'the road closed',water:'high water',animal:'an animal on the road',light:'a traffic light out',works:'construction'},
@@ -44,14 +44,17 @@ function on(rt,r,along){                                                        
 function free(r,g){var p=[r.lat,r.lon],d=km(g.pos,p);if(d>1600||turn(r.way,g.heading)>45)return null;var off=turn(dir(g.pos,p),g.heading);return off<=(d<233?45:21)?d:off>=135&&d<610?-d:null}      // no route: what is in front of the car, on this road or close to it
 function lead(v){return Math.min(1600,Math.max(377,(v||0)*34))}                            // half a minute's warning
 function tiles(p){var o=[],s={};[[-.03,-.03],[-.03,.03],[.03,-.03],[.03,.03]].forEach(function(q){var t=(Math.floor((p[0]+q[0])*10+1e-9)/10).toFixed(1)+','+(Math.floor((p[1]+q[1])*10+1e-9)/10).toFixed(1);if(!s[t]){s[t]=1;o.push(t)}});return o}
-var api={said:said,say:say,on:on,free:free,lead:lead,tiles:tiles,NAME:NAME,ASK:ASK,STILL:STILL,ASKS:ASKS,SENT:SENT,USA:USA,FAILED:FAILED,KEPT:KEPT,GONE:GONE,W:W,LABEL:LABEL};
+var api={said:said,say:say,on:on,free:free,lead:lead,tiles:tiles,NAME:NAME,ASK:ASK,STILL:STILL,ASKS:ASKS,TELLS:TELLS,BACK:BACK,SENT:SENT,USA:USA,FAILED:FAILED,KEPT:KEPT,GONE:GONE,W:W,LABEL:LABEL};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadReports=api;if(root.TREAD_CARDS||!root.TreadNav||!root.TreadMaps)return;
 
 var N=TreadNav,M=TreadMaps,all=[],at=0,sig='',told={},asked={},mic=false,pins={};
 /* where the car is the moment he is pressed: talking takes a few seconds, and at 70 mph that is a long way */
 api.here=function(){var g=N.gps();return g.pos&&Date.now()-g.ts<13000&&!(g.acc>89)?{lat:g.pos[0],lon:g.pos[1],way:g.speed>2.5&&g.heading!=null&&isFinite(g.heading)?Math.round(g.heading):null}:null};
-api.tell=function(a,h){return M.report({kind:a.kind,lat:h.lat,lon:h.lon,way:h.way==null?null:a.back?(h.way+180)%360:h.way}).then(function(j){asked[j.id]=told[j.id]=1;at=0;return true})};
+api.tell=function(a,h){return M.report({kind:a.kind,lat:h.lat,lon:h.lon,way:h.way==null?null:a.back?(h.way+180)%360:h.way}).then(function(j){asked[j.id]=told[j.id]=1;at=0;return j.id})};
+/* he shares: then what he says goes out right away, and a no takes it back */
+api.shares=function(){try{return localStorage.getItem('tread-tell')==='yes'}catch(e){return false}};
+api.undo=function(id){all=all.filter(function(y){return y.id!==id});draw();return M.reportStill({id:id,here:false,undo:true}).then(function(r){if(!r.ok)throw 0;return BACK})};
 if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'microphone'}).then(function(p){var f=function(){mic=p.state==='granted'};p.onchange=f;f()}).catch(function(){});
 function fetchNew(g,r){
   var t=r&&!r.arrived&&root.TreadDrivers?TreadDrivers.tiles(r.rt,r.along):[],now=Date.now();if(g.pos)t=tiles(g.pos).concat(t).filter(function(x,i,A){return A.indexOf(x)===i}).slice(0,34);
