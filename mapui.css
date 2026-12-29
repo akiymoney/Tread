@@ -544,7 +544,7 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 /* moving: the same pill, one press to talk. Nothing to type and nothing to choose from on the screen, his voice does that */
 #traepill .mic,#traebox .tr .mic,#trae.ears #traein:placeholder-shown+button .send{display:none}#trae.ears #traein:placeholder-shown+button .mic{display:block}
 #trae.drive #traepill{width:68px;display:grid;place-items:center}#trae.drive #traepill span{display:none}#trae.drive #traepill .mic{display:block;width:34px;height:34px;fill:none;stroke:var(--teal);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#trae.drive #traebox{display:flex;align-items:center;gap:13px}#trae.drive #traebox[hidden]{display:none}#trae.drive #traesay{flex:1;margin:0 0 0 3px;font-size:18px}#trae.drive :is(#traelist,#traein){display:none}#trae.drive #traebox .tr button{width:55px;height:55px}#trae.drive #traebox .tr .send{display:none}#trae.drive #traebox .tr .mic{display:block;width:26px;height:26px}
+#trae.drive #traebox{display:flex;align-items:center;gap:13px}#trae.drive #traebox[hidden]{display:none}#trae.drive #traesay{flex:1;margin:0 0 0 3px;font-size:21px}#trae.drive :is(#traelist,#traein){display:none}#trae.drive #traebox .tr button{width:55px;height:55px}#trae.drive #traebox .tr .send{display:none}#trae.drive #traebox .tr .mic{display:block;width:34px;height:34px}
 #trae.hearing #traebox .tr button{animation:hear 1.44s ease-in-out infinite}@keyframes hear{50%{box-shadow:0 0 0 8px var(--glow)}}
 @media(prefers-reduced-motion:reduce){#traebox,#traepill{transition:none}#trae.hearing #traebox .tr button{animation:none;box-shadow:0 0 0 5px var(--glow)}}
 /* Stickers: public places, a little smaller than Home and Work and always underneath */
