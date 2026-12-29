@@ -517,3 +517,22 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #nvmap#nvmap .piece{position:absolute;left:0;top:0;margin:0;translate:none;scale:none;transition:none;width:55px;height:55px;min-height:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;pointer-events:auto;overflow:visible;z-index:3}.piece svg{display:block;width:55px;height:55px;filter:drop-shadow(0 5px 5px rgba(6,16,27,.44))}.piece.on svg{filter:drop-shadow(0 0 5px #3fe0ff) drop-shadow(0 5px 5px rgba(6,16,27,.44))}
 #nvmap#nvmap .piece:focus-visible{outline:none}.piece:focus-visible svg{filter:drop-shadow(0 0 5px #3fe0ff)}.piece span{position:absolute;left:50%;top:100%;translate:-50% 3px;display:none;padding:8px 13px;border-radius:987px;background:#94d7c3;color:#06101b;font:700 15px/1.2 Manrope,system-ui,sans-serif;white-space:nowrap;box-shadow:0 5px 13px rgba(6,16,27,.44)}.piece.ask{z-index:4!important}body[data-route] .menav{z-index:4}   /* driving, the arrow is never hidden */.piece.ask span{display:block}
 .to-piece .dest{visibility:hidden}   /* on the way there the piece itself is the goal */
+/* Trae's box: a pill on the edge, gone while the car moves */
+#trae{position:absolute;right:0;z-index:1190;bottom:calc(50% - 44px);pointer-events:none}
+#trae>*{pointer-events:auto}
+#traepill{position:absolute;right:-13px;bottom:0;width:47px;height:89px;padding:0 13px 0 0;border-radius:21px 0 0 21px;font-size:13px;font-weight:700;letter-spacing:.04em;background:var(--card);color:var(--ink);border:1px solid var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2);transition:transform .34s ease}
+#traepill span{display:block;transform:rotate(-90deg)}
+#trae.open #traepill,#trae.away #traepill{transform:translateX(66px);visibility:hidden;transition:transform .34s ease,visibility 0s .34s}
+#traebox{position:absolute;right:8px;bottom:0;margin:0;width:min(288px,calc(100vw - 34px));padding:13px;border-radius:21px;background:var(--pnl);color:var(--ink);border:1px solid var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow);-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);transform:translateX(110%);transition:transform .34s ease}
+#traebox[hidden]{display:none}
+#trae.open #traebox{transform:none;bottom:max(0px,calc(var(--room,0px) - 50cqh + 57px))}
+#traesay{margin:0 3px 8px;font-size:16px;line-height:1.4;font-weight:600}
+#traelist button{display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;min-height:44px;margin:0 0 5px;padding:8px 13px;text-align:left;border-radius:13px;font-size:15px;background:var(--card);color:var(--ink);border:1px solid var(--edge)}
+#traelist small{color:var(--mut);font-size:13px;text-align:right}
+#traebox .tr{display:flex;gap:5px}
+#traein{flex:1;min-width:0;height:44px;padding:0 13px;border-radius:22px;font-size:16px;background:var(--card);color:var(--ink);border:1px solid var(--edge)}
+#traein:focus{outline:0;border-color:var(--teal)}
+#traebox .tr button{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--teal);color:var(--bg1);border:0}
+#traebox .tr svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#m-nav:has(#nvstage.road) #trae,#m-nav:has(#nvpanel:focus-within) #trae,#m-nav:has(#dock.open) #trae,#m-nav:has(#nvsheet:not([hidden])) #trae{display:none}
+@media(prefers-reduced-motion:reduce){#traebox,#traepill{transition:none}}
