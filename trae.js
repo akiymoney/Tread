@@ -6,9 +6,9 @@
 'use strict';
 var KIND={gas:'gas( station)?s?|petrol|fuel',food:'food|restaurants?|something to eat|places? to eat|lunch|dinner|breakfast',parking:'parking( lot| garage| spot)?',coffee:'coffee( shop)?s?|caf[eé]s?',charging:'(ev |car )?(charger|charging( station)?)s?',
   restroom:'restrooms?|bathrooms?|toilets?',atm:'atms?|cash( machine)?',bank:'banks?',supermarket:'supermarkets?|grocery( store)?s?|groceries',pharmacy:'pharmac(y|ies)|drug ?stores?',hospital:'hospitals?|emergency room|er',hotel:'hotels?|motels?',
-  carwash:'car ?wash(es)?',mechanic:'mechanics?|auto repair( shop)?|car repair( shop)?|garage',park:'parks?',mall:'malls?|shopping (mall|center)s?',police:'police( station)?',post:'post office',airport:'airports?'};
-var SAY={gas:'Gas',food:'Food',parking:'Parking',coffee:'Coffee',charging:'Charging',restroom:'Restroom',atm:'ATM',bank:'Bank',supermarket:'Groceries',pharmacy:'Pharmacy',hospital:'Hospital',hotel:'Hotel',carwash:'Car wash',mechanic:'Mechanic',park:'Park',mall:'Mall',police:'Police station',post:'Post office',airport:'Airport'};
-var STAY={airport:1,hospital:1,hotel:1};                                 // these are where a trip ends, the others are stops on the way
+  carwash:'car ?wash(es)?',mechanic:'mechanics?|auto repair( shop)?|car repair( shop)?|garage',park:'parks?',mall:'malls?|shopping (mall|center)s?',police:'police( station)?',post:'post office',airport:'airports?',rest:'rest ?(?:areas?|stops?)|places? to rest|welcome centers?|service plazas?',camping:'camping|camp ?(?:grounds?|sites?)|rv parks?|places? to camp'};
+var SAY={gas:'Gas',food:'Food',parking:'Parking',coffee:'Coffee',charging:'Charging',restroom:'Restroom',atm:'ATM',bank:'Bank',supermarket:'Groceries',pharmacy:'Pharmacy',hospital:'Hospital',hotel:'Hotel',carwash:'Car wash',mechanic:'Mechanic',park:'Park',mall:'Mall',police:'Police station',post:'Post office',airport:'Airport',rest:'Rest stop',camping:'Campground'};
+var STAY={airport:1,hospital:1,hotel:1,camping:1};                                 // these are where a trip ends, the others are stops on the way
 var FAST=5.8,CALM=3400,ASKS=3;                                           // m/s: 13 mph; ms the car has to stand before the pill is back; how many to choose from
 function kind(t){for(var k in KIND)if(new RegExp('^('+KIND[k]+')$','i').test(t))return k;return''}
 var GO=/^(?:(?:i (?:want|need|would like|have)|i'd like|let'?s|we need) to (?:go|get|drive|head)|(?:please )?(?:take|bring|drive|get|guide|navigate) (?:me|us)|go|drive|navigate|head|directions?|route|let'?s go)(?: to| back)?(?: to)? /i,
@@ -142,9 +142,9 @@ var AGAIN='I didn’t catch that. Say it one more time?';
 function place(a){                                                       // go somewhere, or list what is there
   var me=turn,trip=N.dest(),stop=!!trip&&(a.stop||!!a.kind&&!STAY[a.kind]);
   if(a.place==='home'||a.place==='work'){var h=N.places()[a.place];if(h)return start(h,a.stop);wants={k:a.place};out('What’s your '+a.place+' address?',true);if(!voice)inp.focus();return}
-  var known=a.place&&!a.kind&&mine(a.place,N.places());if(!known&&a.do==='go'&&a.place&&!a.kind&&root.TreadFamous)known=TreadFamous(a.place);if(known&&a.do==='go')return start(known,a.stop);
+  var known=a.place&&!a.kind&&mine(a.place,N.places());if(!known&&a.do==='go'&&a.place&&!a.kind&&root.TreadFamous)known=TreadFamous(a.place);if(known&&known.k==='lake')known=null;if(known&&a.do==='go')return start(known,a.stop);
   say('Looking…');
-  return N.where().then(function(ok){if(!ok)throw new Error('say:I need your location for that.');return a.kind?N.around(a.kind):N.find(a.place)}).then(function(L){if(me!==turn)return;
+  return N.where().then(function(ok){if(!ok)throw new Error('say:I need your location for that.');return a.kind==='rest'?resting():a.kind?N.around(a.kind):N.find(a.place)}).then(function(L){if(me!==turn)return;
     if(a.kind)L=called(L,a.kind);
     if(!L.length&&a.guess)return out(AGAIN,true);
     if(!L.length)return out(a.kind?'I found none close by.':'I couldn’t find that. Try the full name or the address.');
@@ -154,6 +154,12 @@ function place(a){                                                       // go s
     if(voice&&a.do==='go'&&C.length>1&&C.every(function(p){return name(p)===name(C[0])})){took={L:C,i:0,stop:stop,t:Date.now()};return start(C[0],stop)}      // "go to Starbucks": the closest one. "Another one" goes to the next
     return C.length===1?start(C[0],stop):show(C,'Which one?',stop)})
   .catch(function(e){if(me!==turn)return;var m=String(e&&e.message||'');out(m.indexOf('say:')===0?m.slice(4):'I can’t look right now. Try again in a moment.')})}
+/* the rest stops, from the list the map already has. On a trip only the ones on our side, still ahead */
+function resting(){
+  var R=root.TreadFamous&&TreadFamous.rests||[],r=N.road(),L=R.map(function(a){return{label:a[0],lat:a[1],lon:a[2],side:a[4]}});if(!R.length)throw new Error('say:My list of rest stops isn’t here yet. It covers the highways of the United States.');
+  if(r&&!r.arrived&&N.dest())L=TreadFamous.ahead(L,r.rt,r.along);else L=L.filter(function(p){return far(p)<233000}).sort(function(x,y){return far(x)-far(y)});
+  if(!L.length)throw new Error(r&&N.dest()?'say:I know of no rest stop ahead on our side.':'say:None close by. My list covers the highways of the United States.');
+  return L.slice(0,ASKS)}
 /* a place without a name of its own is called what it is, and where: "Gas on Hempstead Road", never just the street */
 function called(L,kind){return L.map(function(p){if(!p.bare)return p;var w=SAY[kind]||'Here',R=p.label.split(', ').slice(p.street?1:0).filter(function(x){return x!=='Unnamed place'});return Object.assign({},p,{label:[w+(p.street?' on '+p.street:'')].concat(R).join(', ')})})}
 function act(a){

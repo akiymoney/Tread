@@ -17,8 +17,9 @@ WIDE, BIGGEST = 500, 300_000
 KEEP, NONE, MOST, HOUR, EACH = 7 * 86400, 6 * 3600, 233, 987, 144     # seconds a find and a miss count; pictures in memory; questions an hour, all together and from one address
 FREE = re.compile(r"^(CC BY|CC0|Public domain|PDM|No restrictions|Attribution|OGL|GODL)", re.I)
 NO = re.compile(r"\.(svg|gif|tiff?|webm|ogv|pdf)$|logo|\bmap\b|locator|\bseal\b|\bflag\b|coat of arms|\bicon\b|\bsign\b|diagram|wordmark", re.I)
-FAR = {"peaks": 144, "forest": 144, "beach": 89, "downtown": 34, "town": 21, "relic": 34, "columns": 21, "castle": 21, "church": 21, "dome": 21}      # km the page may lie from the sticker, 8 for all others
-ALIAS = {"The Alamo": "Alamo Mission", "Acropolis": "Acropolis of Athens", "Christ the Redeemer": "Christ the Redeemer (statue)", "Reichstag": "Reichstag building"}
+FAR = {"peaks": 144, "forest": 144, "beach": 89, "downtown": 34, "lake": 55, "camp": 34, "town": 21, "relic": 34, "columns": 21, "castle": 21, "church": 21, "dome": 21}      # km the page may lie from the sticker, 8 for all others
+ALIAS = {"The Alamo": "Alamo Mission", "Lake Whitney": "Lake Whitney (Texas)", "Lake Buchanan": "Lake Buchanan (Texas)", "Lake Fork": "Lake Fork Reservoir", "Falcon Lake": "Falcon International Reservoir", "Triberger Wasserfälle": "Triberg Waterfalls",
+         "Village Creek State Park": "Village Creek State Park (Texas)", "Devil’s Lake State Park": "Devil's Lake State Park (Wisconsin)", "Acropolis": "Acropolis of Athens", "Christ the Redeemer": "Christ the Redeemer (statue)", "Reichstag": "Reichstag building"}
 PINNED = {  # their pages show a logo
     "Johnson Space Center": "JSC Aerial View - GPN-2000-001275.jpg", "Kennedy Space Center": "VAB Aerial - GPN-2000-000869 (cropped).jpg", "CN Tower": "Toronto - ON - Toronto Harbourfront7.jpg",
     "William P. Hobby Airport": "HoustonHobbyAirportAerial02.JPG", "George Bush Intercontinental Airport": "Bush Terminal E.jpg", "Frankfurt Airport": "Aerial View of Frankfurt Airport 1.jpg"}

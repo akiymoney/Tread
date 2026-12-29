@@ -62,7 +62,7 @@ function up(s){var e=$(s);return !!e&&!e.hidden&&e.getClientRects().length>0}
 function show(on){a.classList.toggle('up',on);document.body.classList.toggle('sponsored',on);a.tabIndex=on?0:-1;a.setAttribute('aria-hidden',String(!on))}
 function look(){var nav=root.TreadNav,g=nav&&nav.gps(),t=nav&&nav.trip(),now=Date.now(),on=till>0,rolling=motion(track,g),id=trip.id;if(rolling){moved=now;due=0}   // a drive in between: the next stop does not wait for that minute
  var m=moment(trip,t,rolling,!document.body.dataset.route);if(trip.id!==id){due=now+AFTER;if(on){show(false);till=0;on=false}}   // a new route: never together with its trip card
- var ok=!!m&&!!document.body.dataset.route&&quiet({end:!!(t&&t.arrived),road:$('#nvstage').classList.contains('road'),busy:!!$('#dock.open')||!!$('#nvpanel:not(.collapsed):focus-within')||up('#nvsheet')||up('#nvpl')||up('#shop'),fix:g&&g.pos?g.ts:0,now:now,moved:moved});
+ var ok=!!m&&!!document.body.dataset.route&&quiet({end:!!(t&&t.arrived),road:$('#nvstage').classList.contains('road'),busy:!!$('#nvpanel:not(.collapsed):focus-within')||up('#nvsheet')||up('#nvpl')||up('#shop'),fix:g&&g.pos?g.ts:0,now:now,moved:moved});
  if(on&&(!ok||now>=till)){show(false);due=now+(now>=till?GAP:AFTER);till=0}   // seen: the next one in about a minute. Cut short: again a little later. Either way it is drawn anew
  else if(!on&&!up('.nvsum'))due=Math.max(due,now+AFTER);   // the trip card is out of sight: when it is back, it comes first
  else if(!on&&ok&&now>=due){till=now+STAY;since=now;pick(g.pos);show(true)}

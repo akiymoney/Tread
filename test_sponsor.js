@@ -35,4 +35,5 @@ assert(h.includes("$('#nvtg').innerHTML=road?PINB:CAMERA"),'back to the map: the
 const mu=r('mapui.js');assert(mu.includes("navigator.wakeLock.request('screen')")&&/want=!document\.hidden&&\(!!document\.body\.dataset\.route/.test(mu),'the screen stays on while there is a route');
 const ad=r('advertise.html');assert(r('main.py').includes('@app.get("/advertise")')&&s.includes("link:'/advertise'")&&ad.includes('mailto:info@treadrive.com')&&!/(src|href)="https?:/.test(ad),'the empty place leads to the page for businesses, and that page loads nothing from anyone else');
 assert(/:has\(#nvstage\.road\) \.pills \.trs\{position:absolute;left:50%/.test(r('mapui.css')),'Trae stands in the middle in camera view');
+{const c=fs.readFileSync(__dirname+'/mapui.css','utf8'),s=fs.readFileSync(__dirname+'/sponsor.js','utf8');assert(!/#dock\.open\)[^{,]*(?:\.nvsum|#sponsor)/.test(c)&&!s.includes('#dock.open')&&/#dock\.open\{z-index:7\}/.test(c),'opening the places never hides the trip card or an ad: the arc lies over them')}
 console.log('sponsor: ok');

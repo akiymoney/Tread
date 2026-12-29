@@ -87,6 +87,7 @@ function post(path,body,signal){return fetch(path,{method:'POST',headers:{'Conte
 api.place=function(p){return post('/api/place',{name:p.name,k:p.k,lat:p.lat,lon:p.lon}).then(function(r){return r.status===200?r.json():null})};   /* a public place: what it is and how it looks */
 api.ask=function(text,trip){return post('/api/ask',{text:text,trip:trip}).then(function(r){return r.status===200?r.json():null})};   /* only what the phone does not understand by itself */
 api.heritage=function(){return fetch('/api/heritage?2').then(function(r){if(!r.ok)throw 0;return r.json()})};   /* the World Heritage sites, the same list for everybody */
+api.rests=function(){return fetch('/api/rests').then(function(r){if(!r.ok)throw 0;return r.json()})};   /* the rest stops along US highways, the same list for everybody */
 api.know=function(q){return post('/api/know',q).then(answer)};   /* what the live feeds know: squares of map, never a position */
 api.trae=function(facts){return post('/api/trae',facts)};   /* Trae's small talk */
 api.still=function(blob,name){return fetch('/api/stills',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Tread-Phone':phone(),'X-Still':name},body:blob})};   /* stills.js */
