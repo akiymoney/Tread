@@ -538,4 +538,7 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 @media(prefers-reduced-motion:reduce){#traebox,#traepill{transition:none}}
 /* Stickers: public places, a little smaller than Home and Work and always underneath */
 #nvmap#nvmap .piece.sticker{width:47px;height:47px;z-index:0}.sticker svg{width:47px;height:47px}#nvmap#nvmap .piece.sticker.ask{z-index:4}
-.sticker span{padding:8px 13px;border-radius:13px;text-align:center}.sticker b,.sticker i{display:block;font-style:normal}.sticker i{font-size:13px;font-weight:600}
+/* the word under a piece: the same dark glass and glowing ring as every button. Mint is kept for the one thing to tap: go */
+#nvmap .piece span{padding:8px 13px;border-radius:21px;background:var(--pnl);color:var(--ink);border:1px solid var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow),0 8px 21px rgba(6,16,27,.44);-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px)}
+#nvmap .sticker span{padding:13px 13px 8px;text-align:center;translate:-50% 5px}.sticker b,.sticker small,.sticker i{display:block;font-style:normal}.sticker b{font-size:16px;line-height:1.25}.sticker small{margin-top:3px;font-size:13px;font-weight:600;color:var(--mut)}.sticker small:empty{display:none}
+.sticker i{display:flex;align-items:center;justify-content:center;gap:5px;min-width:144px;min-height:44px;box-sizing:border-box;margin-top:8px;padding:0 21px;border-radius:22px;background:#94d7c3;color:#06101b;font-size:15px;font-weight:700}.sticker i svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;filter:none}
