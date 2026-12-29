@@ -23,6 +23,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 MAX_FRAME_BYTES = 256 * 1024
 MAX_SESSION_S = 30 * 60
+MAX_EACH = 3              # of those, from one internet address: nobody takes all of them
 MAX_CONNECTIONS = 8      # phones that cannot look for themselves. BaYou-Light needs one short look a second for each
 IDLE_TIMEOUT_S = 30
 
@@ -30,8 +31,18 @@ _ids = itertools.count(1)
 log = logging.getLogger(__name__)
 
 
+def _address(ws):
+    """Whose connection this is, only to count them. Not kept, not logged."""
+    try:
+        ahead = [a.strip() for a in ws.headers.get("x-forwarded-for", "").split(",") if a.strip()]
+        return (ws.headers.get("cf-connecting-ip", "") or (ahead[0] if ahead else "") or (ws.client.host if ws.client else ""))[:55]
+    except AttributeError:
+        return ""
+
+
 class _Conn:
     def __init__(self, ws, session):
+        self.address = _address(ws)
         self.id = next(_ids)
         self.ws = ws
         self.session = session
@@ -222,7 +233,8 @@ def make_live_endpoint(is_authenticated, session_factory):
         if not is_authenticated(ws):
             await ws.close(code=4401)
             return
-        if _scheduler.full:
+        here = _address(ws)
+        if _scheduler.full or here and sum(1 for c in _scheduler.conns if c.address == here) >= MAX_EACH:
             await ws.accept()
             await ws.send_json({"error": "busy", "detail": "Live slots are full."})
             await ws.close(code=4409)

@@ -97,3 +97,11 @@ async def lanes_survive_a_missing_vehicle_model():
     sch.remove(c)
 asyncio.run(lanes_survive_a_missing_vehicle_model())
 print("lanes survive a missing vehicle model ok")
+
+def test_nobody_takes_every_slot():
+    import types, live
+    ws = lambda h, host="10.0.0.1": types.SimpleNamespace(headers=h, client=types.SimpleNamespace(host=host))
+    assert live._address(ws({"cf-connecting-ip": "1.1.1.1", "x-forwarded-for": "9.9.9.9, 1.1.1.1"})) == "1.1.1.1"
+    assert live._address(ws({"x-forwarded-for": "2.2.2.2, 10.0.0.9"})) == "2.2.2.2" and live._address(ws({})) == "10.0.0.1" and live._address(object()) == ""
+    assert live.MAX_EACH < live.MAX_CONNECTIONS
+test_nobody_takes_every_slot()
