@@ -31,5 +31,5 @@ assert "beforeinstallprompt" in get and "Add to Home Screen" in get and "navigat
 down = (HERE / "download.html").read_text(encoding="utf-8")
 assert down.count("<button") == 2 and ">Download<" in down and ">Share<" in down and "<!--SCRIPT-->" in down and "og:image" in down, "two pills, no manual"
 assert m["related_applications"][0]["url"].endswith("/app/manifest.json") and "prefer_related_applications" not in m
-assert '<b>TREADRIVE APP</b>' in ui and 'id="nvadd">Download<' in ui and 'id="nvshare">Share<' in ui and '_read("getapp.js"), _read("install.js")' in main
+assert '<b>Treadrive App</b>' in ui and ui.index('id="nvtell"') < ui.index('<details id="nvmore">') < ui.index('OpenStreetMap contributors') and 'id="nvadd">Download<' in ui and 'id="nvshare">Share<' in ui and '_read("getapp.js"), _read("install.js")' in main
 print("home screen: ok")
