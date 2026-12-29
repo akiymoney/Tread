@@ -751,7 +751,7 @@ function aiReset(){
 var VOICE={ok:('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window),on:true,q:[],busy:false,cur:null,curRoad:false,curRank:null,v:null,unlocked:false,blocked:false,free:0,wait:0,chat:0,cut:function(){if(window.TreadVoice)TreadVoice.cut()}};
 function vPause(){return 1.3+Math.random()*.8}   // seconds of quiet between one sentence and the next
 try{if(localStorage.getItem('trae-voice')==='off')VOICE.on=false}catch(e){}
-function spoken(t){return String(t).replace(/\b1 mi\b/g,'1 mile').replace(/\bmi\b/g,'miles').replace(/\bkm\b/g,'kilometers').replace(/\bft\b/g,'feet').replace(/(\d)\s?m\b/g,'$1 meters').replace(/\b1 min\b/g,'1 minute').replace(/\bmin\b/g,'minutes').replace(/\b1 hr\b/g,'1 hour').replace(/\bhr\b/g,'hours')}
+function spoken(t){return String(t).replace(/(^|[^.\d])1 mi\b/g,function(_,b){return b+'1 mile'}).replace(/\bmi\b/g,'miles').replace(/\bkm\b/g,'kilometers').replace(/\bft\b/g,'feet').replace(/(\d)\s?m\b/g,'$1 meters').replace(/\b1 min\b/g,'1 minute').replace(/\bmin\b/g,'minutes').replace(/\b1 hr\b/g,'1 hour').replace(/\bhr\b/g,'hours')}
 function pickVoice(){
   if(!VOICE.ok)return;
   var vs=speechSynthesis.getVoices()||[],en=vs.filter(function(v){return /^en[-_]US/i.test(v.lang)});
@@ -768,16 +768,17 @@ function vLabel(){
 }
 function vNext(hurry){
   if(!VOICE.ok||!VOICE.on||VOICE.busy||!VOICE.q.length)return;
+  if(VOICE.held){if(hurry!==true&&!VOICE.q[0].now)return;var _b=VOICE.broke;VOICE.held=false;VOICE.broke=null;if(_b)_b()}   // he is listening: only a turn right here or a warning cuts in
   var rest=VOICE.free-Date.now();clearTimeout(VOICE.wait);
   if(rest>0&&hurry!==true&&!VOICE.q[0].now){VOICE.wait=setTimeout(function(){vNext()},rest);return}   // a breath between sentences; a warning or a turn right here takes none
   var _e=VOICE.q.shift(),T=window.TreadTongue,L=_e.lang||(T?T.lang():'en'),V=window.TreadVoice,rec=V&&L==='en'&&!_e.sound?V.find(_e.rec,_e.t):null,u={},tm=0,edge=rec?.25:0;   // edge: the quiet already inside a recording's own ends
-  VOICE.curRoad=!!_e.road;VOICE.curRank=_e.rank==null?null:_e.rank;VOICE.cur=u;VOICE.busy=true;
+  VOICE.curRoad=!!_e.road;VOICE.curRank=_e.rank==null?null:_e.rank;VOICE.cur=u;VOICE.entry=_e;VOICE.busy=true;
   function done(e){
     clearTimeout(tm);if(u._d)return;u._d=true;
     if(VOICE.cur!==u)return;
     VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;
     if(e&&e.error==='not-allowed'){VOICE.blocked=true;vLabel();return}   // the browser wants a tap first
-    VOICE.free=Date.now()+(vPause()-edge)*1000;vNext();
+    VOICE.free=Date.now()+(vPause()-edge)*1000;if(_e.done)_e.done();vNext();
   }
   function phone(){   // the phone's own voice
     if(VOICE.cur!==u||u._d)return;edge=0;
@@ -795,7 +796,7 @@ function vSay(t,o){
   if(!VOICE.ok||!VOICE.on||!t)return;o=o||{};
   var cutIn=!!VOICE.chatU;if(VOICE.chat){VOICE.chat=0;VOICE.chatU=null;VOICE.free=0;VOICE.cut();if(cutIn)try{speechSynthesis.cancel()}catch(x){}}else cutIn=false;   // anything real cuts small talk off, in either voice
   if(o.urgent){VOICE.q=[];VOICE.busy=false;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}}   // a critical warning cuts in
-  var _en={t:t,road:!!o.road,rank:o.rank==null?null:o.rank,lang:o.lang||(window.TreadTongue?TreadTongue.lang():'en'),rec:o.rec||null,sound:o.sound||null,now:!!(o.now||o.urgent||o.front)};if(o.front)VOICE.q.unshift(_en);else VOICE.q.push(_en);
+  var _en={t:t,road:!!o.road,rank:o.rank==null?null:o.rank,lang:o.lang||(window.TreadTongue?TreadTongue.lang():'en'),rec:o.rec||null,sound:o.sound||null,now:!!(o.now||o.urgent||o.front),at:Date.now(),done:o.done||null};if(o.front)VOICE.q.unshift(_en);else VOICE.q.push(_en);
   while(VOICE.q.length>3){if(o.front)VOICE.q.pop();else VOICE.q.shift()}              // never read out a stale backlog
   if(o.urgent||cutIn)setTimeout(function(){vNext()},80);else vNext();
 }
@@ -818,7 +819,7 @@ if(VOICE.ok){pickVoice();if('onvoiceschanged' in speechSynthesis)speechSynthesis
 vLabel();
 
 window.TreadAI={wake:vWake,on:function(){if(!VOICE.ok||VOICE.on)return;VOICE.on=true;VOICE.blocked=false;try{localStorage.setItem('trae-voice','on')}catch(x){}vLabel();vWake()},heard:function(){return VOICE.ok&&VOICE.on},speak:function(){   // the next language this phone has a voice for, and a word in it
-  var T=window.TreadTongue;if(!T||!VOICE.ok)return;T.set(T.after());TreadAI.hush();vSay(T.about[T.lang()].hello,{rec:[['s:hello']],now:true})},hush:function(){VOICE.chat=0;VOICE.chatU=null;VOICE.q=[];VOICE.busy=false;VOICE.free=0;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}},quiet:function(){return VOICE.ok&&VOICE.on&&!VOICE.blocked&&!VOICE.busy&&!VOICE.q.length&&!VOICE.chat&&VOICE.free<Date.now()&&!LIVE.pending&&!(window.TreadTongue&&TreadTongue.other())},
+  var T=window.TreadTongue;if(!T||!VOICE.ok)return;T.set(T.after());TreadAI.hush();vSay(T.about[T.lang()].hello,{rec:[['s:hello']],now:true})},hush:function(){VOICE.chat=0;VOICE.chatU=null;VOICE.q=[];VOICE.busy=false;VOICE.free=0;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}},quiet:function(){return VOICE.ok&&VOICE.on&&!VOICE.blocked&&!VOICE.busy&&!VOICE.q.length&&!VOICE.chat&&VOICE.free<Date.now()&&!VOICE.talk&&!LIVE.pending&&!(window.TreadTongue&&TreadTongue.other())},
   chat:function(text,sound){   // small talk: only into silence. His own voice, or the phone's own when no sound came or it can't be played
     var V=window.TreadVoice;if(!V||!TreadAI.quiet())return false;
     var me=VOICE.chat=(VOICE.chats=(VOICE.chats||0)+1);function end(){if(VOICE.chat===me){VOICE.chat=0;VOICE.chatU=null;VOICE.free=Date.now()+vPause()*1000}}
@@ -826,6 +827,13 @@ window.TreadAI={wake:vWake,on:function(){if(!VOICE.ok||VOICE.on)return;VOICE.on=
     function phone(){if(VOICE.chat!==me)return;var s=VOICE.chatU=new SpeechSynthesisUtterance(spoken(text));s.lang=VOICE.v?VOICE.v.lang.replace('_','-'):'en-US';if(VOICE.v)s.voice=VOICE.v;s.onstart=shown;s.onend=s.onerror=end;
       setTimeout(function(){if(VOICE.chat===me){try{speechSynthesis.cancel()}catch(x){}end()}},20000);try{speechSynthesis.speak(s)}catch(x){end()}}   // stuck: let go
     if(sound)V.raw(sound,shown,end,phone);else phone();return true},
+  /* somebody talks to him (trae.js). hold: he stops in mid-sentence and says it later; false when it is a turn right here or a warning, that one comes first. free: he may speak again */
+  hold:function(broke){VOICE.talk=true;VOICE.chat=0;VOICE.chatU=null;var e=VOICE.busy?VOICE.entry:null;if(e&&e.now&&!e.done)return false;
+    VOICE.cur=null;VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;VOICE.free=0;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}
+    VOICE.q=VOICE.q.filter(function(x){return!x.done});if(e&&!e.done)VOICE.q.unshift(e);VOICE.held=true;VOICE.broke=broke;return true},
+  free:function(over){VOICE.held=false;VOICE.broke=null;if(over)VOICE.talk=false;VOICE.q=VOICE.q.filter(function(x){return x.now||Date.now()-x.at<13000});vNext()},
+  idle:function(){return!VOICE.busy&&!VOICE.q.length},
+  answer:function(text,done){if(!VOICE.ok||!VOICE.on||VOICE.blocked){setTimeout(done,Math.min(8000,1300+text.length*55));return}aiAdd('info',text,null);vSay(text,{now:true,lang:'en',done:done})},
   say:function(level,text,opts){aiAdd(level==='caution'||level==='critical'?level:'info',text,null);vSay(text,opts)}};
 // live-narration-begin: pure fixed-phrase live narration logic (extracted by test_live_narration.js).
 function liveRel(o){return (o.kind==='person'||o.kind==='vehicle'||o.unknown)&&o.state==='confirmed'}   // live speech: confirmed only, no legacy pass
