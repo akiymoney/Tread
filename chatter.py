@@ -321,7 +321,27 @@ def road(p, phone="", address=""):
         return {"text": text, "sound": ""}
 
 
+def feed(p, phone="", address=""):
+    """News from a free public feed (feeds/), in his own voice. The phone names the item, the words are the server's own."""
+    import feeds
+    i = feeds.find(str(p.get("id", ""))[:89])
+    try:
+        m, n, text = float(p["m"]), round(float(p.get("n") or 0)), i["say"]["en"]
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise ValueError("feed")
+    if not 0 <= m <= 9e6 or not 0 <= n <= 240:
+        raise ValueError("feed")
+    text = text.replace("{d}", ", %s ahead" % far(m, p.get("imp") is not False) if m > 89 else "").replace("{n}", "%d minute%s" % (max(1, n), "" if n <= 1 else "s"))
+    allow(phone, address, "road ", TRIP_DAY)
+    try:
+        return {"text": text, "sound": base64.b64encode(speak(text)).decode()}
+    except Quiet:
+        return {"text": text, "sound": ""}
+
+
 def line(payload, phone="", address=""):
+    if isinstance(payload, dict) and payload.get("kind") == "feed":
+        return feed(payload, phone, address)
     if isinstance(payload, dict) and payload.get("kind") == "road":
         return road(payload, phone, address)
     if isinstance(payload, dict) and payload.get("kind") == "trip":

@@ -24,6 +24,7 @@ import autobahn
 import chatter
 import directions
 import drivers
+import feeds
 import recording_rules
 import sponsors
 import stills
@@ -207,7 +208,7 @@ def home(request: Request):
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("traffic.js"), _read("drivers.js"), _read("getapp.js"), _read("install.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("traffic.js"), _read("drivers.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -463,6 +464,21 @@ def maps_traffic_works():
     """Does the German feed answer? For a check after a deploy."""
     got = autobahn.ahead(["A1", "A3", "A7", "A8"])
     return {"answers": sum(1 for r in ("A1", "A3", "A7", "A8") if autobahn.heard(r)), "of": 4, "reports": len(got)}
+
+
+@app.post("/api/feeds")
+def maps_feeds(payload: dict = Body(...)):
+    """What the free public feeds know about these squares of map (feeds/). No route, no position, nothing kept."""
+    try:
+        return {"items": feeds.ahead(payload.get("tiles"), payload.get("sky"))}
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
+
+
+@app.get("/api/feeds")
+def maps_feeds_works():
+    """Which feeds are on, and does each one answer? For a check after a deploy."""
+    return feeds.works()
 
 
 @app.post("/api/drivers")
