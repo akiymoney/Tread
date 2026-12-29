@@ -3,14 +3,15 @@
 (function(root){
 'use strict';
 var MOST=5,ROOM=55,EDGE=21,NEAR=11,STAY=21000;                         // logos in sight at once; pixels between two; and to the rim; from this zoom on; the card goes by itself on a trip (ms)
-/* which ones: the closest first, none on top of another. L = [{x,y,far}], x and y in pixels on the map */
-function choose(L,w,h){var out=[];L.filter(function(p){return p.x>=EDGE&&p.y>=EDGE&&p.x<=w-EDGE&&p.y<=h-EDGE}).sort(function(a,b){return a.far-b.far}).forEach(function(p){
-  if(out.length<MOST&&out.every(function(q){return Math.hypot(p.x-q.x,p.y-q.y)>=ROOM}))out.push(p)});return out}
+/* which ones: none on top of another, nor on Home and Work (held = [{x,y}]). Where many shops crowd one corner they take turns: every visit draws a new order, each with the same chance, and it holds for that visit so nothing blinks.
+   Closer in there is more room, so more of them show. L = [{x,y,turn}], x and y in pixels on the map */
+function choose(L,w,h,held){var out=[];held=held||[];L.filter(function(p){return p.x>=EDGE&&p.y>=EDGE&&p.x<=w-EDGE&&p.y<=h-EDGE}).sort(function(a,b){return a.turn-b.turn}).forEach(function(p){
+  if(out.length<MOST&&(p.turn<0||held.concat(out).every(function(q){return Math.hypot(p.x-q.x,p.y-q.y)>=ROOM})))out.push(p)});return out}
 function shops(list,day){return(Array.isArray(list)?list:[]).filter(function(s){var p=s&&s.shop;return !!(p&&s.name&&isFinite(p.lat)&&isFinite(p.lon)&&/^\/api\/sponsors\/[0-9a-f]+\.webp$/.test(p.src)&&(!s.link||/^https:\/\//.test(s.link))&&(!s.until||day<=s.until))})}
 if(typeof module!=='undefined'){module.exports={choose:choose,shops:shops};return}
 var home=document.getElementById('driver'),$=function(q){return document.querySelector(q)};if(!home||root.TREAD_CARDS||!root.TreadBoard)return;
 var all=[],on={},cur=null,till=0,el=function(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
-root.TreadBoard.then(function(l){var d=new Date();all=shops(l,d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2))});
+root.TreadBoard.then(function(l){var d=new Date();all=shops(l,d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2));all.forEach(function(s){s.turn=Math.random()})});
 function tell(what){if(!cur)return;try{if(localStorage.getItem('tread-nocount'))return}catch(e){}
  fetch('/api/sponsors/count',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cur.id,what:what})}).catch(function(){})}
 /* the card */
@@ -31,8 +32,8 @@ function pin(s){var e=el('button','shoppin'),i=el('img');e.type='button';e.setAt
  return e}
 function look(){var g=root.__treadGL,m=g&&g.map,road=$('#nvstage').classList.contains('road');if(road||document.body.dataset.route&&Date.now()>till)close();
  if(!m||!root.maplibregl||road||document.hidden)return;
- var want=[];if(all.length&&m.getZoom()>=NEAR){var b=m.getBounds(),k=m.getContainer(),pos=TreadNav.gps().pos,o=pos||[m.getCenter().lat,m.getCenter().lng],r=Math.cos(o[0]*Math.PI/180);
-  want=choose(all.filter(function(s){return b.contains([s.shop.lon,s.shop.lat])}).map(function(s){var q=m.project([s.shop.lon,s.shop.lat]);return{s:s,x:q.x,y:q.y,far:cur===s?-1:Math.hypot(s.shop.lat-o[0],(s.shop.lon-o[1])*r)}}),k.clientWidth,k.clientHeight)}
+ var want=[];if(all.length&&m.getZoom()>=NEAR){var b=m.getBounds(),k=m.getContainer(),P=TreadNav.places?TreadNav.places():{},held=[P.home,P.work].filter(Boolean).map(function(p){return m.project([p.lon,p.lat])});
+  want=choose(all.filter(function(s){return b.contains([s.shop.lon,s.shop.lat])}).map(function(s){var q=m.project([s.shop.lon,s.shop.lat]);return{s:s,x:q.x,y:q.y,turn:cur===s?-1:s.turn}}),k.clientWidth,k.clientHeight,held)}
  var up=root.TreadUp?TreadUp.get():0,keep={};
  want.forEach(function(p){var s=p.s;keep[s.id]=1;if(!on[s.id]){var e=pin(s);on[s.id]={e:e,m:new maplibregl.Marker({element:e,anchor:'center'}).setLngLat([s.shop.lon,s.shop.lat]).addTo(m)};paint()}on[s.id].m.setRotation(up)});
  for(var id in on)if(!keep[id]){on[id].m.remove();delete on[id]}}
