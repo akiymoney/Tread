@@ -3,7 +3,7 @@ const assert=require('assert'),fs=require('fs'),M=require('./memory.js'),D=requi
 const hav=(a,b)=>{const k=Math.PI/180;return 6371000*Math.hypot((b[0]-a[0])*k,(b[1]-a[1])*k*Math.cos(a[0]*k))};
 const mk=(P,v)=>{const cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+hav(P[i-1],P[i]));const total=cum[cum.length-1];return{pts:P,cum,total,dur:total/v,steps:[]}};
 const T=Date.parse('2026-12-29T08:30:00'),DAY=864e5;                   // a Tuesday morning
-assert.deepStrictEqual([T,T+4*36e5,T+8*36e5,T-6*36e5,T+4*DAY,T+4*DAY+14*36e5].map(M.part),[1,2,3,0,5,4]);assert(M.night(T-7*36e5)&&!M.night(T));
+assert.deepStrictEqual([T,T+4*36e5,T+8*36e5,T-6*36e5,T+4*DAY,T+4*DAY+14*36e5].map(M.part),[1,2,3,0,5,4]);
 const way=()=>mk([[29.70,-95.40],[29.75,-95.40],[29.80,-95.33]],15);let m=M.fresh(),rt=way();
 // one drive: real = how much slower than the route says, at every meter
 function drive(rt,real,now,id,from){let p=null,t=now;for(let s=from||0;s<rt.total;s+=15){const g=M.step(p,rt,s,t);p=g.p;g.done.forEach(d=>{const due=D.should(rt,d.a,d.b);M.learn(m,M.cell(rt,d.a,d.b,due),d.sec/due,M.part(now),id,now)});t+=1000*(typeof real==='function'?real(s):real)}}
@@ -29,7 +29,7 @@ assert.strictEqual(three(p1,p2,p3),null,'three different detours are no habit');
 M.park(m,B,[29.8010,-95.3300]);assert.strictEqual(M.door(m,B),null);M.park(m,B,[29.8011,-95.3301]);let d=M.door(m,B);assert(d&&hav(d,[29.80105,-95.33005])<9);M.park(m,B,[29.7970,-95.3300]);assert.deepStrictEqual(M.door(m,B),d,'one other corner changes nothing');M.park(m,B,[29.7970,-95.3301]);assert(hav(M.door(m,B),[29.7970,-95.33005])<9,'two do');
 M.park(m,A,[29.7001,-95.40]);M.park(m,A,[29.7001,-95.40]);assert.strictEqual(M.door(m,A),null,'the pin was right');M.park(m,A,[29.75,-95.40]);assert.strictEqual(m.d[Object.keys(m.d).find(x=>x.startsWith('59400'))].length,2,'too far away to be the door');
 for(let i=0;i<9000;i++)m.c['x'+i]=[i,0,0,0,0,0,0];M.trim(m);assert(Object.keys(m.c).length<=8000&&m.c.x8999&&!m.c.x0,'old roads fade');assert(JSON.stringify(m).length<9e5);
-const j=r('memory.js'),h=r('index.html');assert(!/fetch\(|sendBeacon|post\(/.test(j),'it goes nowhere');assert(r('mapui.js').includes('id=\\"nvforget\\"')||r('mapui.js').includes('id="nvforget"'));assert(/fetchRoute\(a,d,true,v\)/.test(h)&&h.includes('TreadMemory.night()')&&r('main.py').includes('_read("memory.js")'));
+const j=r('memory.js'),h=r('index.html');assert(!/fetch\(|sendBeacon|post\(/.test(j),'it goes nowhere');assert(r('mapui.js').includes('id=\\"nvforget\\"')||r('mapui.js').includes('id="nvforget"'));assert(/fetchRoute\(a,d,true,v\)/.test(h)&&r('main.py').includes('_read("memory.js")'));
 // your hours: three different days, around the same time, from the same place
 {const m=require('./memory.js'),M=m.fresh(),H=[29.7,-95.4],W=[29.8,-95.5],S=[29.75,-95.3],at=(d,h,q)=>new Date(2026,10,d,h,q||0).getTime();              // November 2026: the 2nd is a Monday
  m.went(M,H,W,'Work Street 5, Houston',at(2,7,40));m.went(M,H,W,'Work Street 5, Houston',at(3,7,55));assert.strictEqual(m.usual(M,H,at(4,7,50)),null,'two days are no habit');

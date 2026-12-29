@@ -1302,7 +1302,7 @@ function buildRoute(r){
     if(best)seg=best.j;
     steps.push({at:best?cum[best.j]+best.t*(cum[best.j+1]-cum[best.j]):0,s:s});
   });
-  return{pts:pts,cum:cum,total:cum[cum.length-1],dur:r.duration,steps:steps,roads:r.roads||null,busy:r.busy-r.duration>=120?r.busy:0};
+  return{pts:pts,cum:cum,total:cum[cum.length-1],dur:r.duration,steps:steps,roads:r.roads||null};
 }
 function locate(rt,p,hint){
   var n=rt.pts.length-2;
@@ -1652,7 +1652,7 @@ function ownOne(q,n){return TreadMaps.find(q,fresh()?G.pos:null).then(function(a
 
 function fetchRoute(a,b,first,via){
   var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},15000);
-  return TreadMaps.own().then(function(own){if(own)return TreadMaps.route(a,b,ctl.signal,{way:WAY,busy:!!first&&WAY==='car'&&!(window.TreadMemory&&TreadMemory.night()),via:via?[via[0],via[1]]:undefined});if(WAY!=='car')throw new Error('say:Bike and walking routes are not available right now.');return osrm(a,b,ctl.signal)}).then(function(x){clearTimeout(to);return x},function(e){clearTimeout(to);throw e});
+  return TreadMaps.own().then(function(own){if(own)return TreadMaps.route(a,b,ctl.signal,{way:WAY,via:via?[via[0],via[1]]:undefined});if(WAY!=='car')throw new Error('say:Bike and walking routes are not available right now.');return osrm(a,b,ctl.signal)}).then(function(x){clearTimeout(to);return x},function(e){clearTimeout(to);throw e});
 }
 function osrm(a,b,signal){
   var url=OSRM+a.lon.toFixed(6)+','+a.lat.toFixed(6)+';'+b.lon.toFixed(6)+','+b.lat.toFixed(6)+'?overview=full&geometries=geojson&steps=true';
@@ -1696,7 +1696,7 @@ function reroute(){   // from where the car is now to the same place. The old ro
   var old=ROUTE,a={lat:G.pos[0],lon:G.pos[1]};old.asking=true;old.next=Date.now()+AGAIN_MS;
   fetchRoute(a,old.door||old.b).then(function(r){if(ROUTE!==old)return;
     var rt=buildRoute(r);ROUTE={rt:rt,mode:'gps',hint:null,dest:old.dest,b:old.b,door:old.door,from:[a.lat,a.lon],next:old.next,say:'New route. '};if(window.TreadTrip)TreadTrip.detour();
-    rt.busy=old.rt.busy?rt.dur*old.rt.busy/old.rt.dur:0;ROUTE.told=old.told;ROUTE.jamAt=1;ROUTE.known=old.known;ROUTE.saidAt=old.saidAt;msg('');drawRoute(rt,a,old.door||old.b,true,true);update();syncMe();
+    ROUTE.told=old.told;ROUTE.jamAt=1;ROUTE.known=old.known;ROUTE.saidAt=old.saidAt;msg('');drawRoute(rt,a,old.door||old.b,true,true);update();syncMe();
   }).catch(function(e){if(ROUTE!==old)return;old.asking=false;var m=String(e&&e.message||'');
     if(m.indexOf('say:')===0){old.next=Date.now()+300000;$('#nvman').textContent='Off route.';msg(m.slice(4))}   // used up for now: do not keep asking
     else $('#nvman').textContent='Off route. No new route yet, trying again.'});
@@ -1752,8 +1752,7 @@ function jams(along,live){
   var T=window.TreadTraffic,R=ROUTE,e=$('#nvjam'),w=T?T.next(R.jams,along):null;
   var f=window.TreadFeeds&&WAY==='car'&&!R.arrived?TreadFeeds.ahead(R.feeds,along).filter(function(x){return!x.hide&&(!x.low||x.at-along<x.soon)})[0]:null;if(f&&w&&!(f.risk&&f.at<=w.at))f=null;   // a danger that comes first goes first
   e.hidden=!w&&!f;if(f){e.textContent=TreadFeeds.brief(f,Math.max(0,f.at-along),fmtDist(Math.max(0,f.at-along),IMP));e.dataset.k=f.risk?'risk':'maybe'}else if(w){var d=Math.max(0,w.at-along);e.textContent=T.brief(Object.assign({},w,{min:w.what==='one'?w.min:T.late([w],along)}),d,fmtDist(d,IMP));e.dataset.k=/jam|drivers|breakdown/.test(w.what)?'slow':w.what==='one'?'maybe':'risk'}
-  var mine=!w&&!f&&!R.arrived&&WAY==='car'&&window.TreadMemory&&TreadMemory.sure(TreadMemory.of(R.rt));if(mine){e.hidden=false;e.dataset.k='maybe';e.textContent=R.rt.mine?'Your way, your time':'Your own time'}   // no guess about busy days when his own drives tell
-  if(!w&&!f&&!mine&&R.rt.busy&&!R.arrived){var part=R.rt.total?Math.max(0,R.rt.total-along)/R.rt.total:0,more=(R.rt.busy-R.rt.dur)*part;if(more>=110){e.hidden=false;e.dataset.k='maybe';e.textContent='Maybe '+fmtDur(R.rt.busy*part)+' if it’s busy'}}
+  var mine=!w&&!f&&!R.arrived&&WAY==='car'&&window.TreadMemory&&TreadMemory.sure(TreadMemory.of(R.rt));if(mine){e.hidden=false;e.dataset.k='maybe';e.textContent=R.rt.mine?'Your way, your time':'Your own time'}
   if(!T||!live||R.arrived||R.hold||WAY!=='car')return;
   if(Date.now()-(R.jamAt||0)>T.EVERY)jamLook(R).then(function(){if(ROUTE===R)update()});
   if(!w)return;var k=jamKey(w),told=(R.told||{})[k],close=w.at-along;
@@ -1791,11 +1790,10 @@ function tripLine(){
 // the same in Trae's own voice, from the server (chatter.py). No answer in 5 seconds, or another language: the phone's voice says it
 function sayTrip(o){
   var R=ROUTE,L=R&&R.left,text=tripLine();if(!text)return Promise.resolve();
-  var more=R.rt.busy&&!(R.jams||[]).length&&!(window.TreadMemory&&WAY==='car'&&TreadMemory.sure(TreadMemory.of(R.rt)))?Math.round((R.rt.busy-R.rt.dur)*L.m/Math.max(1,R.rt.total)/60):0;if(more>1&&window.TreadTraffic)text+=' '+TreadTraffic.maybe(window.TreadTongue&&TreadTongue.other(),more);else more=0;
   var n=window.TreadNav&&TreadNav.trip&&TreadNav.trip();
   function there(){return ROUTE&&ROUTE.b===R.b&&!ROUTE.off}
   if(!(window.TreadAI&&TreadAI.heard())||!L.live||(window.TreadTongue&&TreadTongue.other())){tell(text,o);return Promise.resolve()}
-  return Promise.race([TreadMaps.trae({kind:'trip',to:R.dest,where:n&&n.to||'',when:etaText(L.sec,true),m:Math.round(L.m),imp:IMP,more:more}).then(function(r){if(r.status!==200)throw 0;return r.json()}),new Promise(function(_,no){setTimeout(no,5000)})]).then(function(j){
+  return Promise.race([TreadMaps.trae({kind:'trip',to:R.dest,where:n&&n.to||'',when:etaText(L.sec,true),m:Math.round(L.m),imp:IMP}).then(function(r){if(r.status!==200)throw 0;return r.json()}),new Promise(function(_,no){setTimeout(no,5000)})]).then(function(j){
     if(!there())return;var s=atob(j.sound||''),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
     tell(j.text,Object.assign({sound:s?u.buffer:null},o))},function(){if(there())tell(text,o)});
 }

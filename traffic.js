@@ -39,9 +39,7 @@ function say(w,d,l,far){var T=W[l]||W.en,n=Math.max(1,Math.round(w.min));
 /* the line on the trip card */
 function brief(w,d,far){var n={drivers:'+'+Math.max(1,Math.round(w.min))+' min traffic',one:'A driver was slowed, '+Math.max(1,Math.round(w.min))+' min',jam:'+'+Math.max(1,Math.round(w.min))+' min traffic',wrongway:'Wrong-way driver',closed:'Reported closed',crash:'Accident',people:'People on the road',object:'Object on the road',breakdown:'Broken-down vehicle'}[w.what];
   return n+(w.road?' · '+w.road+(d>89?' in '+far:''):d>89?' · in '+far:'')}
-/* on a busy day it may take n minutes more. An estimate, and it sounds like one */
-function maybe(l,n){return({de:'Bei viel Verkehr vielleicht {n} Minuten länger.',fr:'Peut-être {n} minutes de plus s’il y a du monde.',es:'Quizás {n} minutos más si hay mucho tráfico.',zh:'如果车多，可能要多{n}分钟。'}[l]||'Maybe {n} minutes more if it’s busy.').replace('{n}',n)}
-var api={maybe:maybe,along:along,place:place,sort:sort,late:late,next:next,say:say,brief:brief,EVERY:EVERY,SOON:SOON,
+var api={along:along,place:place,sort:sort,late:late,next:next,say:say,brief:brief,EVERY:EVERY,SOON:SOON,
   look:function(rt,wait,from){                                       // what the road authority says and what other drivers say. One of them silent: the other still counts. Both: what we knew stays
     var M=root.TreadMaps,none=0,t=new Promise(function(f){setTimeout(function(){f(null)},wait||8000)}),part=function(p){return Promise.race([p.catch(function(){return null}),t]).then(function(L){if(!L)none++;return L||[]})},
         A=rt.roads&&rt.roads.length?part(M.traffic(rt.roads)):Promise.resolve([]),B=root.TreadDrivers?part(M.drivers(root.TreadDrivers.tiles(rt,from))):Promise.resolve([]);

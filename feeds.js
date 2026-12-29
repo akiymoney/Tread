@@ -17,7 +17,7 @@ function walk(rt,from,step,f){for(var i=0;i<rt.pts.length-1;i++){var a=rt.cum[i]
 /* the first stretch, long enough to matter, where the sun stands low right in front. 34 minutes ahead at most: after that nobody knows the clouds or the hour */
 var LOW=1,HIGH=17,FRONT=21,LEAST=55,AHEAD=2040,GAP=21;
 function glare(rt,from,now){
-  var pace=(rt.busy||rt.dur)/Math.max(1,rt.total),run=null,got=null;if(!(pace>0))return null;
+  var pace=rt.dur/Math.max(1,rt.total),run=null,got=null;if(!(pace>0))return null;
   walk(rt,from,144,function(s,la,lo,len,p,q){
     var t=(s-from)*pace;if(t>AHEAD&&!run)return false;
     var o=sun(now+t*1000,la,lo),way=Math.atan2((q[1]-p[1])*Math.cos(la*RAD),q[0]-p[0])/RAD,off=Math.abs(((o.az-way)%360+540)%360-180),bad=o.alt>=LOW&&o.alt<=HIGH&&off<=FRONT;
@@ -38,11 +38,11 @@ function place(rt,i,from,dest,now){
   var a=null,b=0;walk(rt,from,89,function(s,la,lo,len){if(inside(i.area,la,lo)){if(a===null)a=s-len/2;b=s+len/2}else if(a!==null&&s-b>5000)return false});
   if(a===null||b-a<89)return null;
   P.at=Math.max(from,a);P.end=b;
-  if(i.until&&now&&now+(P.at-from)*(rt.busy||rt.dur||0)/Math.max(1,rt.total)*1000>i.until*1000)return null;   // over before we get there
+  if(i.until&&now&&now+(P.at-from)*(rt.dur||0)/Math.max(1,rt.total)*1000>i.until*1000)return null;   // over before we get there
   return P}
 /* where the car will be when: the square and the minutes from now, a handful of them. Rain and snow are looked up for these */
 var WHEN=[0,13,21,34,55,89,144];
-function stops(rt,from){var pace=(rt.busy||rt.dur)/Math.max(1,rt.total)/60,end=(rt.total-from)*pace,W=WHEN.filter(function(m){return m===0||m<end-5}).concat(end>5&&end<=233?[end]:[]).slice(0,8),out=[],k=0;if(!(pace>0))return out;
+function stops(rt,from){var pace=rt.dur/Math.max(1,rt.total)/60,end=(rt.total-from)*pace,W=WHEN.filter(function(m){return m===0||m<end-5}).concat(end>5&&end<=233?[end]:[]).slice(0,8),out=[],k=0;if(!(pace>0))return out;
   W.forEach(function(m){var s=from+m/pace;while(k<rt.pts.length-2&&rt.cum[k+1]<s)k++;var u=Math.min(1,(s-rt.cum[k])/Math.max(1,rt.cum[k+1]-rt.cum[k])),p=rt.pts[k],q=rt.pts[k+1];out.push({m:Math.round(m),s:s,lat:p[0]+(q[0]-p[0])*u,lon:p[1]+(q[1]-p[1])*u})});return out}
 /* a place of the driver's own that the road passes: by name only (nobody wants every house number called out), not where we start or where we go, and not twice a day */
 var BY=610;

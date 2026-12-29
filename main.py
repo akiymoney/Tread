@@ -449,7 +449,7 @@ def maps_status():
 @app.post("/api/route")
 def maps_route(request: Request, payload: dict = Body(...)):
     try:
-        return directions.route(payload.get("from"), payload.get("to"), way=payload.get("way", "car"), busy=payload.get("busy"), via=payload.get("via"), **_who(request))
+        return directions.route(payload.get("from"), payload.get("to"), way=payload.get("way", "car"), via=payload.get("via"), **_who(request))
     except directions.Refused as e:
         return _no(e)
 

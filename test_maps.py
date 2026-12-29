@@ -75,24 +75,15 @@ def test_by_car_by_bike_and_on_foot():
     refused(lambda: D.route(HERE, THERE, "w", way="rocket"), 400, "bad"); refused(lambda: D.route(HERE, THERE, "w", way=["car"]), 400, "bad")
 
 
-def test_if_it_is_busy():
-    real = D._get; had = os.environ.get("GEOAPIFY_KEY"); os.environ["GEOAPIFY_KEY"] = SECRET
-    def fake(path, args, again=True):
-        j = trip()
-        if args.get("traffic") == "approximated":
-            assert args["mode"] == "drive"; j = json.loads(json.dumps(j)); j["features"][0]["properties"]["time"] = 990
-        return j
-    D._get = fake
-    try:
-        r = D.route(HERE, THERE, "b", busy=True); assert r["busy"] == 990 and r["duration"] == 700
-        assert "busy" not in D.route(HERE, THERE, "b", way="bike", busy=True), "bikes do not sit in traffic"
-        def half(path, args, again=True):
-            if "traffic" in args: raise D.Refused(429, "full", "x")
-            return trip()
-        D._get = half; r = D.route(HERE, THERE, "b", busy=True); assert r["busy"] == 0 and r["duration"] == 700, "no maybe, but still the route"
-    finally:
-        D._get = real
-        os.environ.pop("GEOAPIFY_KEY") if had is None else os.environ.update(GEOAPIFY_KEY=had)
+def test_no_guess_about_busy_days():
+    """One route, one question. "Maybe 1 hr 10 min if it's busy" came from the kind of road, not from anything anybody saw."""
+    with geo(trip()) as asked:
+        r = D.route(HERE, THERE, "b")
+    assert len(asked) == 1 and "traffic" not in asked[0] and "busy" not in r
+    here = os.path.dirname(os.path.abspath(__file__)); code = [f for f in os.listdir(here) if f.endswith((".py", ".js", ".html")) and not f.startswith("test_")]
+    for f in code:
+        text = open(os.path.join(here, f), encoding="utf-8").read()
+        assert "approximated" not in text and "rt.busy" not in text and "if it’s busy" not in text and "if it's busy" not in text and "traffic could add" not in text, f
 
 
 def test_no_key_and_errors_never_show_the_key():
