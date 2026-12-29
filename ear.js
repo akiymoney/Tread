@@ -1,0 +1,35 @@
+/* Trae's ear. It listens only after a press, and only until you stop talking. The phone's own speech service turns the sound into words; the sound never comes to this server.
+   A phone without one: can() is false, and nothing on the screen promises it. */
+(function(root){
+'use strict';
+var LONG=13000,DEAF=6000;                                                 // ms: the longest one press listens; how long it waits for a first word
+/* what a phone makes of his name */
+function tidy(s){return String(s||'').replace(/\s+/g,' ').trim().replace(/^(?:hey|hi|ok|okay|hello)[, ]+(?:trae|tray|trey|tre|trade|tree|troy|dre|dray|train|try)\b[, ]*/i,'').replace(/^(?:trae|trey)\b[, ]*/i,'').trim()}
+/* he asked "Want to go?": yes, no, next, or which one (0, 1, 2). Anything else is a new wish: '' */
+function reply(s){
+  var l=tidy(s).toLowerCase().replace(/[.,!?’']/g,'').replace(/ ?\b(?:please|thanks|thank you|trae|trey)$/,'').trim(),m;
+  if(/^(?:(?:yes|yeah|yep|yup|sure|ok|okay|alright|all right|ja|oui|s[ií]) ?)*(?:go|go there|lets go|do it|take me(?: there)?|that one|this one|sounds good|perfect|start|start it|stop there|please|id like that|the closest(?: one)?|closest)?$/.test(l)&&l)return'yes';
+  if(/^(?:no ?)?(?:the )?(?:next|next one|another|another one|other one|something else|what else|a different one|anything else)$/.test(l))return'next';
+  if(/^(?:no|nope|nah|no thanks|never ?mind|cancel|stop|forget it|not now|nein|non)$/.test(l))return'no';
+  m=/^(?:the |number )?(first|second|third|one|two|three|1|2|3)(?: one)?$/.exec(l);return m?{first:0,one:0,1:0,second:1,two:1,2:1,third:2,three:2,3:2}[m[1]]:''}
+var api={tidy:tidy,reply:reply};
+if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
+var R=root.SpeechRecognition||root.webkitSpeechRecognition,off=false,now=null;
+function sound(kind){try{if(navigator.audioSession)navigator.audioSession.type=kind}catch(e){}}   // iPhone: ears and voice are two settings
+api.can=function(){return !!R&&!off};
+/* o: lang, part(words so far), done(words), fail(why). byHand: a finger asked for it */
+api.hear=function(o,byHand){
+  api.drop();var r,me=now={},text='',t=0,over=false;
+  function end(why){if(over)return;over=true;clearTimeout(t);if(now===me)now=null;sound('playback');if(me.gone)return;if(why)o.fail(why);else o.done(tidy(text))}
+  try{r=new R();me.r=r;sound('play-and-record');r.lang=o.lang||'en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+    r.onresult=function(e){text='';for(var i=0;i<e.results.length;i++)text+=e.results[i][0].transcript+' ';text=text.trim();if(!me.gone&&!over&&text){clearTimeout(t);t=setTimeout(function(){api.enough()},LONG);o.part(text)}};
+    r.onerror=function(e){var k=e.error;if((k==='not-allowed'||k==='service-not-allowed')&&byHand)off=true;if(text&&k!=='not-allowed')end();else end(k==='no-speech'||k==='aborted'?'nothing':k==='network'?'network':k==='not-allowed'||k==='service-not-allowed'||k==='audio-capture'?'blocked':'nothing')};
+    r.onend=function(){end(text?'':'nothing')};
+    t=setTimeout(function(){api.enough()},DEAF+3000);r.start()}
+  catch(e){end('blocked')}};
+/* that was all: take what was said */
+api.enough=function(){var m=now;if(!m||!m.r)return;try{m.r.stop()}catch(e){}setTimeout(function(){if(now===m)try{m.r.onend()}catch(e){}},1300)};
+api.drop=function(){var m=now;if(!m)return;m.gone=true;now=null;try{m.r.abort()}catch(e){}sound('playback')};
+api.on=function(){return !!now};
+root.TreadEar=api;
+})(typeof window!=='undefined'?window:globalThis);

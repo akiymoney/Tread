@@ -537,7 +537,12 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #traebox .tr button{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--teal);color:var(--bg1);border:0}
 #traebox .tr svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #m-nav:has(#nvstage.road) #trae,#m-nav:has(#nvpanel:focus-within) #trae,#m-nav:has(#dock.open) #trae,#m-nav:has(#nvsheet:not([hidden])) #trae{display:none}
-@media(prefers-reduced-motion:reduce){#traebox,#traepill{transition:none}}
+/* moving: the same pill, one press to talk. Nothing to type and nothing to choose from on the screen, his voice does that */
+#traepill .mic,#traebox .tr .mic,#trae.ears #traein:placeholder-shown+button .send{display:none}#trae.ears #traein:placeholder-shown+button .mic{display:block}
+#trae.drive #traepill{width:68px;display:grid;place-items:center}#trae.drive #traepill span{display:none}#trae.drive #traepill .mic{display:block;width:34px;height:34px;fill:none;stroke:var(--teal);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#trae.drive #traebox{display:flex;align-items:center;gap:13px}#trae.drive #traebox[hidden]{display:none}#trae.drive #traesay{flex:1;margin:0 0 0 3px;font-size:18px}#trae.drive :is(#traelist,#traein){display:none}#trae.drive #traebox .tr button{width:55px;height:55px}#trae.drive #traebox .tr .send{display:none}#trae.drive #traebox .tr .mic{display:block;width:26px;height:26px}
+#trae.hearing #traebox .tr button{animation:hear 1.44s ease-in-out infinite}@keyframes hear{50%{box-shadow:0 0 0 8px var(--glow)}}
+@media(prefers-reduced-motion:reduce){#traebox,#traepill{transition:none}#trae.hearing #traebox .tr button{animation:none;box-shadow:0 0 0 5px var(--glow)}}
 /* Stickers: public places, a little smaller than Home and Work and always underneath */
 #nvmap#nvmap .piece.sticker{width:47px;height:47px;z-index:0}.sticker svg{width:47px;height:47px}#nvmap#nvmap .piece.sticker.ask{z-index:4}
 /* the word under a piece: the same dark glass and glowing ring as every button. Mint is kept for the one thing to tap: go */
