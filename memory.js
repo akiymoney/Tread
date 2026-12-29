@@ -46,7 +46,10 @@ function apart(trace,rt){var best=null,run=null;function off(p){var k=Math.cos(p
   return best&&best.len>=610?trace[Math.round((best.a+best.b)/2)]:null}
 /* the end of a trip. way = null (drove what was shown) or the point his own way goes through and how long it was */
 function finish(M,k,sec,way,now){var t=M.t[k]=M.t[k]||{w:[]};t.d=day(now);t.n=(t.n||0)+1;t.w=t.w.concat([way]).slice(-3)}
-function way(M,a,b){var t=M.t[trip(a,b)];return t&&t.w.length===3&&t.w.every(Boolean)?t.w[2]:null}
+/* the same way every time: past the same place, and about as long. Three different detours are three detours, not a habit */
+var SAME=987;
+function alike(p,q){return km(p,q)<=SAME&&(!(p[2]&&q[2])||Math.abs(p[2]-q[2])<=.13*Math.max(p[2],q[2]))}
+function way(M,a,b){var t=M.t[trip(a,b)],w=t&&t.w;return w&&w.length===3&&w.every(Boolean)&&alike(w[0],w[1])&&alike(w[1],w[2])&&alike(w[0],w[2])?w[2]:null}
 function park(M,b,p){var d=km(b,p);if(d>610)return;var k=where(b,2000);M.d[k]=(M.d[k]||[]).concat([[+p[0].toFixed(5),+p[1].toFixed(5)]]).slice(-3)}
 function door(M,b){var L=(M.d[where(b,2000)]||[]).slice().reverse();for(var i=0;i<L.length;i++)for(var k=i+1;k<L.length;k++)if(km(L[i],L[k])<=55){var p=[(L[i][0]+L[k][0])/2,(L[i][1]+L[k][1])/2];return km(p,b)>=34?p:null}return null}
 function trim(M){var k=Object.keys(M.c);if(k.length>CELLS)k.sort(function(a,b){return M.c[a][0]-M.c[b][0]}).slice(0,k.length-CELLS+610).forEach(function(x){delete M.c[x]});k=Object.keys(M.t);if(k.length>TRIPS)k.sort(function(a,b){return M.t[a].d-M.t[b].d}).slice(0,k.length-TRIPS+21).forEach(function(x){delete M.t[x]});k=Object.keys(M.d);if(k.length>TRIPS)k.slice(0,k.length-TRIPS+21).forEach(function(x){delete M.d[x]});return M}
