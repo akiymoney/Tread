@@ -100,7 +100,7 @@ function trip(R,S,name,now,W){
   return out.join(' ')}
 /* points along a road: the start, the end, and evenly in between, 34 minutes apart or more */
 function points(rt,from){
-  var pace=(rt.busy||rt.dur)/Math.max(1,rt.total)/60,all=(rt.total-from)*pace,end=Math.min(700,all);if(!(pace>0))return[];
+  var pace=rt.dur/Math.max(1,rt.total)/60,all=(rt.total-from)*pace,end=Math.min(700,all);if(!(pace>0))return[];
   var n=Math.min(13,Math.max(2,Math.ceil(end/34)+1)),out=[],k=0;
   for(var i=0;i<n;i++){var s=from+end*i/(n-1)/pace;while(k<rt.pts.length-2&&rt.cum[k+1]<s)k++;var u=Math.min(1,Math.max(0,(s-rt.cum[k])/Math.max(1,rt.cum[k+1]-rt.cum[k]))),p=rt.pts[k],q=rt.pts[k+1]||p;out.push({m:Math.round(end*i/(n-1)),s:s-from,lat:p[0]+(q[0]-p[0])*u,lon:p[1]+(q[1]-p[1])*u})}
   out.short=all>end+5;return out}
@@ -136,7 +136,7 @@ function weather(a){
   if(a.trip&&a.place&&(!a.when||a.when==='today'))return mine().then(function(o){return find(a.place).then(function(p){return M.route(o,p,null,{way:'car'}).then(function(j){return along(road(j),0,p.as||name(p))})})});
   return(a.place?find(a.place):mine()).then(function(p){return M.know({about:'weather',stops:[[sq(p),0]]}).then(function(j){if(!j.rows)return GONE;
     var now=Date.now(),n=a.place?p.as?'':name(p):'',f=!!a.place&&far(p),off=f?Math.round(p.lon/15):-new Date(now).getTimezoneOffset()/60;return a.when?day(j.rows,n,a.when,now,off):here(j.rows,n,now,f)})})}
-function road(j){var C=j.geometry.coordinates,pts=[],cum=[0];C.forEach(function(c,i){pts.push([c[1],c[0]]);if(i){var a=pts[i-1],b=pts[i],k=Math.PI/180;cum.push(cum[i-1]+6371000*Math.hypot((b[0]-a[0])*k,(b[1]-a[1])*k*Math.cos(a[0]*k)))}});return{pts:pts,cum:cum,total:cum[cum.length-1],dur:j.duration,busy:j.busy||0}}
+function road(j){var C=j.geometry.coordinates,pts=[],cum=[0];C.forEach(function(c,i){pts.push([c[1],c[0]]);if(i){var a=pts[i-1],b=pts[i],k=Math.PI/180;cum.push(cum[i-1]+6371000*Math.hypot((b[0]-a[0])*k,(b[1]-a[1])*k*Math.cos(a[0]*k)))}});return{pts:pts,cum:cum,total:cum[cum.length-1],dur:j.duration}}
 /* every square the road ahead goes through */
 function squares(rt,from){var out=[],seen={};for(var i=0;i<rt.pts.length-1&&out.length<233;i++){if(rt.cum[i+1]<from)continue;var p=rt.pts[i],q=rt.pts[i+1],n=Math.max(1,Math.ceil((rt.cum[i+1]-rt.cum[i])/3400));for(var k=0;k<n;k++){var t=sq({lat:p[0]+(q[0]-p[0])*k/n,lon:p[1]+(q[1]-p[1])*k/n});if(!seen[t]){seen[t]=1;out.push(t)}}}return out}
 function along(rt,from,to){
@@ -156,8 +156,7 @@ function sunny(a){return(a.place?find(a.place):mine()).then(function(p){var now=
 function airports(a){var p=me();return M.know({about:'airports'}).then(function(j){return flights(ports(j.ports,a.q,p?[p.lat,p.lon]:null,function(a,b){var k=Math.PI/180;return 6371000*Math.hypot((b[0]-a[0])*k,(b[1]-a[1])*k*Math.cos(a[0]*k))}),j.ok)})}
 function traffic(){var r=N.road(),on=N.dest();if(!on||!r)return Promise.resolve('Tell me where to, and I’ll watch the traffic on the way.');
   if((r.jams||[]).length)return Promise.resolve('There is slow road ahead on this trip. I’ll tell you before we get there.');
-  var more=r.rt.busy?Math.round((r.rt.busy-r.rt.dur)*(r.rt.total-r.along)/Math.max(1,r.rt.total)/60):0;
-  return Promise.resolve(more>1?'At this hour, traffic could add about '+more+' minutes. Nobody has reported a jam on this trip.':'Nobody has reported a jam on this trip. I keep listening.')}
+  return Promise.resolve('Nobody has reported a jam on this trip. I keep listening.')}
 /* what a place is, with its photo, and the way there */
 function place(a){return find(a.place).then(function(p){var n=name(p),W=a.place.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(function(w){return w.length>2&&!/^(the|and|national|park|city)$/.test(w)}),L=p.label.toLowerCase();
   if(!W.some(function(w){return L.indexOf(w)>=0}))return null;

@@ -10,7 +10,6 @@ function km(a,b){return 6371000*Math.hypot((b[0]-a[0])*RAD,(b[1]-a[1])*RAD*Math.
 function fresh(){return{v:1,c:{},t:{},d:{}}}
 /* the week in six parts, because eight on a Tuesday is another road than eight on a Sunday */
 function part(now){var d=new Date(now),h=d.getHours(),w=d.getDay();if(w===0||w===6)return h>=8&&h<20?5:4;return h<6||h>=20?0:h<10?1:h<15?2:3}
-function night(now){var h=new Date(now).getHours();return h<6||h>=20}
 function day(now){return Math.floor(now/864e5)}
 function at(rt,s){var lo=0,hi=rt.cum.length-2;while(lo<hi){var m=(lo+hi+1)>>1;if(rt.cum[m]<=s)lo=m;else hi=m-1}var d=rt.cum[lo+1]-rt.cum[lo],u=d?Math.max(0,Math.min(1,(s-rt.cum[lo])/d)):0,p=rt.pts[lo],q=rt.pts[lo+1];return[p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u]}
 /* this piece of road, driven this way. A freeway and the street next to it are two roads: the speed tells them apart */
@@ -61,14 +60,14 @@ function usual(M,pos,now){
     var g=G.filter(function(q){return km(q.p,[x[5],x[6]])<=233})[0];if(!g){g={p:[x[5],x[6]],days:{},n:0};G.push(g)}g.days[x[0]]=1;g.n++;g.p=[x[5],x[6]];g.name=x[7]});
   var best=G.sort(function(a,b){return b.n-a.n})[0];return best&&Object.keys(best.days).length>=3&&best.n>=.6*all&&best.name?{lat:best.p[0],lon:best.p[1],label:best.name}:null}
 function trim(M){var k=Object.keys(M.c);if(k.length>CELLS)k.sort(function(a,b){return M.c[a][0]-M.c[b][0]}).slice(0,k.length-CELLS+610).forEach(function(x){delete M.c[x]});k=Object.keys(M.t);if(k.length>TRIPS)k.sort(function(a,b){return M.t[a].d-M.t[b].d}).slice(0,k.length-TRIPS+21).forEach(function(x){delete M.t[x]});k=Object.keys(M.d);if(k.length>TRIPS)k.slice(0,k.length-TRIPS+21).forEach(function(x){delete M.d[x]});return M}
-var api={went:went,usual:usual,part:part,night:night,cell:cell,learn:learn,recall:recall,late:late,both:both,sure:sure,trip:trip,apart:apart,finish:finish,way:way,park:park,door:door,trim:trim,step:step,fresh:fresh,at:at,PIECE:PIECE};
+var api={went:went,usual:usual,part:part,cell:cell,learn:learn,recall:recall,late:late,both:both,sure:sure,trip:trip,apart:apart,finish:finish,way:way,park:park,door:door,trim:trim,step:step,fresh:fresh,at:at,PIECE:PIECE};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 if(root.TREAD_CARDS||!root.TreadNav||!root.TreadDrivers)return;
 
 var M=null,dirty=false,wrote=0,over=null,T=null,p=null,N=TreadNav;
 function read(){if(M)return M;try{var j=JSON.parse(localStorage.getItem(KEY)||'null');M=j&&j.v===1&&j.c&&j.t&&j.d?j:fresh()}catch(e){M=fresh()}return M}
 function write(){if(!dirty)return;dirty=false;wrote=Date.now();try{localStorage.setItem(KEY,JSON.stringify(trim(read())))}catch(e){M.c={};try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}}}
-root.TreadMemory={night:function(){return night(Date.now())},both:both,sure:sure,
+root.TreadMemory={both:both,sure:sure,
   of:function(rt){if(!rt.mem){try{rt.mem=recall(read(),rt,TreadDrivers.should,Date.now())}catch(e){rt.mem={S:[],sum:0,known:0,drives:0,slow:null}}}return rt.mem},
   late:function(rt,along){return late(this.of(rt),along)},
   door:function(b){var d=door(read(),[b.lat,b.lon]);return d?Object.assign({},b,{lat:d[0],lon:d[1]}):b},

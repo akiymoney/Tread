@@ -304,21 +304,12 @@ def trip(p, phone="", address=""):
         raise ValueError("trip")
     to = {"home": "home", "work": "to work"}.get(p.get("where")) or ("to " + place(p.get("to")) if place(p.get("to")) else "")
     text = " ".join(([random.choice(("Heading %s.", "We're headed %s.", "We're on our way %s.")) % to] if to else []) + [
-        random.choice(("We'll be there %s.", "We should get there %s.", "You'll arrive %s.")) % when, random.choice(("%s to go.", "That's %s to go.")) % far(m, p.get("imp") is not False)] + maybe(p.get("more")))
+        random.choice(("We'll be there %s.", "We should get there %s.", "You'll arrive %s.")) % when, random.choice(("%s to go.", "That's %s to go.")) % far(m, p.get("imp") is not False)])
     allow(phone, address, "trip ", TRIP_DAY)
     try:
         return {"text": text, "sound": base64.b64encode(speak(text)).decode()}
     except Quiet:
         return {"text": text, "sound": ""}
-
-
-def maybe(more):
-    """How much longer it may take on a busy day. An estimate, and he says it like one."""
-    try:
-        n = round(float(more or 0))
-    except (TypeError, ValueError, OverflowError):
-        return []
-    return ["Maybe %d minutes more if it's busy." % n] if 2 <= n <= 240 else []
 
 
 ROADS = {"jam": "Traffic on the %s%s. It adds about %s.", "closed": "The %s is reported closed%s.", "crash": "An accident is reported on the %s%s.",
