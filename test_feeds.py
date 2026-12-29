@@ -5,7 +5,8 @@ import chatter as C, feeds as F
 from feeds import airports as A, parks as P, sun as S, weather as W
 
 for n, f in F.FEEDS.items():                                    # every file in the folder, also the next one
-    assert hasattr(f, "load") and f.EVERY >= 89 or hasattr(f, "sky"), n
+    assert hasattr(f, "load") and f.EVERY >= 89 or any(hasattr(f, k) for k in ("sky", "along", "ALWAYS")), n
+    assert n[0] != "_"
     assert f.__doc__, n + " says where it comes from"
 
 REAL = {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-77.06, 38.62], [-77.04, 38.6], [-77.05, 38.58], [-77.09, 38.56], [-77.1, 38.59], [-77.08, 38.59], [-77.06, 38.62]]]},
@@ -41,16 +42,39 @@ for bad in (b"<html>", b'<!DOCTYPE a [<!ENTITY x "y">]><a/>'):
     except (ValueError, SyntaxError): pass
 
 now = 1798516800.0      # 2026-12-29 04:00 UTC
-sky = lambda *c: {"properties": {"timeseries": [{"time": "2026-12-29T%02d:00:00Z" % (3 + k), "data": {"instant": {"details": {"cloud_area_fraction": v}}}} for k, v in enumerate(c)]}}
-assert S.read(sky(0, 85.2, 41.4, 3), now) == 41, "now or the next hour, nothing else"
+from feeds import _met as M, rain as R
+from datetime import datetime, timezone
+def sky(*c, mm=(), warm=9, what="cloudy", t0=now - 3600):
+    return {"properties": {"timeseries": [{"time": datetime.fromtimestamp(t0 + k * 3600, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "data": {"instant": {"details": {"cloud_area_fraction": v, "air_temperature": warm}},
+        "next_1_hours": {"summary": {"symbol_code": what}, "details": {"precipitation_amount": mm[k] if k < len(mm) else 0}}}} for k, v in enumerate(c)]}}
 asked = []
-S.get_json = lambda url, **k: asked.append(url) or sky(*[12] * 6)
-S.time = type("T", (), {"time": staticmethod(lambda: now)})
+clock = type("T", (), {"time": staticmethod(lambda: now)}); S.time = M.time = R.time = clock
+def met(j): M.get_json = lambda url, **k: asked.append(url) or j
+met(sky(0, 85.2, 41.4, 3)); assert S.sky("29.6,-95.4") is S.ITEM, "now or the next hour"
+met(sky(0, 85.2, 61.4, 3)); assert S.sky("29.5,-95.4") is None, "and nothing else"
+asked.clear(); met(sky(*[12] * 6))
 assert S.sky("29.7,-95.4") is S.ITEM and S.sky("29.7,-95.4") is S.ITEM and len(asked) == 1 and "lat=29.75&lon=-95.35" in asked[0], "the middle of the square, once"
-S.get_json = lambda url, **k: sky(*[90] * 6); assert S.sky("29.8,-95.4") is None
+met(sky(*[90] * 6)); assert S.sky("29.8,-95.4") is None
 def down(*a, **k): raise OSError("down")
-S.get_json = down; assert S.sky("29.9,-95.4") is None, "nobody knows: he keeps quiet"
-S._asked[:] = [now] * S.HOUR; S.get_json = lambda url, **k: sky(*[0] * 6); assert S.sky("30.0,-95.4") is None, "never more than this in an hour"
+M.get_json = down; assert S.sky("29.9,-95.4") is None and R.along([("29.9,-95.4", 0), ("30.9,-95.4", 60)]) == [], "nobody knows: he keeps quiet"
+
+# rain on the way: dry here, wet there, at the time we are there
+W2 = {"29.7": sky(*[50] * 6), "30.7": sky(*[50] * 6, mm=(0, 0, 2, 2), what="rain"), "31.7": sky(*[50] * 6, mm=[6] * 6, what="heavyrain"), "32.7": sky(*[50] * 6, mm=[1] * 6, warm=-1, what="lightrain"), "33.7": sky(*[50] * 6, mm=[1] * 6, warm=-1, what="snow"), "34.7": sky(*[50] * 6, what="fog")}
+def by(url, **k):
+    lat = float(url.split("lat=")[1].split("&")[0]); return W2["%.1f" % (lat - .05)]
+M._kept.clear(); M.get_json = by
+go = lambda *s: [(i["id"], i["stop"], i["n"]) for i in R.along([(a + ",-95.4", m) for a, m in s])]
+assert go(("29.7", 0), ("30.7", 34)) == [], "not yet when we pass"
+assert go(("29.7", 0), ("29.7", 34), ("30.7", 89)) == [("wx-rain", 2, 90)]
+assert go(("31.7", 0), ("30.7", 89)) == [], "it only gets better"
+assert go(("30.7", 0), ("31.7", 21)) == [("wx-heavy", 1, 20)] and go(("29.7", 0), ("32.7", 13)) == [("wx-ice", 1, 15)] and go(("29.7", 0), ("33.7", 13)) == [("wx-snow", 1, 15)] and go(("29.7", 0), ("34.7", 13)) == [("wx-fog", 1, 15)]
+assert go(("29.7", 0)) == [] and R.along([]) == []
+for k, r in R.ITEMS.items(): assert set(r["say"]) == set(F.LANGS) and all(t.count("{n}") == 1 for t in r["say"].values()) and F.find("wx-" + k) is r, k
+W.load = A.load = lambda: []
+assert [i["id"] for i in F.ahead(["29.7,-95.4"], None, [["29.7,-95.4", 0], ["30.7,-95.4", 89]]) if i["id"][:3] in ("wx-", "min")] == ["wx-rain", "mine"]
+for junk in ("x", [1], [["../x", 0]], [["29.7,-95.4", "0"]], [["29.7,-95.4", -5]], {}): assert not [i for i in F.ahead(["29.7,-95.4"], None, junk) if i["id"][:3] == "wx-"]
+M._asked[:] = [now] * M.HOUR; assert M.hours("55.0,-95.4") is None, "never more than this in an hour"
+F._kept.clear()
 
 assert not P.on() and F.items("parks") == [], "no key: off"
 pl = P.places([{"parkCode": "olym", "fullName": "Olympic National Park", "name": "Olympic", "latitude": "47.80", "longitude": "-123.66"}, {"parkCode": "x", "latitude": ""}])
@@ -58,7 +82,9 @@ rows = [{"parkCode": "olym", "title": "Hurricane Ridge Road - Closed Monday 12/2
 k, = P.read(rows, pl); assert k["say"] == {"en": "Olympic National Park posted a notice: Hurricane Ridge Road - Closed Monday 12/28."} and k["names"] == ["olympic"]
 assert P.read(rows[1:], pl) == [], "a closed visitor center changes no drive"
 
-# the folder as a whole
+# the folder as a whole. What he says about our own places is always there and tested above
+ahead = F.ahead
+F.ahead = lambda *a: [i for i in ahead(*a) if i["id"] != "mine"]
 calls = []
 def load(n, r): return lambda: calls.append(n) or r()
 W.load, A.load = load("w", lambda: [{**i, "until": time.time() + 999}, {"id": "broken"}, {**i, "id": "z", "area": [[999, 0]]}]), load("a", lambda: 1 / 0)

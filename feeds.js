@@ -40,8 +40,16 @@ function place(rt,i,from,dest,now){
   P.at=Math.max(from,a);P.end=b;
   if(i.until&&now&&now+(P.at-from)*(rt.busy||rt.dur||0)/Math.max(1,rt.total)*1000>i.until*1000)return null;   // over before we get there
   return P}
+/* where the car will be when: the square and the minutes from now, a handful of them. Rain and snow are looked up for these */
+var WHEN=[0,13,21,34,55,89,144];
+function stops(rt,from){var pace=(rt.busy||rt.dur)/Math.max(1,rt.total)/60,end=(rt.total-from)*pace,W=WHEN.filter(function(m){return m===0||m<end-5}).concat(end>5&&end<=233?[end]:[]).slice(0,8),out=[],k=0;if(!(pace>0))return out;
+  W.forEach(function(m){var s=from+m/pace;while(k<rt.pts.length-2&&rt.cum[k+1]<s)k++;var u=Math.min(1,(s-rt.cum[k])/Math.max(1,rt.cum[k+1]-rt.cum[k])),p=rt.pts[k],q=rt.pts[k+1];out.push({m:Math.round(m),s:s,lat:p[0]+(q[0]-p[0])*u,lon:p[1]+(q[1]-p[1])*u})});return out}
+/* a place of the driver's own that the road passes: by name only (nobody wants every house number called out), not where we start or where we go, and not twice a day */
+var BY=610;
+function mine(rt,from,places,dest){var best=null,e=rt.pts[rt.pts.length-1];(places||[]).forEach(function(p){if(/^\s*\d/.test(p.label)||p.label===dest||km(e,[p.lat,p.lon])<987)return;
+    var d=BY,at=null;walk(rt,from+987,144,function(s,la,lo){var m=km([la,lo],[p.lat,p.lon]);if(m<d){d=m;at=s}else if(at!==null&&m>2*BY)return false});if(at!==null&&(!best||at<best.at))best={at:at,label:p.label.split(',')[0]}});return best}
 /* what is still in front of us, a danger first, then the nearest */
-function ahead(L,a){return(L||[]).filter(function(w){return w.end>a}).sort(function(x,y){return(y.risk-x.risk)||x.at-y.at})}
+function ahead(L,a){return(L||[]).filter(function(w){return w.end>a}).sort(function(x,y){return(y.risk-x.risk)||(!!x.low-!!y.low)||x.at-y.at})}
 var D={en:', {x} ahead',de:' in {x}',fr:' dans {x}',es:' a {x}',zh:'前方{x}'},M={en:['1 minute','{n} minutes'],de:['eine Minute','{n} Minuten'],fr:['1 minute','{n} minutes'],es:['1 minuto','{n} minutos'],zh:['1分钟','{n}分钟']};
 /* one sentence. Nothing when this language is missing: then it is only shown */
 function say(w,d,l,far){var t=w.say[l];if(!t)return'';return t.replace('{d}',d>89&&!w.there?D[l].replace('{x}',far):'').replace('{n}',M[l][w.n<=1?0:1].replace('{n}',w.n))}
@@ -49,11 +57,13 @@ function brief(w,d,far){return w.short+(d>89&&!w.there?' in '+far:'')}
 /* said on another trip not long ago, and still the same: a river can stand high for weeks */
 function known(w,now){if(!w.once)return false;try{return now-(JSON.parse(root.localStorage.getItem('tread-news')||'{}')[w.key]||0)<w.once*36e5}catch(e){return false}}
 function told(w,now){if(!w.once)return;try{var m=JSON.parse(root.localStorage.getItem('tread-news')||'{}'),o={};Object.keys(m).forEach(function(k){if(now-m[k]<864e5)o[k]=m[k]});o[w.key]=now;root.localStorage.setItem('tread-news',JSON.stringify(o))}catch(e){}}
-var api={sun:sun,glare:glare,place:place,called:called,ahead:ahead,say:say,brief:brief,known:known,told:told,EVERY:EVERY,SOON:SOON,
-  look:function(rt,from,dest,now){
-    var g=glare(rt,from,now),sq=function(v){return(Math.floor(v*10+1e-9)/10).toFixed(1)};
-    return root.TreadMaps.feeds(root.TreadDrivers.tiles(rt,from),g?sq(g.lat)+','+sq(g.lon):null).then(function(L){
-      return L.map(function(i){return i.id==='sun'?g&&{id:'sun',key:'sun',say:i.say,short:i.short,risk:false,once:0,soon:i.soon,n:g.n,at:g.at,end:g.end}:place(rt,i,from,dest,now)}).filter(Boolean)})}};
+var api={stops:stops,mine:mine,sun:sun,glare:glare,place:place,called:called,ahead:ahead,say:say,brief:brief,known:known,told:told,EVERY:EVERY,SOON:SOON,
+  look:function(rt,from,dest,now,places){
+    var g=glare(rt,from,now),S=stops(rt,from),M=mine(rt,from,places,dest),sq=function(v){return(Math.floor(v*10+1e-9)/10).toFixed(1)};
+    return root.TreadMaps.feeds(root.TreadDrivers.tiles(rt,from),g?sq(g.lat)+','+sq(g.lon):null,S.map(function(p){return[sq(p.lat)+','+sq(p.lon),p.m]})).then(function(L){
+      return L.map(function(i){if(i.stop!=null){var p=S[i.stop];return p&&{id:i.id,key:i.key,say:i.say,short:i.short,risk:false,once:0,soon:0,n:i.n,at:p.s,end:p.s+3000}}
+        if(i.id==='mine')return M&&{id:i.id,key:'mine '+M.label,say:i.say,short:M.label,risk:false,low:true,once:21,soon:i.soon,n:0,at:M.at,end:M.at+89};
+        return i.id==='sun'?g&&{id:'sun',key:'sun',say:i.say,short:i.short,risk:false,once:0,soon:i.soon,n:g.n,at:g.at,end:g.end}:place(rt,i,from,dest,now)}).filter(Boolean)})}};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadFeeds=api;
 })(typeof window!=='undefined'?window:globalThis);

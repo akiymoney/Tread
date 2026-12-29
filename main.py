@@ -209,7 +209,7 @@ def home(request: Request):
     css = _read("mapui.css")
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("trae.js"), _read("traffic.js"), _read("drivers.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("trae.js"), _read("traffic.js"), _read("drivers.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -471,7 +471,7 @@ def maps_traffic_works():
 def maps_feeds(payload: dict = Body(...)):
     """What the free public feeds know about these squares of map (feeds/). No route, no position, nothing kept."""
     try:
-        return {"items": feeds.ahead(payload.get("tiles"), payload.get("sky"))}
+        return {"items": feeds.ahead(payload.get("tiles"), payload.get("sky"), payload.get("stops"))}
     except ValueError:
         raise HTTPException(400, "Bad request.")
 

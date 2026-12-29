@@ -1,0 +1,14 @@
+// Public places on the map: there everywhere, few at a time, never on top of a shop, never sold.
+const assert=require('assert'),fs=require('fs'),S=require('./stickers.js'),r=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
+for(const s of S.LAND)assert(S.ART[s.k]&&s.name&&Math.abs(s.lat)<=90&&Math.abs(s.lon)<=180,s.name);assert.strictEqual(S.once(S.LAND).length,S.LAND.length,'each once');
+for(const k in S.ART){const v=S.svg(k);assert(!/undefined|NaN/.test(v)&&(v.match(/<path/g)||[]).length>=2&&v.startsWith('<svg'),k)}
+const f=(p,x,y,t)=>({properties:p,geometry:{type:t||'Point',coordinates:[x,y]}});
+let a=S.read('aerodrome_label',[f({name:'William P. Hobby Airport',class:'international',iata:'HOU'},-95.27,29.64),f({name:'Grass Strip',class:'private'},-95,29),f({class:'international',iata:'X'},1,1)]);assert.deepStrictEqual(a.map(x=>x.name),['William P. Hobby Airport'],'no grass strips, nothing nameless');
+let q=S.read('park',[f({name:'Big Bend National Park',class:'national_park',rank:1},-103.2,29.3),f({name:'Kisatchie National Forest',class:'national_forest',rank:2},-92.5,31.3),f({name:'Pocket Park',class:'nature_reserve',rank:1},1,1),f({name:'Far Down',class:'national_park',rank:9},1,1),f({name:'As Area',class:'national_park',rank:1},1,1,'Polygon')]);assert.deepStrictEqual(q.map(x=>x.k),['peaks','forest']);
+let h=S.read('poi',[f({name:'Ben Taub Hospital',class:'hospital',subclass:'hospital',rank:3},-95.39,29.71),f({name:'Foot Clinic',class:'hospital',subclass:'clinic',rank:1},-95.3,29.7),f({name:'Burger',class:'fast_food',subclass:'fast_food'},1,1),f({name:'Universität Köln','name:latin':'Universität zu Köln',class:'college',subclass:'university'},6.9,50.9)]);assert.deepStrictEqual(h.map(x=>x.name),['Ben Taub Hospital','Universität zu Köln']);
+const u=S.once(S.LAND.concat(q,a,a));assert.strictEqual(u.filter(x=>/Big Bend/.test(x.name)).length,1,'known twice, shown once');assert.strictEqual(u.filter(x=>/Hobby/.test(x.name)).length,1);
+const at=(name,w,x,y)=>({name,w,x,y,k:'a'}),n=(L,held,m)=>S.choose(L,400,700,held,m||8).map(x=>x.name).join('');
+assert.strictEqual(n([at('c',3,100,100),at('b',0,110,110),at('d',3,300,300)]),'bd','the important one, and they never touch');assert.strictEqual(n([at('b',0,100,100)],[{x:120,y:120}]),'','a shop or Home stands there already');assert.strictEqual(n([at('b',0,5,100),at('c',0,395,100)]),'','not half off the map');
+const many=[];for(let i=0;i<30;i++)many.push(at(String.fromCharCode(97+i%26)+i,3,40+(i%4)*100,40+Math.floor(i/4)*90));assert.strictEqual(S.choose(many,400,700,[],8).length,8);assert.strictEqual(S.choose(many,400,700,[],S.TRIP).length,3,'fewer on a trip');
+const j=r('stickers.js'),m=r('main.py');assert(!/fetch\(|localStorage|sendBeacon|sponsor/.test(j),'nobody is asked, nothing is kept, nothing is sold');assert(m.includes('_read("stickers.js")')&&r('pins.js').includes('root.TreadShops=')&&r('mapui.css').includes('.piece.sticker'));
+console.log('stickers: ok');

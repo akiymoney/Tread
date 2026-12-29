@@ -1702,7 +1702,7 @@ function voiced(R,q,text,o){
 function jamKey(w){return w.road+w.what+(w.road?'':Math.round(w.at/5000))}
 function jams(along,live){
   var T=window.TreadTraffic,R=ROUTE,e=$('#nvjam'),w=T?T.next(R.jams,along):null;
-  var f=window.TreadFeeds&&WAY==='car'&&!R.arrived?TreadFeeds.ahead(R.feeds,along)[0]:null;if(f&&w&&!(f.risk&&f.at<=w.at))f=null;   // a danger that comes first goes first
+  var f=window.TreadFeeds&&WAY==='car'&&!R.arrived?TreadFeeds.ahead(R.feeds,along).filter(function(x){return!x.low||x.at-along<x.soon})[0]:null;if(f&&w&&!(f.risk&&f.at<=w.at))f=null;   // a danger that comes first goes first
   e.hidden=!w&&!f;if(f){e.textContent=TreadFeeds.brief(f,Math.max(0,f.at-along),fmtDist(Math.max(0,f.at-along),IMP));e.dataset.k=f.risk?'risk':'maybe'}else if(w){var d=Math.max(0,w.at-along);e.textContent=T.brief(Object.assign({},w,{min:w.what==='one'?w.min:T.late([w],along)}),d,fmtDist(d,IMP));e.dataset.k=/jam|drivers|breakdown/.test(w.what)?'slow':w.what==='one'?'maybe':'risk'}
   if(!w&&!f&&R.rt.busy&&!R.arrived){var part=R.rt.total?Math.max(0,R.rt.total-along)/R.rt.total:0,more=(R.rt.busy-R.rt.dur)*part;if(more>=110){e.hidden=false;e.dataset.k='maybe';e.textContent='Maybe '+fmtDur(R.rt.busy*part)+' if it’s busy'}}
   if(!T||!live||R.arrived||R.hold||WAY!=='car')return;
@@ -1712,12 +1712,15 @@ function jams(along,live){
   else if(close>89&&close<=T.SOON&&!(R.near||{})[k]){(R.near=R.near||{})[k]=1;jamSay(R,w,along,{front:true})}}
 /* news from the free public feeds (feeds.js): each thing once, a danger once more just before it, and never two sentences on top of each other */
 function newsLook(R){var F=window.TreadFeeds;if(!F||Date.now()-(R.newsAt||0)<F.EVERY)return R.newsing||Promise.resolve();R.newsAt=Date.now();
-  return R.newsing=F.look(R.rt,R.left?Math.max(0,R.rt.total-R.left.m):0,R.dest,Date.now()).then(function(L){if(ROUTE===R)R.feeds=L},function(){})}   // no answer: what we knew stays
+  return R.newsing=F.look(R.rt,R.left?Math.max(0,R.rt.total-R.left.m):0,R.dest,Date.now(),saved().all().recent).then(function(L){if(ROUTE===R)R.feeds=L},function(){})}   // no answer: what we knew stays
+/* he knows a lot and says little: a danger always, anything else at most three times a trip and never within 144 seconds of the last one */
 function newsNext(R,along){var F=window.TreadFeeds,K=R.known=R.known||{};if(!F||R.arrived||WAY!=='car')return null;
   return F.ahead(R.feeds,along).filter(function(w){var d=w.at-along,k=K[w.key],same=K['='+w.short]||0;
+    if(!k&&!w.risk&&((K['#']||0)>=3||Date.now()-(K['@']||0)<144000))return false;
     if(!k)return(!w.soon||d<=w.soon)&&Date.now()-same>1260000&&!F.known(w,Date.now());
     return w.risk&&k<2&&d>89&&d<=F.SOON})[0]||null}
 function newsSay(R,w,along,o){var F=window.TreadFeeds,d=Math.max(0,w.at-along),l=window.TreadTongue&&TreadTongue.other(),far=l?TreadTongue.dist(l,d,IMP,true):fmtDist(d,IMP).replace(/ mi$/,' miles').replace(/ km$/,' kilometers').replace(/ ft$/,' feet').replace(/ m$/,' meters'),text=F.say(w,d,l||'en',far);
+  if(!w.risk){R.known['#']=(R.known['#']||0)+1;R.known['@']=Date.now()}
   R.known[w.key]=d<=F.SOON?2:1;R.known['='+w.short]=Date.now();F.told(w,Date.now());
   return text?voiced(R,{kind:'feed',id:w.id,m:Math.round(w.there?0:d),n:w.n,imp:IMP},text,o):Promise.resolve()}
 function news(along,live){var R=ROUTE;if(!live||R.hold||Date.now()-(R.saidAt||0)<13000)return;var w=newsNext(R,along);if(w)newsSay(R,w,along,w.risk?{front:true}:{})}

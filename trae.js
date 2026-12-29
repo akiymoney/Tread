@@ -8,7 +8,7 @@ var KIND={gas:'gas( station)?s?|petrol|fuel',food:'food|restaurants?|something t
   carwash:'car ?wash(es)?',mechanic:'mechanics?|auto repair( shop)?|car repair( shop)?|garage',park:'parks?',mall:'malls?|shopping (mall|center)s?',police:'police( station)?',post:'post office',airport:'airports?'};
 var SAY={gas:'Gas',food:'Food',parking:'Parking',coffee:'Coffee',charging:'Charging',restroom:'Restroom',atm:'ATM',bank:'Bank',supermarket:'Groceries',pharmacy:'Pharmacy',hospital:'Hospital',hotel:'Hotel',carwash:'Car wash',mechanic:'Mechanic',park:'Park',mall:'Mall',police:'Police station',post:'Post office',airport:'Airport'};
 var STAY={airport:1,hospital:1,hotel:1};                                 // these are where a trip ends, the others are stops on the way
-var FAST=2.2,CALM=3400,ASKS=3;                                           // m/s; ms the car has to stand before the pill is back; how many to choose from
+var FAST=5.8,CALM=3400,ASKS=3;                                           // m/s: 13 mph; ms the car has to stand before the pill is back; how many to choose from
 function kind(t){for(var k in KIND)if(new RegExp('^('+KIND[k]+')$','i').test(t))return k;return''}
 var GO=/^(?:(?:i (?:want|need|would like|have)|i'd like|let'?s|we need) to (?:go|get|drive|head)|(?:please )?(?:take|bring|drive|get|guide|navigate) (?:me|us)|go|drive|navigate|head|directions?|route|let'?s go)(?: to| back)?(?: to)? /i,
     ROUTE=/^(?:(?:find|get|give|show|start|plan)(?: me)?|i need|what(?:'s| is))?(?: (?:the|a|my))?(?: (?:fast|fastest|quick|quickest|best|current|shortest|short))*(?: current)? ?(?:route|way|directions?) to /i,

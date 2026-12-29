@@ -6,6 +6,8 @@ ADD A FEED: put a file in this folder. That is all, it is found by itself. It ne
 and may have
     OLD = 900                        seconds the last answer still counts when the source is silent
     def sky(square): return item     instead of load(), for something the phone works out itself and only wants a yes for (sun.py)
+    def along(stops): return [item]  instead of load(), for what depends on where the car is when. stops = [(square, minutes from now), ...] (rain.py)
+    ALWAYS = item                    instead of load(), for what only the phone knows (mine.py)
     def on(): return bool            False = off, for example while its key is missing
 An item is a dict:
     id      its own name
@@ -14,7 +16,7 @@ An item is a dict:
     short   a few words for the trip card
     area    [[lat, lon], ...]        a shape on the map: said when the route goes through it
  or at      [lat, lon], with near (meters) and names (words): said when the trip ends there and the place is called that (capitals only: capitals count)
-    risk    True: a danger. Said again just before it
+    risk    True: a danger. Said again just before it. Everything else has to share a small budget (index.html, newsNext).   low  True: only when there is nothing better to say
     until   when it ends (seconds), or None. Over before we get there: not said
     once    hours until this phone hears it again, 0 = every trip.   soon  meters: said only this close, else as soon as it is known
 REMOVE A FEED: delete the file. One feed that fails or stays silent never stops another.
@@ -63,7 +65,7 @@ def _good(i):
 
 
 # after get(), because the feeds use it
-FEEDS = {m.name: importlib.import_module(__name__ + "." + m.name) for m in pkgutil.iter_modules(__path__)}
+FEEDS = {m.name: importlib.import_module(__name__ + "." + m.name) for m in pkgutil.iter_modules(__path__) if m.name[0] != "_"}
 _locks = {n: threading.Lock() for n in FEEDS}
 
 
@@ -102,7 +104,7 @@ def _touches(i, squares):
     return any(s[0] - r <= y <= s[0] + .1 + r and s[1] - r * 1.6 <= x <= s[1] + .1 + r * 1.6 for s in squares)
 
 
-def ahead(tiles, sky=None):
+def ahead(tiles, sky=None, stops=None):
     """Everything known in these squares. sky = the one square where the phone sees the sun coming: is there a sun to see?"""
     squares, now = _squares(tiles), time.time()
     out = [i for n in FEEDS for i in items(n) if (not i.get("until") or i["until"] > now) and _touches(i, squares)] if squares else []
@@ -110,12 +112,16 @@ def ahead(tiles, sky=None):
     out = out[:MOST]
     if isinstance(sky, str) and TILE.fullmatch(sky):
         out += [i for i in (f.sky(sky) for f in FEEDS.values() if hasattr(f, "sky")) if i]
+    if isinstance(stops, list):
+        S = [(s[0], s[1]) for s in stops[:8] if isinstance(s, list) and len(s) == 2 and isinstance(s[0], str) and TILE.fullmatch(s[0]) and isinstance(s[1], int) and 0 <= s[1] <= 600]
+        out += [i for f in FEEDS.values() if hasattr(f, "along") for i in f.along(S)] if S else []
+    out += [f.ALWAYS for f in FEEDS.values() if hasattr(f, "ALWAYS")] if squares else []
     return out
 
 
 def find(name):
     """An item this server gave out itself, by its id. The voice only ever says these."""
-    return next((i for k in list(_kept.values()) for i in k[1] if i["id"] == name), None) or next((f.ITEM for f in FEEDS.values() if hasattr(f, "ITEM") and f.ITEM["id"] == name), None)
+    return next((i for k in list(_kept.values()) for i in k[1] if i["id"] == name), None) or next((i for f in FEEDS.values() for i in [getattr(f, "ITEM", None), getattr(f, "ALWAYS", None), *getattr(f, "ITEMS", {}).values()] if i and i["id"] == name), None)
 
 
 def works():
