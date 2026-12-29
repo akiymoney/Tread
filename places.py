@@ -76,6 +76,10 @@ def page(name, k, lat, lon):
     if best:
         return best
     plain = re.sub(r"[^\w\s.-]", " ", city)
+    head = re.split(r": | – ", city)[0]                  # "Kutná Hora: Historical Town Centre with ..." is told under its first words
+    if len(head.split()) > 1:
+        city = head
+        plain = re.sub(r"[^\w\s.-]", " ", city)
     if k == "downtown":                                  # "Jackson" is Jackson, Mississippi there, never Jackson State University
         plain = f'intitle:"{plain}"'
     got = _ask(WIKI, generator="search", gsrlimit=8, gsrsearch=f"{plain} nearcoord:{km}km,{lat:.4f},{lon:.4f}", **prop)
