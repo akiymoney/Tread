@@ -21,7 +21,7 @@ R.still({"id": i, "here": False}, "z1", "ip", T); assert see(), "the same no twi
 fresh(); i = tell(kind="pothole"); R.still({"id": i, "here": False}, "z1", "ip", T); assert see(T + 30 * 86400); R.still({"id": i, "here": False}, "z2", "ip", T); assert not see()
 fresh(); i = tell(kind="pothole"); R.still({"id": i, "here": False}, "p1", "ip", T); assert not see(), "his own he may take back"
 R.still({"id": "0" * 12, "here": True}, "p", "ip", T)
-for bad in ({}, None, {**A, "kind": "police"}, {**A, "kind": ["crash"]}, {**A, "lat": "x"}, {**A, "lat": 91}, {**A, "way": "x"}, {**A, "lon": float("nan")}):
+for bad in ({}, None, {**A, "kind": "ufo"}, {**A, "kind": ["crash"]}, {**A, "lat": "x"}, {**A, "lat": 91}, {**A, "way": "x"}, {**A, "lon": float("nan")}):
     try: R.tell(bad, "p", "ip", T); raise SystemExit("let in %r" % (bad,))
     except ValueError: pass
 for bad in ({}, None, {"id": i}, {"id": "../x", "here": True}, {"id": i, "here": 1}):
@@ -51,9 +51,16 @@ tell(); p = tell("p7", kind="pothole", lat=29.75); tell("p8", kind="pothole", la
 assert list(ROWS) == [p] and "p7" not in repr(ROWS) and len(ROWS[p]) == 8 and ROWS[p][-1] == 2, ROWS
 R._all.clear(); R._loaded[:] = [False, 0.0]; r = see(T + 99); assert [x["kind"] for x in r] == ["pothole"] and r[0]["n"] == 2
 
+R.threading = Now = types.SimpleNamespace(Thread=Now); fresh()
+P = lambda la, lo: tell(kind="police", lat=la, lon=lo)
+for la, lo in ((29.76, -95.36), (31.77, -106.46), (42.35, -83.06), (61.2, -149.9), (21.31, -157.85), (18.40, -66.05)): P(la, lo)      # Houston, El Paso, Detroit, Anchorage, Honolulu, San Juan
+for la, lo in ((52.52, 13.40), (48.86, 2.35), (43.70, -79.40), (25.67, -100.31), (31.68, -106.42), (42.28, -83.00)):                  # Berlin, Paris, Toronto, Monterrey, Juárez, Windsor
+    try: P(la, lo); raise SystemExit("police passed on at %s, %s" % (la, lo))
+    except R.Abroad: pass
+assert tell(lat=52.52, lon=13.40), "a crash may be told everywhere"
 C._post = lambda *a: b"mp3"; say = lambda **k: C.line({"kind": "report", "what": "crash", "n": 1, "m": 805, "imp": True, **k}, "p", "a")["text"]
 assert say() == "A driver reported a crash, 0.5 miles ahead." and say(n=2, what="water", m=20) == "Drivers reported high water."
-try: say(what="police"); raise SystemExit("no")
+try: say(what="ufo"); raise SystemExit("no")
 except ValueError: pass
 import ask
 assert set(ask.HAZARDS) == set(R.LIFE) == set(C.REPORTS) and ask.fit({"do": "report", "hazard": "crash"})["kind"] == "crash" and ask.fit({"do": "report", "hazard": "ufo"}) is None

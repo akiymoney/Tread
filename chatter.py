@@ -346,7 +346,7 @@ def road(p, phone="", address=""):
         return {"text": text, "sound": ""}
 
 
-REPORTS = {"crash": "a crash", "object": "something on the road", "stalled": "a stopped vehicle", "pothole": "a pothole", "closed": "the road closed", "water": "high water",
+REPORTS = {"police": "police", "crash": "a crash", "object": "something on the road", "stalled": "a stopped vehicle", "pothole": "a pothole", "closed": "the road closed", "water": "high water",
            "animal": "an animal on the road", "light": "a traffic light out", "works": "construction"}
 
 

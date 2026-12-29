@@ -96,7 +96,7 @@ api.own=function(){   /* does the server have its own directions? Asked once */
 };
 function answer(r){return r.json().catch(function(){return{}}).then(function(j){
   if(r.ok)return j;
-  throw new Error(j.code==='noroute'?'noroute':r.status===429&&j.text?'say:'+j.text:'http')})}
+  throw new Error(j.code==='noroute'||j.code==='usa'?j.code:r.status===429&&j.text?'say:'+j.text:'http')})}
 api.route=function(a,b,signal,o){return post('/api/route',Object.assign({from:[a.lat,a.lon],to:[b.lat,b.lon]},o||{}),signal).then(answer)};   /* o: way (car, bike, foot) and busy */
 api.find=function(q,pos){return post('/api/find',{q:q,near:pos||null}).then(answer).then(function(j){return j.place})};
 api.suggest=function(q,pos,signal){return post('/api/suggest',{q:q,near:pos||null},signal).then(answer).then(function(j){return j.places||[]})};   /* when the public search is out */

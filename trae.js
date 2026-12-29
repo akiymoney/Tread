@@ -96,7 +96,7 @@ function settle(yes){var f=quiz,me=turn;quiz=null;if(!f)return;Promise.resolve(f
 /* he saw something: once more in Trae's words, and only a yes tells the others */
 function report(a){
   var h=mark||V.here();mark=null;if(!h)return out('I need your location for that.');
-  choose(V.ASK[a.kind]+' '+V.ASKS,function(yes){return yes?V.tell(a,h).then(function(){return V.SENT},function(){return V.FAILED}):'Okay.'})}
+  choose(V.ASK[a.kind]+' '+V.ASKS,function(yes){return yes?V.tell(a,h).then(function(){return V.SENT},function(e){return e&&e.message==='usa'?V.USA:V.FAILED}):'Okay.'})}
 root.TreadTalk={free:function(){return !wrap.classList.contains('open')&&E.can()&&!document.getElementById('nvstage').classList.contains('road')&&!document.querySelector('#dock.open,#nvpanel:focus-within')},
   ask:function(q,f){offer=wants=null;turn++;voice=true;again=0;bubble();choose(q,f)}};
 function heard(t){

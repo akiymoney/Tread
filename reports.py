@@ -11,9 +11,11 @@ import threading
 import time
 
 import drivers as D
+import recording_rules
 
 MIN = 60
-LIFE = {"crash": 55 * MIN, "object": 55 * MIN, "stalled": 34 * MIN, "animal": 21 * MIN, "water": 144 * MIN, "light": 144 * MIN, "closed": 233 * MIN, "works": 987 * MIN, "pothole": 34 * 86400}
+LIFE = {"police": 34 * MIN, "crash": 55 * MIN, "object": 55 * MIN, "stalled": 34 * MIN, "animal": 21 * MIN, "water": 144 * MIN, "light": 144 * MIN, "closed": 233 * MIN, "works": 987 * MIN, "pothole": 34 * 86400}
+HOME = {"US", "PR", "VI", "GU", "AS", "MP"}         # police: only inside these borders. Elsewhere such a warning can be against the law
 LAST = {"pothole"}                                   # these outlive a restart
 SAME, TURN = 233, 55                                 # meters and degrees: two reports of one thing
 PHONE_HOUR, ADDRESS_HOUR, MOST = 21, 233, 3000
@@ -21,6 +23,10 @@ ID = re.compile(r"[0-9a-f]{12}")
 _lock, _db_lock = threading.RLock(), threading.Lock()
 _all = {}                                            # id -> report
 _loaded = [False, 0.0]
+
+
+class Abroad(ValueError):
+    """Not something that may be passed on in that country."""
 
 
 def _turn(a, b):
@@ -94,6 +100,8 @@ def tell(p, phone="", address="", now=None):
     """-> the report's id. Close to one of the same kind, on the same side of the road: one more driver says so."""
     now = time.time() if now is None else now
     kind, lat, lon, way = read(p)
+    if kind == "police" and recording_rules.look(lat, lon)["country"] not in HOME:
+        raise Abroad("police")
     _load(now)
     with _lock:
         D._allow("r:a:" + address, ADDRESS_HOUR, now)
