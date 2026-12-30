@@ -41,8 +41,8 @@
       "word": "lanes",
       "name": "BaYou-Lx",
       "masters": "Lane lines, crosswalks and everything painted on the ground",
-      "in_app_today": null,
-      "status": "v3 trained on 400 photos and in the app, v2 kept as the backup",
+      "in_app_today": "BaYou-Light-V1",
+      "status": "v3 trained on 400 photos. BaYou-Light-V1 finds the lane paint in the app since Dec 26, 2026",
       "next": "BaYou-Lx-V4"
     },
     {
