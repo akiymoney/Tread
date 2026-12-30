@@ -16,7 +16,7 @@ if(fs.existsSync(F)){
   for(const m of py.match(/TURNS = \{[\s\S]*?\n\}/)[0].matchAll(/\("([\w ]+)", (?:"([\w ]+)"|None)\)/g)){if(m[1]==='depart'){for(let d=0;d<360;d+=15)has(V.turn({maneuver:{type:'depart',bearing_after:d}}))}else has(V.turn({maneuver:{type:m[1],modifier:m[2]}}))}
   for(let e=1;e<7;e++)has(V.turn({maneuver:{type:'roundabout',exit:e}}));
   for(let m=1;m<88000;m+=37)has(V.far(m,true));
-  for(const k of ['s:hello','s:on','s:ready','s:route','a:now','a:in'])has(k);
+  for(const k of ['s:hello','s:on','s:ready','s:route','a:now','a:in',"r:You've arrived.","r:You're home."])has(k);
   var AI={},LIVE={},VOICE={q:[]},speechSynthesis={cancel(){}};eval(h.match(/\/\/ live-narration-begin[\s\S]*?\/\/ live-narration-end/)[0]);let n=0;
   for(const where of ['own','next','beside','far',null])for(const zone of where==='own'?['ahead']:where?['left','right']:['ahead','left','right'])for(const type of ['single','group','very_close','group_very_close']){
     if(where==='far'&&/very/.test(type))continue;
