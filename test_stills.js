@@ -13,5 +13,5 @@ const card=s.match(/innerHTML='([^']*)'/)[1];assert(/still picture/.test(card)&&
 const pic=h.slice(h.indexOf(' function cleanPic('),h.indexOf(' function toPhone('));assert(/drawImage\(v,/.test(pic)&&!/drawImage\((cv|comp)/.test(pic.replace('document.createElement','')),'camera only');
 assert(!/gps|lat|lon|speed/i.test(s.slice(s.indexOf('function send'),s.indexOf('function close')).replace(/latest/g,'')));
 assert(r('main.py').includes('_read("stills.js")')&&r('mapui.js').includes('id="nvteach"'));
-assert(/function northUp\(\)\{if\(map&&map\._gl\)map\._gl\.jumpTo\(\{bearing:-\(window\.TreadUp/.test(h)&&/function near\(\)\{WHOLE=0;follow=true;northUp\(\)/.test(h),'centering the map also turns it north up');
+assert(/function flat\(\)\{return\{bearing:-\(window\.TreadUp/.test(h)&&/function northUp\(\)\{BIRD=0;if\(map&&map\._gl\)map\._gl\.jumpTo\(flat\(\)\)/.test(h)&&/function near\(\)\{WHOLE=0;BIRD=0;follow=true;/.test(h),'centering the map also turns it north up');
 console.log('stills: ok');

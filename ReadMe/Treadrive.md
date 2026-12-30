@@ -29,7 +29,7 @@ Treadrive is a free map and trip companion for people who drive, at [treadrive.c
 
 | Part | What it does | Where |
 |---|---|---|
-| Map and routes | Directions, search, places nearby; car, bike and foot. Once you are there, the trip ends by itself | `maps.js`, `mapui.js`, `directions.py` |
+| Map and routes | Directions, search, places nearby; car, bike and foot. One button turns through three looks: behind the car, from above, the whole trip. Once you are there, the trip ends by itself | `maps.js`, `mapui.js`, `directions.py` |
 | Trae | Talks along the way, answers typed or spoken wishes | `trae.js`, `ask.py`, `chatter.py`, `ear.js` |
 | Trae's book | Weather, storms, floods, airports, low sun | `know.js`, `know.py`, `feeds/` |
 | Drivers help drivers | Slow roads and reports, only after a yes. Police reports in the USA only | `drivers.py`, `reports.py` |

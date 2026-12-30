@@ -1,8 +1,8 @@
 // Runs real alertRec code extracted from index.html with a fake DOM.
 const fs=require('fs'),assert=require('assert');
 const s=fs.readFileSync('index.html','utf8');
-assert(s.includes('maplibre-gl@4.7.1/'),'maplibre pinned');
-assert(!s.includes('maplibre-gl@4/'),'no floating maplibre');
+assert(s.includes('maplibre-gl@5.7.3/'),'maplibre pinned');
+assert(!s.includes('maplibre-gl@5/'),'no floating maplibre');
 const m=s.match(/function alertRec\(t\)\{.*?\}\}/s);assert(m,'alertRec found');
 let els={};global.document={getElementById:id=>els[id]||null,createElement:()=>({style:{}}),body:{appendChild:e=>{els['rec-alert']=e}}};
 let diag={textContent:''},saveError=false;
