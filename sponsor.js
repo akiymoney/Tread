@@ -2,7 +2,7 @@
    (4:1, they take turns while the card stands there) and a last day. With nobody on it, it advertises itself, like an empty billboard.
    It takes its cues from the trip card and is never there without it. The route starts: the trip card first, this one 5 seconds later, up from the bottom edge, then away again.
    It comes back about every minute for as long as the car stands there with the trip card up, and at the next stop. The route ends: both are gone together. The trip card moves up to make room and is otherwise left alone.
-   A tap opens a link, or leads to the shop, or calls it: the same on all of its pictures.
+   Each picture has its own tap: it opens a link, leads to the shop, or calls it.
    Only while the car stands still, and only when the phone knows where it is. Never in Trae's voice.
    A campaign may be meant for the surroundings of one place: this phone checks that itself, its position goes nowhere. What is sent is that a card was seen or tapped, and nothing about the driver. */
 (function(root){
@@ -15,8 +15,8 @@ var SEEN=5000;                                                         // it cou
 var EACH=8000;                                                         // several pictures take turns, this long each. One alone stays the whole time
 var safe=function(l){return !l||/^https:\/\//.test(l)};
 /* a tap that is more than a link: {act:'go',to:{lat,lon,name}} or {act:'call',phone} */
-function does(s){var t=s&&s.tap;return !!t&&(t.act==='go'?!!t.to&&!!t.to.name&&isFinite(t.to.lat)&&isFinite(t.to.lon):t.act==='call'&&/^\+?[0-9]{7,15}$/.test(t.phone))}
-function running(list,day){return (Array.isArray(list)?list:[]).filter(function(s){return s&&s.name&&(!s.tap||does(s))&&s.pics&&s.pics.length&&s.pics.length<4&&safe(s.link)&&s.pics.every(function(p){return safe(p.link)&&/^\/api\/sponsors\/[0-9a-f]+\.webp$/.test(p.src)})&&(!s.until||day<=s.until)})}
+function does(p){var t=p&&p.tap;return !!t&&(t.act==='go'?!!t.to&&!!t.to.name&&isFinite(t.to.lat)&&isFinite(t.to.lon):t.act==='call'&&/^\+?[0-9]{7,15}$/.test(t.phone))}
+function running(list,day){return (Array.isArray(list)?list:[]).filter(function(s){return s&&s.name&&s.pics&&s.pics.length&&s.pics.length<4&&safe(s.link)&&s.pics.every(function(p){return p&&safe(p.link)&&(!p.tap||does(p))&&/^\/api\/sponsors\/[0-9a-f]+\.webp$/.test(p.src)})&&(!s.until||day<=s.until)})}
 /* which turn it is after ms */
 function turn(n,ms){return n>1?Math.min(Math.floor(ms/EACH),Math.ceil(STAY/EACH)-1):0}
 /* chance, at two levels. Which campaign: drawn anew every time the card comes up, each with the same chance, however many one sponsor has.
@@ -46,10 +46,11 @@ var words=document.createElement('span');words.className='words';words.append(na
 function face(k){var s=cur;if(k===shown||!shots.length)return;var old=shown,e=shots[k];shown=k;
  e.style.transition='none';e.classList.remove('gone');void e.offsetWidth;e.style.transition='';
  shots.forEach(function(x,q){x.classList.toggle('on',q===k);x.classList.toggle('gone',q===old)});
- var t=does(s)?s.tap:null,l=t?(t.act==='go'?'#':'tel:'+t.phone):s.pics[k].link||s.link;if(l)a.href=l;else a.removeAttribute('href');
- if(t)a.removeAttribute('target');else a.target='_blank'}
+ var p=s.pics[k],t=does(p)?p.tap:null,l=t?(t.act==='go'?'#':'tel:'+t.phone):p.link||s.link;if(l)a.href=l;else a.removeAttribute('href');
+ if(t)a.removeAttribute('target');else a.target='_blank';
+ a.setAttribute('aria-label','Sponsored: '+s.name+(t?t.act==='go'?'. Get directions':'. Call':''))}
 function put(){var s=cur;shots.forEach(function(e){e.remove()});shots=[];shown=-1;words.hidden=!!s.pics;label.hidden=!s.pics;a.classList.toggle('pic',!!s.pics);a.removeAttribute('href');
- a.setAttribute('aria-label',s.pics?'Sponsored: '+s.name+(does(s)?s.tap.act==='go'?'. Get directions':'. Call':''):s.tag+': '+s.name);if(!s.pics){name.textContent=s.name;tag.textContent=s.tag;a.href=s.link;return}
+ a.setAttribute('aria-label',s.pics?'Sponsored: '+s.name:s.tag+': '+s.name);if(!s.pics){name.textContent=s.name;tag.textContent=s.tag;a.href=s.link;return}
  s.pics.forEach(function(p){var e=document.createElement('span'),b=document.createElement('span'),i=document.createElement('img');e.className='shot';b.className='back';b.style.backgroundImage='url("'+p.src+'")';i.alt='';i.src=p.src;e.append(b,i);a.insertBefore(e,label);shots.push(e)});
  order=shuffle(shots.length);face(order[0])}
 /* the list: asked for once, used from the next card on. Pictures that do not arrive never leave an empty card behind */
@@ -61,8 +62,8 @@ function pick(pos){if(next){all=next;next=null}var l=local(all,pos);if(!l.length
 /* one more seen, or tapped. The owner can leave his own phone out, on /admin/results */
 function tell(what){if(!cur.id)return;try{if(localStorage.getItem('tread-nocount'))return}catch(e){}
  fetch('/api/sponsors/count',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cur.id,what:what})}).catch(function(){})}
-a.addEventListener('click',function(e){if(!a.hasAttribute('href'))return;tell('tap');if(!does(cur)||cur.tap.act!=='go')return;
- e.preventDefault();tell('go');var t=cur.tap.to,p={lat:t.lat,lon:t.lon,label:t.name.toLowerCase().indexOf(cur.name.toLowerCase())===0?t.name:cur.name+', '+t.name};if(root.TreadTalk&&TreadTalk.stop)TreadTalk.stop(p);else TreadNav.to(p)});   // a picture without a link opens nothing, so it is no tap
+a.addEventListener('click',function(e){if(!a.hasAttribute('href'))return;tell('tap');var on=cur.pics&&cur.pics[shown];if(!does(on)||on.tap.act!=='go')return;
+ e.preventDefault();tell('go');var t=on.tap.to,p={lat:t.lat,lon:t.lon,label:t.name.toLowerCase().indexOf(cur.name.toLowerCase())===0?t.name:cur.name+', '+t.name};if(root.TreadTalk&&TreadTalk.stop)TreadTalk.stop(p);else TreadNav.to(p)});   // a picture without a link opens nothing, so it is no tap
 function up(s){var e=$(s);return !!e&&!e.hidden&&e.getClientRects().length>0}
 function show(on){a.classList.toggle('up',on);document.body.classList.toggle('sponsored',on);a.tabIndex=on?0:-1;a.setAttribute('aria-hidden',String(!on))}
 function look(){var nav=root.TreadNav,g=nav&&nav.gps(),t=nav&&nav.trip(),now=Date.now(),on=till>0,rolling=motion(track,g),id=trip.id;if(rolling){moved=now;due=0}   // a drive in between: the next stop does not wait for that minute

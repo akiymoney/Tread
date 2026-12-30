@@ -31,12 +31,8 @@ small{opacity:.8}
 <form id="form">
 <h2 id="formhead">New sponsor</h2>
 <label for="sname">Sponsor name</label><input id="sname" required maxlength="55" placeholder="Shop name">
-<label for="link">Web link</label><input id="link" inputmode="url" autocapitalize="off" placeholder="https://">
-<label for="act">A tap on the card</label><select id="act"><option value="">opens the web link</option><option value="go">leads to the shop</option><option value="call">calls the shop</option></select>
-<div id="actcall" hidden><label for="phone">Phone number</label><input id="phone" type="tel" placeholder="+1 713 555 0100"></div>
-<div id="actgo" hidden><label for="toaddr">Address a tap leads to</label><input id="toaddr" autocomplete="off" placeholder="1200 Main Street, Houston"><button type="button" class="ghost" id="findto" style="margin-top:8px">Find</button>
-<div id="foundto"></div><p id="tospot"></p></div>
-<label for="files">Photos, up to 3 (upload, tap to make first)</label>
+<label for="link">Website</label><input id="link" inputmode="url" autocapitalize="off" placeholder="https://">
+<label for="files">Photos, up to 3</label>
 <input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple>
 <div id="pics"></div>
 <div id="seen" hidden><label>How it looks, phone and tablet</label><div class="see"><div class="card" id="c1" style="width:191px"></div><div class="card" id="c2" style="width:335px"></div></div></div>
@@ -66,7 +62,7 @@ QUALITY: crisp vector look, no blur, no JPEG noise, no shadows that make letters
 </div></main>
 <script>
 'use strict';
-const $=i=>document.getElementById(i),W=960,H=240;let pics=[],editing='',rows=[],turn=0,spot=null,shop=null,goal=null,logo=null;
+const $=i=>document.getElementById(i),W=960,H=240;let pics=[],editing='',rows=[],turn=0,spot=null,shop=null,logo=null;
 const make=(t,o,...k)=>{const e=Object.assign(document.createElement(t),o||{});e.append(...k);return e},say=t=>{$('msg').textContent=t};
 const ghost=(t,f)=>make('button',{type:'button',className:'ghost',textContent:t,onclick:f});
 async function ask(u,body){
@@ -90,11 +86,20 @@ function fit(p){const c=make('canvas',{width:W,height:H}),x=c.getContext('2d'),i
 $('files').onchange=async()=>{const all=[...$('files').files];$('files').value='';say('');
  for(const f of all){if(pics.length>=3){say('Three photos is the most');break}
   const i=new Image(),u=URL.createObjectURL(f);i.src=u;try{await i.decode()}catch(e){say('Could not open '+f.name);continue}
-  const r=i.naturalWidth/i.naturalHeight,p={img:i,whole:r<3||r>5.5,at:.5,link:''};fit(p);pics.push(p)}
+  const r=i.naturalWidth/i.naturalHeight,p={img:i,whole:r<3||r>5.5,at:.5,link:'',...tapOf(pics[pics.length-1])};fit(p);pics.push(p)}
  draw()};
+/* what a tap on this photo does. A new photo starts with what the one before it does */
+const tapOf=p=>p?{act:p.act||'',phone:p.phone||'',to:p.to||null}:{act:'',phone:'',to:null};
+function taps(p,n,link){const say_=t=>{t.setAttribute('aria-label',t.dataset.l+' '+(n+1));return t},s=make('select'),box=make('div'),opt=(v,x)=>s.append(make('option',{value:v,textContent:x,selected:(p.act||'')===v}));
+ opt('','A tap opens the website');opt('go','A tap leads to the shop');opt('call','A tap calls the shop');s.dataset.l='What a tap does, photo';say_(s);s.style.marginTop='8px';
+ const paint=()=>{if(!p.act)return box.replaceChildren(link);
+  if(p.act==='call'){const f=make('input',{type:'tel',value:p.phone||'',placeholder:'+1 713 555 0100',oninput(){p.phone=f.value}});f.dataset.l='Phone number, photo';return box.replaceChildren(say_(f))}
+  const at=make('p',{textContent:p.to?'To: '+p.to.name:'No address picked yet'}),q=make('input',{id:'to'+n,autocomplete:'off',placeholder:'1200 Main Street, Houston'}),o=make('div',{id:'tolist'+n}),run=()=>find('to'+n,'tolist'+n,x=>{p.to=x;paint()});q.dataset.l='Address, photo';say_(q);
+  q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}};box.replaceChildren(q,ghost('Find',run),o,at)};
+ s.onchange=()=>{p.act=s.value;const other=pics.find(x=>x!==p&&x.act===p.act);if(p.act==='go'&&!p.to&&other)p.to=other.to;if(p.act==='call'&&!p.phone&&other)p.phone=other.phone;paint()};paint();return make('div',{},s,box)}
 function draw(){$('pics').replaceChildren(...pics.map((p,n)=>{const im=make('img',{src:p.src,alt:'Photo '+(n+1),title:'Tap to make first',onclick(){pics.unshift(pics.splice(n,1)[0]);draw()}}),
-  l=make('input',{value:p.link,placeholder:'Own link for this photo (may stay empty)',inputMode:'url',autocapitalize:'off',oninput(){p.link=l.value}});l.setAttribute('aria-label','Link for photo '+(n+1));
-  const b=make('div',{className:'pic'},im,l);
+  l=make('input',{value:p.link,placeholder:'Link, if not the website above',inputMode:'url',autocapitalize:'off',oninput(){p.link=l.value}});l.setAttribute('aria-label','Link for photo '+(n+1));
+  const b=make('div',{className:'pic'},im,taps(p,n,l));
   if(p.img){b.append(ghost(p.whole?'Fill the card':'Show it whole',()=>{p.whole=!p.whole;fit(p);draw()}));if(!p.whole)b.append(ghost('Up',()=>{p.at=Math.min(1,p.at+.1);fit(p);draw()}),ghost('Down',()=>{p.at=Math.max(0,p.at-.1);fit(p);draw()}))}
   b.append(ghost('Remove',()=>{pics.splice(n,1);draw()}));return b}));turn=0;card()}
 function card(){$('seen').hidden=!pics.length;if(!pics.length)return;const s=pics[turn%pics.length].src;for(const c of [$('c1'),$('c2')]){const k=make('div',{className:'back'});k.style.backgroundImage='url("'+s+'")';c.replaceChildren(k,make('img',{src:s,alt:''}))}}
@@ -107,11 +112,7 @@ const label=p=>[p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.city
 async function find(box,out,done){const q=$(box).value.trim();if(q.length<3){say('Type a bit more of the place');return}
  try{const l=(await ask('/api/suggest',{q})).places||[];say(l.length?'':'Nothing found. Try the town and the state');
   $(out).replaceChildren(...l.slice(0,5).map(p=>ghost(label(p),()=>{$(out).replaceChildren();$(box).value='';done({lat:p.lat,lon:p.lon,name:label(p)})})))}catch(e){say(e.status===401?e.message:'The address search did not answer. Try again')}}
-/* what a tap does: the link, the way to an address, or a call */
-function acts(){const a=$('act').value;$('actgo').hidden=a!=='go';$('actcall').hidden=a!=='call';$('tospot').textContent=goal?'To: '+goal.name:'No address picked yet'}
-$('act').onchange=acts;
-function tap(t){$('act').value=t?t.act:'';$('phone').value=t&&t.phone||'';goal=t&&t.to||null;$('toaddr').value='';$('foundto').replaceChildren();acts()}
-for(const [b,i,o,f] of [['findto','toaddr','foundto',p=>{goal=p;acts()}],['findit','town','found',p=>{spot=p;spotline()}],['findshop','addr','foundshop',p=>{shop=p;shopline()}]]){const run=()=>find(i,o,f);$(b).onclick=run;$(i).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}}}
+for(const [b,i,o,f] of [['findit','town','found',p=>{spot=p;spotline()}],['findshop','addr','foundshop',p=>{shop=p;shopline()}]]){const run=()=>find(i,o,f);$(b).onclick=run;$(i).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}}}
 /* the shop on the map: its address, and a square logo. Whole on its own background, or filling the circle */
 function onmap(s){shop=s?{lat:s.lat,lon:s.lon,name:s.name}:null;logo=s?{src:s.src}:null;$('onmap').value=s?'yes':'';$('addr').value='';$('foundshop').replaceChildren();shopline();showlogo()}
 function shopline(){$('mapbox').hidden=!$('onmap').value;$('shopspot').textContent=shop?'At: '+shop.name:'No address picked yet'}
@@ -123,16 +124,16 @@ function square(){const n=288,c=make('canvas',{width:n,height:n}),x=c.getContext
 function showlogo(){$('logosee').hidden=!logo;if(!logo)return;$('logoimg').src=logo.src;$('logofit').hidden=!logo.img;$('logofit').textContent=logo.whole?'Fill the circle':'Show it whole'}
 $('logofit').onclick=()=>{logo.whole=!logo.whole;square()};
 $('logo').onchange=async()=>{const f=$('logo').files[0];$('logo').value='';if(!f)return;const i=new Image();i.src=URL.createObjectURL(f);try{await i.decode()}catch(e){say('Could not open '+f.name);return}say('');logo={img:i,whole:true};square()};
-function clear(){editing='';pics=[];$('form').reset();where(null);onmap(null);tap(null);$('formhead').textContent='New sponsor';$('fresh').hidden=true;draw()}
+function clear(){editing='';pics=[];$('form').reset();where(null);onmap(null);$('formhead').textContent='New sponsor';$('fresh').hidden=true;draw()}
 $('fresh').onclick=clear;
-function fill(s,copy){editing=copy?'':s.id;$('sname').value=s.name;$('link').value=s.link;$('until').value=s.until;where(s.area);onmap(s.shop);tap(s.tap);$('status').value=s.live&&!copy?'live':'draft';pics=s.pics.map(p=>({src:p.src,link:p.link}));
+function fill(s,copy){editing=copy?'':s.id;$('sname').value=s.name;$('link').value=s.link;$('until').value=s.until;where(s.area);onmap(s.shop);$('status').value=s.live&&!copy?'live':'draft';pics=s.pics.map(p=>({src:p.src,link:p.link,act:p.tap?p.tap.act:'',phone:p.tap&&p.tap.phone||'',to:p.tap&&p.tap.to||null}));
  $('formhead').textContent=copy?'Copy of '+s.name:'Edit '+s.name;$('fresh').hidden=false;draw();scrollTo(0,0)}
 function list(){const n=new Date(),day=n.getFullYear()+'-'+('0'+(n.getMonth()+1)).slice(-2)+'-'+('0'+n.getDate()).slice(-2);
  $('list').replaceChildren(...(rows.length?rows.map(s=>make('div',{className:'prod'},make('div',{className:'strip'},...s.pics.map(p=>make('img',{src:p.src,alt:''}))),make('b',{textContent:s.name}),
-  make('p',{textContent:[s.live?(s.until&&s.until<day?'ended':'live'):'draft',s.until?'last day '+s.until:'no end',s.area?s.area.miles+' miles around '+s.area.name:'everywhere',s.pics.length+(s.pics.length>1?' photos':' photo'),s.shop?'logo on the map':'',s.tap?s.tap.act==='go'?'tap leads to '+s.tap.to.name:'tap calls '+s.tap.phone:s.link||'no link'].filter(Boolean).join(' · ')}),
+  make('p',{textContent:[s.live?(s.until&&s.until<day?'ended':'live'):'draft',s.until?'last day '+s.until:'no end',s.area?s.area.miles+' miles around '+s.area.name:'everywhere',s.pics.length+(s.pics.length>1?' photos':' photo'),s.shop?'logo on the map':'',s.pics.map(p=>p.tap?p.tap.act==='go'?'to the shop':'call':'link').join(', ')+' on tap',s.link].filter(Boolean).join(' · ')}),
   ghost('Edit',()=>fill(s)),ghost('Duplicate',()=>fill(s,true)),ghost('Delete',async()=>{if(!confirm('Delete '+s.name+' and its photos and results? This cannot be undone.'))return;try{rows=(await ask('/api/admin/sponsors/delete',{id:s.id})).sponsors;if(editing===s.id)clear();list();say('Deleted')}catch(e){fail(e)}}))):[make('p',{textContent:'No sponsors yet. The card advertises itself.'})]))}
-$('form').onsubmit=async e=>{e.preventDefault();if(!pics.length){say('Add at least one photo');return}if($('where').value==='near'&&!spot){say('Pick the place first: type it and tap Find');return}if($('act').value==='go'&&!goal){say('Pick the address a tap leads to: type it and tap Find');return}if($('onmap').value&&!shop){say('Pick the shop address first: type it and tap Find');return}if($('onmap').value&&!logo){say('Add the logo for the map');return}$('save').disabled=true;say('Saving…');
- try{rows=(await ask('/api/admin/sponsors',{id:editing,name:$('sname').value,link:$('link').value,until:$('until').value,live:$('status').value==='live',area:$('where').value==='near'?{...spot,miles:+$('miles').value}:null,tap:$('act').value?{act:$('act').value,phone:$('phone').value,to:goal}:null,shop:$('onmap').value?{...shop,src:logo.src}:null,pics:pics.map(p=>({src:p.src,link:p.link}))})).sponsors;const on=$('status').value==='live';clear();list();say(on?'Saved. New visits to Tread get it now':'Saved as a draft')}catch(x){fail(x)}$('save').disabled=false};
+$('form').onsubmit=async e=>{e.preventDefault();if(!pics.length){say('Add at least one photo');return}if($('where').value==='near'&&!spot){say('Pick the place first: type it and tap Find');return}const lost=pics.findIndex(p=>p.act==='go'&&!p.to);if(lost>=0){say('Photo '+(lost+1)+': pick the address. Type it and tap Find');return}if($('onmap').value&&!shop){say('Pick the shop address first: type it and tap Find');return}if($('onmap').value&&!logo){say('Add the logo for the map');return}$('save').disabled=true;say('Saving…');
+ try{rows=(await ask('/api/admin/sponsors',{id:editing,name:$('sname').value,link:$('link').value,until:$('until').value,live:$('status').value==='live',area:$('where').value==='near'?{...spot,miles:+$('miles').value}:null,shop:$('onmap').value?{...shop,src:logo.src}:null,pics:pics.map(p=>({src:p.src,link:p.act?'':p.link,tap:p.act?{act:p.act,phone:p.phone,to:p.to}:null}))})).sponsors;const on=$('status').value==='live';clear();list();say(on?'Saved. New visits to Tread get it now':'Saved as a draft')}catch(x){fail(x)}$('save').disabled=false};
 $('copy').onclick=async()=>{const t=$('prompt');try{await navigator.clipboard.writeText(t.value);say('Prompt copied')}catch(e){t.focus();t.select();say('Press copy on your keyboard')}};
 open_();
 </script></body></html>

@@ -70,7 +70,7 @@ class Fake:
         elif q.startswith("CREATE"):
             Fake.table = {}
         elif q.startswith("INSERT"):
-            Fake.table[a[0]] = dict(zip(("id", "name", "link", "until", "live"), a), pics=json.loads(a[5]), area=json.loads(a[6]) if a[6] else None, shop=json.loads(a[7]) if a[7] else None, tap=json.loads(a[8]) if a[8] else None)
+            Fake.table[a[0]] = dict(zip(("id", "name", "link", "until", "live"), a), pics=json.loads(a[5]), area=json.loads(a[6]) if a[6] else None, shop=json.loads(a[7]) if a[7] else None)
         elif q.startswith("DELETE"):
             Fake.table.pop(a[0], None)
         elif q.startswith("SELECT 1"):
@@ -130,13 +130,16 @@ no(409, S.save, dict(one, shop=dict(M, src="/api/sponsors/%s.webp" % ("0" * 21))
 S.count(one["id"], "pin", "z"); S.count(one["id"], "pin", "z"); S.count(one["id"], "go", "z"); no(400, S.count, "plus", "pin")
 assert [(x["pins"], x["went"], x["shop"]) for x in S.results() if x["id"] == one["id"]] == [(2, 1, True)]
 Fake.counts.clear(); assert S.save(dict(one, shop=None))[1]["shop"] is None
-# what a tap does: the link, the way to an address, or a call
+# what a tap does, for each picture: the link, the way to an address, or a call
 G = {"act": "go", "to": {"lat": 29.760412, "lon": -95.369803, "name": " 1200  Main Street, Houston"}}
-d = S.save(dict(one, tap=G)); assert S.public()[1]["tap"] == d[1]["tap"] == {"act": "go", "to": {"lat": 29.760412, "lon": -95.369803, "name": "1200 Main Street, Houston"}} and S.public()[0]["tap"] is None
-assert S.save(dict(one, tap={"act": "call", "phone": "+1 (713) 555-0100", "to": G["to"]}))[1]["tap"] == {"act": "call", "phone": "+17135550100"}
+C = {"act": "call", "phone": "+1 (713) 555-0100", "to": G["to"]}
+three = [dict(one["pics"][0], tap=G), dict(one["pics"][1], tap=C), {"src": b64(960, 240, ".jpg"), "link": "menu.example"}]
+d = S.save(dict(one, pics=three)); got = [p["tap"] for p in S.public()[1]["pics"]]
+assert got == [{"act": "go", "to": {"lat": 29.760412, "lon": -95.369803, "name": "1200 Main Street, Houston"}}, {"act": "call", "phone": "+17135550100"}, None] == [p["tap"] for p in d[1]["pics"]] and d[1]["pics"][2]["link"] == "https://menu.example"
+assert S.save(d[1])[1]["pics"] == d[1]["pics"], "saved again without a change: the same"
 for bad in ({"act": "buy"}, {"act": "go"}, {"act": "go", "to": {"lat": 91, "lon": 1, "name": "x"}}, {"act": "go", "to": "Houston"}, {"act": "call"}, {"act": "call", "phone": "tel:1"}, {"act": "call", "phone": "555"}, "go"):
-    no(400, S.save, dict(one, tap=bad))
-assert S.save(dict(one, tap=None))[1]["tap"] is None
+    no(400, S.save, dict(one, pics=[dict(one["pics"][0], tap=bad)]))
+S.save(one)
 # seen and tapped: totals, only for what is live, and not without end
 S.count("first", "seen", "a"); S.count("first", "seen", "b"); S.count("first", "tap", "a")
 no(400, S.count, "first", "love"); no(400, S.count, "gone", "seen"); no(400, S.count, None, "seen")
