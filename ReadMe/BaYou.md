@@ -6,7 +6,7 @@ BaYou is Tread's own detection model. It is a family of departments, the way YOL
 
 | Name | What it is |
 |---|---|
-| **Tread** | The app |
+| **Treadrive** (Tread) | The app |
 | **Trae** | The AI assistant. The voice of Tread |
 | **BaYou** | The detection model, with all its departments |
 
@@ -14,14 +14,14 @@ BaYou sees. Trae speaks. Neither one steers. The driver drives.
 
 ## Departments
 
-**In the app today (Dec 29, 2026): BaYou-Light-V1, and nothing else.** It runs on the phone and finds vehicles and lane paint. People, animals and signs are not in it. The table below is how things stood on Dec 25.
+**In the app today (Dec 29, 2026): BaYou-Light-V1, and nothing else.** It runs on the phone and finds vehicles and lane paint. People, animals and signs are not in it. YOLO is out of the app since Dec 26.
 
-| Name | Masters | Where it stood (Dec 25, 2026) |
+| Name | Masters | Where it stands (Dec 29, 2026) |
 |---|---|---|
-| **BaYou-Lx** | Lane lines, crosswalks, stop lines, arrows, painted words | v3 in the app, v2 kept as the backup |
+| **BaYou-Lx** | Lane lines, crosswalks, stop lines, arrows, painted words | v3 trained. BaYou-Light-V1 does this job in the app |
 | **BaYou-Rx** | Any drivable surface and where it ends: curbs, ditches, grass and dirt edges, dirt roads, one-lane roads, roads whose paint is gone | Rules and first drafts, not trained |
-| **BaYou-Cx** | Every vehicle | YOLOv8n does this job in the app |
-| **BaYou-Px** | People, including cyclists | YOLOv8n does this job in the app |
+| **BaYou-Cx** | Every vehicle | V3 trained and ahead of YOLO on our exam. BaYou-Light-V1 does this job in the app. From V4 on: **BaYou-Vx** |
+| **BaYou-Px** | People, including cyclists | Labeled, not trained. Nobody does this job in the app |
 | **BaYou-Sx** | Signs: rules, speed limits, guide signs | Labeled as "sign" only, not trained |
 | **BaYou-LLx** | Traffic lights and walk signals | Labeled, not trained |
 | **BaYou-?x** | Not named yet | Reserved |
@@ -45,7 +45,7 @@ One pattern, decided by Arnaud on Dec 25, 2026: **brand, department, version.**
 | Department | Name | Next version |
 |---|---|---|
 | Lanes | BaYou-Lx | V4 |
-| Cars | BaYou-Cx | V1 |
+| Vehicles | BaYou-Cx, then BaYou-Vx | V4 |
 | People | BaYou-Px | V1 |
 | Roads | BaYou-Rx | V1 |
 | Signs | BaYou-Sx | V1 |
@@ -59,7 +59,7 @@ One pattern, decided by Arnaud on Dec 25, 2026: **brand, department, version.**
 - Lx v1, v2 and v3 came before this rule. They keep the names and file names they shipped with (`bayou-lx-lanes-v3.onnx`), so the app can still find them.
 - Every department has its own version numbers.
 - A complete "BaYou-V1" exists only when the departments ship together. It does not exist yet.
-- **Never put the BaYou name on boxes that YOLO drew.** Until our own Cx or Px takes over, those boxes are YOLO's.
+- **Never put the BaYou name on boxes that YOLO drew.** The app has none since Dec 26, 2026.
 - **No BaYou department starts from YOLO** (decided by Arnaud, Dec 25, 2026). No YOLO weights, no YOLO training code, no labels drawn by YOLO. YOLO is the opponent we measure against, never the parent.
 
 ## Report card
@@ -98,7 +98,7 @@ What this does not prove: these are small exams, the answer keys are still draft
 
 Decided by Arnaud, Dec 25, 2026:
 
-- **Cx and Px will be built our own way, like Lx.** YOLOv8n only holds the job in the app until they win it.
+- **Cx and Px will be built our own way, like Lx.** Cx did, and YOLO left the app on Dec 26, 2026. Px is still to come.
 - **Our own photos replace the 200 screenshots.** Target: at least 1,000 new photos a week from Arnaud's own drives around Houston.
 - **Labels get redone cleanly** by department as the new photos come in.
 
@@ -127,7 +127,7 @@ What stands in the way now:
 | Issue | Touches | What clears it |
 |---|---|---|
 | The 200 photos are screenshots of other people's videos, marked "experiment only" | All departments | Retrain on photos we shot, or photos we have permission to use |
-| Ultralytics says models trained or fine-tuned with its YOLO fall under AGPL-3.0: share the whole project's code, or buy its license (ultralytics.com/license) | The app, while YOLOv8n still draws boxes. Our first vehicle test model, which was tuned from YOLO | Decided: Cx and Px start clean, never from YOLO. That test model is retired and never becomes a BaYou version |
+| Ultralytics says models trained or fine-tuned with its YOLO fall under AGPL-3.0: share the whole project's code, or buy its license (ultralytics.com/license) | Our first vehicle test model, which was tuned from YOLO. No longer the app | Done for the app: YOLO is out. Cx started clean, Px will too. That test model is retired and never becomes a BaYou version |
 | Lx started from a ResNet-18 already trained on ImageNet photos | Lx, and any department built the same way | Get those terms checked, or train the starting point ourselves once we have enough of our own photos |
 
 What is already ours to reuse: the names, the label rules, the exam method and the way we pick photos. A lawyer should confirm all of this before any deal.

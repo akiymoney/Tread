@@ -37,7 +37,7 @@ class Db:
     file.row_factory = lambda c, r: {d[0]: json.loads(v) if d[0] in ("pics", "area", "shop") and v else v for d, v in zip(c.description, r)}
 
     def execute(self, q, a=()):
-        q = q.replace(S.TODAY, "date('now')").replace("ADD COLUMN IF NOT EXISTS", "ADD COLUMN").replace("%s", "?").replace("timestamptz NOT NULL DEFAULT now()", "text NOT NULL DEFAULT CURRENT_TIMESTAMP")
+        q = q.replace(S.TODAY, "date('now')").replace("ADD COLUMN IF NOT EXISTS", "ADD COLUMN").replace("%s", "?").replace("timestamptz NOT NULL DEFAULT now()", "text NOT NULL DEFAULT CURRENT_TIMESTAMP").replace("CURRENT_TIMESTAMP", "(strftime('%Y-%m-%d %H:%M:%f', 'now'))")      # finer than a second, like the real one
         return Db.file.execute(re.sub(r"::(jsonb|int|text|date)", "", q), a)
 
     def commit(self):

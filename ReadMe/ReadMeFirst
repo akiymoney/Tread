@@ -1,7 +1,8 @@
 TREAD — INCREMENTAL ROAD UNDERSTANDING NORTH STAR
-Version 1.1
-Date: 2026-12-25 (version 1.0: 2026-12-23)
-Status: Strategic direction / living specification
+Version 1.2
+Date: 2026-12-29 (version 1.1: 2026-12-25, version 1.0: 2026-12-23)
+Status: Strategic direction / living specification for how the camera understands the road.
+The product as a whole, and what is live today: ReadMe/Treadrive.md
 
 1. PURPOSE
 
@@ -17,12 +18,12 @@ Tread should own its road knowledge, observations, event definitions, confidence
 
 1A. OFFICIAL NAMES (Dec 25, 2026)
 
-Tread   the app.
+Tread   the app. Since Dec 26, 2026 its full name is Treadrive (treadrive.com).
 Trae    the AI assistant. The voice of Tread.
 BaYou   Tread's own detection model, with all its departments. A model family,
         the way YOLOv8 is one.
 
-BaYou-Cx    Cars: every vehicle.
+BaYou-Cx    Cars: every vehicle. From V4 on it is called BaYou-Vx (Vehicles).
 BaYou-Px    People: anyone walking, standing or cycling.
 BaYou-Lx    Lanes: lane lines, crosswalks and everything painted on the ground.
 BaYou-Rx    Roads: any surface you can drive on, and where it ends.
@@ -132,6 +133,8 @@ Acceptance:
 
 5. PHASE 3 — TRAE REPORTS STRUCTURED, VERIFIED EVENTS
 
+Status, Dec 29, 2026: live. Trae speaks from fixed facts only: vehicles and lanes from the camera, turns from the route, and public feeds (weather, floods, airports, low sun). What a driver reports is always said as a driver's claim, never as something the camera saw. Danger is always spoken, anything else at most 3 times a trip.
+
 BaYou's departments supply the observations. Trae never replaces them and never steers.
 
 Objective:
@@ -191,6 +194,8 @@ Acceptance:
 6. PHASE 4 — ROAD SIGNS, OCR, AND SPEED-LIMIT UNDERSTANDING
    (BaYou-Sx)
 
+Status, Dec 29, 2026: not started. Nothing in the app reads signs, and Trae never states a speed limit from the camera.
+
 Objective:
 Recognize useful road signs and combine visual observations with road information.
 
@@ -233,6 +238,8 @@ Acceptance:
 - Conflicts and stale data are handled explicitly.
 
 7. PHASE 5 — EXPAND ROAD UNDERSTANDING
+
+Status, Dec 29, 2026: some of it is known without the camera already. Hazards and closures from drivers, slow roads from other phones, German motorways and storms from public feeds.
 
 Once earlier capabilities are stable, add further capabilities one at a time. Examples include:
 - Traffic lights and signal state (BaYou-LLx).

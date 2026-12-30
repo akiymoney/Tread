@@ -1,5 +1,5 @@
 Tread Data and Model North Star
-Version 2 · Dec 25, 2026 · Arnaud   (version 1: Dec 24, 2026)
+Version 2.1 · Dec 29, 2026 · Arnaud   (version 2: Dec 25, version 1: Dec 24, 2026)
 
 The discovery and the approach
 Tread can build its own labeled road data by drawing precise labels directly on real frames.
@@ -15,22 +15,27 @@ offered by itself.
 • Hoped-for result: a light model that beats today's setup on our own drives, with no
 model license fees. Nationwide reliability is the long goal and must be earned road by
 road.
-This document extends the Tread road-understanding North Star. Raw detections still show
+This document extends the Tread road-understanding North Star (ReadMe/ReadMeFirst). The product
+as a whole is in ReadMe/Treadrive.md. Raw detections still show
 immediately, and narration stays a separate layer.
 
 Departments
 Work on one department at a time.
 
-In the app today (Dec 29, 2026): BaYou-Light-V1 only, on the phone. Vehicles and lane paint, no people yet. The table below is how things stood on Dec 25.
+In the app today: BaYou-Light-V1 only, on the phone. Vehicles and lane paint, no people yet.
+Newest names and scores: data/bayou.json.
 
-Department   What it masters                         Labels             Where it stands (Dec 25, 2026)
-BaYou-Lx     Lane lines, crosswalks, stop lines,     Shapes on paint    v3 trained: 85.5 of 100.
-             arrows, painted words                                      In the app
+Department   What it masters                         Labels             Where it stands (Dec 29, 2026)
+BaYou-Lx     Lane lines, crosswalks, stop lines,     Shapes on paint    v3 trained: 85.5 of 100. The app
+             arrows, painted words                                      uses BaYou-Light-V1. V4 is next
 BaYou-Rx     Drivable surface, curbs, grass and      Areas and edges    Rules written, first drafts
              dirt edges, dirt roads, roads with                         done, not trained
              no paint
-BaYou-Cx     Every vehicle                           Boxes              YOLOv8n does this job today
-BaYou-Px     People, including cyclists              Boxes              YOLOv8n does this job today
+BaYou-Cx     Every vehicle                           Boxes              V3 trained, beat YOLO on our exam.
+                                                                        The app uses BaYou-Light-V1.
+                                                                        Next: BaYou-Vx-V4
+BaYou-Px     People, including cyclists              Boxes              Labeled, not trained. Nothing in
+                                                                        the app finds people today
 BaYou-LLx    Traffic lights, walk signals            Box plus state     Labeled, not trained
 BaYou-Sx     Stop, yield, rule, speed, guide signs   Box plus sign type Labeled as "sign" only,
                                                                         not trained
