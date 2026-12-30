@@ -1383,7 +1383,7 @@ function icon(d){return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hi
 var PLAY=icon('<path d="M8 5l11 7-11 7z"/>'),STOP=icon('<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>');
 function navOn(){return !!(ROUTE&&!ROUTE.arrived)}
 function syncGo(){if(typeof busy!=='undefined'&&busy)return;var b=$('#nvgo');if(!b)return;var on=navOn(),want=on?'stop':'play';if(b.dataset.icon===want)return;b.dataset.icon=want;b.innerHTML=on?STOP:PLAY;b.setAttribute('aria-label',on?'Stop navigation':'Start navigation');document.dispatchEvent(new CustomEvent('tread:nav',{detail:{on:on}}))}
-function stopNav(){clearRoute();ROUTE=null;NAVF={active:false};follow=true;if(window.TreadAI&&TreadAI.hush)TreadAI.hush();if(window.TreadArrows)TreadArrows(null,null,null);$('#nvman').textContent='Enter a destination and tap play.';$('#nvdist').textContent='';$('#nvdest').textContent='';$('#nvtot').textContent='—';$('#nvsay').hidden=true;msg('');delete document.body.dataset.route;syncMe();syncGo()}
+function stopNav(gently){clearRoute();ROUTE=null;NAVF={active:false};follow=true;if(gently!=='gently'&&window.TreadAI&&TreadAI.hush)TreadAI.hush();if(window.TreadArrows)TreadArrows(null,null,null);$('#nvman').textContent='Enter a destination and tap play.';$('#nvdist').textContent='';$('#nvdest').textContent='';$('#nvtot').textContent='—';$('#nvsay').hidden=true;msg('');delete document.body.dataset.route;syncMe();syncGo()}
 
 function meEl(svg,cls){var e=document.createElement('div');e.className=cls;e.innerHTML=svg;return e}
 function syncMe(){syncGo();
@@ -1547,6 +1547,16 @@ function lookLabel(){var b=$('#nvrc'),t=lookNext()?'Show the whole trip':'Center
 $('#nvrc').onclick=function(){if(lookNext()){closeZ=map.getZoom();wholeWish(true);whole()}else{if(ROUTE&&!ROUTE.arrived)wholeWish(false);near()}};
 if(map&&map._gl)['dragstart','zoomstart'].forEach(function(n){map._gl.on(n,function(e){if(WHOLE&&e&&e.originalEvent)WHOLE=2})});
 setInterval(function(){if(WHOLE&&(!ROUTE||ROUTE.arrived)){if(ROUTE)near();else{WHOLE=0;follow=true}}lookLabel()},1000);
+/* there: the trip ends by itself, 28 seconds after the car came to rest. The sponsor's card comes up 5 seconds after that and stays 24, so both leave together and the trip card never drops back down.
+   By the clock, not by counting: a phone that slept in a pocket ends it the moment it wakes, and a garage without GPS ends it too. A stop on the way (trae.js) stays: from there the trip goes on */
+var REST=28000,ENOUGH=144000;
+function tripOver(o){return !!o.at&&!o.onward&&(o.now-Math.max(o.at,o.moved||0)>=REST||o.now-o.at>=ENOUGH)}
+(function(){var moved=0,touched=0,ending=null;$('#nvmap').addEventListener('pointerdown',function(){touched=Date.now()},true);
+ function check(){var now=Date.now(),R=ROUTE;if(G.speed>2.5&&now-G.ts<5000)moved=now;if(!R||!R.arrived||ending===R||typeof busy!=='undefined'&&busy)return;R.restAt=R.restAt||now;
+  if(!tripOver({now:now,at:R.restAt,moved:moved,onward:!!(window.TreadTalk&&TreadTalk.onward&&TreadTalk.onward())}))return;
+  ending=R;if(mode!=='road'&&fresh()&&now-touched>=13000)near();   // back to where he is, unless he is looking around on the map
+  setTimeout(function(){ending=null;if(ROUTE===R)stopNav('gently')},document.hidden||now-R.restAt>=ENOUGH?0:650)}   // gently: Trae finishes his sentence
+ setInterval(check,1000);document.addEventListener('visibilitychange',check)})();
 
 
 function bias(){var p=fresh()?G.pos:null;return p?'&lat='+p[0].toFixed(4)+'&lon='+p[1].toFixed(4):''}

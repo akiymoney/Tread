@@ -9,4 +9,10 @@ const t=x=>T(Object.assign({trip:true,whole:0,follow:true,zoom:15},x));assert(t(
 const px=(p,v,w,H)=>{const m=q=>{const s=Math.sin(q[0]*Math.PI/180);return[q[1]/360+.5,.5-Math.log((1+s)/(1-s))/4/Math.PI]},a=m(p),c=m([v.center[1],v.center[0]]),k=512*2**v.zoom;return[w/2+(a[0]-c[0])*k,H/2+(a[1]-c[1])*k]};
 for(const L of [[[29.68,-95.43],[29.68,-95.46],[29.83,-95.50]],[[29.76,-95.37],[32.78,-96.8]],[[52.5,13.4],[48.1,11.6]],[[29.7600,-95.3700],[29.7601,-95.3701]],[[34,-118],[40.7,-74]]]){const b=[34,111,359,560],v=fit(L,393,760,b);L.forEach(p=>{const q=px(p,v,393,760);assert(q[0]>=b[0]-.5&&q[0]<=b[2]+.5&&q[1]>=b[1]-.5&&q[1]<=b[3]+.5,JSON.stringify([p,q,v]))});assert(v.zoom<=15)}
 assert(/if\(WHOLE===1\)return;if\(coming/.test(h),'nothing pulls the whole trip away');
+// there: the trip ends by itself, once the car has come to rest
+const over=eval('('+h.match(/function tripOver\(o\)\{.*\}/)[0].replace('{','{var REST=28000,ENOUGH=144000;')+')'),q=x=>over(Object.assign({now:1e6,at:1e6-28000,moved:0,onward:false},x));
+assert(h.includes('var REST=28000,ENOUGH=144000;'));assert(q(),'28 seconds at rest');assert(!q({at:1e6-27000}),'not a second earlier');assert(!q({at:0}),'not before he is there');
+assert(!q({at:1e6-60000,moved:1e6-5000}),'still looking for a parking spot: not yet');assert(q({at:1e6-144000,moved:1e6}),'but not forever');assert(q({at:1e6-9e6}),'a phone that slept for hours ends it at once');
+assert(!q({at:1e6-9e6,onward:true}),'a stop on the way: the trip goes on from there');assert(/onward:function\(\)\{return !!after\}/.test(require('fs').readFileSync(__dirname+'/trae.js','utf8')));
+{const s=require('fs').readFileSync(__dirname+'/sponsor.js','utf8'),n=k=>+s.match(new RegExp(k+'=([0-9]+)'))[1];assert(28000>n('PARKED')+n('SEEN')&&28000<n('PARKED')+n('STAY'),'the sponsor is seen, and leaves together with the trip card')}
 console.log('come back: ok');
