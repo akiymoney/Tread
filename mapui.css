@@ -556,23 +556,26 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 .sticker figure i{overflow:hidden;text-overflow:ellipsis;font-style:normal}.sticker .card b,.sticker .card small{display:block}.sticker .card b{margin-top:3px;font-size:16px;line-height:1.25}.sticker .card p{margin:3px 5px 0;font-size:13px;line-height:1.35;color:var(--ink);opacity:1}.sticker .card p[hidden],.sticker .card small:empty{display:none}.sticker .card small{margin-top:3px;font-size:13px;font-weight:600;color:var(--mut)}
 #nvmap .sticker .go{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:44px;margin-top:8px;padding:0 21px;border:0;border-radius:22px;background:#94d7c3;color:#06101b;font-size:15px;font-weight:700;box-shadow:none;cursor:pointer}.sticker .go svg{width:21px!important;height:21px!important;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;filter:none!important}
 @media(prefers-reduced-motion:reduce){.sticker figure.wait,.sticker figure img{animation:none}}
-/* sideways on a trip: the card is a square in the bottom left corner, the places button stands on it, the sponsor beside it. The road keeps the rest */
+/* sideways on a trip: the card is a golden rectangle in the bottom left corner, 233 by 144. The places button stands on it, the sponsor beside it. The road keeps the rest */
 @container driver (orientation:landscape){
-#driver :is(.nvsum,#dock,#sponsor){--sq:min(233px,100cqh - 144px);--sqx:max(21px,env(safe-area-inset-left))}
-body[data-route] #m-nav#m-nav .nvsum{left:var(--sqx);right:auto;margin:0;box-sizing:border-box;width:var(--sq);height:var(--sq);padding:13px;grid-template-rows:auto 1fr;translate:none;overflow:hidden}
-#m-nav#m-nav .nvsum>.tile:first-child b{font-size:21px;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-#m-nav#m-nav .nvsum>.tile:last-child{align-content:end;gap:5px}
-#m-nav#m-nav #nvdist{font-size:34px;line-height:1.2;font-weight:800;color:var(--ink)}
-#m-nav#m-nav .nvsum:has(#nvjam:not([hidden])) #nvdist{font-size:21px}
+#driver :is(.nvsum,#dock,#sponsor){--x:max(21px,env(safe-area-inset-left))}
+body[data-route] #m-nav#m-nav .nvsum{left:var(--x);right:auto;margin:0;box-sizing:border-box;width:233px;height:144px;padding:8px;gap:5px;grid-template-rows:auto 1fr;translate:none;overflow:hidden}
+#m-nav#m-nav .nvsum>.tile:first-child{max-height:55px;box-sizing:border-box;padding-bottom:5px;overflow:hidden;font-size:21px;line-height:1.17;letter-spacing:-.02em}
+#m-nav#m-nav .nvsum>.tile:first-child :is(b,#nvdist){display:inline;margin:0;font-size:inherit;line-height:inherit;font-weight:700;color:var(--ink)}
+#m-nav#m-nav #nvdist::before{content:" "}
+#m-nav#m-nav .nvsum>.tile.long:first-child{font-size:13px;line-height:1.25;letter-spacing:0}
+#m-nav#m-nav .nvsum>.tile.longer:first-child{line-height:1.2}
+#m-nav#m-nav .nvsum>.tile.long:not(.longer) #nvdist{display:block;font-size:21px}
+#m-nav#m-nav .nvsum:has(#nvjam:not([hidden]))>.tile:first-child{border:0;padding:0;max-height:50px}
+#m-nav#m-nav .nvsum>.tile:last-child{align-content:end;gap:0 5px}
 #m-nav#m-nav .nvsum>.tile:last-child #nvdest{display:none}
-#m-nav#m-nav .nvsum>.tile>.nvsay,#m-nav#m-nav .nvsum>.tile>.nvexpand{padding:3px 0;font-size:13px}
-#nvjam{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body[data-route] #m-nav#m-nav #dock{left:var(--sqx);bottom:calc(var(--foot) + var(--sq) + 8px)}
+#m-nav#m-nav .nvsum>.tile>.nvsay,#m-nav#m-nav .nvsum>.tile>.nvexpand{margin-top:3px;padding:0;font-size:13px}
+#nvtot,#nvjam{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-route] #m-nav#m-nav #dock{left:var(--x);bottom:calc(var(--foot) + 152px)}
 body[data-route] #dock.open [data-near="gas"]{transform:translate(68px,0)}
 body[data-route] #dock.open [data-near="food"]{transform:translate(136px,0)}
 body[data-route] #dock.open [data-near="parking"]{transform:translate(204px,0)}
-body[data-route] #m-nav#m-nav #sponsor{left:calc(var(--sqx) + var(--sq) + 8px);right:auto;margin:0;width:min(336px,100% - var(--sqx) - var(--sq) - 105px)}
+body[data-route] #m-nav#m-nav #sponsor{left:calc(var(--x) + 241px);right:auto;margin:0;width:min(336px,100% - var(--x) - 338px)}
 }
-@container driver (orientation:landscape) and (max-height:377px){#m-nav#m-nav .nvsum>.tile:first-child b{font-size:13px}#m-nav#m-nav .nvsum>.tile:first-child #nvdist{font-size:21px}}
 /* from behind the car: the marker is bigger, and leans a little into the road */
 .menav.fly,.menav.fly svg{width:55px;height:55px}.menav.fly svg{scale:1 .89}
