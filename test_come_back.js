@@ -8,7 +8,9 @@ const cut=n=>{const i=h.indexOf('function '+n+'(');let d=0,j=h.indexOf('{',i);fo
 const t=x=>T(Object.assign({trip:true,look:'bird',follow:true,zoom:17,fly:true},x));assert.deepStrictEqual(['bird','near','whole'].map(look=>t({look})),['near','whole','bird'],'round and round');
 assert.strictEqual(t({follow:false}),'bird','moved away: back to the look he had');assert.strictEqual(t({look:'near',follow:false}),'near');assert.strictEqual(t({look:'near',zoom:11}),'near','zoomed out by hand: back in');
 assert.strictEqual(t({look:'whole',fly:false}),'near','no position, no flying');assert.strictEqual(t({trip:false,look:'whole'}),'near','no trip: just him');
-const Z=cut('birdZoom');assert(Z(0)===17&&Z(8)===17&&Z(29)===15&&Z(60)===15&&Z(null)===17,'the faster, the more road ahead');
+const A=cut('across');assert(A(0)===377&&A(8)===377&&Math.round(A(29))===1597&&Math.round(A(60))===1597&&A(null)===377,'the faster, the more road: from one Fibonacci number to another');
+{const z=cut('zoomFor'),wide=(q,px,lat)=>px*78271.517*Math.cos(lat*Math.PI/180)/2**q;for(const m of [377,1597])for(const lat of [29.7,52.5])assert(Math.abs(wide(z(m,441,lat),441,lat)-m)<1e-6,'so many metres across, on every phone and in every country')}
+assert(h.includes('lookZoom(377)')&&h.includes('%180?1.618:1'));
 {const P=cut('birdPad'),q=(p,W,H)=>[(p.left+W-p.right)/2,(p.top+H-p.bottom)/2];assert.deepStrictEqual(q(P(196,631,393,820,0),393,820),[196,631],'the car stands where it should');assert.deepStrictEqual(q(P(537,283,820,393,90),393,820),[110,537],'the screen locked upright, the phone on its side');assert.deepStrictEqual(q(P(537,283,820,393,270),393,820),[283,283]);assert.deepStrictEqual(q(P(196,631,393,820,180),393,820),[197,189])}
 assert(h.includes("localStorage.getItem('tread-look')||(localStorage.getItem('tread-whole')==='1'?'whole':'bird')"),'who liked the whole trip keeps it');
 const px=(p,v,w,H)=>{const m=q=>{const s=Math.sin(q[0]*Math.PI/180);return[q[1]/360+.5,.5-Math.log((1+s)/(1-s))/4/Math.PI]},a=m(p),c=m([v.center[1],v.center[0]]),k=512*2**v.zoom;return[w/2+(a[0]-c[0])*k,H/2+(a[1]-c[1])*k]};
