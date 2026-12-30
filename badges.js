@@ -1,27 +1,30 @@
-/* Home and Work on the map: two little pieces standing on the board, there as soon as the address is saved. One tap goes there.
+/* Home and Work on the map: two little pieces standing on the board, there as soon as the address is saved. One tap goes there. Close to it, the tap asks: go there, or move the piece here.
    With another trip under way the first tap only asks, so a stray finger never changes the route. The two places are read from this phone and go nowhere. */
 (function(root){
 'use strict';
-var FAR=9,NEAR=233,HERE=13,SURE=21,ASK=5000;                            // from this zoom on; meters: the same place (a big yard or a warehouse has its address at the street), already there, how exact the position must be to move a piece; ms the question stays
+var FAR=9,NEAR=233,HERE=13,SURE=21,SAY=5000,ASK=8000;                            // from this zoom on; meters: the same place (a big yard or a warehouse has its address at the street), already there, how exact the position must be to move a piece; ms a word stays, and a question
 /* drawn from the same corner of the street: a light front, a colored side, a roof */
 var DISC='<circle cx="32" cy="38" r="22" fill="#f4f8fb"/><circle cx="32" cy="38" r="21.2" fill="none" stroke="#0a1726" stroke-opacity=".13" stroke-width="1.6"/>',
  HOUSE='<path d="M30 52L14 44V30l8-11 19-9 8 19v14z" fill="#f4f8fb" stroke="#f4f8fb" stroke-width="6.500" stroke-linejoin="round"/><ellipse cx="34" cy="49" rx="15" ry="6" fill="#0a1726" opacity=".16"/><g stroke="#0a1726" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M30 52V38l19-9v14z" fill="#94d7c3"/><path d="M30 52L14 44V30l8-11 8 19z" fill="#fff"/><path d="M22 19l19-9 8 19-19 9z" fill="#3fe0ff"/><path d="M25.500 49.700v-9.200l-6-3v9.200z" fill="#0a1726"/><path d="M36 42.500l6.500-3.100" fill="none"/></g>',
  OFFICE='<path d="M29 53L16 46.500v-33L29 7.300l13 6.400v9.300l2-1 9 4.500v15.700l-11 5.300z" fill="#f4f8fb" stroke="#f4f8fb" stroke-width="6.500" stroke-linejoin="round"/><ellipse cx="35" cy="49" rx="15" ry="6" fill="#0a1726" opacity=".16"/><g stroke="#0a1726" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round"><path d="M42 47.500l11-5.300V26.500L42 31.800z" fill="#94d7c3"/><path d="M42 31.800l11-5.300-9-4.500-2 1z" fill="#fff"/><path d="M29 53L16 46.500V13.500L29 20z" fill="#fff"/><path d="M29 53l13-6.300v-33L29 20z" fill="#3fe0ff"/><path d="M29 20l-13-6.500L29 7.300l13 6.400z" fill="#cfe2f2"/><path d="M20 23.500l5 2.500M20 30.500l5 2.500M20 37.500l5 2.500M33.500 26l4-2M33.500 33l4-2M33.500 40l4-2M46 36.500l3-1.500" fill="none"/></g>';
 var ART={home:'<svg viewBox="0 0 64 64" aria-hidden="true">'+DISC+HOUSE+'</svg>',work:'<svg viewBox="0 0 64 64" aria-hidden="true">'+DISC+OFFICE+'</svg>'};
 var WORD={home:'Take me home',work:'Take me to work'},MOVE={home:'Move Home here',work:'Move Work here'};
-/* what a tap does: far = meters from here or null, trip = '' | 'home' | 'work' | 'other', asked = the question is up, acc = how exact the position is.
-   Address lists are often a few houses off. Close to it, a tap never starts a trip: it offers to put the piece where you are, and a second one does. On the way to another place nothing is moved */
-function tap(what,far,trip,asked,acc){if(far!==null&&far<HERE)return'here';if(far!==null&&far<NEAR&&(!trip||trip===what))return acc>SURE?'rough':asked?'move':'fix';return trip===what?'':trip&&!asked?'ask':'go'}
+/* what a tap does: far = meters from here or null, trip = '' | 'home' | 'work' | 'other', asked = the question is up.
+   Address lists are often a few houses off. Close to it, a tap never starts a trip by itself: it offers both. Already on the way there, only the move is left. On the way to another place nothing is moved */
+function tap(what,far,trip,asked){if(far!==null&&far<HERE)return'here';if(far!==null&&far<NEAR&&(!trip||trip===what))return asked?'shut':trip?'fix':'both';return trip===what?'':trip&&!asked?'ask':'go'}
 if(typeof module!=='undefined'){module.exports={tap:tap,ART:ART};return}
 if(root.TREAD_CARDS||!root.TreadNav||!document.getElementById('driver'))return;
 var on={},hush=0;
 function meters(a,b){var r=Math.PI/180;return 6371000*Math.hypot((b.lat-a[0])*r,(b.lon-a[1])*r*Math.cos(a[0]*r))}
 function trip(){if(!document.body.dataset.route)return'';var t=TreadNav.trip();return t&&t.to||'other'}
 function quiet(){clearTimeout(hush);for(var k in on)on[k].e.classList.remove('ask')}
-function say(o,t){quiet();o.w.textContent=t;o.e.classList.add('ask');hush=setTimeout(quiet,ASK)}
-function make(k){var e=document.createElement('button'),w=document.createElement('span'),o={e:e,w:w};e.type='button';e.className='piece';e.innerHTML=ART[k];e.appendChild(w);e.setAttribute('aria-label',WORD[k]);
- e.addEventListener('click',function(v){v.stopPropagation();var g=TreadNav.gps(),d=tap(k,g.pos?meters(g.pos,o.p):null,trip(),e.classList.contains('ask')&&(o.w.textContent===WORD[k]||o.w.textContent===MOVE[k]),g.acc||0);
-  if(d==='go'){quiet();TreadNav.to(o.p)}else if(d==='ask')say(o,WORD[k]);else if(d==='fix')say(o,MOVE[k]);else if(d==='move'){quiet();TreadNav.movePlace(k,g.pos);look();say(o,'Moved')}else if(d==='rough')say(o,'GPS not exact yet');else if(d==='here')say(o,'You are here')});return o}
+function say(o){quiet();o.w.replaceChildren.apply(o.w,[].slice.call(arguments,1));o.e.classList.add('ask');hush=setTimeout(quiet,o.w.querySelector('button')?ASK:SAY)}
+function choice(t,f){var b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=function(v){v.stopPropagation();f()};return b}
+function make(k){var e=document.createElement('div'),t=document.createElement('button'),w=document.createElement('span'),o={e:e,w:w};t.type='button';t.className='st';e.className='piece';t.innerHTML=ART[k];t.setAttribute('aria-label',WORD[k]);e.append(t,w);
+ function go(){quiet();TreadNav.to(o.p)}
+ function move(){var g=TreadNav.gps();if(!g.pos||g.acc>SURE){say(o,'GPS not exact yet');return}TreadNav.movePlace(k,g.pos);look();say(o,'Moved')}
+ t.addEventListener('click',function(v){v.stopPropagation();var g=TreadNav.gps(),d=tap(k,g.pos?meters(g.pos,o.p):null,trip(),e.classList.contains('ask')&&!!w.querySelector('button'));
+  if(d==='go')go();else if(d==='shut')quiet();else if(d==='ask')say(o,choice(WORD[k],go));else if(d==='both')say(o,choice(WORD[k],go),choice(MOVE[k],move));else if(d==='fix')say(o,choice(MOVE[k],move));else if(d==='here')say(o,'You are here')});return o}
 document.addEventListener('pointerdown',function(e){if(!(e.target.closest&&e.target.closest('.piece')))quiet()},true);
 function look(){var g=root.__treadGL,m=g&&g.map;if(!m||!root.maplibregl||document.hidden)return;
  var P=TreadNav.places(),up=root.TreadUp?TreadUp.get():0,to=trip(),z=m.getZoom()>=FAR;
