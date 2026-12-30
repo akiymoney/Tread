@@ -1,6 +1,6 @@
 # Treadrive: where it stands
 
-Updated Dec 29, 2026. **Start here.** Everything else in this folder goes deeper into one part.
+Updated Dec 30, 2026. **Start here.** Everything else in this folder goes deeper into one part.
 
 Treadrive is a free map and trip companion for people who drive, at [treadrive.com](https://www.treadrive.com). It runs in the browser and can be put on the home screen like any app. Trae talks, BaYou sees the road, and local businesses pay for it with one tasteful card.
 
@@ -29,7 +29,7 @@ Treadrive is a free map and trip companion for people who drive, at [treadrive.c
 
 | Part | What it does | Where |
 |---|---|---|
-| Map and routes | Directions, search, places nearby; car, bike and foot | `maps.js`, `mapui.js`, `directions.py` |
+| Map and routes | Directions, search, places nearby; car, bike and foot. Once you are there, the trip ends by itself | `maps.js`, `mapui.js`, `directions.py` |
 | Trae | Talks along the way, answers typed or spoken wishes | `trae.js`, `ask.py`, `chatter.py`, `ear.js` |
 | Trae's book | Weather, storms, floods, airports, low sun | `know.js`, `know.py`, `feeds/` |
 | Drivers help drivers | Slow roads and reports, only after a yes. Police reports in the USA only | `drivers.py`, `reports.py` |
