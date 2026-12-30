@@ -260,9 +260,13 @@ details[open]>summary{margin-bottom:5px}
 <path d="M-120 187H640M256 187V640" stroke="#0a1726" stroke-width="136" fill="none"/><path d="M256 640V187" stroke="#0a1726" stroke-width="136"/>
 <path d="M256 640V230Q256 187 299 187H384" stroke="#3fe0ff" stroke-width="47" fill="none"/><path d="M372 125L464 187L372 249Z" fill="#3fe0ff" stroke="#3fe0ff" stroke-width="13" stroke-linejoin="round"/></g></svg></i><b>Treadrive</b></div>
 <script>/* opened as an app: the logo with its name, until the map is there. In a browser it never shows */
-(function(){var h=document.getElementById('hello'),app=navigator.standalone===true||window.matchMedia&&matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches,t0=Date.now();if(!app||window.TREAD_CARDS){h.remove();return}var bars=screen.height-innerHeight;if(/Android/.test(navigator.userAgent)&&bars>0&&bars<144)h.style.setProperty('--dy',Math.max(-13,Math.min(13,(bars>72?48:24)-bars/2))+'px');   // Android centers on the whole glass, a page only between its two bars
+(function(){var h=document.getElementById('hello'),app=navigator.standalone===true||window.matchMedia&&matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches,t0=Date.now();if(!app||window.TREAD_CARDS){h.remove();return}
+/* Android centers its logo on the whole glass, a page only between its two bars. Measured again when the page gets its final size; until there is a measure, 2 */
+function sit(){var bars=screen.height-innerHeight;h.style.setProperty('--dy',(bars>0&&bars<144?Math.max(-13,Math.min(13,(bars>72?48:24)-bars/2)):2)+'px')}
+if(navigator.standalone===undefined&&matchMedia('(pointer:coarse)').matches){sit();addEventListener('resize',sit)}
+var most=2584;try{navigator.permissions.query({name:'geolocation'}).then(function(p){if(p.state==='granted')most=4181},function(){})}catch(e){}   // who shares his place waits for his own streets, not for the whole country
 h.className='on';
-var t=setInterval(function(){var g=window.__treadGL,d=Date.now()-t0;if(d<987||d<2584&&!(g&&g.map&&g.map.loaded&&g.map.loaded()))return;clearInterval(t);h.className='on off';setTimeout(function(){h.remove()},377)},89)})()</script>
+var t=setInterval(function(){var g=window.__treadGL,d=Date.now()-t0;if(d<987||d<most&&!(g&&g.map&&g.map.loaded&&g.map.loaded()&&g.map.getZoom()>9))return;clearInterval(t);removeEventListener('resize',sit);h.className='on off';setTimeout(function(){h.remove()},377)},89)})()</script>
 <main>
 <header class="brand" id="m-header">
   <h1>Treadrive</h1><span class="pill" id="hp">Simulated data</span>
