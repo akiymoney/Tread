@@ -1526,8 +1526,8 @@ function comeBack(o){return !o.follow&&o.trip&&o.driving&&!o.held&&!o.card&&o.no
   setTimeout(function(){if(coming!==me)return;coming=0;follow=true;map.setView(G.pos,z)},650)},1000)})();
 /* one button, three looks, one after the other: from behind the car like a bird, straight from above, and the whole trip from door to door. Moved by a finger: a tap goes back to the look he had.
    The look he used last is how his next trip starts. The first time it is the bird */
-/* on a trip the car stands two thirds down, however the phone is held, so the road ahead has the room. Never closer than 34 to the trip card or the sponsor, also when he comes later. The arrow is 55 tall */
-function low(){var p={top:0,right:0,bottom:0,left:0};if(WHOLE===1||!ROUTE||ROUTE.arrived||ROUTE.mode!=='gps')return p;
+/* behind the car it stands two thirds down, however the phone is held, so the road ahead has the room. In the flat close view it stands in the very middle. Never closer than 34 to the trip card or the sponsor, also when he comes later. The arrow is 55 tall */
+function low(){var p={top:0,right:0,bottom:0,left:0};if(!BIRD)return p;
  var d=$('#driver'),h=d.offsetHeight,c=document.querySelector('.nvsum'),end=d.offsetWidth>h?h-64:c.offsetWidth?c.offsetTop-60:h,y=Math.max(h/2,Math.min(h*2/3,end-34-27.5));p[['top','right','bottom','left'][(window.TreadUp?TreadUp.get():0)/90]]=2*y-h;return p}
 function slid(){var p=map&&map._gl&&map._gl.getPadding();return !!p&&p.top+p.right+p.bottom+p.left>0}
 function flat(){return{bearing:-(window.TreadUp?TreadUp.get():0),pitch:0,roll:0,padding:low()}}   // north on top, whichever way the phone is held: the needle turns with the map
@@ -1579,7 +1579,7 @@ $('#nvrc').onclick=function(){var n=lookNext();if(ROUTE&&!ROUTE.arrived)wish(n);
 if(map&&map._gl){['dragstart','zoomstart'].forEach(function(n){map._gl.on(n,function(e){if(WHOLE&&e&&e.originalEvent)WHOLE=2})});
  ['rotatestart','pitchstart'].forEach(function(n){map._gl.on(n,function(e){if(BIRD&&e&&e.originalEvent)follow=false})});
  map._gl.on('zoomend',function(e){if(BIRD&&follow&&e&&e.originalEvent)birdZ=map.getZoom()-birdZoom(G.speed)})}   // pinched: that is how close he likes it, for this trip
-setInterval(function(){if((WHOLE||BIRD||follow&&slid())&&(!ROUTE||ROUTE.arrived)){if(ROUTE||BIRD||slid())near();else{WHOLE=0;follow=true}}lookLabel()},1000);
+setInterval(function(){if((WHOLE||BIRD)&&(!ROUTE||ROUTE.arrived)){if(ROUTE||BIRD)near();else{WHOLE=0;follow=true}}lookLabel()},1000);
 /* there: the trip ends by itself, 28 seconds after the car came to rest. The sponsor's card comes up 5 seconds after that and stays 24, so both leave together and the trip card never drops back down.
    By the clock, not by counting: a phone that slept in a pocket ends it the moment it wakes, and a garage without GPS ends it too. A stop on the way (trae.js) stays: from there the trip goes on */
 var REST=28000,ENOUGH=144000;
