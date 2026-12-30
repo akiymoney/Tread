@@ -169,7 +169,7 @@ assert S.public()[0]["name"] == first[0]["name"], "never had one: the folder"
 m = (HERE / "main.py").read_text(encoding="utf-8")
 desk = m[m.index("async def _desk"):m.index('@app.get("/api/light")')]
 assert desk.index("not PASSWORD") < desk.index("require_auth(request)") < desk.index("request.json()"), "the owner first, then what was sent"
-assert desk.count("await _desk(request") == 6 == desk.count('@app.')
+assert desk.count("await _desk(request") == 8 == desk.count('@app.')
 page = (HERE / "banners/desk.html").read_text(encoding="utf-8")
 assert "innerHTML" not in page and "innerHTML" not in (HERE / "banners/results.html").read_text(encoding="utf-8")
 price = (HERE / "campaigns.html").read_text(encoding="utf-8")
