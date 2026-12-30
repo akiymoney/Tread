@@ -22,6 +22,10 @@ assert {i["purpose"] for i in m["icons"]} == {"any", "maskable"}
 for i in m["icons"]:
     n = i["src"].rsplit("/", 1)[1].split("?")[0]
     assert i["src"].startswith("/app/" + n + "?v=") and "%dx%d" % size(n) == i["sizes"] and '"%s"' % n in main, n
+mask = {int(i["sizes"].split("x")[0]): i["src"] for i in m["icons"] if i["purpose"] == "maskable"}
+assert sorted(mask) == [299, 512] and "icon-open" in mask[512], "Chrome takes the smallest one that is big enough: 83 dp for the home screen, 128 dp for its opening screen"
+for d in (2.4375, 2.625, 3, 3.5):
+    assert 83 * d <= 299 < 128 * d, d
 for n in (48, 180):
     assert size("icon-%d.png" % n) == (n, n) and "/app/icon-%d.png" % n in page and '"icon-%d.png"' % n in main
 assert 'rel="manifest" href="/app/manifest.json"' in page and '@app.get("/app/{name}")' in main

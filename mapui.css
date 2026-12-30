@@ -573,9 +573,6 @@ body[data-route] #m-nav#m-nav .nvsum{left:var(--x);right:auto;margin:0;box-sizin
 #m-nav#m-nav .nvsum>.tile>.nvsay,#m-nav#m-nav .nvsum>.tile>.nvexpand{margin-top:3px;padding:0;font-size:13px}
 #nvtot,#nvjam{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body[data-route] #m-nav#m-nav #dock{left:var(--x);bottom:calc(var(--foot) + 152px)}
-body[data-route] #dock.open [data-near="gas"]{transform:translate(68px,0)}
-body[data-route] #dock.open [data-near="food"]{transform:translate(136px,0)}
-body[data-route] #dock.open [data-near="parking"]{transform:translate(204px,0)}
 body[data-route] #m-nav#m-nav #sponsor{left:calc(var(--x) + 241px);right:auto;margin:0;width:min(336px,100% - var(--x) - 338px)}
 }
 /* from behind the car: the marker is bigger, and leans a little into the road */
