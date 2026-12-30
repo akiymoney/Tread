@@ -52,6 +52,9 @@ def test_sponsor_accounts():
     assert c.post("/api/campaigns/link", json={"email": "a@b.co"}, headers=ours).status_code == 503                # no email settings in a test: said plainly
     assert TestClient(main.app, base_url="https://test").get("/api/admin/people").status_code == 401 and TestClient(main.app, base_url="https://test").post("/api/admin/people", json={}).status_code == 401
     assert TestClient(main.app, base_url="https://test").get("/api/admin/waiting").status_code == 401 and TestClient(main.app, base_url="https://test").post("/api/admin/waiting", json={}).status_code == 401   # the line is his alone
+    for name in ("share.jpg", "share-campaigns.jpg"):                          # the picture a link shows
+        got = c.get("/app/" + name); assert got.status_code == 200 and got.headers["content-type"] == "image/jpeg" and got.content[:2] == b"\xff\xd8"
+    assert "/app/share-campaigns.jpg" in page.text and "/app/share.jpg" in c.get("/").text
     c.cookies.set(accounts.COOKIE, accounts.note(main.SECRET, {"id": "0" * 32, "round": 1}))
     assert 'data-view="wait"' in c.get("/campaigns").text                      # logged in: their own page, not the sales page
     out = c.post("/api/campaigns/out", json={}, headers=ours); assert out.status_code == 200 and accounts.COOKIE + '=""' in out.headers["set-cookie"] and "HttpOnly" in out.headers["set-cookie"]
