@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <title>Treadrive</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>(function(){var h=new Date().getHours();document.documentElement.dataset.theme=(h<7||h>=19)?'dark':'light'})()</script>
+<script>/* before anything is drawn: the last spot this phone was at, kept only on it, and day or night there. So the map opens on his streets, in its own color */
+window.TreadLast=(function(){var KEY='tread-last',at=null;try{var p=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(p)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)at=[+p[0],+p[1]]}catch(e){}
+function sunUp(lat,lon,ms){var r=Math.PI/180,d=ms/864e5-10957.5,g=(357.529+.98560028*d)*r,L=(280.459+.98564736*d+1.915*Math.sin(g)+.02*Math.sin(2*g))*r,e=(23.439-36e-8*d)*r,ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),dec=Math.asin(Math.sin(e)*Math.sin(L)),H=((18.697374558+24.06570982441908*d)%24)*15*r+lon*r-ra;return Math.asin(Math.sin(lat*r)*Math.sin(dec)+Math.cos(lat*r)*Math.cos(dec)*Math.cos(H))>-.833*r}
+return{at:at,keep:function(p){var q=[+p[0].toFixed(3),+p[1].toFixed(3)];if(at&&at[0]===q[0]&&at[1]===q[1])return;at=q;try{localStorage.setItem(KEY,JSON.stringify(q))}catch(e){}},
+night:function(p){var q=/[?&]theme=(day|night)/.exec(location.search),h=new Date().getHours();p=p||at;return q?q[1]==='night':p?!sunUp(p[0],p[1],Date.now()):h<7||h>=19}}})();
+document.documentElement.dataset.theme=TreadLast.night()?'dark':'light'</script>
 <link rel="icon" type="image/png" sizes="48x48" href="/app/icon-48.png?v=2">
 <link rel="apple-touch-icon" href="/app/icon-180.png?v=2"><link rel="manifest" href="/app/manifest.json">
 <meta name="description" content="Maps that see the road, with Trae beside you."><meta property="og:title" content="Treadrive"><meta property="og:description" content="Maps that see the road, with Trae beside you."><meta property="og:image" content="https://www.treadrive.com/app/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Treadrive: maps that see the road."><meta name="twitter:card" content="summary_large_image">
@@ -1410,9 +1415,11 @@ function onPos(p){
       else{halo.setLatLng(G.pos);acc.setLatLng(G.pos);acc.setRadius(G.acc)}
     }
     syncMe();
-    if(!first&&BIRD&&follow&&ROUTE)birdTo(987);else if(first||(follow&&ROUTE))map.setView(G.pos,first?15:map.getZoom(),{animate:!first});
+    if(!first&&BIRD&&follow&&ROUTE)birdTo(987);else if(first&&map._gl&&TreadLast.at&&hav(TreadLast.at,G.pos)<1597){map._gl.easeTo({center:[G.pos[1],G.pos[0]],zoom:15,duration:610});setTimeout(function(){if(follow&&!ROUTE&&!HELD)map.setView(G.pos,map.getZoom())},650)}   // near where he was: the map glides over, also when the phone is turned meanwhile
+    else if(first||(follow&&ROUTE))map.setView(G.pos,first?15:map.getZoom(),{animate:!first});
     $('#nvrc').hidden=mode==='road';
   }
+  if(G.acc<=89)TreadLast.keep(G.pos);
   if(ROUTE&&ROUTE.mode==='gps')update();syncMe();
   startNote();
 }
@@ -1429,18 +1436,18 @@ function startNote(){}
 
 function treadMap(){
  if(window.TREAD_CARDS||!window.maplibregl)return null;
- var style={version:8,sources:{ofm:{type:'vector',url:'https://tiles.openfreemap.org/planet'}},glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',layers:[
-  {id:'bg',type:'background',paint:{'background-color':'#0a1726'}},
-  {id:'water',type:'fill',source:'ofm','source-layer':'water',paint:{'fill-color':'#10283d'}},
-  {id:'park',type:'fill',source:'ofm','source-layer':'park',paint:{'fill-color':'#14332a'}},
-  {id:'building',type:'fill',source:'ofm','source-layer':'building',paint:{'fill-color':'#16283c'}},
-  {id:'road-minor',type:'line',source:'ofm','source-layer':'transportation',filter:['in','class','minor','service','path'],paint:{'line-color':'#33475e','line-width':['interpolate',['linear'],['zoom'],15,1,17,5]}},
-  {id:'road-major',type:'line',source:'ofm','source-layer':'transportation',filter:['in','class','primary','secondary','tertiary'],paint:{'line-color':'#5b7694','line-width':['interpolate',['linear'],['zoom'],15,2,17,8]}},
-  {id:'road-motorway',type:'line',source:'ofm','source-layer':'transportation',filter:['==','class','motorway'],paint:{'line-color':'#8ea9c1','line-width':['interpolate',['linear'],['zoom'],15,3,17,13]}},
-  {id:'label-place',type:'symbol',source:'ofm','source-layer':'place',layout:{'text-field':['get','name'],'text-size':13,'text-font':['Noto Sans Regular']},paint:{'text-color':'#e8f3fb','text-halo-color':'#0a1726','text-halo-width':1}},
-  {id:'label-road',type:'symbol',source:'ofm','source-layer':'transportation_name',layout:{'text-field':['get','name'],'text-size':11,'text-font':['Noto Sans Regular'],'symbol-placement':'line'},paint:{'text-color':'#b9cbdd','text-halo-color':'#0a1726','text-halo-width':1}}
+ var c=PAL[TreadLast.night()?'night':'day'],at=TreadLast.at,style={version:8,sources:{ofm:{type:'vector',url:'https://tiles.openfreemap.org/planet'}},glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',layers:[
+  {id:'bg',type:'background',paint:{'background-color':c.bg}},
+  {id:'water',type:'fill',source:'ofm','source-layer':'water',paint:{'fill-color':c.water}},
+  {id:'park',type:'fill',source:'ofm','source-layer':'park',paint:{'fill-color':c.park}},
+  {id:'building',type:'fill',source:'ofm','source-layer':'building',paint:{'fill-color':c.building}},
+  {id:'road-minor',type:'line',source:'ofm','source-layer':'transportation',filter:['in','class','minor','service','path'],paint:{'line-color':c.minor,'line-width':['interpolate',['linear'],['zoom'],15,1,17,5]}},
+  {id:'road-major',type:'line',source:'ofm','source-layer':'transportation',filter:['in','class','primary','secondary','tertiary'],paint:{'line-color':c.major,'line-width':['interpolate',['linear'],['zoom'],15,2,17,8]}},
+  {id:'road-motorway',type:'line',source:'ofm','source-layer':'transportation',filter:['==','class','motorway'],paint:{'line-color':c.motorway,'line-width':['interpolate',['linear'],['zoom'],15,3,17,13]}},
+  {id:'label-place',type:'symbol',source:'ofm','source-layer':'place',layout:{'text-field':['get','name'],'text-size':13,'text-font':['Noto Sans Regular']},paint:{'text-color':c.place,'text-halo-color':c.halo,'text-halo-width':1}},
+  {id:'label-road',type:'symbol',source:'ofm','source-layer':'transportation_name',layout:{'text-field':['get','name'],'text-size':11,'text-font':['Noto Sans Regular'],'symbol-placement':'line'},paint:{'text-color':c.road,'text-halo-color':c.halo,'text-halo-width':1}}
  ]};
- var m;try{m=new maplibregl.Map({container:'nvmap',style:style,center:[-98.35,39.5],zoom:4,attributionControl:false})}catch(e){return null}
+ var m;try{m=new maplibregl.Map({container:'nvmap',style:style,center:at?[at[1],at[0]]:[-98.35,39.5],zoom:at?15:4,attributionControl:false})}catch(e){return null}
  
  var ready=false,queue=[];m.on('load',function(){ready=true;queue.forEach(function(f){f()});queue=[]});
  function when(f){ready?f():queue.push(f)}
@@ -1469,14 +1476,8 @@ var PAL={
  day:{bg:'#eef2f6',water:'#b9d7ee',park:'#cde5d3',building:'#dbe2ea',minor:'#b3bfce',major:'#8597ae',motorway:'#5b728e',place:'#0e2236',road:'#33485f',halo:'#ffffff',route:'#0589ab',casing:'#ffffff'},
  night:{bg:'#0a1726',water:'#10283d',park:'#14332a',building:'#16283c',minor:'#33475e',major:'#5b7694',motorway:'#8ea9c1',place:'#e8f3fb',road:'#b9cbdd',halo:'#0a1726',route:'#94D7C3',casing:'#0a1726'}};
 var THEME=null;
-function sunUp(lat,lon,ms){var r=Math.PI/180,d=ms/864e5-10957.5,g=(357.529+.98560028*d)*r,L=(280.459+.98564736*d+1.915*Math.sin(g)+.02*Math.sin(2*g))*r,e=(23.439-36e-8*d)*r,ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),dec=Math.asin(Math.sin(e)*Math.sin(L)),H=((18.697374558+24.06570982441908*d)%24)*15*r+lon*r-ra;return Math.asin(Math.sin(lat*r)*Math.sin(dec)+Math.cos(lat*r)*Math.cos(dec)*Math.cos(H))>-.833*r}
-function isNight(){
-  var q=/[?&]theme=(day|night)/.exec(location.search);if(q)return q[1]==='night';
-  if(G.pos)return !sunUp(G.pos[0],G.pos[1],Date.now());
-  var h=new Date().getHours();return h<7||h>=19;
-}
 function applyTheme(){
-  var t=isNight()?'night':'day';if(t===THEME)return;THEME=t;
+  var t=TreadLast.night(G.pos)?'night':'day';if(t===THEME)return;THEME=t;
   document.documentElement.dataset.theme=t==='night'?'dark':'light';
   if(!map||!map._gl)return;
   var m=map._gl,c=PAL[t];
@@ -1508,7 +1509,7 @@ document.addEventListener('tread:up',applyUpMap);applyUpMap();
 if(map){map.on('dragstart',function(){follow=false});}   // whose map it is: #nvattr, and in full behind the info button
 else if(window.TREAD_CARDS){}
 else if(window.L){
-  map=L.map('nvmap',{zoomControl:true,attributionControl:false}).setView([39.5,-98.35],4);
+  map=L.map('nvmap',{zoomControl:true,attributionControl:false}).setView(TreadLast.at||[39.5,-98.35],TreadLast.at?15:4);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
   map.on('dragstart',function(){follow=false});
 }else{msg('The map library could not load. Check your connection and reload.')}
