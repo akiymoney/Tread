@@ -1537,7 +1537,7 @@ function comeBack(o){return !o.follow&&o.trip&&o.driving&&!o.held&&!o.card&&o.no
 function flat(){return{bearing:-(window.TreadUp?TreadUp.get():0),pitch:0,roll:0,padding:{top:0,right:0,bottom:0,left:0}}}   // north on top, whichever way the phone is held: the needle turns with the map
 function northUp(){BIRD=0;if(map&&map._gl)map._gl.jumpTo(flat())}
 var WHOLE=0;                                             // 1: the whole trip is in sight, 2: and then moved by a finger
-var BIRD=0,HELD=0,birdH=null,birdOf=null,birdZ=0;        // flying; a finger on the map; the way we look, on which trip; how much closer or further he likes it
+var LIFT=0,BIRD=0,HELD=0,birdH=null,birdOf=null,birdZ=0;        // flying; a finger on the map; the way we look, on which trip; how much closer or further he likes it
 function wish(v){try{if(v)localStorage.setItem('tread-look',v);else return localStorage.getItem('tread-look')||(localStorage.getItem('tread-whole')==='1'?'whole':'bird')}catch(e){return'bird'}}
 /* how close: so many metres of road fit across the short side of the screen, where the car is. Fibonacci numbers, like the sizes: 377 from above; from behind the car 377 when slow, up to 1597 at 29 m/s. A phone turned by us sees the tilt flatter: one step further, times 1.618 */
 function across(v){return 377*Math.pow(1597/377,Math.max(0,Math.min(1,((v||0)-8)/21)))}
@@ -1546,16 +1546,21 @@ function lookZoom(m){var d=$('#driver');return zoomFor(m,Math.min(d.offsetWidth,
 function birdZoom(v){return lookZoom(across(v)*((window.TreadUp?TreadUp.get():0)%180?1.618:1))}
 /* the car stands at (x,y) on a sheet of w x h that is turned by U: the empty space at the four sides of the map that puts it there */
 function birdPad(x,y,w,h,U){var a=[Math.max(0,2*y-h),Math.max(0,w-2*x),Math.max(0,h-2*y),Math.max(0,2*x-w)],n=U/90,g=function(i){return a[(i-n+4)%4]};return{top:g(0),right:g(1),bottom:g(2),left:g(3)}}
-/* where the car stands: in the middle of what the trip card leaves free, low, so the road ahead has the room */
-function birdSpot(){var d=$('#driver'),w=d.offsetWidth,h=d.offsetHeight,c=document.querySelector('.nvsum'),side=w>h,cw=c.offsetWidth?c.offsetLeft+c.offsetWidth:0,ct=c.offsetWidth?c.offsetTop:h;
- return side?[(cw+w)/2,h-110,w,h]:[w/2,Math.max(h/2,ct-55-(document.body.classList.contains('sponsored')?60:0)),w,h]}
+/* how far the trip card has moved up, or is moving up right now, for the sponsor below it. Held sideways the sponsor stands beside it */
+function lift(){var d=$('#driver');return d.offsetWidth<=d.offsetHeight&&document.body.classList.contains('sponsored')?60:0}
+/* where the car stands: in the middle of what the trip card leaves free, low, so the road ahead has the room. Always 34 above what lies at the bottom: the trip card, or sideways the sponsor. The arrow is 55 tall */
+function birdSpot(){var d=$('#driver'),w=d.offsetWidth,h=d.offsetHeight,c=document.querySelector('.nvsum'),side=w>h,cw=c.offsetWidth?c.offsetLeft+c.offsetWidth:0,ct=c.offsetWidth?c.offsetTop-lift():h;
+ return side?[(cw+w)/2,h-64-34-27.5,w,h]:[w/2,Math.max(h/2,ct-34-27.5),w,h]}
+/* the trip card moves: the arrow and the route go with it, up and down again, at the same time and the same pace. So does the whole trip, when that is what he looks at */
+new MutationObserver(function(){var on=lift();if(on===LIFT)return;LIFT=on;if(!map||!map._gl||!ROUTE)return;if(BIRD&&follow)birdTo(610);else if(WHOLE===1)whole()}).observe(document.body,{attributes:true,attributeFilter:['class']});
 /* tilted and turned by us at once (a phone that keeps its screen upright), the map library thinks the road ends too early and leaves a bare strip on top: it is told how far to draw */
 function reach(on){try{var t=map._gl.transform;if(on)t.overrideNearFarZ(t.height/50,t.cameraToCenterDistance*5);else if(!t.autoCalculateNearFarZ)t.clearNearFarZOverride()}catch(e){}}
 function birdTo(ms){if(!map||!map._gl||!G.pos||!ROUTE||mode==='road'||HELD)return;var U=window.TreadUp?TreadUp.get():0,h=headOf(),s=birdSpot();
  if(birdOf!==ROUTE.b){birdOf=ROUTE.b;birdH=null}
  if(birdH==null||G.speed>1&&G.heading!=null&&Math.abs((h-birdH+540)%360-180)>3)birdH=h;   // standing still, he keeps looking where he looked
  reach(U%180!==0);
- map._gl.easeTo(Object.assign({center:[G.pos[1],G.pos[0]],zoom:Math.max(13,Math.min(19,birdZoom(G.speed)+birdZ)),bearing:birdH,pitch:55,roll:-U,padding:birdPad(s[0],s[1],s[2],s[3],U),duration:ms},ms===987?{easing:function(t){return t}}:{}))}
+ map._gl.easeTo(Object.assign({center:[G.pos[1],G.pos[0]],zoom:Math.max(13,Math.min(19,birdZoom(G.speed)+birdZ)),bearing:birdH,pitch:55,roll:-U,padding:birdPad(s[0],s[1],s[2],s[3],U),duration:ms,easing:ms===987?function(t){return t}:pace}))}
+function pace(t){return 1-Math.pow(1-t,4)}   // the curve of the cards
 function canFly(){return !!(map&&map._gl&&map._gl.setRoll&&ROUTE&&ROUTE.mode==='gps'&&!ROUTE.arrived&&fresh())}
 function bird(){if(!canFly()){near();return}WHOLE=0;BIRD=1;follow=true;birdZ=0;syncMe();birdTo(987);lookLabel()}
 /* where to look so that all points lie inside the free part of the map: box = [left,top,right,bottom] in a view of w x h */
@@ -1563,13 +1568,13 @@ function fitAll(pts,w,h,box){var x0=9,x1=-9,y0=9,y1=-9;pts.forEach(function(p){v
  var z=Math.max(1,Math.min(15,Math.log(Math.min((box[2]-box[0])/Math.max(1e-9,x1-x0),(box[3]-box[1])/Math.max(1e-9,y1-y0))/512)/Math.LN2)),k=512*Math.pow(2,z),x=(x0+x1)/2+(w/2-(box[0]+box[2])/2)/k,y=(y0+y1)/2+(h/2-(box[1]+box[3])/2)/k;
  return{center:[(x-.5)*360,Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI],zoom:z}}
 function freeBox(){var m=$('#nvmap').getBoundingClientRect(),w=m.width,h=m.height,U=window.TreadUp?TreadUp.get():0,b=[0,0,w,h];
- [$('#nvpanel'),document.querySelector('.nvsum')].forEach(function(e){var r=e.getBoundingClientRect(),q=[r.left-m.left,r.top-m.top,r.right-m.left,r.bottom-m.top];if(!r.width||!r.height)return;   // the search bar and the trip card, each at its side of the screen
+ [$('#nvpanel'),document.querySelector('.nvsum')].forEach(function(e){var r=e.getBoundingClientRect(),q=[r.left-m.left,r.top-m.top,r.right-m.left,r.bottom-m.top];if(!r.width||!r.height)return;if(U===0&&e.id!=='nvpanel')q[1]=e.offsetTop-lift();   // the search bar and the trip card, each at its side of the screen. The card where it will stand
   var cut=[q[2],q[3],w-q[0],h-q[1]],n=0;for(var k=1;k<4;k++)if(cut[k]/(k%2?h:w)<cut[n]/(n%2?h:w))n=k;if(cut[n]>.5*(n%2?h:w))return;if(n<2)b[n]=Math.max(b[n],cut[n]);else b[n]=Math.min(b[n],(n%2?h:w)-cut[n])});
  var D=$('#driver');if(D.offsetWidth>D.offsetHeight){var i=U===90?0:U===270?2:U===180?1:3;if(i<2)b[i]=Math.max(b[i],72);else b[i]=Math.min(b[i],(i%2?h:w)-72)}   // held sideways: the sponsor stands beside the trip card
  var a=U*Math.PI/180,c=Math.round(Math.cos(a)),s=Math.round(Math.sin(a)),W=c?w:h,H=c?h:w,t=function(x,y){x-=w/2;y-=h/2;return[W/2+x*c+y*s,H/2-x*s+y*c]},p=t(b[0],b[1]),q=t(b[2],b[3]);   // held sideways: north is at the side
  b=[Math.min(p[0],q[0])+55,Math.min(p[1],q[1])+55+(c>0?21:0),Math.max(p[0],q[0])-55,Math.max(p[1],q[1])-(c>0?34:55)];return[W,H,b[2]-b[0]>89&&b[3]-b[1]>89?b:[34,34,W-34,H-34]]}   // the pin stands 41 px above its spot
 function whole(){if(!map||!ROUTE)return;var P=ROUTE.rt.pts.concat(fresh()?[G.pos]:[]),f=freeBox(),v=fitAll(P,f[0],f[1],f[2]);WHOLE=1;BIRD=0;follow=false;syncMe();
- if(map._gl)map._gl.easeTo(Object.assign(flat(),{center:v.center,zoom:v.zoom,duration:610}));else map.fitBounds(L.latLngBounds(P),{padding:[55,55]});lookLabel()}
+ if(map._gl)map._gl.easeTo(Object.assign(flat(),{center:v.center,zoom:v.zoom,duration:610,easing:pace}));else map.fitBounds(L.latLngBounds(P),{padding:[55,55]});lookLabel()}
 function near(){WHOLE=0;BIRD=0;follow=true;if(map&&fresh()){syncMe();var z=ROUTE?lookZoom(377):Math.max(15,map.getZoom());if(map._gl&&ROUTE){follow=false;map._gl.easeTo(Object.assign(flat(),{center:[G.pos[1],G.pos[0]],zoom:z,duration:610}));setTimeout(function(){if(!WHOLE&&!BIRD){follow=true;northUp();if(fresh())map.setView(G.pos,z)}},650)}else{northUp();map.setView(G.pos,z)}}else{northUp();if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()}lookLabel()}
 /* what the next tap does */
 function nextLook(o){if(!o.trip)return'near';if(o.look==='bird')return o.follow?'near':'bird';if(o.look==='near')return o.follow&&o.zoom>=13.5?'whole':'near';return o.fly?'bird':'near'}
