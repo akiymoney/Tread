@@ -92,7 +92,7 @@ famous.all=LAND;famous.rests=[];famous.ahead=ahead;api.famous=famous;
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadFamous=famous;
 if(root.TREAD_CARDS||!root.TreadNav||!document.getElementById('driver'))return;
-var GO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.500 6l6 6-6 6"/></svg>',BUTTONS=['#nvtg','#nvrc','#dock-fab','#traepill','#nvinfo'],on={},all=LAND,seen='',when=0,hush=0,stops=[],trip=null,ours=[];
+var GO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.500 6l6 6-6 6"/></svg>',BUTTONS=['#nvtg','#nvrc','#dock-fab','#traepill','#nvinfo'],on={},all=LAND,seen='',when=0,hush=0,stops=[],trip=null,ours=[],goal=null,mine=null;
 function quiet(){clearTimeout(hush);for(var n in on)if(on[n].e.classList.contains('ask')){on[n].e.classList.remove('ask');on[n].e.firstChild.setAttribute('aria-expanded','false')}}
 /* the piece and its card: a photo (233 x 144), what it is, how far, and one button. The photo comes when it comes, the card does not wait for it */
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
@@ -107,16 +107,20 @@ function make(s){var e=el('div','piece sticker'),t=el('button','st'),w=el('div',
  if(s.k==='lake')go.remove();      // nobody drives to the middle of a lake
  go.addEventListener('click',function(){quiet();TreadNav.to({lat:s.lat,lon:s.lon,label:s.name})});
  return e}
+/* the sticker of the place he is on his way to: the same name, or the same spot. Found once, it stays for the whole trip, lights up and is the goal itself */
+function toward(s,g){return !!g&&(s.k!=='rest'&&String(g.label||'').toLowerCase().indexOf(s.name.toLowerCase())===0&&Math.abs(s.lat-g.lat)<.13&&Math.abs(s.lon-g.lon)<.13||Math.hypot((s.lat-g.lat)*111195,(s.lon-g.lon)*111195*Math.cos(g.lat*Math.PI/180))<89)}
 function stay(){clearTimeout(hush);hush=setTimeout(quiet,21000)}
 document.addEventListener('pointerdown',function(e){if(!(e.target.closest&&e.target.closest('.sticker')))quiet()},true);
 function look(){var g=root.__treadGL,m=g&&g.map;if(!m||!root.maplibregl||document.hidden||document.getElementById('nvstage').classList.contains('road'))return;
  var z=m.getZoom(),c=m.getCenter(),r=TreadNav.dest&&TreadNav.dest()&&TreadNav.road?TreadNav.road():null,at=[r?1:0,z.toFixed(1),c.lat.toFixed(z>11?3:1),c.lng.toFixed(z>11?3:1)].join(),now=Date.now();
  if((r&&r.rt)!==(trip&&trip.rt)||stops!==famous.stops){trip=r&&{rt:r.rt};stops=famous.stops;ours=r?ahead(stops||[],r.rt,0):stops||[]}
  if(at!==seen&&now-when>2100||now-when>21000){seen=at;when=now;var R=1.5*Math.max(m.getContainer().clientWidth,m.getContainer().clientHeight)/512*360/Math.pow(2,z),L=famous.all.filter(function(s){return Math.abs(s.lat-c.lat)<R&&Math.abs(((s.lon-c.lng)%360+540)%360-180)<R});Object.keys(FROM).forEach(function(k){try{L=L.concat(read(k,m.querySourceFeatures('ofm',{sourceLayer:k})))}catch(e){}});all=once(L).concat(ours.filter(function(s){return Math.abs(s.lat-c.lat)<R&&Math.abs(s.lon-c.lng)<R}))}
+ var G=TreadNav.goal&&document.body.dataset.route?TreadNav.goal():null;if(G!==goal){goal=G;mine=null}if(goal&&!mine)mine=all.concat(famous.all).filter(function(s){return toward(s,goal)})[0]||null;
  var b=m.getBounds(),k=m.getContainer(),P=TreadNav.places(),held=[P.home,P.work].filter(Boolean).map(function(q){return m.project([q.lon,q.lat])}).concat(root.TreadShops||[],BUTTONS.map(function(q){var e=document.querySelector(q),r=e&&e.getBoundingClientRect(),h=k.getBoundingClientRect();return r&&r.width?{x:r.left+r.width/2-h.left,y:r.top+r.height/2-h.top}:null}).filter(Boolean)),
-     want=choose(all.filter(function(s){return z>=s.from&&b.contains([s.lon,s.lat])}).map(function(s){var q=m.project([s.lon,s.lat]);return Object.assign({x:q.x,y:q.y-UP},s)}),k.clientWidth,k.clientHeight,held,many(k.clientWidth,k.clientHeight,!!(TreadNav.dest&&TreadNav.dest()))),
+     want=choose(all.filter(function(s){return z>=s.from&&b.contains([s.lon,s.lat])&&!(mine&&s.name===mine.name&&Math.abs(s.lat-mine.lat)<.13)}).map(function(s){var q=m.project([s.lon,s.lat]);return Object.assign({x:q.x,y:q.y-UP},s)}),k.clientWidth,k.clientHeight,held,many(k.clientWidth,k.clientHeight,!!(TreadNav.dest&&TreadNav.dest()))),
      up=root.TreadUp?TreadUp.get():0,keep={};
- want.forEach(function(s){var n=s.k+'|'+s.name+(s.k==='rest'?s.lat:'');keep[n]=1;if(!on[n]){var e=make(s);on[n]={e:e,m:new maplibregl.Marker({element:e,anchor:'center',offset:[0,-UP]}).setLngLat([s.lon,s.lat]).addTo(m)}}on[n].m.setRotation(up)});
+ if(mine)want=want.concat(mine);document.body.classList.toggle('to-sticker',!!mine);
+ want.forEach(function(s){var n=s.k+'|'+s.name+(s.k==='rest'?s.lat:'');keep[n]=1;if(!on[n]){var e=make(s);on[n]={e:e,m:new maplibregl.Marker({element:e,anchor:'center',offset:[0,-UP]}).setLngLat([s.lon,s.lat]).addTo(m)}}on[n].m.setRotation(up);on[n].e.classList.toggle('on',s===mine)});
  for(var n in on)if(!keep[n]&&!on[n].e.classList.contains('ask')){on[n].m.remove();delete on[n]}}
 setInterval(look,610);
 (function more(n){setTimeout(function(){TreadMaps.rests().then(function(R){famous.rests=R;famous.stops=rests(R);seen='';when=0}).catch(function(){if(n<5)more(n+1)})},n*n*21000+5500)})(0);

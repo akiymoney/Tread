@@ -144,9 +144,9 @@ body[data-route] #m-nav .nvsum{padding:8px;gap:5px}
 #nvrc{width:34px;height:34px;min-height:34px}
 
 /* all cards more see-through: 64% to 55% opacity */
-:root{--card:rgba(255,255,255,.55)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:rgba(16,34,56,.55)}}
-:root[data-theme="dark"]{--card:rgba(16,34,56,.55)}
+:root{--card:rgba(255,255,255,.55);--glass:rgba(255,255,255,.34)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.34)}}
+:root[data-theme="dark"]{--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.34)}
 
 /* C: same center height as + (55px vs 34px = 10.5px lift); horizontal unchanged */
 #nvrc{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 10.5px)}
@@ -514,7 +514,7 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 /* Home and Work: pieces on the board, a little taller than their round base */
 #nvmap#nvmap .piece{position:absolute;left:0;top:0;margin:0;translate:none;scale:none;transition:none;width:55px;height:55px;min-height:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;pointer-events:auto;overflow:visible;z-index:3}.piece svg{display:block;width:55px;height:55px;filter:drop-shadow(0 5px 5px rgba(6,16,27,.44))}.piece.on svg{filter:drop-shadow(0 0 5px #3fe0ff) drop-shadow(0 5px 5px rgba(6,16,27,.44))}
 .piece span{position:absolute;left:50%;top:100%;translate:-50% 3px;display:none;padding:8px 13px;border-radius:987px;background:#94d7c3;color:#06101b;font:700 15px/1.2 Manrope,system-ui,sans-serif;white-space:nowrap;box-shadow:0 5px 13px rgba(6,16,27,.44)}.piece.ask{z-index:5!important}body[data-route] .menav{z-index:4}   /* driving, the arrow is never hidden */.piece.ask span{display:block}
-.to-piece .dest{visibility:hidden}   /* on the way there the piece itself is the goal */
+:is(.to-piece,.to-sticker,.to-shop) .dest{visibility:hidden}   /* on the way there the piece itself is the goal */
 /* Trae's box: a pill on the edge, gone while the car moves */
 #trae{position:absolute;right:0;z-index:1190;bottom:calc(50% - 44px);pointer-events:none}
 #trae>*{pointer-events:auto}
@@ -546,7 +546,7 @@ body:not([data-route]) #sponsor,#m-nav:has(#nvstage.road) #sponsor{display:none}
 #trae.hearing #traebox .tr button{animation:hear 1.44s ease-in-out infinite}@keyframes hear{50%{box-shadow:0 0 0 8px var(--glow)}}
 @media(prefers-reduced-motion:reduce){#traebox,#traepill{transition:none}#trae.hearing #traebox .tr button{animation:none;box-shadow:0 0 0 5px var(--glow)}}
 /* Stickers: public places, a little smaller than Home and Work and always underneath */
-#nvmap#nvmap .piece.sticker{width:47px;height:47px;z-index:1}.sticker svg{width:47px;height:47px}#nvmap#nvmap .piece.sticker.ask{z-index:5}
+#nvmap#nvmap .piece.sticker{width:47px;height:47px;z-index:1}.sticker svg{width:47px;height:47px}#nvmap#nvmap .piece.sticker.on{z-index:3}#nvmap#nvmap .piece.sticker.ask{z-index:5}
 /* the word under a piece: the same dark glass and glowing ring as every button. Mint is kept for the one thing to tap: go */
 #nvmap .piece span{padding:8px 13px;border-radius:21px;background:var(--pnl);color:var(--ink);border:1px solid var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow),0 8px 21px rgba(6,16,27,.44);-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px)}
 #nvmap .piece span:has(button){display:none;gap:8px;padding:8px}#nvmap .piece.ask span:has(button){display:grid}#nvmap .piece span button{min-height:44px;margin:0;padding:0 21px;border:1px solid var(--edge);border-radius:21px;background:var(--btn);color:var(--ink);font:700 15px/1.2 Manrope,system-ui,sans-serif;white-space:nowrap;box-shadow:none;cursor:pointer}#nvmap .piece span button:first-child{border-color:#94d7c3;background:#94d7c3;color:#06101b}   /* home and work, close by: go there, or move it here */
@@ -577,3 +577,6 @@ body[data-route] #m-nav#m-nav #sponsor{left:calc(var(--x) + 241px);right:auto;ma
 }
 /* from behind the car: the marker is bigger, and leans a little into the road */
 .menav.fly,.menav.fly svg{width:55px;height:55px}.menav.fly svg{scale:1 .89}
+/* everything that lies on the map is one and the same glass, 34 percent there: GPS, search, info, Trae, places, trip card, camera, recenter. In camera view it stays thicker, a road moves behind it */
+#m-nav:has(#nvstage.road){--glass:rgba(16,34,56,.64)}
+#m-nav#m-nav#m-nav#m-nav#m-nav#m-nav :is(#nvst,#nvpanel,.nvinfo,#traepill,#dock-fab,.dk:not([aria-expanded="true"]),.nvsum,#nvtg:not(.locked),#nvrc){background:var(--glass);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
