@@ -20,7 +20,9 @@ var ban=el('div','ban'),pic=el('img'),x=el('button','x'),head=el('b'),where=el('
 pic.alt='';x.type=go.type='button';x.setAttribute('aria-label','Close');x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';web.target='_blank';web.rel='noopener noreferrer sponsored';
 ban.append(pic,el('i','','Ad'));row.append(go,web);c.append(ban,x,head,where,row);home.appendChild(c);
 function close(){if(c.hidden)return;c.hidden=true;c.classList.remove('up');cur=null;paint()}
-function paint(){for(var id in on)on[id].e.classList.toggle('on',!!cur&&cur.id===id)}
+/* on the way to this shop: its logo lights up, is there from any height, and is the goal itself */
+function headed(s){var g=document.body.dataset.route&&root.TreadNav&&TreadNav.goal&&TreadNav.goal();return !!g&&Math.hypot((s.shop.lat-g.lat)*111195,(s.shop.lon-g.lon)*111195*Math.cos(g.lat*Math.PI/180))<21}
+function paint(){for(var id in on)on[id].e.classList.toggle('on',!!cur&&cur.id===id||all.some(function(s){return s.id===id&&headed(s)}))}
 function open(s){cur=s;var p=s.pics&&s.pics[0],far=root.TreadNav&&TreadNav.far?TreadNav.far(s.shop):'';ban.classList.toggle('logo',!p);pic.src=p?p.src:s.shop.src;head.textContent=s.name;where.textContent=s.shop.name+(far?' · '+far:'');
  c.setAttribute('aria-label','Sponsored: '+s.name);web.hidden=!s.link;if(s.link)web.href=s.link;else web.removeAttribute('href');c.hidden=false;void c.offsetWidth;c.classList.add('up');till=Date.now()+STAY;tell('pin');paint()}
 x.onclick=close;web.addEventListener('click',function(){tell('tap')});
@@ -32,11 +34,12 @@ function pin(s){var e=el('button','shoppin'),i=el('img');e.type='button';e.setAt
  return e}
 function look(){var g=root.__treadGL,m=g&&g.map,road=$('#nvstage').classList.contains('road');if(road||document.body.dataset.route&&Date.now()>till)close();
  if(!m||!root.maplibregl||road||document.hidden)return;
- var want=[];if(all.length&&m.getZoom()>=NEAR){var b=m.getBounds(),k=m.getContainer(),P=TreadNav.places?TreadNav.places():{},held=[P.home,P.work].filter(Boolean).map(function(p){return m.project([p.lon,p.lat])});
-  want=choose(all.filter(function(s){return b.contains([s.shop.lon,s.shop.lat])}).map(function(s){var q=m.project([s.shop.lon,s.shop.lat]);return{s:s,x:q.x,y:q.y,turn:cur===s?-1:s.turn}}),k.clientWidth,k.clientHeight,held)}
+ var want=[];var near=m.getZoom()>=NEAR,to=all.some(headed);if(near||to){var b=m.getBounds(),k=m.getContainer(),P=TreadNav.places?TreadNav.places():{},held=[P.home,P.work].filter(Boolean).map(function(p){return m.project([p.lon,p.lat])});
+  want=choose(all.filter(function(s){return (near||headed(s))&&b.contains([s.shop.lon,s.shop.lat])}).map(function(s){var q=m.project([s.shop.lon,s.shop.lat]);return{s:s,x:q.x,y:q.y,turn:cur===s||headed(s)?-1:s.turn}}),k.clientWidth,k.clientHeight,held)}
  root.TreadShops=want.map(function(q){return{x:q.x,y:q.y}});                                        // the stickers make room for them
  var up=root.TreadUp?TreadUp.get():0,keep={};
  want.forEach(function(p){var s=p.s;keep[s.id]=1;if(!on[s.id]){var e=pin(s);on[s.id]={e:e,m:new maplibregl.Marker({element:e,anchor:'center'}).setLngLat([s.shop.lon,s.shop.lat]).addTo(m)};paint()}on[s.id].m.setRotation(up)});
- for(var id in on)if(!keep[id]){on[id].m.remove();delete on[id]}}
+ for(var id in on)if(!keep[id]){on[id].m.remove();delete on[id]}
+ paint();document.body.classList.toggle('to-shop',to&&want.some(function(q){return headed(q.s)}))}
 setInterval(look,610);
 })(typeof window!=='undefined'?window:globalThis);
