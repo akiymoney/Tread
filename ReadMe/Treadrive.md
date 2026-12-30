@@ -21,7 +21,7 @@ Treadrive is a free map and trip companion for people who drive, at [treadrive.c
 3. **Sizes are Fibonacci numbers:** 3 5 8 13 21 34 55 89 144. `test_fibonacci.js` holds us to it.
 4. **Never invent.** Trae says what a source or a camera really said, never that a road is safe, never "soon".
 5. **Trae speaks when it changes the drive.** Danger always. Anything else: at most 3 times a trip.
-6. **An ad never moves with the car.** The card shows only while the car stands still, always marked Ad, never in Trae's voice, never over the camera. A shop's logo on the map stays, like a sign at the road.
+6. **An ad is always marked, and always leaves again.** The card comes up all along a trip, 24 seconds at a time, with a pause the owner sets. Always marked Ad, never in Trae's voice, never over the camera. A shop's logo on the map stays, like a sign at the road.
 7. **Private stays on the phone.** Saved places and driven roads never leave it. Places are used to answer and not kept.
 8. **One step at a time.** One idea, one pull request, tests green, the owner merges.
 

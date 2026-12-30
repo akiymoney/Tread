@@ -28,6 +28,7 @@ small{opacity:.8}
 <button>Log in</button></form>
 <div id="desk" hidden>
 <button class="ghost" id="logout">Log out</button>
+<label for="pause">Pause between two ads</label><select id="pause"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="13">13 seconds</option><option value="21">21 seconds</option><option value="34">34 seconds</option><option value="55">55 seconds</option><option value="89">89 seconds</option><option value="144">144 seconds</option></select><small>Saved at once. A phone uses it from its next trip on.</small>
 <form id="form">
 <h2 id="formhead">New sponsor</h2>
 <label for="sname">Sponsor name</label><input id="sname" required maxlength="55" placeholder="Shop name">
@@ -70,8 +71,9 @@ async function ask(u,body){
  let r;try{r=await fetch(u,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch(e){throw Error('No connection. Try again')}
  const d=await r.json().catch(()=>({}));if(!r.ok){const e=Error(typeof d.detail==='string'?d.detail:'That did not work. Try again');e.status=r.status;throw e}return d}
 function fail(e){if(e.status===401&&!$('desk').hidden){$('desk').hidden=true;$('loginbox').hidden=false;say('Log in again. What you typed is still here')}else say(e.message)}
-async function open_(){try{rows=(await ask('/api/admin/sponsors')).sponsors;$('loginbox').hidden=true;$('desk').hidden=false;say('');list()}catch(e){if(e.status!==401)say(e.message)}}
+async function open_(){try{const d=await ask('/api/admin/sponsors');rows=d.sponsors;$('pause').value=d.away;$('loginbox').hidden=true;$('desk').hidden=false;say('');list()}catch(e){if(e.status!==401)say(e.message)}}
 $('loginbox').onsubmit=async e=>{e.preventDefault();try{await ask('/api/login',{password:$('pw').value});$('pw').value='';await open_()}catch(x){say(x.message)}};
+$('pause').onchange=async()=>{try{await ask('/api/admin/sponsors/pause',{seconds:+$('pause').value});say('Saved: '+$('pause').value+' seconds between two ads')}catch(e){fail(e)}};
 $('logout').onclick=async()=>{try{await ask('/api/logout',{});location.reload()}catch(e){fail(e)}};
 const fit=Fit.card;                                                     /* fit.js: any picture becomes 4:1 */
 $('files').onchange=async()=>{const all=[...$('files').files];$('files').value='';say('');

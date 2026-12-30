@@ -54,6 +54,7 @@ class Fake:
     """Just enough of a database for these five questions."""
     table = None
     counts = {}
+    pause = None
 
     def execute(self, q, a=()):
         if "to_regclass" in q:
@@ -67,6 +68,10 @@ class Fake:
             return Rows([{"sponsor": k, "seen": v[0], "taps": v[1], "pins": v[2], "went": v[3], "since": "2026-12-28"} for k, v in Fake.counts.items()])
         elif q.startswith("DELETE FROM sponsor_counts"):
             Fake.counts.pop(a[0], None)
+        elif "sponsor_pause" in q:
+            if q.startswith("INSERT"):
+                Fake.pause = a[0]
+            return Rows([{"seconds": Fake.pause}] if q.startswith("SELECT") and Fake.pause else [])
         elif q.startswith("CREATE"):
             Fake.table = {}
         elif q.startswith("INSERT"):
@@ -95,6 +100,12 @@ os.environ["DATABASE_URL"] = "x"
 
 d = S.desk()
 assert [x["id"] for x in d] == ["first"] and d[0]["live"], "the first time the folder goes in"
+assert S.pause() == 13; S.rest({"seconds": 34}); assert S.pause() == 34, "the owner's pause"
+for bad in ({}, {"seconds": 12}, {"seconds": "34"}, {"seconds": 0}, {"seconds": True}):
+    try:
+        S.rest(bad); raise SystemExit("no")
+    except S.No as e:
+        assert e.status == 400
 new = {"name": " Shop   one ", "link": "shop.example/a", "until": "2099-01-31", "live": True, "pics": [{"src": b64(960, 240)}, {"src": b64(1280, 320, ".jpg"), "link": "https://b.example"}]}
 d = S.save(new)
 one = d[1]
@@ -169,12 +180,12 @@ assert S.public()[0]["name"] == first[0]["name"], "never had one: the folder"
 m = (HERE / "main.py").read_text(encoding="utf-8")
 desk = m[m.index("async def _desk"):m.index('@app.get("/api/light")')]
 assert desk.index("not PASSWORD") < desk.index("require_auth(request)") < desk.index("request.json()"), "the owner first, then what was sent"
-assert desk.count("await _desk(request") == 8 == desk.count('@app.')
+assert desk.count("await _desk(request") == 9 == desk.count('@app.')
 page = (HERE / "banners/desk.html").read_text(encoding="utf-8")
 assert "innerHTML" not in page and "innerHTML" not in (HERE / "banners/results.html").read_text(encoding="utf-8")
 price = (HERE / "campaigns.html").read_text(encoding="utf-8")
 assert all(x in price for x in ("$34", "$89", "$233"))
-assert price.count("<span>Sample ad</span>") == 2 and "The shops are made up" in price and "<dt>0</dt><dd>cards while the car is moving</dd>" in price, "the promise is about the card; logos stay while driving"
+assert price.count("<span>Sample ad</span>") == 2 and "The shops are made up" in price and "<dt>0</dt><dd>sounds, and never over the camera view</dd>" in price, "only what is true"
 bars = [(HERE / "banners" / (n + ".html")).read_text(encoding="utf-8") for n in ("home", "desk", "results")]
 bars = [(b.split("<nav>")[1].split("</nav>")[0], "innerHTML" in b) for b in bars]
 assert len({b.replace(' aria-current="page"', "") for b, _ in bars}) == 1 and all(b.count("aria-current") == 1 and not x for b, x in bars), "one menu on every admin page"

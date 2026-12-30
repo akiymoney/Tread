@@ -32,13 +32,15 @@ LATER = ("ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS area jsonb",       # add
          "ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS shop jsonb",
          "CREATE TABLE IF NOT EXISTS sponsor_counts (sponsor text NOT NULL, day date NOT NULL, seen integer NOT NULL DEFAULT 0, taps integer NOT NULL DEFAULT 0, PRIMARY KEY (sponsor, day))",
          "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS pins integer NOT NULL DEFAULT 0",
-         "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS went integer NOT NULL DEFAULT 0")
+         "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS went integer NOT NULL DEFAULT 0",
+         "CREATE TABLE IF NOT EXISTS sponsor_pause (one boolean PRIMARY KEY DEFAULT true CHECK (one), seconds integer NOT NULL)")
+PAUSE, PAUSES = 13, (5, 8, 13, 21, 34, 55, 89, 144)                        # seconds the map is free between two cards; what the owner can pick
 PLUS = "plus"                                      # /plus counts here too: opened, and "I want this". Campaign ids are hex, so never the same
 ADDRESS_DAY = 610                                  # counts taken from one internet address in a day
 _lock = threading.Lock()
 _ready = [False]
 _told = {"day": "", "by": {}}                      # address -> counts today. In memory only
-_now = {"rows": None, "till": 0.0}
+_now = {"rows": None, "till": 0.0, "pause": PAUSE}
 
 
 class No(Exception):
@@ -91,6 +93,8 @@ def _write(c, s):
 
 def _read():
     with _open() as c:
+        p = c.execute("SELECT seconds FROM sponsor_pause").fetchone()
+        _now["pause"] = p["seconds"] if p and p["seconds"] in PAUSES else PAUSE
         return c.execute("SELECT id,name,link,until,live,pics,area,shop FROM sponsors ORDER BY made, id").fetchall()
 
 
@@ -131,6 +135,20 @@ def _show(s):
 def public():
     yesterday = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1)).strftime("%Y-%m-%d")   # the phone knows its own day
     return [_show(s) for s in rows() if s["live"] and s["pics"] and (not s["until"] or s["until"] >= yesterday)]
+
+
+def pause():
+    """Seconds between two cards. The owner sets it while he drives with it; phones hear of it at their next trip."""
+    rows()
+    return _now["pause"]
+
+
+def rest(d):
+    if d.get("seconds") not in PAUSES or isinstance(d.get("seconds"), bool):
+        raise No(400, "Pick one of the pauses")
+    with _open() as c:
+        c.execute("INSERT INTO sponsor_pause (one,seconds) VALUES (true,%s) ON CONFLICT (one) DO UPDATE SET seconds=EXCLUDED.seconds", (d["seconds"],))
+    return desk()
 
 
 def picture(name):
