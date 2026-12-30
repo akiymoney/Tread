@@ -74,7 +74,7 @@ const msg = (seq, tc) => ({seq, t_capture: tc, processing_ms: 400, dropped: 0, f
   // Wiring: save-immediately-then-update, 5s wait, download guard.
   assert(html.includes('segWait(mySegCtx,5000)'), '5s wait on stop/rollover');
   assert(html.includes('segMarkNoResult(mySegCtx)'), 'preliminary save marks pending');
-  assert(html.includes('saveWaits>0'), 'download guarded while saving');
+  assert(html.includes('recKept=put();') && html.includes('recKept.then(function(){recFill(0)})'), 'the list opens once the last one is kept');
   assert(html.includes('var owner=pendingOwner[m.seq]'), 'result routed to sending segment');
   assert(html.includes('segClose(curSeg)'), 'stopRec closes segment before encoder callbacks can join it');
   assert(html.includes('segRecordFrame(sendSeg,'), 'send path records through the closed check');

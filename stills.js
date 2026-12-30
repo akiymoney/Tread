@@ -1,5 +1,5 @@
 /* Still pictures that teach BaYou, from a drive that is being recorded. Clean camera picture, no boxes, no place, no name.
-   Only after a yes, asked once before the first recording. They wait on this phone and leave after the drive. */
+   Only after a yes, asked once before the first recording. Each one leaves in the background right after it was taken; without a signal it waits on this phone for the next one. */
 (function(root){
 var MARKS=[1,2,3,5,8,13,21];      // minutes into the drive. Nothing before the first one
 function due(s,secs,speed){       // s:{i:0}. Standing still: wait, or let this one go when the next is here. speed null: not known
@@ -18,9 +18,9 @@ function keep(name,blob){return box('readwrite',function(s){return s.put({name:n
   var gone=all.sort(function(a,b){return b.at-a.at}).slice(MOST);return gone.length&&box('readwrite',function(s){gone.forEach(function(x){s.delete(x.name)})})})}
 function drop(name){return box('readwrite',function(s){return s.delete(name)})}
 function send(){   // one after the other. No signal or a busy server: they stay here for the next time
-  if(busy||drive||said()!=='yes'||navigator.onLine===false)return Promise.resolve();busy=true;
+  if(busy||said()!=='yes'||navigator.onLine===false)return Promise.resolve();busy=true;
   return ready().then(function(yes){if(!yes)return;return box('readonly',function(s){return s.getAll()}).then(function(all){
-    return all.reduce(function(p,x){return p.then(function(go){if(!go||drive||said()!=='yes')return false;if(Date.now()-x.at>OLD)return drop(x.name).then(function(){return true});
+    return all.reduce(function(p,x){return p.then(function(go){if(!go||said()!=='yes')return false;if(Date.now()-x.at>OLD)return drop(x.name).then(function(){return true});
       return TreadMaps.still(x.blob,x.name).then(function(r){if(r.ok||r.status===400||r.status===413)return drop(x.name).then(function(){return true});return false})})},Promise.resolve(true))})}).catch(function(){}).then(function(){busy=false})}
 
 function close(go){if(!card||card.hidden)return;card.hidden=true;var f=answer;answer=null;if(f)f(!!go)}
@@ -41,7 +41,7 @@ var b=document.getElementById('nvteach');if(b){b.onclick=function(){choose(said(
 root.TreadStills={ask:ask,close:close,asking:function(){return!!(card&&!card.hidden)},
   begin:function(){drive={i:0,id:Array.from(crypto.getRandomValues(new Uint8Array(4)),function(v){return('0'+v.toString(16)).slice(-2)}).join('')}},
   tick:function(secs,speed,take){if(!drive||said()!=='yes')return;var m=due(drive,secs,speed),id=drive.id;if(!m)return;   // take(): the clean picture
-    Promise.resolve().then(take).then(function(blob){if(blob&&said()==='yes')return keep(id+'-'+('0'+m).slice(-2),blob)}).catch(function(){})},
+    Promise.resolve().then(take).then(function(blob){if(blob&&said()==='yes')return keep(id+'-'+('0'+m).slice(-2),blob).then(send)}).catch(function(){})},
   end:function(){drive=null;setTimeout(send,3000)}};
 setTimeout(send,8000);root.addEventListener('online',function(){setTimeout(send,3000)});
 })(typeof window!=='undefined'?window:globalThis);
