@@ -12,6 +12,8 @@ async function phone(name,init){const c=await b.newContext({viewport:{width:412,
  const s=await c.newCDPSession(p);await s.send('WebAuthn.enable');await s.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
  p.view=v=>p.waitForFunction(v=>document.body.dataset.view===v,v);p.says=re=>p.waitForFunction(r=>[...document.querySelectorAll('.say,#msg')].some(e=>e.offsetParent&&new RegExp(r).test(e.textContent)),re.source);
  p.shot=n=>process.env.SHOTS?p.screenshot({path:path.join(process.env.SHOTS,n+'.png')}):0;return p}
+/* emails go out side by side, in any order and a moment later: wait for the ones we mean */
+const letter=async(to,re,n=1)=>{for(let k=0;k<55;k++){const l=(await test('look')).letters.filter(l=>l.to===to&&re.test(l.subject));if(l.length>=n)return l.at(-1);await new Promise(r=>setTimeout(r,200))}throw Error('no email to '+to+' '+re)};
 const test=async q=>(await (await fetch(T+q)).json()),live=async()=>(await (await fetch(U+'/api/sponsors')).json()).sponsors.map(s=>s.name),sorry=async()=>console.log(errs);
 /* three pictures */
 let pics=process.env.PICS?fs.readdirSync(process.env.PICS).filter(f=>/\.(jpe?g|png)$/.test(f)).slice(0,3).map(f=>path.join(process.env.PICS,f)):null;
@@ -30,7 +32,7 @@ const o=await phone('owner');await o.goto(U+'/admin/waiting');await o.fill('#pw'
 
 /* 3. paid, twice tapped */
 await s.tap('.camp .btn');await s.waitForURL('**/cs_2');assert.equal((await test('look')).bills.cs_1.status,'expired');await test('pay?bill=cs_2');await s.goto(U+'/campaigns?paid');await s.view('me');await s.says(/Paid\. Thank you/);ok('paid, and the first bill was closed');
-await s.waitForTimeout(500);w=await test('look');assert.deepEqual(w.letters.map(l=>l.to),['info@treadrive.com','owner@corner.example']);
+await letter('info@treadrive.com',/is waiting/);await letter('owner@corner.example',/We have your campaign/);assert.equal((await test('look')).letters.length,2);
 
 /* 4. ask for a change, changed, live */
 await o.reload();await o.tap('.item');await o.waitForSelector('dl');assert.match(await o.textContent('dl'),/\$34, paid/);await o.tap('text=Ask for a change');await o.fill('textarea','The second one is hard to read');await o.tap('text=Send it back');await o.says(/Sent back/);
@@ -56,12 +58,12 @@ await s.tap('.acts .text:has-text("Run it again")');await s.view('camp');assert.
 
 /* 8. paid and never came back; Stripe down for a while; turned down, money back */
 await test('pay?bill=cs_3');await s.goto('about:blank');await test('down?is=yes');await o.reload();await o.waitForSelector('#acts .text');assert.equal(await o.textContent('#head'),'Nobody is waiting.');await test('down?is=no');await o.reload();await o.waitForSelector('.item');ok('Stripe was away: the line still opened, and found the payment later');
-await o.tap('.item');await o.waitForSelector('dl');await o.tap('text=Turn it down');await o.fill('textarea','Not this time');await test('down?is=yes');await o.tap('#acts .btn');await o.says(/did not answer/);assert.deepEqual((await test('look')).back,{});await test('down?is=no');await o.tap('#acts .btn');await o.says(/Turned down/);w=await test('look');assert.deepEqual(Object.keys(w.back),['pi_cs_3']);await o.waitForTimeout(400);w=await test('look');assert.match(w.letters.at(-1).text,/\$233 is on its way back/);ok('turned down: nothing half done, then the money went back once');
+await o.tap('.item');await o.waitForSelector('dl');await o.tap('text=Turn it down');await o.fill('textarea','Not this time');await test('down?is=yes');await o.tap('#acts .btn');await o.says(/did not answer/);assert.deepEqual((await test('look')).back,{});await test('down?is=no');await o.tap('#acts .btn');await o.says(/Turned down/);w=await test('look');assert.deepEqual(Object.keys(w.back),['pi_cs_3']);assert.match((await letter('owner@corner.example',/can.t run/)).text,/\$233 is on its way back/);ok('turned down: nothing half done, then the money went back once');
 
 /* 9. the phone is lost */
-const x=await phone('new phone');await x.goto(U+'/campaigns');await x.tap('#in');await x.waitForFunction(()=>!document.getElementById('help').hidden&&!document.getElementById('go').disabled);await x.tap('#help');await x.fill('#mail2','owner@corner.example');await x.tap('#ask .btn');await x.says(/on its way/);await x.waitForTimeout(400);
-const url=(await test('look')).letters.at(-1).text.match(/#in=[\w-]+/)[0];await x.goto('about:blank');await x.goto(U+'/campaigns'+url);await x.view('link');await x.tap('#enter');await x.view('lost');await x.tap('#gone');await x.view('me');await s.goto(U+'/campaigns');await s.waitForFunction(()=>document.body.dataset.view==='about');await s.tap('#in');await s.says(/no account/);ok('a new phone is the key, the lost one is locked out');
+const x=await phone('new phone');await x.goto(U+'/campaigns');await x.tap('#in');await x.waitForFunction(()=>!document.getElementById('help').hidden&&!document.getElementById('go').disabled);await x.tap('#help');await x.fill('#mail2','owner@corner.example');await x.tap('#ask .btn');await x.says(/on its way/);
+const url=(await letter('owner@corner.example',/Your link/)).text.match(/#in=[\w-]+/)[0];await x.goto('about:blank');await x.goto(U+'/campaigns'+url);await x.view('link');await x.tap('#enter');await x.view('lost');await x.tap('#gone');await x.view('me');await s.goto(U+'/campaigns');await s.waitForFunction(()=>document.body.dataset.view==='about');await s.tap('#in');await s.says(/no account/);ok('a new phone is the key, the lost one is locked out');
 
 /* 10. gone */
 await x.tap('#del');await x.view('about');await o.goto(U+'/admin/waiting');await o.tap('text=Accounts');await o.waitForFunction(()=>/account/.test(document.getElementById('head').textContent));assert.equal(await o.textContent('#head'),'0 accounts.');ok('account deleted, nothing left');
-assert.deepEqual(errs,[]);console.log('\nfull cycle: '+done.length+' of '+done.length);await b.close()})().catch(e=>{console.error('\nSTOPPED after: '+(done.at(-1)||'the start')+'\n'+String(e.stack).slice(0,900)+'\n'+errs.join('\n'));process.exit(1)});
+assert.deepEqual(errs,[]);console.log('\nfull cycle: '+done.length+' of '+done.length);await b.close()})().catch(e=>{console.error('\nSTOPPED after: '+(done.at(-1)||'the start')+'\n'+String(e.stack).slice(0,900)+'\n'+errs.join('\n'));if(process.env.GITHUB_ACTIONS)console.log('::error title=full cycle stopped after '+(done.at(-1)||'the start').replace(/[:,\n]/g,' ')+'::'+String(e.message).slice(0,300).replace(/%/g,'%25').replace(/\n/g,'%0A'));process.exit(1)});
