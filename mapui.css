@@ -6,7 +6,7 @@ main{max-width:none;padding:0;display:block;height:100%}
 #m-nav::before,#m-nav::after{display:none}
 #nvhost{position:absolute;inset:0}
 .nvstage,.nvstage.road{position:absolute;inset:0;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;transition:none}
-#m-nav .nvstage{border-radius:0;box-shadow:none}
+#m-nav .nvstage{border-radius:0;box-shadow:none}#m-nav .nvstage:not(.road){background:#eef2f6}#m-nav #nvmap canvas{background:none}:root[data-theme="dark"] #m-nav .nvstage:not(.road){background:#0a1726}   /* before the streets are there: the ground color of the map */
 /* glass surfaces */
 .nvpanel,.dock,.nvinfo,.nvsheet,#nvmsg,.nvsum>.tile,#m-nav .pills,.nvtg,.nvrc{background:var(--card);color:var(--ink);border:1px solid var(--edge);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2);box-shadow:0 8px 34px -13px var(--sh),inset 0 1px 0 var(--hi)}
 /* search pill, top left */

@@ -73,7 +73,7 @@ root.TreadMemory={both:both,sure:sure,
   door:function(b){var d=door(read(),[b.lat,b.lon]);return d?Object.assign({},b,{lat:d[0],lon:d[1]}):b},
   way:function(a,b){return way(read(),[a.lat,a.lon],[b.lat,b.lon])},
   usual:function(){var g=N.gps();return g.pos&&Date.now()-g.ts<30000?usual(read(),g.pos,Date.now()):null},
-  forget:function(){M=fresh();dirty=false;T=p=null;try{localStorage.removeItem(KEY)}catch(e){}}};
+  forget:function(){M=fresh();dirty=false;T=p=null;try{localStorage.removeItem(KEY);localStorage.removeItem('tread-last')}catch(e){}}};
 /* the car stands near the goal: this may be the door. The last such place counts, once the trip is over */
 function close(){if(T&&T.stood&&T.done){park(read(),T.b,T.stood);dirty=true}T=null;p=null;write()}
 function tick(){
