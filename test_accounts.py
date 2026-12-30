@@ -56,6 +56,7 @@ class Db:
 Db.file.execute("PRAGMA foreign_keys=ON")
 Db.file.execute(S.TABLE.replace("timestamptz NOT NULL DEFAULT now()", "text NOT NULL DEFAULT ''").replace("made ", "area jsonb, shop jsonb, made "))
 Db.file.execute("CREATE TABLE sponsor_counts (sponsor text, day text, seen integer, taps integer, pins integer, went integer)")
+Db.file.execute("CREATE TABLE sponsor_pause (one boolean, seconds integer)")
 S._open = Db
 SITE = A.ORIGINS[0]
 

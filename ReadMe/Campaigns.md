@@ -17,7 +17,7 @@ One price: **$34** for 1 month, **$89** for 3 months, **$233** for 1 year. Aroun
 | 3 | Sponsor | Pays on Stripe's page | `pay` |
 | 4 | Owner | Gets an email. `/admin/waiting`, oldest first | `sent` |
 | 5 | Owner | **Go live**, or **Ask for a change**, or **Turn it down** | `live`, `change`, `no` |
-| 6 | Driver | The card, on the next visit, while the car stands still. The logo stays on the map | |
+| 6 | Driver | The card, on the next trip. The logo stays on the map | |
 | 7 | Sponsor | Seen, taps, on their way. Their days started at Go live | |
 | 8 | | The last day passes and the card ends by itself. **Run it again** starts a new one | over |
 

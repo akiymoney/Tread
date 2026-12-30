@@ -144,9 +144,9 @@ body[data-route] #m-nav .nvsum{padding:8px;gap:5px}
 #nvrc{width:34px;height:34px;min-height:34px}
 
 /* all cards more see-through: 64% to 55% opacity */
-:root{--card:rgba(255,255,255,.55);--glass:rgba(255,255,255,.34)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.34)}}
-:root[data-theme="dark"]{--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.34)}
+:root{--card:rgba(255,255,255,.55);--glass:rgba(255,255,255,.13);--mist:2px}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.13)}}
+:root[data-theme="dark"]{--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.13)}
 
 /* C: same center height as + (55px vs 34px = 10.5px lift); horizontal unchanged */
 #nvrc{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 10.5px)}
@@ -577,6 +577,9 @@ body[data-route] #m-nav#m-nav #sponsor{left:calc(var(--x) + 241px);right:auto;ma
 }
 /* from behind the car: the marker is bigger, and leans a little into the road */
 .menav.fly,.menav.fly svg{width:55px;height:55px}.menav.fly svg{scale:1 .89}
-/* everything that lies on the map is one and the same glass, 34 percent there: GPS, search, info, Trae, places, trip card, camera, recenter. In camera view it stays thicker, a road moves behind it */
-#m-nav:has(#nvstage.road){--glass:rgba(16,34,56,.64)}
-#m-nav#m-nav#m-nav#m-nav#m-nav#m-nav :is(#nvst,#nvpanel,.nvinfo,#traepill,#dock-fab,.dk:not([aria-expanded="true"]),.nvsum,#nvtg:not(.locked),#nvrc){background:var(--glass);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
+/* everything that lies on the map is one and the same glass: GPS, search, info, Trae, places, trip card, camera, recenter. 13 percent there, and above all hardly blurred: a strong blur wipes the streets out, and then even clear glass looks solid.
+   Its words carry a thin halo in the ground color, like the street names. In camera view it stays thicker, a road moves behind it. While he types, the search is easy to read */
+#m-nav:has(#nvstage.road){--glass:rgba(16,34,56,.64);--mist:13px}
+#m-nav#m-nav#m-nav#m-nav#m-nav#m-nav :is(#nvst,#nvpanel,.nvinfo,#traepill,#dock-fab,.dk:not([aria-expanded="true"]),.nvsum,#nvtg:not(.locked),#nvrc){background:var(--glass);-webkit-backdrop-filter:blur(var(--mist));backdrop-filter:blur(var(--mist))}
+#m-nav#m-nav#m-nav#m-nav#m-nav#m-nav #nvpanel:focus-within{background:var(--pnl)}
+#m-nav :is(#nvst,#nvpanel,#traepill,.nvsum){text-shadow:0 0 2px var(--bg1),0 0 3px var(--bg1),0 0 5px var(--bg1)}
