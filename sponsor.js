@@ -7,7 +7,7 @@
    A campaign may be meant for the surroundings of one place: this phone checks that itself, its position goes nowhere. What is sent is that a card was seen or tapped, and nothing about the driver. */
 (function(root){
 'use strict';
-var BOARD=[['Your business here','Advertise with us'],['Own a business?','Put it on the map'],['This spot is open','Right here, every trip']].map(function(b){return{name:b[0],tag:b[1],link:'/advertise',text:true}});
+var BOARD=[['Your business here','Advertise with us'],['Own a business?','Put it on the map'],['This spot is open','Right here, every trip']].map(function(b){return{name:b[0],tag:b[1],link:'/campaigns',text:true}});
 /* several campaigns share the place: see draw */
 var STAY=24000,AFTER=5000,STILL=55000,PARKED=5000,FAST=2.5;            // in sight (ms); behind the trip card; standing still that long to be a stop, and once arrived; moving (m/s)
 var GAP=55000;                                                         // the car still stands there: the next campaign this long after the last one left

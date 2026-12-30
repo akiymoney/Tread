@@ -34,6 +34,25 @@ def test_endpoints():
     assert c.get("/api/auth").json()["authenticated"] is True
     assert c.get("/api/jobs/" + "0" * 32).status_code == 404  # past the gate, unknown job
 
+def test_sponsor_accounts():
+    from fastapi.testclient import TestClient
+    import accounts
+    c = TestClient(main.app, base_url="https://test"); ours = {"origin": accounts.ORIGINS[0]}
+    old = c.get("/advertise", follow_redirects=False); assert old.status_code == 301 and old.headers["location"] == "/campaigns"
+    page = c.get("/campaigns"); assert page.status_code == 200 and 'data-view="about"' in page.text and "no-store" in page.headers["cache-control"]
+    assert c.get("/api/campaigns/me").status_code == 401
+    assert c.post("/api/campaigns/open/start", json={}).status_code == 403     # not our page
+    assert c.post("/api/campaigns/open/start", json={}, headers={"origin": "https://evil.example"}).status_code == 403
+    r = c.post("/api/campaigns/open/start", json={}, headers=ours); assert r.status_code == 200 and r.json()["rpId"] == "treadrive.com" and r.headers["cache-control"] == "no-store"
+    assert c.post("/api/campaigns/open", json={}, headers=ours).status_code == 400 and c.post("/api/campaigns/open", content=b"[", headers=ours).status_code == 400
+    assert c.post("/api/campaigns/join/start", json={"name": "", "email": ""}, headers=ours).status_code == 400
+    assert c.post("/api/campaigns/join", content=b"x" * 14000, headers=ours).status_code == 413
+    c.cookies.set(accounts.COOKIE, accounts.note(main.SECRET, {"id": "0" * 32, "round": 1}))
+    assert 'data-view="wait"' in c.get("/campaigns").text                      # logged in: their own page, not the sales page
+    out = c.post("/api/campaigns/out", json={}, headers=ours); assert out.status_code == 200 and accounts.COOKIE + '=""' in out.headers["set-cookie"] and "HttpOnly" in out.headers["set-cookie"]
+    assert not main._valid(accounts.note(main.SECRET, {"id": "0" * 32, "round": 1})) and accounts.read(main.SECRET, main._sign(int(time.time()) + 3600)) is None   # a sponsor is never the owner, nor the other way round
+
+
 def test_bayou_x_is_open_but_the_server_look_is_not():
     from fastapi.testclient import TestClient
     import bayou_x
@@ -74,5 +93,5 @@ def test_login_rate_limit():
 
 if __name__ == "__main__":
     test_token_roundtrip(); test_expired_token_rejected(); test_tampered_token_rejected()
-    test_endpoints(); test_bayou_x_is_open_but_the_server_look_is_not(); test_light_is_for_every_phone(); test_login_rate_limit()
+    test_endpoints(); test_bayou_x_is_open_but_the_server_look_is_not(); test_light_is_for_every_phone(); test_sponsor_accounts(); test_login_rate_limit()
     print("test_auth: all passed")

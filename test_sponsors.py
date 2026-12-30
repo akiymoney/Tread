@@ -172,7 +172,7 @@ assert desk.index("not PASSWORD") < desk.index("require_auth(request)") < desk.i
 assert desk.count("await _desk(request") == 4 == desk.count('@app.')
 page = (HERE / "banners/desk.html").read_text(encoding="utf-8")
 assert "innerHTML" not in page and "innerHTML" not in (HERE / "banners/results.html").read_text(encoding="utf-8")
-price = (HERE / "advertise.html").read_text(encoding="utf-8")
+price = (HERE / "campaigns.html").read_text(encoding="utf-8")
 assert all(x in price for x in ("$34", "$89", "$233"))
 assert price.count("<span>Sample ad</span>") == 2 and "The shops are made up" in price and "<dt>0</dt><dd>cards while the car is moving</dd>" in price, "the promise is about the card; logos stay while driving"
 bars = [(HERE / "banners" / (n + ".html")).read_text(encoding="utf-8") for n in ("home", "desk", "results")]

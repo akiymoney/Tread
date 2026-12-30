@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from perception import MODEL_NAME, PerceptionSession
 from live import make_live_endpoint
 import clip_lanes
+import accounts
 import bayou_light
 import bayou_x
 import ask
@@ -242,10 +243,87 @@ def _owner(request: Request):
     require_auth(request)
 
 
+@app.get("/campaigns")
+def campaigns(request: Request):
+    """For businesses: what a campaign is, Create account, Log in, and the sponsor's own page. Everything is inside the one file."""
+    html = (BASE / "campaigns.html").read_text(encoding="utf-8")
+    if accounts.read(SECRET, request.cookies.get(accounts.COOKIE)):        # logged in: their own page at once, without the sales page flashing by
+        html = html.replace('data-view="about"', 'data-view="wait"', 1)
+    return HTMLResponse(html, headers={"X-Frame-Options": "DENY", "Cache-Control": "private, no-store"})
+
+
 @app.get("/advertise")
-def advertise():
-    """For businesses: what the sponsor card is and where to write. Everything is inside the one file."""
-    return HTMLResponse((BASE / "advertise.html").read_text(encoding="utf-8"), headers={"X-Frame-Options": "DENY"})
+def advertise():                                                           # the first name of that page: whoever has it still arrives
+    return RedirectResponse("/campaigns", status_code=301)
+
+
+async def _member(request: Request, work, login=False):
+    if not SECRET:
+        raise HTTPException(503, "TREAD_SECRET must be set")
+    if request.method == "POST" and request.headers.get("origin") not in accounts.ORIGINS:
+        raise HTTPException(403, "Open www.treadrive.com/campaigns")
+    if int(request.headers.get("content-length") or 0) > 13_000:
+        raise HTTPException(413, "Too big")
+    try:
+        d = await request.json() if request.method == "POST" else {}
+        if not isinstance(d, dict):
+            raise ValueError
+    except ValueError:
+        raise HTTPException(400, "That could not be read")
+    try:
+        got = await run_in_threadpool(work, d)
+    except accounts.No as e:
+        raise HTTPException(e.status, e.text)
+    except Exception as e:
+        print("[accounts] %s" % type(e).__name__)
+        raise HTTPException(503, "Our side did not answer. Try again")
+    resp = JSONResponse(accounts.shown(got) if login else got, headers={"Cache-Control": "no-store"})
+    if login:
+        resp.set_cookie(accounts.COOKIE, accounts.note(SECRET, got), max_age=accounts.DAYS * 86400, httponly=True, secure=True, samesite="lax", path="/")
+    return resp
+
+
+def _whose(request: Request):
+    return accounts.read(SECRET, request.cookies.get(accounts.COOKIE))
+
+
+@app.post("/api/campaigns/join/start")
+async def member_join_start(request: Request):
+    return await _member(request, lambda d: accounts.join_start(d, _who(request)["address"]))
+
+
+@app.post("/api/campaigns/join")
+async def member_join(request: Request):
+    return await _member(request, lambda d: accounts.join(d, _who(request)["address"]), login=True)
+
+
+@app.post("/api/campaigns/open/start")
+async def member_open_start(request: Request):
+    return await _member(request, lambda d: accounts.open_start(d, _who(request)["address"]))
+
+
+@app.post("/api/campaigns/open")
+async def member_open(request: Request):
+    return await _member(request, lambda d: accounts.enter(d, _who(request)["address"]), login=True)
+
+
+@app.get("/api/campaigns/me")
+async def member_me(request: Request):
+    return await _member(request, lambda d: accounts.shown(accounts.me(_whose(request))))
+
+
+@app.post("/api/campaigns/out")
+async def member_out(request: Request):
+    resp = await _member(request, lambda d: {})
+    resp.delete_cookie(accounts.COOKIE, path="/", httponly=True, secure=True, samesite="lax")
+    return resp
+
+
+@app.post("/api/campaigns/delete")
+async def member_delete(request: Request):
+    resp = await _member(request, lambda d: accounts.remove(_whose(request)))
+    resp.delete_cookie(accounts.COOKIE, path="/", httponly=True, secure=True, samesite="lax")
+    return resp
 
 
 @app.get("/plus")
