@@ -252,24 +252,8 @@ details[open]>summary{margin-bottom:5px}
 .menav svg{display:block;filter:drop-shadow(0 0 2px #0a1726) drop-shadow(0 0 5px #0a1726)}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><link href="https://unpkg.com/maplibre-gl@5.7.3/dist/maplibre-gl.css" rel="stylesheet">
-<style>/* Android opens with the bare logo: 240 wide, corners of 80, the picture 276 inside it, in the middle of the glass. Ours starts exactly on it, so it is one logo to the eye: it grows to 377, gains the name, and both dissolve into the map */
-#hello{display:none}#hello.on{display:block;position:fixed;inset:0;z-index:99999;background:#0a1726;color:#e8f3fb;transition:opacity .377s}#hello.off{opacity:0;pointer-events:none}
-#hello div{position:absolute;left:50%;top:calc(50% + var(--dy,0px));width:var(--s,377px);height:var(--s,377px);translate:-50% -50%;animation:grow .987s .233s cubic-bezier(.4,0,.2,1) both}#hello i{position:absolute;inset:0;border-radius:33.34%;overflow:hidden}#hello svg{opacity:.999;position:absolute;left:-7.5%;top:-7.5%;width:115%;height:115%}
-#hello b{position:absolute;left:50%;top:calc(100% + 13px);translate:-50%;white-space:nowrap;font:800 55px/1.1 Manrope,Inter,system-ui,sans-serif;letter-spacing:-.02em;animation:name .61s .61s both}#hello.low b{font-size:34px}@keyframes grow{from{transform:scale(var(--k,.6366))}}@keyframes name{from{opacity:0}}@media(prefers-reduced-motion:reduce){#hello div{animation:none}}</style>
 </head>
 <body>
-<div id="hello" aria-hidden="true"><div><i><svg viewBox="0 0 512 512"><rect width="512" height="512" fill="#e9f0f4"/><g transform="rotate(-13 256 256)"><g fill="#cfe9df"><rect x="-90" y="-90" width="262" height="196"/><rect x="332" y="268" width="300" height="340"/></g><g fill="#d5e0e8"><rect x="332" y="-90" width="300" height="196"/><rect x="-90" y="268" width="262" height="340"/></g><g stroke="#e9f0f4" stroke-width="21"><path d="M40 -90V106M450 -90V106M-90 400H172M332 400H620M60 268V600M460 268V600"/></g>
-<path d="M-120 187H640M256 187V640" stroke="#0a1726" stroke-width="136" fill="none"/><path d="M256 640V187" stroke="#0a1726" stroke-width="136"/>
-<path d="M256 640V230Q256 187 299 187H384" stroke="#3fe0ff" stroke-width="47" fill="none"/><path d="M372 125L464 187L372 249Z" fill="#3fe0ff" stroke="#3fe0ff" stroke-width="13" stroke-linejoin="round"/></g></svg></i><b>Treadrive</b></div></div>
-<script>/* opened as an app: the logo with its name, until the map is there. In a browser it never shows */
-(function(){var h=document.getElementById('hello'),app=navigator.standalone===true||window.matchMedia&&matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches,t0=Date.now();if(!app||window.TREAD_CARDS){h.remove();return}
-/* Android centers its logo on the whole glass, a page only between its two bars. Measured again when the page gets its final size; until there is a measure, 2. A small glass: as big as fits, with room for the name */
-var droid=navigator.standalone===undefined&&matchMedia('(pointer:coarse)').matches;
-function sit(){var bars=screen.height-innerHeight,low=innerHeight<610,s=Math.min(377,innerWidth-42,innerHeight-(low?120:144));h.style.setProperty('--s',s+'px');h.style.setProperty('--k',240/s);h.classList.toggle('low',low);if(droid)h.style.setProperty('--dy',(bars>0&&bars<144?Math.max(-13,Math.min(13,(bars>72?48:24)-bars/2)):2)+'px')}
-sit();addEventListener('resize',sit);
-var most=2584;try{navigator.permissions.query({name:'geolocation'}).then(function(p){if(p.state==='granted')most=4181},function(){})}catch(e){}   // who shares his place waits for his own streets, not for the whole country
-h.classList.add('on');
-var t=setInterval(function(){var g=window.__treadGL,d=Date.now()-t0;if(d<1597||d<most&&!(g&&g.map&&g.map.loaded&&g.map.loaded()&&g.map.getZoom()>9))return;clearInterval(t);removeEventListener('resize',sit);h.classList.add('off');setTimeout(function(){h.remove()},389)},89)})()</script>
 <main>
 <header class="brand" id="m-header">
   <h1>Treadrive</h1><span class="pill" id="hp">Simulated data</span>
