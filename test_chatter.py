@@ -78,6 +78,16 @@ assert o[2]["store"] is False and "ELEVEN-SECRET" not in repr(o) and "OPENAI-SEC
 assert e[0].startswith("https://api.elevenlabs.io/v1/text-to-speech/" + C.VOICE) and e[2]["model_id"] == "eleven_v4_turbo"
 assert "_about" not in repr(SENT[0][2])
 assert o[2]["model"] == "gpt-6-luna" and o[2]["reasoning"] == {"effort": "none"}, "the model that stays, and no pause to think while somebody drives"
+C._shut.clear(); C._rest.clear(); asked = []
+def picky(url, headers, body, wait):
+    asked.append(body["model"])
+    if body["model"] == "gpt-6-luna":
+        raise urllib.error.HTTPError(url, 403, "no", {}, None)
+    assert "reasoning" not in body, "the old one does not know that word"
+    return json.dumps({"output": [{"type": "message", "content": [{"type": "output_text", "text": "{}"}]}]}).encode()
+keep, C._post = C._post, picky
+assert C.openai("r", {}) == "{}" and C.openai("r", {}) == "{}" and asked == ["gpt-6-luna", "gpt-4o-mini", "gpt-4o-mini"], "an account without the new model: the old one answers, and the new one is not asked again"
+C._post = keep; C._shut.clear()
 for left, used in (("", "gpt-6-luna"), ("gpt-4o-mini", "gpt-6-luna"), ("gpt-6.1-terra", "gpt-6.1-terra")):
     os.environ["OPENAI_MODEL"] = left
     assert C._brain() == used, "one that is switched off is never asked"

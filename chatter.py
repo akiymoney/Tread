@@ -28,6 +28,8 @@ from collections import deque
 VOICE = "vTbKs2Em7QTWNOxgX8DT"     # Trae M.
 MODEL = "eleven_v4_turbo"          # the quick one, half a credit a letter
 BRAIN = "gpt-6-luna"               # OpenAI: writes the small talk, and understands what people ask (ask.py)
+SPARE = "gpt-4o-mini"              # when an account may not use that one. OpenAI switches it off on January 14, 2027
+_shut = set()                      # models that said no since the last start
 PHONE_DAY = 13                     # lines one phone may ask for in a day
 TRIP_DAY = 34                      # and how often it may hear where the trip goes and when it gets there
 TALK = .5                          # small talk may use this much of the day's credits
@@ -248,12 +250,20 @@ def _brain():
 def openai(rules, data):
     """One question, one JSON answer as text ("" if it said nothing). No thinking pause: he answers while somebody drives."""
     _resting("OpenAI")
-    try:
-        d = json.loads(_post(os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/responses", {"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"].strip()},
-                             {"model": _brain(), "reasoning": {"effort": "none"}, "instructions": rules, "input": "JSON:\n" + json.dumps(data, ensure_ascii=False), "max_output_tokens": 1000,
-                              "text": {"format": {"type": "json_object"}}, "store": False}, 8))
-    except Exception as e:
-        _refused("OpenAI", e)
+    names = [m for m in (_brain(), SPARE) if m not in _shut] or [SPARE]
+    for m in names:
+        body = {"model": m, "instructions": rules, "input": "JSON:\n" + json.dumps(data, ensure_ascii=False), "max_output_tokens": 1000, "text": {"format": {"type": "json_object"}}, "store": False}
+        if m != SPARE:
+            body["reasoning"] = {"effort": "none"}
+        try:
+            d = json.loads(_post(os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/responses", {"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"].strip()}, body, 8))
+            break
+        except Exception as e:
+            if getattr(e, "code", 0) in (400, 403, 404) and m != names[-1]:      # this account may not use that model: the other one, until the next start
+                print("[trae] OpenAI will not run %s (%s)" % (m, e.code))
+                _shut.add(m)
+                continue
+            _refused("OpenAI", e)
     return next((c.get("text", "") for i in d.get("output") or [] if i.get("type") == "message" for c in i.get("content") or [] if c.get("type") == "output_text"), "")
 
 
