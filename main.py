@@ -432,7 +432,8 @@ def home_screen(name: str):
         return Response(_read("app/manifest.json"), media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
     if name in ("share.jpg", "share-campaigns.jpg"):                       # what a link to us looks like in a message or a post
         return Response(base64.b64decode(_read("app/" + name + ".b64")), media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
-    if name not in ("icon-48.png", "icon-180.png", "icon-192.png", "icon-512.png"):
+    # icon-299: for the home screen, which Android shows small when the app opens. icon-open: for the opening screen of Chrome, which draws its picture 1.5 times as big, so the logo in it is two thirds: the same size on the glass
+    if name not in ("icon-48.png", "icon-180.png", "icon-192.png", "icon-299.png", "icon-512.png", "icon-open.png"):
         raise HTTPException(404, "No such file")
     return Response(base64.b64decode(_read("app/" + name + ".b64")), media_type="image/png", headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
