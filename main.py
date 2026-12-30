@@ -323,6 +323,36 @@ async def member_send(request: Request):
     return await _member(request, lambda d: waiting.send(accounts.me(_whose(request)), d), most=8_000_000)
 
 
+@app.post("/api/campaigns/pay")
+async def member_pay(request: Request):
+    return await _member(request, lambda d: waiting.bill(accounts.me(_whose(request)), str(d.get("id") or "")))
+
+
+@app.post("/api/campaigns/link")
+async def member_link(request: Request):
+    return await _member(request, lambda d: accounts.link_ask(d, _who(request)["address"]))
+
+
+@app.post("/api/campaigns/link/open")
+async def member_link_open(request: Request):
+    return await _member(request, lambda d: accounts.link_open(d, _who(request)["address"]), login=True)
+
+
+@app.post("/api/campaigns/lost")
+async def member_lost(request: Request):
+    return await _member(request, lambda d: accounts.lost(d, _who(request)["address"]), login=True)
+
+
+@app.post("/api/campaigns/add/start")
+async def member_add_start(request: Request):
+    return await _member(request, lambda d: accounts.add_start(d, _who(request)["address"]))
+
+
+@app.post("/api/campaigns/add")
+async def member_add(request: Request):
+    return await _member(request, lambda d: accounts.add(d, _who(request)["address"]), login=True)
+
+
 @app.post("/api/campaigns/leave")
 async def member_leave(request: Request):
     return await _member(request, lambda d: waiting.leave(accounts.me(_whose(request)), d))
@@ -337,7 +367,7 @@ async def member_out(request: Request):
 
 @app.post("/api/campaigns/delete")
 async def member_delete(request: Request):
-    resp = await _member(request, lambda d: accounts.remove(_whose(request)))
+    resp = await _member(request, lambda d: waiting.remove(_whose(request)))
     resp.delete_cookie(accounts.COOKIE, path="/", httponly=True, secure=True, samesite="lax")
     return resp
 
@@ -462,6 +492,16 @@ async def desk_waiting(request: Request):
 @app.post("/api/admin/waiting")
 async def desk_decide(request: Request):
     return await _desk(request, waiting.decide)
+
+
+@app.get("/api/admin/people")
+async def desk_people(request: Request):
+    return await _desk(request, lambda d: accounts.people())
+
+
+@app.post("/api/admin/people")
+async def desk_move(request: Request):
+    return await _desk(request, accounts.move)
 
 
 @app.get("/api/light")

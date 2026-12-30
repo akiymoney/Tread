@@ -11,7 +11,8 @@ from pathlib import Path
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 
-os.environ.pop("DATABASE_URL", None)
+for k in ("DATABASE_URL", "STRIPE_KEY", "EMAIL_KEY", "EMAIL_ACCOUNT"):
+    os.environ.pop(k, None)
 import accounts as A
 import sponsors as S
 
@@ -36,8 +37,8 @@ class Db:
     file.row_factory = lambda c, r: {d[0]: json.loads(v) if d[0] in ("pics", "area", "shop") and v else v for d, v in zip(c.description, r)}
 
     def execute(self, q, a=()):
-        q = q.replace(S.TODAY, "date('now')").replace("%s", "?").replace("timestamptz NOT NULL DEFAULT now()", "text NOT NULL DEFAULT CURRENT_TIMESTAMP")
-        return Db.file.execute(re.sub(r"::(jsonb|int|text)", "", q), a)
+        q = q.replace(S.TODAY, "date('now')").replace("ADD COLUMN IF NOT EXISTS", "ADD COLUMN").replace("%s", "?").replace("timestamptz NOT NULL DEFAULT now()", "text NOT NULL DEFAULT CURRENT_TIMESTAMP")
+        return Db.file.execute(re.sub(r"::(jsonb|int|text|date)", "", q), a)
 
     def commit(self):
         Db.file.commit()
@@ -144,8 +145,9 @@ assert not Db().execute("SELECT 1 AS x FROM member_keys WHERE member=?", (m["id"
 
 # the doors in main.py, and the page
 s = (HERE / "main.py").read_text(encoding="utf-8"); s = s[s.index('@app.get("/campaigns")'):s.index('@app.get("/plus")')]
-assert s.count("await _member(request") == 9 == s.count('("/api/campaigns/'); assert 'httponly=True, secure=True, samesite="lax"' in s
+assert s.count("await _member(request") == 15 == s.count('("/api/campaigns/'); assert 'httponly=True, secure=True, samesite="lax"' in s
 assert s.index("not in accounts.ORIGINS") < s.index("await request.json()"), "only our own page may ask"
+assert all(x not in (HERE / n).read_text(encoding="utf-8") for n in ("mail.py", "pay.py") for x in ("sk_", "rk_", "whsec_", "@proton")), "no key and no private address in the repo"
 assert "print(" not in (HERE / "accounts.py").read_text(encoding="utf-8") and s.count("print(") == 1
 page = (HERE / "campaigns.html").read_text(encoding="utf-8")
 assert page.count('data-view="about"') == 1 and "innerHTML" not in page and 'type="password"' not in page and not re.search(r'(src|href)="https?:', page) and "localStorage" not in page

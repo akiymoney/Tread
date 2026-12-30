@@ -21,6 +21,7 @@ from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 
+import mail
 import sponsors
 from sponsors import No
 
@@ -29,7 +30,7 @@ ORIGINS = ("https://www.treadrive.com", "https://treadrive.com")
 WAIT = 377                                                                 # seconds a question to a phone stays good
 MOST_WAITING = 2584                                                        # questions kept at once; the oldest goes first
 DAYS = 34                                                                  # logged in on one device
-HOUR = {"start": 55, "join": 8, "send": 21}                                # per internet address and hour; campaigns sent, per sponsor
+HOUR = {"start": 55, "join": 8, "send": 21, "link": 8, "mail": 3}                                # per internet address and hour; campaigns sent, per sponsor; links, per email
 COOKIE = "tread_member"
 TABLES = ("""CREATE TABLE IF NOT EXISTS members (id text PRIMARY KEY, name text NOT NULL, email text NOT NULL UNIQUE,
  round integer NOT NULL DEFAULT 1, made timestamptz NOT NULL DEFAULT now())""",
@@ -37,7 +38,12 @@ TABLES = ("""CREATE TABLE IF NOT EXISTS members (id text PRIMARY KEY, name text 
  pub text NOT NULL, uses bigint NOT NULL DEFAULT 0, made timestamptz NOT NULL DEFAULT now())""",
           """CREATE TABLE IF NOT EXISTS campaigns (id text PRIMARY KEY, member text NOT NULL REFERENCES members(id) ON DELETE CASCADE,
  pics jsonb NOT NULL, area jsonb, shop jsonb, months integer NOT NULL, state text NOT NULL DEFAULT 'sent', said text NOT NULL DEFAULT '',
- mark text NOT NULL, sent timestamptz NOT NULL DEFAULT now())""")
+ mark text NOT NULL, sent timestamptz NOT NULL DEFAULT now())""",
+          "ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS bill text NOT NULL DEFAULT ''",                       # the open bill at Stripe
+          "ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS paid integer NOT NULL DEFAULT 0",                     # dollars
+          "ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS intent text NOT NULL DEFAULT ''",                     # what a refund needs
+          "CREATE TABLE IF NOT EXISTS member_links (id text PRIMARY KEY, member text NOT NULL REFERENCES members(id) ON DELETE CASCADE, kind text NOT NULL, till bigint NOT NULL)")
+LINK = 13                                                                  # minutes a link from an email is good, once
 _lock = threading.Lock()
 _ready = [False]
 _asked = {}                                                                # question -> what it was for. In memory only, each good once
@@ -99,23 +105,26 @@ def _ask(**what):
 
 def _person(d):
     name = " ".join(str(d.get("name") or "").split())
-    mail = str(d.get("email") or "").strip().lower()
+    mail_ = str(d.get("email") or "").strip().lower()
     if not 1 <= len(name) <= 55:
         raise No(400, "Your business name, please")
-    if len(mail) > 144 or not re.fullmatch(r"[^\s@<>\"',;:\\()\[\]]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}", mail) or ".." in mail:
+    if len(mail_) > 144 or not re.fullmatch(r"[^\s@<>\"',;:\\()\[\]]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}", mail_) or ".." in mail_:
         raise No(400, "That email does not look right")
-    return name, mail
+    return name, mail_
 
 
 def join_start(d, address):
     _calm("start", address)
-    name, mail = _person(d)
+    name, mail_ = _person(d)
     with _open() as c:
-        if c.execute("SELECT 1 AS x FROM members WHERE email=%s", (mail,)).fetchone():
+        if c.execute("SELECT 1 AS x FROM members WHERE email=%s", (mail_,)).fetchone():
             raise No(409, "This email already has an account. Log in")
     who = secrets.token_hex(16)
-    return {"challenge": _ask(kind="join", id=who, name=name, email=mail), "rp": {"id": RP, "name": "Treadrive"},
-            "user": {"id": b64(bytes.fromhex(who)), "name": mail, "displayName": name},
+    return _create(_ask(kind="join", id=who, name=name, email=mail_), who, name, mail_)
+
+
+def _create(q, who, name, mail_):
+    return {"challenge": q, "rp": {"id": RP, "name": "Treadrive"}, "user": {"id": b64(bytes.fromhex(who)), "name": mail_, "displayName": name},
             "pubKeyCredParams": [{"type": "public-key", "alg": -7}, {"type": "public-key", "alg": -257}], "timeout": WAIT * 1000,
             "authenticatorSelection": {"residentKey": "required", "requireResidentKey": True, "userVerification": "required"}, "attestation": "none"}
 
@@ -131,7 +140,7 @@ def _client(d, kind):
     try:
         said = json.loads(raw)
         q = said["challenge"]
-        fine = said["type"] == {"join": "webauthn.create", "open": "webauthn.get"}[kind] and said["origin"] in ORIGINS and not said.get("crossOrigin")
+        fine = said["type"] == {"join": "webauthn.create", "add": "webauthn.create", "open": "webauthn.get"}[kind] and said["origin"] in ORIGINS and not said.get("crossOrigin")
     except (ValueError, KeyError, TypeError):
         raise No(400, "That could not be read")
     with _lock:
@@ -163,8 +172,9 @@ def _key(der):
     raise No(400, "This phone's key could not be read")
 
 
-def join(d, address):
-    raw, was = _client(d, "join")
+def _made(d, kind):
+    """The new key a phone just made -> what it was asked for, the key's name, its public half, its count."""
+    _, was = _client(d, kind)
     a, uses = _auth(d.get("auth"))
     if not a[32] & 64 or len(a) < 55:
         raise No(400, "That could not be read")
@@ -174,11 +184,16 @@ def join(d, address):
         raise No(400, "That could not be read")
     pub = _raw(d.get("pub"))
     _key(pub)
+    return was, b64(key), b64(pub), uses
+
+
+def join(d, address):
+    was, key, pub, uses = _made(d, "join")
     _calm("join", address)
     with _open() as c:
         if not c.execute("INSERT INTO members (id,name,email) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id", (was["id"], was["name"], was["email"])).fetchone():
             raise No(409, "This email already has an account. Log in")
-        if not c.execute("INSERT INTO member_keys (id,member,pub,uses) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id", (b64(key), was["id"], b64(pub), uses)).fetchone():
+        if not c.execute("INSERT INTO member_keys (id,member,pub,uses) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id", (key, was["id"], pub, uses)).fetchone():
             raise No(409, "This phone already has an account. Log in")     # leaving here takes the new account back too
     return {"id": was["id"], "round": 1, "name": was["name"], "email": was["email"]}
 
@@ -247,4 +262,93 @@ def remove(who):
 
 
 def shown(m):
-    return {"name": m["name"], "email": m["email"]}
+    return {k: m[k] for k in ("name", "email", "fresh") if k in m}
+
+
+# ---- trouble signing in: a link to the email on file. It works once. Whoever comes in that way may lock a lost phone out
+def _hide(t):
+    return hashlib.sha256(str(t).encode()).hexdigest()                     # the table never holds what opens the door
+
+
+def _give(c, member, kind):
+    t = b64(secrets.token_bytes(32))
+    c.execute("INSERT INTO member_links (id,member,kind,till) VALUES (%s,%s,%s,%s)", (_hide(t), member, kind, int(time.time()) + LINK * 60))
+    return t
+
+
+def link_ask(d, address):
+    """The same answer whether the email is known or not."""
+    if not mail.on():
+        raise No(503, "Write to info@treadrive.com and we help you in")
+    _calm("link", address)
+    to = _person({"name": "x", "email": d.get("email")})[1]
+    _calm("mail", to)
+    with _open() as c:
+        m = c.execute("SELECT id FROM members WHERE email=%s", (to,)).fetchone()
+        c.execute("DELETE FROM member_links WHERE till<%s", (int(time.time()),))
+        t = _give(c, m["id"], "in") if m else ""
+    if t:
+        mail.link(to, t, LINK)
+    return {}
+
+
+def link_open(d, address):
+    _calm("start", address)
+    with _open() as c:
+        k = c.execute("DELETE FROM member_links WHERE id=%s AND kind='in' AND till>=%s RETURNING member", (_hide(d.get("link")), int(time.time()))).fetchone()
+        if not k:
+            raise No(403, "This link was used already, or its time is up. Ask for a new one")
+        c.execute("DELETE FROM member_links WHERE member=%s", (k["member"],))
+        m = dict(c.execute("SELECT id, name, email, round FROM members WHERE id=%s", (k["member"],)).fetchone())
+        m["fresh"] = _give(c, m["id"], "fresh")                            # for the next minutes this page may change the keys
+    return m
+
+
+def _fresh(c, d):
+    k = c.execute("SELECT member FROM member_links WHERE id=%s AND kind='fresh' AND till>=%s", (_hide(d.get("fresh")), int(time.time()))).fetchone()
+    if not k:
+        raise No(403, "That took too long. Ask for a new link")
+    return k["member"]
+
+
+def lost(d, address):
+    """The lost phone: its key is gone, and so is every login anywhere."""
+    with _open() as c:
+        who = _fresh(c, d)
+        c.execute("DELETE FROM member_keys WHERE member=%s", (who,))
+        return dict(c.execute("UPDATE members SET round=round+1 WHERE id=%s RETURNING id, name, email, round", (who,)).fetchone())
+
+
+def add_start(d, address):
+    _calm("start", address)
+    with _open() as c:
+        m = c.execute("SELECT id, name, email FROM members WHERE id=%s", (_fresh(c, d),)).fetchone()
+    return _create(_ask(kind="add", id=m["id"]), m["id"], m["name"], m["email"])
+
+
+def add(d, address):
+    was, key, pub, uses = _made(d, "add")
+    with _open() as c:
+        if _fresh(c, d) != was["id"]:
+            raise No(403, "That took too long. Ask for a new link")
+        if not c.execute("INSERT INTO member_keys (id,member,pub,uses) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id", (key, was["id"], pub, uses)).fetchone():
+            raise No(409, "This phone already has an account. Log in")
+        c.execute("DELETE FROM member_links WHERE member=%s", (was["id"],))
+        return dict(c.execute("SELECT id, name, email, round FROM members WHERE id=%s", (was["id"],)).fetchone())
+
+
+# ---- the owner's side: who has an account, and a new email for somebody who lost both phone and email
+def people():
+    with _open() as c:
+        return c.execute("SELECT id, name, email, made::date::text AS since FROM members ORDER BY made DESC, id").fetchall()
+
+
+def move(d):
+    to = _person({"name": "x", "email": d.get("email")})[1]
+    with _open() as c:
+        if c.execute("SELECT 1 AS x FROM members WHERE email=%s AND id<>%s", (to, str(d.get("id") or ""))).fetchone():
+            raise No(409, "Another account has this email")
+        if not c.execute("UPDATE members SET email=%s WHERE id=%s RETURNING id", (to, str(d.get("id") or ""))).fetchone():
+            raise No(404, "That account is gone")
+        c.execute("DELETE FROM member_links WHERE member=%s", (str(d.get("id") or ""),))
+    return people()
