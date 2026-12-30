@@ -389,7 +389,9 @@ html.cards .fp{position:static;width:100%;max-width:none;max-height:100vh!import
 #nvtg svg{display:block;margin:auto;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* recordings: 5px above their own button, left edges in line, like gas, food and parking */
 #driver #rec-pick{z-index:1250;top:auto;right:auto;left:max(21px,env(safe-area-inset-left));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 60px);animation-name:nvrise}
-#rec-pick .nvopt.sure{color:var(--red,#c33)}#rec-pick .nvopt.sure .nvx{opacity:1;font-weight:800}
+#driver #rec-pick:has(video){width:min(377px,calc(100% - 42px));max-height:min(377px,calc(100% - 110px));background:var(--pnl)}
+#rec-pick video{display:block;width:100%;height:min(212px,calc(100cqh - 178px));background:#000;object-fit:contain}
+#rec-pick .bar{display:flex;align-items:center;gap:5px;padding:5px 5px 5px 13px;font-size:13px;font-weight:600}#rec-pick .bar span{flex:1;min-width:0}#rec-pick .bar .nvx{width:44px;height:44px}#rec-pick .bar .go{min-height:44px;margin:0;padding:0 21px;border:0;border-radius:22px;background:#94d7c3;color:#06101b;font:700 15px/1.2 Manrope,system-ui,sans-serif;box-shadow:none}#rec-pick .bar.sure{color:var(--red,#c33)}#rec-pick .bar.sure .nvx{opacity:1;font-weight:800}
 /* asked once, before the first recording: glued to the record button like every card to its own */
 #driver #teach{z-index:1250;top:auto;left:auto;right:max(21px,env(safe-area-inset-right));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 60px);width:min(233px,calc(100% - 42px));max-height:calc(100% - 89px);overflow-y:auto;padding:13px;font-size:13px;line-height:1.5;animation-name:nvrise}
 #teach[hidden]{display:none}#teach p{margin:5px 0 8px}#teach div{display:flex;gap:8px}#teach small{display:block;margin-top:8px;color:var(--mut)}
