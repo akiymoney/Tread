@@ -2,7 +2,6 @@
 Sent to OpenAI: the typed words, and whether a trip is under way. Never a position, a saved place or a name. The phone understands the common sentences and every street address by itself, so most never come here.
 Nothing is stored or logged. Setting: OPENAI_API_KEY. Without it the phone still understands the common ones."""
 import json
-import os
 import re
 
 import chatter as C
@@ -70,13 +69,7 @@ def understand(p, phone="", address=""):
         raise C.Quiet("off", off=True)
     C._resting("OpenAI")
     C.allow(phone, address, "ask ", DAY)
-    try:
-        d = json.loads(C._post(os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/responses", {"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"].strip()},
-                               {"model": os.environ.get("OPENAI_MODEL", "gpt-4o-mini"), "instructions": RULES, "input": "JSON:\n" + json.dumps({"typed": text, "trip_under_way": p.get("trip") is True}, ensure_ascii=False),
-                                "max_output_tokens": 1000, "text": {"format": {"type": "json_object"}}, "store": False}, 8))
-    except Exception as e:
-        C._refused("OpenAI", e)
-    said = next((c.get("text", "") for i in d.get("output") or [] if i.get("type") == "message" for c in i.get("content") or [] if c.get("type") == "output_text"), "")
+    said = C.openai(RULES, {"typed": text, "trip_under_way": p.get("trip") is True})
     try:
         got = fit(json.loads(said))
     except (ValueError, TypeError):

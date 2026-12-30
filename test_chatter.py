@@ -77,6 +77,11 @@ o, e = SENT[0], SENT[-1]
 assert o[2]["store"] is False and "ELEVEN-SECRET" not in repr(o) and "OPENAI-SECRET" not in repr(e) and "SECRET" not in repr(r)
 assert e[0].startswith("https://api.elevenlabs.io/v1/text-to-speech/" + C.VOICE) and e[2]["model_id"] == "eleven_v4_turbo"
 assert "_about" not in repr(SENT[0][2])
+assert o[2]["model"] == "gpt-6-luna" and o[2]["reasoning"] == {"effort": "none"}, "the model that stays, and no pause to think while somebody drives"
+for left, used in (("", "gpt-6-luna"), ("gpt-4o-mini", "gpt-6-luna"), ("gpt-6.1-terra", "gpt-6.1-terra")):
+    os.environ["OPENAI_MODEL"] = left
+    assert C._brain() == used, "one that is switched off is never asked"
+os.environ.pop("OPENAI_MODEL")
 assert C._day[1] == len(r["text"]) * .5 and not C._kept, "half a credit a letter; a line with a time in it is not kept"
 
 fresh(); SENT.clear(); fake(["Drive safe out there."] * 9); quiet(lambda: C.line(HELLO, "p", "a")); assert C._day[1] == 0 and len(SENT) == 2, "nothing good: no voice is paid for"
