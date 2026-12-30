@@ -4,7 +4,7 @@ No password exists, so none can be guessed, lost or stolen. The phone makes a ke
 fingerprint nor passcode is ever sent. We keep the business name, the email and the public half, and check a signature with it.
 On a computer the browser itself shows a QR code and the phone answers it; for this server that is the same thing.
 
-Kept in the database Tread already has, in two tables of their own that are made on first use. Nothing here is ever printed to the log.
+Kept in the database Tread already has, in tables of their own that are made on first use. Nothing here is ever printed to the log.
 """
 import base64
 import hashlib
@@ -29,12 +29,15 @@ ORIGINS = ("https://www.treadrive.com", "https://treadrive.com")
 WAIT = 377                                                                 # seconds a question to a phone stays good
 MOST_WAITING = 2584                                                        # questions kept at once; the oldest goes first
 DAYS = 34                                                                  # logged in on one device
-HOUR = {"start": 55, "join": 8}                                            # per internet address and hour
+HOUR = {"start": 55, "join": 8, "send": 21}                                # per internet address and hour; campaigns sent, per sponsor
 COOKIE = "tread_member"
 TABLES = ("""CREATE TABLE IF NOT EXISTS members (id text PRIMARY KEY, name text NOT NULL, email text NOT NULL UNIQUE,
  round integer NOT NULL DEFAULT 1, made timestamptz NOT NULL DEFAULT now())""",
           """CREATE TABLE IF NOT EXISTS member_keys (id text PRIMARY KEY, member text NOT NULL REFERENCES members(id) ON DELETE CASCADE,
- pub text NOT NULL, uses bigint NOT NULL DEFAULT 0, made timestamptz NOT NULL DEFAULT now())""")
+ pub text NOT NULL, uses bigint NOT NULL DEFAULT 0, made timestamptz NOT NULL DEFAULT now())""",
+          """CREATE TABLE IF NOT EXISTS campaigns (id text PRIMARY KEY, member text NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+ pics jsonb NOT NULL, area jsonb, shop jsonb, months integer NOT NULL, state text NOT NULL DEFAULT 'sent', said text NOT NULL DEFAULT '',
+ mark text NOT NULL, sent timestamptz NOT NULL DEFAULT now())""")
 _lock = threading.Lock()
 _ready = [False]
 _asked = {}                                                                # question -> what it was for. In memory only, each good once
@@ -236,7 +239,10 @@ def me(who):
 def remove(who):
     m = me(who)
     with _open() as c:
-        c.execute("DELETE FROM members WHERE id=%s", (m["id"],))            # its keys go with it
+        c.execute("DELETE FROM sponsor_counts WHERE sponsor IN (SELECT id FROM campaigns WHERE member=%s)", (m["id"],))
+        c.execute("DELETE FROM sponsors WHERE id IN (SELECT id FROM campaigns WHERE member=%s)", (m["id"],))      # a card on the road ends too
+        c.execute("DELETE FROM members WHERE id=%s", (m["id"],))            # its keys and campaigns go with it
+    sponsors.rows(True)
     return {}
 
 

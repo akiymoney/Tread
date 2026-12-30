@@ -33,10 +33,11 @@ no(503, A.join_start, {"name": "Corner Coffee", "email": "a@b.co"}, "1")        
 class Db:
     """A real little database that takes the same questions."""
     file = sqlite3.connect(":memory:")
-    file.row_factory = lambda c, r: {d[0]: v for d, v in zip(c.description, r)}
+    file.row_factory = lambda c, r: {d[0]: json.loads(v) if d[0] in ("pics", "area", "shop") and v else v for d, v in zip(c.description, r)}
 
     def execute(self, q, a=()):
-        return Db.file.execute(q.replace("%s", "?").replace("timestamptz NOT NULL DEFAULT now()", "text NOT NULL DEFAULT ''"), a)
+        q = q.replace(S.TODAY, "date('now')").replace("%s", "?").replace("timestamptz NOT NULL DEFAULT now()", "text NOT NULL DEFAULT CURRENT_TIMESTAMP")
+        return Db.file.execute(re.sub(r"::(jsonb|int|text)", "", q), a)
 
     def commit(self):
         Db.file.commit()
@@ -52,6 +53,8 @@ class Db:
 
 
 Db.file.execute("PRAGMA foreign_keys=ON")
+Db.file.execute(S.TABLE.replace("timestamptz NOT NULL DEFAULT now()", "text NOT NULL DEFAULT ''").replace("made ", "area jsonb, shop jsonb, made "))
+Db.file.execute("CREATE TABLE sponsor_counts (sponsor text, day text, seen integer, taps integer, pins integer, went integer)")
 S._open = Db
 SITE = A.ORIGINS[0]
 
@@ -141,7 +144,7 @@ assert not Db().execute("SELECT 1 AS x FROM member_keys WHERE member=?", (m["id"
 
 # the doors in main.py, and the page
 s = (HERE / "main.py").read_text(encoding="utf-8"); s = s[s.index('@app.get("/campaigns")'):s.index('@app.get("/plus")')]
-assert s.count("await _member(request") == 7 == s.count('("/api/campaigns/'); assert 'httponly=True, secure=True, samesite="lax"' in s
+assert s.count("await _member(request") == 9 == s.count('("/api/campaigns/'); assert 'httponly=True, secure=True, samesite="lax"' in s
 assert s.index("not in accounts.ORIGINS") < s.index("await request.json()"), "only our own page may ask"
 assert "print(" not in (HERE / "accounts.py").read_text(encoding="utf-8") and s.count("print(") == 1
 page = (HERE / "campaigns.html").read_text(encoding="utf-8")
