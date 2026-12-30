@@ -251,7 +251,7 @@ details[open]>summary{margin-bottom:5px}
 .menav{width:34px;height:34px;color:#94D7C3;pointer-events:none}
 .menav svg{display:block;filter:drop-shadow(0 0 2px #0a1726) drop-shadow(0 0 5px #0a1726)}
 </style>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><link href="https://unpkg.com/maplibre-gl@5.7.3/dist/maplibre-gl.css" rel="stylesheet">
 <style>/* Android opens with the bare logo: 240 wide, corners of 80, the picture 276 inside it, in the middle of the glass. This one lies exactly on top, so it is one screen to the eye, and then the name comes */
 #hello{display:none}#hello.on{display:block;position:fixed;inset:0;z-index:99999;background:#0a1726;color:#e8f3fb;transition:opacity .34s}#hello.off{opacity:0;pointer-events:none}#hello i{position:absolute;left:50%;top:calc(50% + var(--dy,0px));width:240px;height:240px;margin:-120px;border-radius:80px;overflow:hidden}#hello svg{will-change:transform;position:absolute;left:-18px;top:-18px;width:276px;height:276px}#hello b{position:absolute;left:0;right:0;top:calc(50% + var(--dy,0px) + 141px);text-align:center;font:800 34px/1.1 Manrope,Inter,system-ui,sans-serif;letter-spacing:-.02em;animation:hello .34s .21s both}@keyframes hello{from{opacity:0}}@media(max-height:377px){#hello b{top:calc(50% + var(--dy,0px) + 123px);font-size:21px}}</style>
 </head>
@@ -1256,7 +1256,7 @@ aiReset();
 renderFlags();draw();
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="https://unpkg.com/maplibre-gl@5.7.3/dist/maplibre-gl.js"></script>
 <script>
 /* One "up", set by gravity (TREAD_ONE_UP_SPEC): d = how the phone is held,
    a = screen.orientation.angle, U = (d-a+360)%360. Everything the driver
@@ -1386,24 +1386,26 @@ function syncGo(){if(typeof busy!=='undefined'&&busy)return;var b=$('#nvgo');if(
 function stopNav(gently){clearRoute();ROUTE=null;NAVF={active:false};follow=true;if(gently!=='gently'&&window.TreadAI&&TreadAI.hush)TreadAI.hush();if(window.TreadArrows)TreadArrows(null,null,null);$('#nvman').textContent='Enter a destination and tap play.';$('#nvdist').textContent='';$('#nvdest').textContent='';$('#nvtot').textContent='—';$('#nvsay').hidden=true;msg('');delete document.body.dataset.route;syncMe();syncGo()}
 
 function meEl(svg,cls){var e=document.createElement('div');e.className=cls;e.innerHTML=svg;return e}
+/* which way he drives: what the phone says while he moves, else the way the route goes */
+function headOf(){var j=Math.min(ROUTE.hint||0,ROUTE.rt.pts.length-2),a=ROUTE.rt.pts[j],b=ROUTE.rt.pts[j+1];
+  return(G.speed>1&&G.heading!=null)?G.heading:Math.atan2((b[1]-a[1])*Math.cos(a[0]*RAD),b[0]-a[0])/RAD}
 function syncMe(){syncGo();
   if(!map||!G.pos)return;
-  var nav=!!(ROUTE&&!ROUTE.arrived),turn=0;
-  if(me&&meNav!==nav){if(map._gl)me.remove();else map.removeLayer(me);me=null}
-  if(nav){var j=Math.min(ROUTE.hint||0,ROUTE.rt.pts.length-2),a=ROUTE.rt.pts[j],b=ROUTE.rt.pts[j+1];
-    turn=(G.speed>1&&G.heading!=null)?G.heading:Math.atan2((b[1]-a[1])*Math.cos(a[0]*RAD),b[0]-a[0])/RAD}
-  if(!nav)turn=window.TreadUp?TreadUp.get():0;   /* pin upright for the driver, pivot at its tip (anchor bottom) */
+  var nav=!!(ROUTE&&!ROUTE.arrived),turn=0,fly=nav&&BIRD,U=window.TreadUp?TreadUp.get():0,kind=nav?fly?'bird':'nav':'';
+  if(me&&meNav!==kind){if(map._gl)me.remove();else map.removeLayer(me);me=null}
+  if(nav)turn=headOf();
+  if(!nav)turn=U;   /* pin upright for the driver, pivot at its tip (anchor bottom) */
   if(map._gl){
     var ll=[G.pos[1],G.pos[0]];
-    if(!me)me=new maplibregl.Marker(nav?{element:meEl(NAVSVG,'menav'),anchor:'center',rotationAlignment:'map'}:{element:meEl(PIN,'mepin'),anchor:'bottom',offset:[0,8]}).setLngLat(ll).addTo(map._gl);
+    if(!me)me=new maplibregl.Marker(fly?{element:meEl(NAVSVG,'menav fly'),anchor:'center',rotationAlignment:'viewport',pitchAlignment:'viewport'}:nav?{element:meEl(NAVSVG,'menav'),anchor:'center',rotationAlignment:'map'}:{element:meEl(PIN,'mepin'),anchor:'bottom',offset:[0,8]}).setLngLat(ll).addTo(map._gl);
     else me.setLngLat(ll);
-    me.setRotation(turn);
+    me.setRotation(fly?follow?U:U+turn-map._gl.getBearing():turn);   // the bird flies behind him: he always points ahead
   }else{
     if(!me)me=L.marker(G.pos,{interactive:false,icon:L.divIcon(nav?{className:'menav',html:NAVSVG,iconSize:[34,34],iconAnchor:[17,17]}:{className:'mepin',html:PIN,iconSize:[34,55],iconAnchor:[17,47]})}).addTo(map);
     else me.setLatLng(G.pos);
     var s=me.getElement()&&me.getElement().firstChild;if(s){s.style.transformOrigin=nav?'50% 50%':'17px 47px';s.style.transform='rotate('+turn+'deg)'}
   }
-  meNav=nav;
+  meNav=kind;signs();
 }
 
 function onPos(p){
@@ -1416,7 +1418,7 @@ function onPos(p){
       else{halo.setLatLng(G.pos);acc.setLatLng(G.pos);acc.setRadius(G.acc)}
     }
     syncMe();
-    if(first||(follow&&ROUTE))map.setView(G.pos,first?15:map.getZoom(),{animate:!first});
+    if(!first&&BIRD&&follow&&ROUTE)birdTo(987);else if(first||(follow&&ROUTE))map.setView(G.pos,first?15:map.getZoom(),{animate:!first});
     $('#nvrc').hidden=mode==='road';
   }
   if(ROUTE&&ROUTE.mode==='gps')update();syncMe();
@@ -1440,9 +1442,9 @@ function treadMap(){
   {id:'water',type:'fill',source:'ofm','source-layer':'water',paint:{'fill-color':'#10283d'}},
   {id:'park',type:'fill',source:'ofm','source-layer':'park',paint:{'fill-color':'#14332a'}},
   {id:'building',type:'fill',source:'ofm','source-layer':'building',paint:{'fill-color':'#16283c'}},
-  {id:'road-minor',type:'line',source:'ofm','source-layer':'transportation',filter:['in','class','minor','service','path'],paint:{'line-color':'#33475e','line-width':1}},
-  {id:'road-major',type:'line',source:'ofm','source-layer':'transportation',filter:['in','class','primary','secondary','tertiary'],paint:{'line-color':'#5b7694','line-width':2}},
-  {id:'road-motorway',type:'line',source:'ofm','source-layer':'transportation',filter:['==','class','motorway'],paint:{'line-color':'#8ea9c1','line-width':3}},
+  {id:'road-minor',type:'line',source:'ofm','source-layer':'transportation',filter:['in','class','minor','service','path'],paint:{'line-color':'#33475e','line-width':['interpolate',['linear'],['zoom'],15,1,17,5]}},
+  {id:'road-major',type:'line',source:'ofm','source-layer':'transportation',filter:['in','class','primary','secondary','tertiary'],paint:{'line-color':'#5b7694','line-width':['interpolate',['linear'],['zoom'],15,2,17,8]}},
+  {id:'road-motorway',type:'line',source:'ofm','source-layer':'transportation',filter:['==','class','motorway'],paint:{'line-color':'#8ea9c1','line-width':['interpolate',['linear'],['zoom'],15,3,17,13]}},
   {id:'label-place',type:'symbol',source:'ofm','source-layer':'place',layout:{'text-field':['get','name'],'text-size':13,'text-font':['Noto Sans Regular']},paint:{'text-color':'#e8f3fb','text-halo-color':'#0a1726','text-halo-width':1}},
   {id:'label-road',type:'symbol',source:'ofm','source-layer':'transportation_name',layout:{'text-field':['get','name'],'text-size':11,'text-font':['Noto Sans Regular'],'symbol-placement':'line'},paint:{'text-color':'#b9cbdd','text-halo-color':'#0a1726','text-halo-width':1}}
  ]};
@@ -1498,14 +1500,18 @@ function applyTheme(){
 }
 setInterval(applyTheme,55000);
 document.addEventListener('visibilitychange',applyTheme);
-map=treadMap();applyTheme();if(map&&map._gl){var north=function(){$('#nvrc').style.setProperty('--north',(-map._gl.getBearing()-(window.TreadUp?TreadUp.get():0))+'deg')}   /* needle sits in the sheet, which already turns by U */;map._gl.on('rotate',north);north();}
+map=treadMap();applyTheme();if(map&&map._gl){var north=function(){$('#nvrc').style.setProperty('--north',(-map._gl.getBearing()-(BIRD?0:window.TreadUp?TreadUp.get():0))+'deg')}   /* needle sits in the sheet, which already turns by U */;map._gl.on('rotate',north);north();}
 /* One up on the map: bearing -U (never CSS-rotate the map), place labels
    text-rotate U so they read upright for the driver. The compass needle
    (--north = -bearing) and the car arrow (rotationAlignment:'map', heading
    rotation in syncMe) already follow the bearing, so both stay correct. */
-function applyUpMap(){var U=window.TreadUp?TreadUp.get():0;if(typeof syncMe==='function')syncMe();layers.forEach(function(l){if(l._marker&&l._marker.setRotation)l._marker.setRotation(U)});if(!map||!map._gl)return;map._gl.setBearing(-U);
- window.__treadGL.when(function(){if(map._gl.getLayer('label-place'))map._gl.setLayoutProperty('label-place','text-rotate',U);if(map._gl.getLayer('label-road'))map._gl.setLayoutProperty('label-road','text-rotate',0)});   /* road names follow their line; rotating them crosses the road */
- var nv=$('#nvrc');if(nv)nv.style.setProperty('--north',(-map._gl.getBearing()-U)+'deg')}
+/* road names: from above they lie along their road, from behind the car they stand up like signs */
+function signs(){var g=map&&map._gl,U=window.TreadUp?TreadUp.get():0;if(!g||!g.getLayer||!g.getLayer('label-road'))return;var a=BIRD?'viewport':'auto',k=BIRD+'/'+U;if(signs.was===k)return;signs.was=k;if(!BIRD)reach(false);$('#nvrc').style.setProperty('--north',(-g.getBearing()-(BIRD?0:U))+'deg');
+ g.setLayoutProperty('label-road','text-pitch-alignment',a);g.setLayoutProperty('label-road','text-rotation-alignment',a);g.setLayoutProperty('label-road','text-rotate',BIRD?U:0);g.setLayoutProperty('label-road','text-size',BIRD?13:11)}
+function tip(){var U=window.TreadUp?TreadUp.get():0;return U===90?[14,0]:U===180?[0,14]:U===270?[-14,0]:[0,-14]}   // the pin's point on its spot, however the phone is held
+function applyUpMap(){var U=window.TreadUp?TreadUp.get():0;if(typeof syncMe==='function')syncMe();layers.forEach(function(l){if(l._marker&&l._marker.setRotation){l._marker.setRotation(U);l._marker.setOffset(tip())}});if(!map||!map._gl)return;if(BIRD&&follow)birdTo(0);else map._gl.setBearing(-U);
+ window.__treadGL.when(function(){if(map._gl.getLayer('label-place'))map._gl.setLayoutProperty('label-place','text-rotate',U);if(map._gl.getLayer('label-road'))signs()});
+ var nv=$('#nvrc');if(nv)nv.style.setProperty('--north',(-map._gl.getBearing()-(BIRD?0:U))+'deg')}
 document.addEventListener('tread:up',applyUpMap);applyUpMap();
 if(map){map.on('dragstart',function(){follow=false});}   // whose map it is: #nvattr, and in full behind the info button
 else if(window.TREAD_CARDS){}
@@ -1517,17 +1523,37 @@ else if(window.L){
 /* moved by a finger while driving: 13 seconds after the last touch the map is back on the car, at the zoom it had. Standing still, or with a card open, it stays where it was put */
 function comeBack(o){return !o.follow&&o.trip&&o.driving&&!o.held&&!o.card&&o.now-o.last>=13000}
 (function(){var box=$('#nvmap'),last=0,held=0,zoom=0,trail=[],coming=0;
- function touch(e){if(e.type==='pointerdown'){held++;if(follow&&!coming&&map)zoom=map.getZoom();coming=0}else if(e.type!=='wheel')held=0;last=Date.now()}
- ['pointerdown','pointerup','pointercancel','wheel'].forEach(function(n){box.addEventListener(n,touch,{capture:true,passive:true})});window.addEventListener('pointerup',function(){if(held){held=0;last=Date.now()}},true);
+ function touch(e){if(e.type==='pointerdown'){held++;if(follow&&!coming&&map)zoom=map.getZoom();coming=0}else if(e.type!=='wheel')held=0;HELD=held;last=Date.now()}
+ ['pointerdown','pointerup','pointercancel','wheel'].forEach(function(n){box.addEventListener(n,touch,{capture:true,passive:true})});window.addEventListener('pointerup',function(){if(held){HELD=held=0;last=Date.now()}},true);
  setInterval(function(){if(!map||!fresh()||mode==='road')return;var now=Date.now(),x;trail.push([now,G.pos]);while(trail.length>2&&now-trail[0][0]>5000)trail.shift();x=trail[0];
   if(WHOLE===1)return;if(coming||!comeBack({now:now,last:last,held:held,follow:follow,trip:!!(ROUTE&&!ROUTE.arrived),card:!!document.querySelector('#shop.up,.piece.ask,#nvpanel:focus-within'),driving:G.speed>2.5||now-x[0]>2000&&hav(x[1],G.pos)>21}))return;
   if(WHOLE){whole();return}
+  if(BIRD){follow=true;birdTo(610);return}
   var me=coming=now,z=zoom||Math.max(map.getZoom(),15);if(map._gl)map._gl.easeTo({center:[G.pos[1],G.pos[0]],zoom:z,duration:610});
   setTimeout(function(){if(coming!==me)return;coming=0;follow=true;map.setView(G.pos,z)},650)},1000)})();
-function northUp(){if(map&&map._gl)map._gl.jumpTo({bearing:-(window.TreadUp?TreadUp.get():0),pitch:0})}   // straight again, north on top: the needle turns with the map
-/* one button, two looks. Close to the car: a tap shows the whole trip, from door to door, and it stays like that: nothing pulls the map back in. Any other look: a tap goes back to the car. The look he used last is how his next trip starts */
+/* one button, three looks, one after the other: from behind the car like a bird, straight from above, and the whole trip from door to door. Moved by a finger: a tap goes back to the look he had.
+   The look he used last is how his next trip starts. The first time it is the bird */
+function flat(){return{bearing:-(window.TreadUp?TreadUp.get():0),pitch:0,roll:0,padding:{top:0,right:0,bottom:0,left:0}}}   // north on top, whichever way the phone is held: the needle turns with the map
+function northUp(){BIRD=0;if(map&&map._gl)map._gl.jumpTo(flat())}
 var WHOLE=0,closeZ=0;                                    // 1: the whole trip is in sight, 2: and then moved by a finger
-function wholeWish(v){try{if(v===undefined)return localStorage.getItem('tread-whole')==='1';localStorage.setItem('tread-whole',v?'1':'0')}catch(e){return false}}
+var BIRD=0,HELD=0,birdH=null,birdOf=null,birdZ=0;        // flying; a finger on the map; the way we look, on which trip; how much closer or further he likes it
+function wish(v){try{if(v)localStorage.setItem('tread-look',v);else return localStorage.getItem('tread-look')||(localStorage.getItem('tread-whole')==='1'?'whole':'bird')}catch(e){return'bird'}}
+/* slow: close by. Fast: more road ahead (m/s) */
+function birdZoom(v){return 17-2*Math.max(0,Math.min(1,((v||0)-8)/21))}
+/* the car stands at (x,y) on a sheet of w x h that is turned by U: the empty space at the four sides of the map that puts it there */
+function birdPad(x,y,w,h,U){var a=[Math.max(0,2*y-h),Math.max(0,w-2*x),Math.max(0,h-2*y),Math.max(0,2*x-w)],n=U/90,g=function(i){return a[(i-n+4)%4]};return{top:g(0),right:g(1),bottom:g(2),left:g(3)}}
+/* where the car stands: in the middle of what the trip card leaves free, low, so the road ahead has the room */
+function birdSpot(){var d=$('#driver'),w=d.offsetWidth,h=d.offsetHeight,c=document.querySelector('.nvsum'),side=w>h,cw=c.offsetWidth?c.offsetLeft+c.offsetWidth:0,ct=c.offsetWidth?c.offsetTop:h;
+ return side?[(cw+w)/2,h-110,w,h]:[w/2,Math.max(h/2,ct-55-(document.body.classList.contains('sponsored')?60:0)),w,h]}
+/* tilted and turned by us at once (a phone that keeps its screen upright), the map library thinks the road ends too early and leaves a bare strip on top: it is told how far to draw */
+function reach(on){try{var t=map._gl.transform;if(on)t.overrideNearFarZ(t.height/50,t.cameraToCenterDistance*5);else if(!t.autoCalculateNearFarZ)t.clearNearFarZOverride()}catch(e){}}
+function birdTo(ms){if(!map||!map._gl||!G.pos||!ROUTE||mode==='road'||HELD)return;var U=window.TreadUp?TreadUp.get():0,h=headOf(),s=birdSpot();
+ if(birdOf!==ROUTE.b){birdOf=ROUTE.b;birdH=null}
+ if(birdH==null||G.speed>1&&G.heading!=null&&Math.abs((h-birdH+540)%360-180)>3)birdH=h;   // standing still, he keeps looking where he looked
+ reach(U%180!==0);
+ map._gl.easeTo(Object.assign({center:[G.pos[1],G.pos[0]],zoom:Math.max(13,Math.min(19,birdZoom(G.speed)+birdZ-(U%180?.6:0))),bearing:birdH,pitch:55,roll:-U,padding:birdPad(s[0],s[1],s[2],s[3],U),duration:ms},ms===987?{easing:function(t){return t}}:{}))}
+function canFly(){return !!(map&&map._gl&&map._gl.setRoll&&ROUTE&&ROUTE.mode==='gps'&&!ROUTE.arrived&&fresh())}
+function bird(){if(!canFly()){near();return}WHOLE=0;BIRD=1;follow=true;birdZ=0;syncMe();birdTo(987);lookLabel()}
 /* where to look so that all points lie inside the free part of the map: box = [left,top,right,bottom] in a view of w x h */
 function fitAll(pts,w,h,box){var x0=9,x1=-9,y0=9,y1=-9;pts.forEach(function(p){var x=p[1]/360+.5,s=Math.sin(Math.max(-85,Math.min(85,p[0]))*Math.PI/180),y=.5-Math.log((1+s)/(1-s))/4/Math.PI;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
  var z=Math.max(1,Math.min(15,Math.log(Math.min((box[2]-box[0])/Math.max(1e-9,x1-x0),(box[3]-box[1])/Math.max(1e-9,y1-y0))/512)/Math.LN2)),k=512*Math.pow(2,z),x=(x0+x1)/2+(w/2-(box[0]+box[2])/2)/k,y=(y0+y1)/2+(h/2-(box[1]+box[3])/2)/k;
@@ -1535,18 +1561,22 @@ function fitAll(pts,w,h,box){var x0=9,x1=-9,y0=9,y1=-9;pts.forEach(function(p){v
 function freeBox(){var m=$('#nvmap').getBoundingClientRect(),w=m.width,h=m.height,U=window.TreadUp?TreadUp.get():0,b=[0,0,w,h];
  [$('#nvpanel'),document.querySelector('.nvsum')].forEach(function(e){var r=e.getBoundingClientRect(),q=[r.left-m.left,r.top-m.top,r.right-m.left,r.bottom-m.top];if(!r.width||!r.height)return;   // the search bar and the trip card, each at its side of the screen
   var cut=[q[2],q[3],w-q[0],h-q[1]],n=0;for(var k=1;k<4;k++)if(cut[k]/(k%2?h:w)<cut[n]/(n%2?h:w))n=k;if(cut[n]>.5*(n%2?h:w))return;if(n<2)b[n]=Math.max(b[n],cut[n]);else b[n]=Math.min(b[n],(n%2?h:w)-cut[n])});
+ var D=$('#driver');if(D.offsetWidth>D.offsetHeight){var i=U===90?0:U===270?2:U===180?1:3;if(i<2)b[i]=Math.max(b[i],72);else b[i]=Math.min(b[i],(i%2?h:w)-72)}   // held sideways: the sponsor stands beside the trip card
  var a=U*Math.PI/180,c=Math.round(Math.cos(a)),s=Math.round(Math.sin(a)),W=c?w:h,H=c?h:w,t=function(x,y){x-=w/2;y-=h/2;return[W/2+x*c+y*s,H/2-x*s+y*c]},p=t(b[0],b[1]),q=t(b[2],b[3]);   // held sideways: north is at the side
  b=[Math.min(p[0],q[0])+34,Math.min(p[1],q[1])+34+(c>0?21:0),Math.max(p[0],q[0])-34,Math.max(p[1],q[1])-(c>0?21:34)];return[W,H,b[2]-b[0]>89&&b[3]-b[1]>89?b:[34,34,W-34,H-34]]}   // the pin stands 41 px above its spot
-function whole(){if(!map||!ROUTE)return;var P=ROUTE.rt.pts.concat(fresh()?[G.pos]:[]),f=freeBox(),v=fitAll(P,f[0],f[1],f[2]);WHOLE=1;follow=false;northUp();
- if(map._gl)map._gl.easeTo({center:v.center,zoom:v.zoom,duration:610});else map.fitBounds(L.latLngBounds(P),{padding:[55,55]});lookLabel()}
-function near(){WHOLE=0;follow=true;northUp();if(map&&fresh()){var z=map.getZoom()>=15?map.getZoom():Math.max(closeZ,15);if(map._gl&&ROUTE){follow=false;map._gl.easeTo({center:[G.pos[1],G.pos[0]],zoom:z,duration:610});setTimeout(function(){if(!WHOLE){follow=true;if(fresh())map.setView(G.pos,z)}},650)}else map.setView(G.pos,z)}else if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps();lookLabel()}
+function whole(){if(!map||!ROUTE)return;var P=ROUTE.rt.pts.concat(fresh()?[G.pos]:[]),f=freeBox(),v=fitAll(P,f[0],f[1],f[2]);WHOLE=1;BIRD=0;follow=false;syncMe();
+ if(map._gl)map._gl.easeTo(Object.assign(flat(),{center:v.center,zoom:v.zoom,duration:610}));else map.fitBounds(L.latLngBounds(P),{padding:[55,55]});lookLabel()}
+function near(){WHOLE=0;BIRD=0;follow=true;if(map&&fresh()){syncMe();var z=map.getZoom()>=15?Math.min(17,map.getZoom()):Math.max(closeZ,15);if(map._gl&&ROUTE){follow=false;map._gl.easeTo(Object.assign(flat(),{center:[G.pos[1],G.pos[0]],zoom:z,duration:610}));setTimeout(function(){if(!WHOLE&&!BIRD){follow=true;northUp();if(fresh())map.setView(G.pos,z)}},650)}else{northUp();map.setView(G.pos,z)}}else{northUp();if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()}lookLabel()}
 /* what the next tap does */
-function tapShowsAll(o){return !!(o.trip&&!o.whole&&o.follow&&o.zoom>=13.5)}
-function lookNext(){return tapShowsAll({trip:!!(ROUTE&&!ROUTE.arrived),whole:WHOLE,follow:follow,zoom:map?map.getZoom():0})}
-function lookLabel(){var b=$('#nvrc'),t=lookNext()?'Show the whole trip':'Center the map on me, north up';if(b.getAttribute('aria-label')!==t)b.setAttribute('aria-label',t)}
-$('#nvrc').onclick=function(){if(lookNext()){closeZ=map.getZoom();wholeWish(true);whole()}else{if(ROUTE&&!ROUTE.arrived)wholeWish(false);near()}};
-if(map&&map._gl)['dragstart','zoomstart'].forEach(function(n){map._gl.on(n,function(e){if(WHOLE&&e&&e.originalEvent)WHOLE=2})});
-setInterval(function(){if(WHOLE&&(!ROUTE||ROUTE.arrived)){if(ROUTE)near();else{WHOLE=0;follow=true}}lookLabel()},1000);
+function nextLook(o){if(!o.trip)return'near';if(o.look==='bird')return o.follow?'near':'bird';if(o.look==='near')return o.follow&&o.zoom>=13.5?'whole':'near';return o.fly?'bird':'near'}
+function lookNext(){return nextLook({trip:!!(ROUTE&&!ROUTE.arrived),look:WHOLE?'whole':BIRD?'bird':'near',follow:follow,zoom:map?map.getZoom():0,fly:canFly()})}
+var LOOKS={bird:['Look ahead from behind the car',bird],near:['Center the map on me, north up',near],whole:['Show the whole trip',whole]};
+function lookLabel(){var b=$('#nvrc'),t=LOOKS[lookNext()][0];if(b.getAttribute('aria-label')!==t)b.setAttribute('aria-label',t)}
+$('#nvrc').onclick=function(){var n=lookNext();if(n==='whole')closeZ=Math.min(17,map.getZoom());if(ROUTE&&!ROUTE.arrived)wish(n);LOOKS[n][1]()};
+if(map&&map._gl){['dragstart','zoomstart'].forEach(function(n){map._gl.on(n,function(e){if(WHOLE&&e&&e.originalEvent)WHOLE=2})});
+ ['rotatestart','pitchstart'].forEach(function(n){map._gl.on(n,function(e){if(BIRD&&e&&e.originalEvent)follow=false})});
+ map._gl.on('zoomend',function(e){if(BIRD&&follow&&e&&e.originalEvent)birdZ=map.getZoom()-birdZoom(G.speed)+((window.TreadUp?TreadUp.get():0)%180?.6:0)})}   // pinched: that is how close he likes it, for this trip
+setInterval(function(){if((WHOLE||BIRD)&&(!ROUTE||ROUTE.arrived)){if(ROUTE||BIRD)near();else{WHOLE=0;follow=true}}lookLabel()},1000);
 /* there: the trip ends by itself, 28 seconds after the car came to rest. The sponsor's card comes up 5 seconds after that and stays 24, so both leave together and the trip card never drops back down.
    By the clock, not by counting: a phone that slept in a pocket ends it the moment it wakes, and a garage without GPS ends it too. A stop on the way (trae.js) stays: from there the trip goes on */
 var REST=28000,ENOUGH=144000;
@@ -1676,10 +1706,10 @@ function drawRoute(rt,a,b,startIsGps,stay){
   if(!map)return;clearRoute();
   if(map._gl){var G2=window.__treadGL,m=map._gl,id=G2.uid();
     G2.when(function(){m.addSource(id,{type:'geojson',data:G2.gj({type:'LineString',coordinates:rt.pts.map(function(p){return[p[1],p[0]]})})});
-     m.addLayer({id:id+'-case',type:'line',source:id,paint:{'line-color':PAL[THEME].casing,'line-width':9,'line-opacity':.55},layout:{'line-cap':'round','line-join':'round'}});
-     m.addLayer({id:id, type:'line',source:id,paint:{'line-color':PAL[THEME].route,'line-width':5},layout:{'line-cap':'round','line-join':'round'}});});
+     m.addLayer({id:id+'-case',type:'line',source:id,paint:{'line-color':PAL[THEME].casing,'line-width':['interpolate',['linear'],['zoom'],15,9,17,21],'line-opacity':.55},layout:{'line-cap':'round','line-join':'round'}});
+     m.addLayer({id:id, type:'line',source:id,paint:{'line-color':PAL[THEME].route,'line-width':['interpolate',['linear'],['zoom'],15,5,17,13]},layout:{'line-cap':'round','line-join':'round'}});});
     layers.push({_id:id+'-case'},{_id:id});
-    var dm=new maplibregl.Marker({color:'#D7A194',rotation:window.TreadUp?TreadUp.get():0}).setLngLat([b.lon,b.lat]).addTo(m);dm.getElement().classList.add('dest');layers.push({_marker:dm});   /* default marker anchors at its tip */
+    var dm=new maplibregl.Marker({color:'#D7A194',rotation:window.TreadUp?TreadUp.get():0,offset:tip()}).setLngLat([b.lon,b.lat]).addTo(m);dm.getElement().classList.add('dest');layers.push({_marker:dm});   /* default marker anchors at its tip */
     if(WHOLE===1){setTimeout(whole,0);return}   // a new route: again all of it
     if(stay)return;
     var lats=rt.pts.map(function(p){return p[0]}),lons=rt.pts.map(function(p){return p[1]});
@@ -1725,7 +1755,7 @@ function update(){
     ROUTE.off=false;
     along=loc.along;
     if(ROUTE.arrived&&ROUTE.here&&hav(G.pos,ROUTE.here)>233){stopNav();return}   // been there, driving on: that trip is over
-    if(follow&&map)map.panTo(G.pos,{animate:true});
+    if(follow&&map&&!BIRD)map.panTo(G.pos,{animate:true});
   }
   var k=nextStep(rt,along),st=rt.steps[k],rem=Math.max(0,rt.total-along);if(live&&rem<34&&!ROUTE.arrived){ROUTE.arrived=true;ROUTE.here=G.pos.slice();ROUTE.hereAt=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
   $('#nvman').textContent=st?mtxt(st.s):'Follow the route';
@@ -1857,7 +1887,8 @@ function go(played){   // played: the play button itself was pressed
       var Me=WAY==='car'&&window.TreadMemory,d=Me?Me.door(b):b,v=Me&&Me.way(a,b);   // his own door, and his own way when he always takes it (memory.js)
       return fetchRoute(a,d,true,v).then(function(r){if(v&&r.distance>v[2]*1.21){v=null;return fetchRoute(a,d,true)}return r},function(e){if(!v)throw e;v=null;return fetchRoute(a,d,true)}).then(function(r){
         var rt=buildRoute(r);rt.mine=!!v;ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label,b:b,door:d===b?null:d,from:[a.lat,a.lon]};saved().add(b);NAVF={active:false};
-        WHOLE=wholeWish()?1:0;follow=!WHOLE;drawRoute(rt,a,d,a.gps);if(WHOLE)setTimeout(function(){if(WHOLE===1)whole()},987);ROUTE.hold=true;update();syncMe();if(a.gps)tell(window.TreadTongue&&TreadTongue.say('ready')||'Your route is ready.',{rec:[['s:ready']],now:true});   // at once
+        var _look=wish(),_fly=_look==='bird'&&a.gps&&canFly();WHOLE=_look==='whole'?1:0;BIRD=0;follow=!WHOLE&&!_fly;drawRoute(rt,a,d,a.gps);if(WHOLE)setTimeout(function(){if(WHOLE===1)whole()},987);if(_fly)setTimeout(function(){if(ROUTE&&ROUTE.rt===rt&&!WHOLE)bird()},987);   // a glance at the whole trip, then down behind the car
+        ROUTE.hold=true;update();syncMe();if(a.gps)tell(window.TreadTongue&&TreadTongue.say('ready')||'Your route is ready.',{rec:[['s:ready']],now:true});   // at once
         var R=ROUTE;jamLook(R,R.rt.roads?3400:1300).then(function(){if(ROUTE!==R)return;update();return sayTrip({now:true})}).then(function(){if(ROUTE!==R)return;var w=window.TreadTraffic&&TreadTraffic.next(R.jams,0);if(w)return jamSay(R,w,0,{now:true})}).then(function(){if(ROUTE!==R)return;var w=newsNext(R,0);if(w)return newsSay(R,w,0,{now:true})}).then(function(){R.hold=false;if(ROUTE===R)update()});   // then where to, when and how far, and then the first turn
         setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });

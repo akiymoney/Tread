@@ -31,9 +31,10 @@ assert(!/#nvmap[^{]*\{[^}]*transform/.test(css),'map canvas never CSS-rotated');
 // Map: bearing -U, place labels text-rotate U; road labels follow their line.
 assert(s.includes('map._gl.setBearing(-U)'),'map setBearing(-U)');
 assert(s.includes("setLayoutProperty('label-place','text-rotate',U)"),'place labels text-rotate U');
-assert(s.includes("setLayoutProperty('label-road','text-rotate',0)"),'road labels not rotated');
+assert(s.includes("setLayoutProperty('label-road','text-rotate',BIRD?U:0)"),'road labels not rotated from above; upright like signs from behind the car');
+assert(s.includes('roll:-U'),'behind the car the map tilts toward the driver, also with the screen locked upright');
 // Pin and destination marker rotate U, pivot at the tip.
-assert(s.includes('if(!nav)turn=window.TreadUp?TreadUp.get():0'),'pin rotates U');
+assert(s.includes('U=window.TreadUp?TreadUp.get():0,kind=')&&s.includes('if(!nav)turn=U;'),'pin rotates U');
 assert(s.includes('rotation:window.TreadUp?TreadUp.get():0'),'destination marker rotates U at creation');
 assert(s.includes('l._marker.setRotation(U)'),'destination marker follows U changes');
 // One driver sheet: controls inside #driver, video/map outside, only sheet turns.
