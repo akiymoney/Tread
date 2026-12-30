@@ -33,6 +33,7 @@ import lines
 import reports
 import rests
 import places
+import waiting
 import recording_rules
 import sponsors
 import stills
@@ -243,10 +244,15 @@ def _owner(request: Request):
     require_auth(request)
 
 
+def _fitted(name: str) -> str:
+    """A page that takes photos, with the one script that brings every photo into shape."""
+    return _read(name).replace("<!--FIT-->", "<script>\n" + _read("banners/fit.js") + "\n</script>", 1)
+
+
 @app.get("/campaigns")
 def campaigns(request: Request):
     """For businesses: what a campaign is, Create account, Log in, and the sponsor's own page. Everything is inside the one file."""
-    html = (BASE / "campaigns.html").read_text(encoding="utf-8")
+    html = _fitted("campaigns.html")
     if accounts.read(SECRET, request.cookies.get(accounts.COOKIE)):        # logged in: their own page at once, without the sales page flashing by
         html = html.replace('data-view="about"', 'data-view="wait"', 1)
     return HTMLResponse(html, headers={"X-Frame-Options": "DENY", "Cache-Control": "private, no-store"})
@@ -257,12 +263,12 @@ def advertise():                                                           # the
     return RedirectResponse("/campaigns", status_code=301)
 
 
-async def _member(request: Request, work, login=False):
+async def _member(request: Request, work, login=False, most=13_000):
     if not SECRET:
         raise HTTPException(503, "TREAD_SECRET must be set")
     if request.method == "POST" and request.headers.get("origin") not in accounts.ORIGINS:
         raise HTTPException(403, "Open www.treadrive.com/campaigns")
-    if int(request.headers.get("content-length") or 0) > 13_000:
+    if int(request.headers.get("content-length") or 0) > most:
         raise HTTPException(413, "Too big")
     try:
         d = await request.json() if request.method == "POST" else {}
@@ -309,7 +315,17 @@ async def member_open(request: Request):
 
 @app.get("/api/campaigns/me")
 async def member_me(request: Request):
-    return await _member(request, lambda d: accounts.shown(accounts.me(_whose(request))))
+    return await _member(request, lambda d: waiting.page(accounts.me(_whose(request))))
+
+
+@app.post("/api/campaigns/send")
+async def member_send(request: Request):
+    return await _member(request, lambda d: waiting.send(accounts.me(_whose(request)), d), most=8_000_000)
+
+
+@app.post("/api/campaigns/leave")
+async def member_leave(request: Request):
+    return await _member(request, lambda d: waiting.leave(accounts.me(_whose(request)), d))
 
 
 @app.post("/api/campaigns/out")
@@ -347,7 +363,13 @@ def get_page():                                                            # the
 # ---- the sponsor card. Phones read; only the owner writes.
 @app.get("/admin/sponsors")
 def sponsor_desk():
-    return HTMLResponse((BASE / "banners" / "desk.html").read_text(encoding="utf-8"), headers={"X-Frame-Options": "DENY"})
+    return HTMLResponse(_fitted("banners/desk.html"), headers={"X-Frame-Options": "DENY"})
+
+
+@app.get("/admin/waiting")
+def waiting_desk():
+    """The owner's waiting line: what sponsors sent in, oldest first. The page is empty until he is logged in."""
+    return HTMLResponse(_fitted("banners/waiting.html"), headers={"X-Frame-Options": "DENY"})
 
 
 @app.get("/admin/results")
@@ -430,6 +452,16 @@ async def desk_save(request: Request):
 @app.post("/api/admin/sponsors/delete")
 async def desk_delete(request: Request):
     return await _desk(request, lambda d: sponsors.remove(d.get("id")))
+
+
+@app.get("/api/admin/waiting")
+async def desk_waiting(request: Request):
+    return await _desk(request, lambda d: waiting.line())
+
+
+@app.post("/api/admin/waiting")
+async def desk_decide(request: Request):
+    return await _desk(request, waiting.decide)
 
 
 @app.get("/api/light")

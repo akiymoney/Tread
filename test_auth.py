@@ -47,6 +47,9 @@ def test_sponsor_accounts():
     assert c.post("/api/campaigns/open", json={}, headers=ours).status_code == 400 and c.post("/api/campaigns/open", content=b"[", headers=ours).status_code == 400
     assert c.post("/api/campaigns/join/start", json={"name": "", "email": ""}, headers=ours).status_code == 400
     assert c.post("/api/campaigns/join", content=b"x" * 14000, headers=ours).status_code == 413
+    assert "window.Fit" in page.text and "<!--FIT-->" not in page.text and "window.Fit" in c.get("/admin/sponsors").text and "window.Fit" in c.get("/admin/waiting").text
+    assert c.post("/api/campaigns/send", json={}, headers=ours).status_code == 401 and c.post("/api/campaigns/leave", json={}, headers=ours).status_code == 401
+    assert TestClient(main.app, base_url="https://test").get("/api/admin/waiting").status_code == 401 and TestClient(main.app, base_url="https://test").post("/api/admin/waiting", json={}).status_code == 401   # the line is his alone
     c.cookies.set(accounts.COOKIE, accounts.note(main.SECRET, {"id": "0" * 32, "round": 1}))
     assert 'data-view="wait"' in c.get("/campaigns").text                      # logged in: their own page, not the sales page
     out = c.post("/api/campaigns/out", json={}, headers=ours); assert out.status_code == 200 and accounts.COOKIE + '=""' in out.headers["set-cookie"] and "HttpOnly" in out.headers["set-cookie"]

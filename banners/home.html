@@ -20,6 +20,7 @@ h2{font-size:13px;letter-spacing:.08em;opacity:.8;margin:var(--f34) 0 var(--f8)}
 <form id="loginbox" hidden><input name="username" value="tread" autocomplete="username" hidden><label for="pw">Your Tread password</label><input id="pw" type="password" autocomplete="current-password"><button>Log in</button></form>
 <div class="go">
 <a href="/admin/toy"><span><b>Toy world</b><span>BaYou-Light drives the toy car</span></span></a>
+<a href="/admin/waiting"><span><b>Waiting line</b><span>What sponsors sent in</span></span><strong id="wait"></strong></a>
 <a href="/admin/sponsors"><span><b>Sponsors</b><span>Add, change and end campaigns</span></span><strong id="live"></strong></a>
 <a href="/admin/results"><span><b>Results</b><span id="taps">Views and taps</span></span><strong id="seen"></strong></a>
 </div>
@@ -37,7 +38,7 @@ async function ask(u,body){let r;try{r=await fetch(u,body===undefined?{cache:'no
  const d=await r.json().catch(()=>({}));if(!r.ok){const e=Error(typeof d.detail==='string'?d.detail:'That did not work. Try again');e.status=r.status;throw e}return d}
 /* the links always work; the numbers need the login, and one question brings them all */
 async function load(){try{const l=(await ask('/api/admin/results?days=7')).sponsors,d=new Date(),day=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-'),c=l.filter(s=>s.id!=='plus'),p=l.find(s=>s.id==='plus'),sum=k=>c.reduce((n,s)=>n+s[k],0);
- $('loginbox').hidden=true;$('logout').hidden=false;say('');big('live',c.filter(s=>s.live&&(!s.until||s.until>=day)).length,'live now');big('seen',sum('seen'),sum('seen')===1?'view':'views');$('taps').textContent='Last 7 days, '+num(sum('taps'))+(sum('taps')===1?' tap':' taps');if(p)$('want').textContent=num(p.taps)+(p.taps===1?' phone wants':' phones want')+' it, last 7 days'}
+ $('loginbox').hidden=true;$('logout').hidden=false;say('');ask('/api/admin/waiting').then(d=>big('wait',d.sponsors.line.length,'waiting')).catch(()=>{});big('live',c.filter(s=>s.live&&(!s.until||s.until>=day)).length,'live now');big('seen',sum('seen'),sum('seen')===1?'view':'views');$('taps').textContent='Last 7 days, '+num(sum('taps'))+(sum('taps')===1?' tap':' taps');if(p)$('want').textContent=num(p.taps)+(p.taps===1?' phone wants':' phones want')+' it, last 7 days'}
  catch(e){if(e.status===401)$('loginbox').hidden=false;else say(e.message)}}
 $('loginbox').onsubmit=async e=>{e.preventDefault();try{await ask('/api/login',{password:$('pw').value});$('pw').value='';await load()}catch(x){say(x.message)}};
 $('logout').onclick=async()=>{try{await ask('/api/logout',{});location.reload()}catch(e){say(e.message)}};
