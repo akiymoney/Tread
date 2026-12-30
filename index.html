@@ -1419,7 +1419,7 @@ function onPos(p){
     else if(first||(follow&&ROUTE))map.setView(G.pos,first?15:map.getZoom(),{animate:!first});
     $('#nvrc').hidden=mode==='road';
   }
-  keepMiddle();if(G.acc<=89)TreadLast.keep(G.pos);
+  if(G.acc<=89)TreadLast.keep(G.pos);
   if(ROUTE&&ROUTE.mode==='gps')update();syncMe();
   startNote();
 }
@@ -1502,7 +1502,7 @@ map=treadMap();applyTheme();if(map&&map._gl){var north=function(){$('#nvrc').sty
 function signs(){var g=map&&map._gl,U=window.TreadUp?TreadUp.get():0;if(!g||!g.getLayer||!g.getLayer('label-road'))return;var a=BIRD?'viewport':'auto',k=BIRD+'/'+U;if(signs.was===k)return;signs.was=k;if(!BIRD)reach(false);$('#nvrc').style.setProperty('--north',(-g.getBearing()-(BIRD?0:U))+'deg');
  g.setLayoutProperty('label-road','text-pitch-alignment',a);g.setLayoutProperty('label-road','text-rotation-alignment',a);g.setLayoutProperty('label-road','text-rotate',BIRD?U:0);g.setLayoutProperty('label-road','text-size',BIRD?13:11)}
 function tip(){var U=window.TreadUp?TreadUp.get():0;return U===90?[14,0]:U===180?[0,14]:U===270?[-14,0]:[0,-14]}   // the pin's point on its spot, however the phone is held
-function applyUpMap(){var U=window.TreadUp?TreadUp.get():0;if(typeof syncMe==='function')syncMe();layers.forEach(function(l){if(l._marker&&l._marker.setRotation){l._marker.setRotation(U);l._marker.setOffset(tip())}});if(!map||!map._gl)return;if(BIRD&&follow)birdTo(0);else map._gl.setBearing(-U);
+function applyUpMap(){var U=window.TreadUp?TreadUp.get():0;if(typeof syncMe==='function')syncMe();layers.forEach(function(l){if(l._marker&&l._marker.setRotation){l._marker.setRotation(U);l._marker.setOffset(tip())}});if(!map||!map._gl)return;if(BIRD&&follow)birdTo(0);else if(WHOLE===1&&ROUTE)whole();else if(follow&&ROUTE&&G.pos)map._gl.jumpTo(Object.assign(flat(),{center:[G.pos[1],G.pos[0]]}));else map._gl.setBearing(-U);
  window.__treadGL.when(function(){if(map._gl.getLayer('label-place'))map._gl.setLayoutProperty('label-place','text-rotate',U);if(map._gl.getLayer('label-road'))signs()});
  var nv=$('#nvrc');if(nv)nv.style.setProperty('--north',(-map._gl.getBearing()-(BIRD?0:U))+'deg')}
 document.addEventListener('tread:up',applyUpMap);applyUpMap();
@@ -1526,7 +1526,11 @@ function comeBack(o){return !o.follow&&o.trip&&o.driving&&!o.held&&!o.card&&o.no
   setTimeout(function(){if(coming!==me)return;coming=0;follow=true;map.setView(G.pos,z)},650)},1000)})();
 /* one button, three looks, one after the other: from behind the car like a bird, straight from above, and the whole trip from door to door. Moved by a finger: a tap goes back to the look he had.
    The look he used last is how his next trip starts. The first time it is the bird */
-function flat(){return{bearing:-(window.TreadUp?TreadUp.get():0),pitch:0,roll:0,padding:{top:0,right:0,bottom:0,left:0}}}   // north on top, whichever way the phone is held: the needle turns with the map
+/* on a trip the car stands two thirds down, however the phone is held, so the road ahead has the room. Never closer than 34 to the trip card or the sponsor, also when he comes later. The arrow is 55 tall */
+function low(){var p={top:0,right:0,bottom:0,left:0};if(WHOLE===1||!ROUTE||ROUTE.arrived||ROUTE.mode!=='gps')return p;
+ var d=$('#driver'),h=d.offsetHeight,c=document.querySelector('.nvsum'),end=d.offsetWidth>h?h-64:c.offsetWidth?c.offsetTop-60:h,y=Math.max(h/2,Math.min(h*2/3,end-34-27.5));p[['top','right','bottom','left'][(window.TreadUp?TreadUp.get():0)/90]]=2*y-h;return p}
+function slid(){var p=map&&map._gl&&map._gl.getPadding();return !!p&&p.top+p.right+p.bottom+p.left>0}
+function flat(){return{bearing:-(window.TreadUp?TreadUp.get():0),pitch:0,roll:0,padding:low()}}   // north on top, whichever way the phone is held: the needle turns with the map
 function northUp(){BIRD=0;if(map&&map._gl)map._gl.jumpTo(flat())}
 var WHOLE=0;                                             // 1: the whole trip is in sight, 2: and then moved by a finger
 var LIFT=0,BIRD=0,HELD=0,birdH=null,birdOf=null,birdZ=0;        // flying; a finger on the map; the way we look, on which trip; how much closer or further he likes it
@@ -1546,13 +1550,12 @@ function birdTo(ms){if(!map||!map._gl||!G.pos||!ROUTE||mode==='road'||HELD)retur
  if(birdOf!==ROUTE.b){birdOf=ROUTE.b;birdH=null}
  if(birdH==null||G.speed>1&&G.heading!=null&&Math.abs((h-birdH+540)%360-180)>3)birdH=h;   // standing still, he keeps looking where he looked
  reach(U%180!==0);
- map._gl.easeTo(Object.assign({center:[G.pos[1],G.pos[0]],zoom:Math.max(13,Math.min(19,birdZoom(G.speed)+birdZ)),bearing:birdH,pitch:55,roll:-U,padding:flat().padding,duration:ms,easing:ms===987?function(t){return t}:pace}))}
+ map._gl.easeTo(Object.assign({center:[G.pos[1],G.pos[0]],zoom:Math.max(13,Math.min(19,birdZoom(G.speed)+birdZ)),bearing:birdH,pitch:55,roll:-U,padding:low(),duration:ms,easing:ms===987?function(t){return t}:pace}))}
 function pace(t){return 1-Math.pow(1-t,4)}   // the curve of the cards
 function canFly(){return !!(map&&map._gl&&map._gl.setRoll&&ROUTE&&ROUTE.mode==='gps'&&!ROUTE.arrived&&fresh())}
 function bird(){if(!canFly()){near();return}WHOLE=0;BIRD=1;follow=true;birdZ=0;syncMe();birdTo(987);lookLabel()}
-/* where to look so that all points lie inside the free part of the map: box = [left,top,right,bottom] in a view of w x h. With at, that spot stands in the very middle, like in the other two looks */
-function fitAll(pts,w,h,box,at){var x0=9,x1=-9,y0=9,y1=-9;pts.forEach(function(p){var x=p[1]/360+.5,s=Math.sin(Math.max(-85,Math.min(85,p[0]))*Math.PI/180),y=.5-Math.log((1+s)/(1-s))/4/Math.PI;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);if(p===at)at=[x,y]});
- if(at){var m=Math.min((w/2-box[0])/Math.max(1e-9,at[0]-x0),(box[2]-w/2)/Math.max(1e-9,x1-at[0]),(h/2-box[1])/Math.max(1e-9,at[1]-y0),(box[3]-h/2)/Math.max(1e-9,y1-at[1]));return{center:[(at[0]-.5)*360,Math.atan(Math.sinh(Math.PI*(1-2*at[1])))*180/Math.PI],zoom:Math.max(1,Math.min(15,Math.log(m/512)/Math.LN2))}}
+/* where to look so that all points lie inside the free part of the map: box = [left,top,right,bottom] in a view of w x h. */
+function fitAll(pts,w,h,box){var x0=9,x1=-9,y0=9,y1=-9;pts.forEach(function(p){var x=p[1]/360+.5,s=Math.sin(Math.max(-85,Math.min(85,p[0]))*Math.PI/180),y=.5-Math.log((1+s)/(1-s))/4/Math.PI;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
  var z=Math.max(1,Math.min(15,Math.log(Math.min((box[2]-box[0])/Math.max(1e-9,x1-x0),(box[3]-box[1])/Math.max(1e-9,y1-y0))/512)/Math.LN2)),k=512*Math.pow(2,z),x=(x0+x1)/2+(w/2-(box[0]+box[2])/2)/k,y=(y0+y1)/2+(h/2-(box[1]+box[3])/2)/k;
  return{center:[(x-.5)*360,Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI],zoom:z}}
 function freeBox(){var m=$('#nvmap').getBoundingClientRect(),w=m.width,h=m.height,U=window.TreadUp?TreadUp.get():0,b=[0,0,w,h];
@@ -1560,12 +1563,10 @@ function freeBox(){var m=$('#nvmap').getBoundingClientRect(),w=m.width,h=m.heigh
   var cut=[q[2],q[3],w-q[0],h-q[1]],n=0;for(var k=1;k<4;k++)if(cut[k]/(k%2?h:w)<cut[n]/(n%2?h:w))n=k;if(cut[n]>.5*(n%2?h:w))return;if(n<2)b[n]=Math.max(b[n],cut[n]);else b[n]=Math.min(b[n],(n%2?h:w)-cut[n])});
  var D=$('#driver');if(D.offsetWidth>D.offsetHeight){var i=U===90?0:U===270?2:U===180?1:3;if(i<2)b[i]=Math.max(b[i],72);else b[i]=Math.min(b[i],(i%2?h:w)-72)}   // held sideways: the sponsor stands beside the trip card
  var a=U*Math.PI/180,c=Math.round(Math.cos(a)),s=Math.round(Math.sin(a)),W=c?w:h,H=c?h:w,t=function(x,y){x-=w/2;y-=h/2;return[W/2+x*c+y*s,H/2-x*s+y*c]},p=t(b[0],b[1]),q=t(b[2],b[3]);   // held sideways: north is at the side
- b=[Math.min(p[0],q[0])+34,Math.min(p[1],q[1])+55,Math.max(p[0],q[0])-34,Math.max(p[1],q[1])-34];return[W,H,b[2]-b[0]>89&&b[3]-b[1]>89?b:[34,34,W-34,H-34]]}   // the pin stands 41 px above its spot
-function whole(){if(!map||!ROUTE)return;var P=ROUTE.rt.pts.concat(fresh()?[G.pos]:[]),f=freeBox(),v=fitAll(P,f[0],f[1],f[2],fresh()&&P[P.length-1]);WHOLE=1;BIRD=0;follow=false;syncMe();
+ b=[Math.min(p[0],q[0])+55,Math.min(p[1],q[1])+55+(c>0?21:0),Math.max(p[0],q[0])-55,Math.max(p[1],q[1])-(c>0?34:55)];return[W,H,b[2]-b[0]>89&&b[3]-b[1]>89?b:[34,34,W-34,H-34]]}   // the pin stands 41 px above its spot
+function whole(){if(!map||!ROUTE)return;var P=ROUTE.rt.pts.concat(fresh()?[G.pos]:[]),f=freeBox(),v=fitAll(P,f[0],f[1],f[2]);WHOLE=1;BIRD=0;follow=false;syncMe();
  if(map._gl)map._gl.easeTo(Object.assign(flat(),{center:v.center,zoom:v.zoom,duration:610,easing:pace}));else map.fitBounds(L.latLngBounds(P),{padding:[55,55]});lookLabel()}
-/* on the way, the arrow stays in the middle of the whole trip too */
-function keepMiddle(){if(WHOLE!==1||!map||!map._gl||HELD||map._gl.isMoving())return;var q=map._gl.project([G.pos[1],G.pos[0]]),e=$('#nvmap');if(Math.hypot(q.x-e.clientWidth/2,q.y-e.clientHeight/2)>5)whole()}
-function near(){WHOLE=0;BIRD=0;follow=true;if(map&&fresh()){syncMe();var z=ROUTE?lookZoom(377):Math.max(15,map.getZoom());if(map._gl&&ROUTE){follow=false;map._gl.easeTo(Object.assign(flat(),{center:[G.pos[1],G.pos[0]],zoom:z,duration:610}));setTimeout(function(){if(!WHOLE&&!BIRD){follow=true;northUp();if(fresh())map.setView(G.pos,z)}},650)}else{northUp();map.setView(G.pos,z)}}else{northUp();if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()}lookLabel()}
+function near(){WHOLE=0;BIRD=0;follow=true;if(map&&fresh()){syncMe();var z=ROUTE?lookZoom(377):Math.max(15,map.getZoom());if(map._gl&&(ROUTE||slid())){follow=false;map._gl.easeTo(Object.assign(flat(),{center:[G.pos[1],G.pos[0]],zoom:z,duration:610}));setTimeout(function(){if(!WHOLE&&!BIRD){follow=true;northUp();if(fresh())map.setView(G.pos,z)}},650)}else{northUp();map.setView(G.pos,z)}}else{northUp();if(window.TreadNav&&TreadNav.startGps)TreadNav.startGps()}lookLabel()}
 /* what the next tap does */
 function nextLook(o){if(!o.trip)return'near';if(o.look==='bird')return o.follow?'near':'bird';if(o.look==='near')return o.follow&&o.zoom>=13.5?'whole':'near';return o.fly?'bird':'near'}
 function lookNext(){return nextLook({trip:!!(ROUTE&&!ROUTE.arrived),look:WHOLE?'whole':BIRD?'bird':'near',follow:follow,zoom:map?map.getZoom():0,fly:canFly()})}
@@ -1575,7 +1576,7 @@ $('#nvrc').onclick=function(){var n=lookNext();if(ROUTE&&!ROUTE.arrived)wish(n);
 if(map&&map._gl){['dragstart','zoomstart'].forEach(function(n){map._gl.on(n,function(e){if(WHOLE&&e&&e.originalEvent)WHOLE=2})});
  ['rotatestart','pitchstart'].forEach(function(n){map._gl.on(n,function(e){if(BIRD&&e&&e.originalEvent)follow=false})});
  map._gl.on('zoomend',function(e){if(BIRD&&follow&&e&&e.originalEvent)birdZ=map.getZoom()-birdZoom(G.speed)})}   // pinched: that is how close he likes it, for this trip
-setInterval(function(){if((WHOLE||BIRD)&&(!ROUTE||ROUTE.arrived)){if(ROUTE||BIRD)near();else{WHOLE=0;follow=true}}lookLabel()},1000);
+setInterval(function(){if((WHOLE||BIRD||follow&&slid())&&(!ROUTE||ROUTE.arrived)){if(ROUTE||BIRD||slid())near();else{WHOLE=0;follow=true}}lookLabel()},1000);
 /* there: the trip ends by itself, 28 seconds after the car came to rest. The sponsor's card comes up 5 seconds after that and stays 24, so both leave together and the trip card never drops back down.
    By the clock, not by counting: a phone that slept in a pocket ends it the moment it wakes, and a garage without GPS ends it too. A stop on the way (trae.js) stays: from there the trip goes on */
 var REST=28000,ENOUGH=144000;
@@ -1892,7 +1893,7 @@ function go(played){   // played: the play button itself was pressed
       var Me=WAY==='car'&&window.TreadMemory,d=Me?Me.door(b):b,v=Me&&Me.way(a,b);   // his own door, and his own way when he always takes it (memory.js)
       return (v?fetchRoute(a,d,v):routeOn(a,d)).then(function(r){if(v&&r.distance>v[2]*1.21){v=null;return routeOn(a,d)}return r},function(e){if(!v)throw e;v=null;return routeOn(a,d)}).then(function(r){
         var rt=buildRoute(r);rt.mine=!!v;ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label,b:b,door:d===b?null:d,from:[a.lat,a.lon]};saved().add(b);NAVF={active:false};
-        var _look=wish(),_fly=_look==='bird'&&a.gps&&canFly();WHOLE=_look==='whole'?1:0;BIRD=0;follow=!WHOLE&&!_fly;drawRoute(rt,a,d,a.gps);if(WHOLE)setTimeout(function(){if(WHOLE===1)whole()},987);if(_fly)setTimeout(function(){if(ROUTE&&ROUTE.rt===rt&&!WHOLE)bird()},987);   // a glance at the whole trip, then down behind the car
+        var _look=wish(),_fly=_look==='bird'&&a.gps&&canFly();WHOLE=_look==='whole'?1:0;BIRD=0;follow=!WHOLE&&!_fly;drawRoute(rt,a,d,a.gps);if(WHOLE)setTimeout(function(){if(WHOLE===1)whole()},987);if(_fly||a.gps&&!WHOLE)setTimeout(function(){if(ROUTE&&ROUTE.rt===rt&&!WHOLE&&(_fly||follow))(_fly?bird:near)()},987);   // a glance at the whole trip, then down behind the car
         ROUTE.hold=true;update();syncMe();if(a.gps)tell(window.TreadTongue&&TreadTongue.say('ready')||'Your route is ready.',{rec:[['s:ready']],now:true});   // at once
         var R=ROUTE;jamLook(R,R.rt.roads?3400:1300).then(function(){if(ROUTE!==R)return;update();return sayTrip({now:true})}).then(function(){if(ROUTE!==R)return;var w=window.TreadTraffic&&TreadTraffic.next(R.jams,0);if(w)return jamSay(R,w,0,{now:true})}).then(function(){if(ROUTE!==R)return;var w=newsNext(R,0);if(w)return newsSay(R,w,0,{now:true})}).then(function(){R.hold=false;if(ROUTE===R)update()});   // then where to, when and how far, and then the first turn
         setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
