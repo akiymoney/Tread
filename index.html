@@ -1255,22 +1255,29 @@ renderFlags();draw();
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="https://unpkg.com/maplibre-gl@5.7.3/dist/maplibre-gl.js"></script>
 <script>
 /* One "up", set by gravity (TREAD_ONE_UP_SPEC): d = how the phone is held,
-   a = screen.orientation.angle, U = (d-a+360)%360. Everything the driver
+   s = which way the screen shows, a = screen.orientation.angle, U = (s-a+360)%360.
+   d counts once it was held that way for WAIT ms. s follows it, except: never upside
+   down by itself, and not while the screen is locked (menu, Screen). The camera
+   always goes by d (cam), so a locked screen never turns the road for the detector. Everything the driver
    reads rotates by U (mapui.css, html[data-up]); the camera video never
    rotates; the detector frame rotates (360-U). Computed here, in one place,
    running in both views with or without the camera. When the browser has
    already turned the page, U is 0 and nothing turns twice. */
 (function(){
-var d=0,U=0,grav=null,ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+var WAIT=987,U=null,grav=null,next=0,since=0,ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
 function held(x,y){if(ios){x=-x;y=-y}var ax=Math.abs(x),ay=Math.abs(y);
- if(ax>ay*1.4)return x>0?90:270;if(ay>ax*1.4)return y>0?0:180;return d} /* flat or in between: keep last */
+ if(Math.max(ax,ay)<3)return d;if(ax>ay*1.4)return x>0?90:270;if(ay>ax*1.4)return y>0?0:180;return d} /* flat or in between: keep last */
 function angle(){var a=window.screen&&screen.orientation?screen.orientation.angle:0;return((Math.round((a||0)/90)*90)%360+360)%360}
 function upFor(dd,a){return(dd-a+360)%360}
-function apply(){var n=upFor(d,angle());if(n===U&&document.documentElement.dataset.up!=null)return;U=n;
+var was=angle(),d=was,s=was,lock=false;try{var kept=localStorage.getItem('tread-still');if(/^(0|90|180|270)$/.test(kept)){s=+kept;lock=true}}catch(e){}
+function show(){if(!lock&&(d!==180||angle()===180))s=d}
+function feel(h,t){if(h===d){next=d;return}if(h!==next){next=h;since=t}if(t-since>=WAIT){d=h;show()}}   /* a swing of the arm is not a turn */
+function apply(){var a=angle();if(a!==was){was=d=next=a;show()}   /* the phone turned the page itself: nothing turns twice */
+ var n=upFor(s,a);if(n===U)return;U=n;
  document.documentElement.dataset.up=U;document.documentElement.style.setProperty('--up',U+'deg');
  document.dispatchEvent(new CustomEvent('tread:up',{detail:{up:U,held:d}}))}
-window.TreadUp={get:function(){return U},held:function(){return d},grav:function(){return grav}};
-window.addEventListener('devicemotion',function(e){var g=e.accelerationIncludingGravity;if(!g||g.x==null)return;grav={x:g.x,y:g.y};d=held(g.x,g.y);apply()});
+window.TreadUp={get:function(){return U},cam:function(){return upFor(d,angle())},locked:function(){return lock},lock:function(on){lock=on;try{on?localStorage.setItem('tread-still',s):localStorage.removeItem('tread-still')}catch(e){}show();apply()},held:function(){return d},grav:function(){return grav}};
+window.addEventListener('devicemotion',function(e){var g=e.accelerationIncludingGravity;if(!g||g.x==null)return;var h=held(g.x,g.y);if(!grav){d=h;show()}grav={x:g.x,y:g.y};feel(h,performance.now());apply()});   // opened sideways: right from the start
 window.addEventListener('orientationchange',apply);window.addEventListener('resize',apply);
 if(window.screen&&screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener('change',apply);
 document.addEventListener('pointerdown',function(){if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(function(){})},{once:true});
@@ -2044,7 +2051,7 @@ startNote();
  }
  /* held upright: one note in the middle, gone the moment the phone is turned. A touch puts it away until the camera starts again */
  var turnE=null,turnOff=false;
- function upright(){var U=window.TreadUp?TreadUp.get():0;return(window.innerHeight>window.innerWidth)===(U%180===0)}
+ function upright(){var U=window.TreadUp?TreadUp.cam():0;return(window.innerHeight>window.innerWidth)===(U%180===0)}
  function turnNote(){var L=laneShow,on=!!(stream&&!turnOff&&L&&L.error==='landscape_only'&&Date.now()-L.t<=3000&&upright());if(!on){if(turnE)turnE.hidden=true;return}
   if(!turnE){turnE=document.createElement('div');turnE.id='turn-note';turnE.setAttribute('role','status');turnE.innerHTML='<b>Turn your phone sideways for lane and vehicle detection.</b><span>Please keep your eyes on the road.</span>';turnE.onclick=function(){turnOff=true;turnNote()};(document.getElementById('driver')||document.body).appendChild(turnE)}
   turnE.hidden=false}
@@ -2260,7 +2267,7 @@ startNote();
      if(!camWanted||!ws||ws.readyState!==1||v.readyState<2)return;if(ws.local?!ws.free():ws.bufferedAmount>0)return;if(Date.now()-Math.max(wsOpenedAt,lastResultAt)>15000){try{ws.close()}catch(e){}return}
      syncHint();
      var vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return;
-     var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc);var U=window.TreadUp?TreadUp.get():0;autoRot=(360-U)%360;var r=rot=(autoRot+manualRot)%360;if(r!==dispRot){applyDispRot(r);draw()}if(rec&&recRot!==null&&r!==recRot){stopRec(false);startRec(true)}
+     var sc=640/Math.max(vw,vh),sw=Math.round(vw*sc),sh=Math.round(vh*sc);var U=window.TreadUp?TreadUp.cam():0;autoRot=(360-U)%360;var r=rot=(autoRot+manualRot)%360;if(r!==dispRot){applyDispRot(r);draw()}if(rec&&recRot!==null&&r!==recRot){stopRec(false);startRec(true)}
      cap.width=(r===90||r===270)?sh:sw;cap.height=(r===90||r===270)?sw:sh;sentW=cap.width;sentH=cap.height;
      var c=cap.getContext('2d');c.save();c.translate(cap.width/2,cap.height/2);c.rotate(r*Math.PI/180);c.drawImage(v,-sw/2,-sh/2,sw,sh);c.restore();
      if(fol)try{folFrame(cap,r);fol.key(seq)}catch(e){folStop();fol=null}

@@ -61,4 +61,23 @@ for(const line of oneUp.split('\n')){
   if(!line.includes('--up')&&!/rotate\((90|180|270)deg\)/.test(line))continue;
   assert(/data-up/.test(line),'unscoped One-Up rule would change U=0: '+line);
 }
+// The real thing, played through: a phone, its gravity, its own turning, its memory.
+const src=s.slice(s.indexOf('(function(){\nvar WAIT=987'),s.indexOf('</script>',s.indexOf('var WAIT=987')));
+function phone(store,a0){const on={},w={t:0,a:a0||0,ups:[],store:store||{}},el={dataset:{},style:{setProperty(){}}},scr={orientation:{get angle(){return w.a},addEventListener(){}}};
+  const win={screen:scr,addEventListener(k,f){(on[k]=on[k]||[]).push(f)}};
+  new Function('window','screen','document','navigator','localStorage','performance','CustomEvent',src)(win,scr,{documentElement:el,addEventListener(){},dispatchEvent(e){w.ups.push(e.detail.up)}},{userAgent:'Android'},
+    {getItem:k=>k in w.store?w.store[k]:null,setItem(k,v){w.store[k]=String(v)},removeItem(k){delete w.store[k]}},{now:()=>w.t},function(n,o){this.detail=o.detail});
+  w.up=win.TreadUp;w.hold=(v,ms)=>{for(let i=0;i<ms/16;i++){w.t+=16;on.devicemotion.forEach(f=>f({accelerationIncludingGravity:{x:v[0],y:v[1]}}))}};w.turn=a=>{w.a=a;on.resize.forEach(f=>f())};return w}
+{const p=phone();p.hold(vec[0],500);p.ups.length=0;
+  for(let i=0;i<20;i++){p.hold(vec[90],600);p.hold(vec[0],300);p.hold(vec[270],600);p.hold([.5,.1],300);p.hold(vec[0],200)}
+  assert.deepStrictEqual(p.ups,[],'walking: swings under a second turn nothing');
+  p.hold([2.5,.3],5000);assert.strictEqual(p.up.get(),0,'lying nearly flat: nothing to go by');
+  p.hold(vec[180],5000);assert.strictEqual(p.up.get(),0,'never upside down');assert.strictEqual(p.up.cam(),180,'the camera still knows');
+  p.hold(vec[90],900);assert.strictEqual(p.up.get(),0);p.hold(vec[90],200);assert.strictEqual(p.up.get(),90,'held for a second: it turns');
+  p.up.lock(true);p.hold(vec[0],3000);assert.deepStrictEqual([p.up.get(),p.up.cam()],[90,0],'locked: the screen stays, the camera goes by the phone');
+  const q=phone(p.store);q.hold(vec[0],3000);assert(q.up.locked()&&q.up.get()===90,'still locked the next time');
+  q.up.lock(false);assert.strictEqual(q.up.get(),0,'unlocked: right away the way it is held');assert(!('tread-still'in q.store))}
+{const p=phone();p.hold(vec[0],300);p.ups.length=0;p.hold(vec[90],500);p.turn(90);p.hold(vec[90],3000);assert.deepStrictEqual(p.ups,[],'the phone turned the page itself: nothing turns twice');
+  p.turn(0);p.hold(vec[0],2000);p.up.lock(true);p.turn(90);p.hold(vec[90],2000);assert.strictEqual(p.up.get(),270,'locked, and the phone turns the page: turned back')}
+{const p=phone();p.hold(vec[270],16);assert.strictEqual(p.up.get(),270,'opened sideways')}
 console.log('test_rotation: ok (one up, 16 combos, ios signs, flat keeps last)');
