@@ -144,9 +144,9 @@ body[data-route] #m-nav .nvsum{padding:8px;gap:5px}
 #nvrc{width:34px;height:34px;min-height:34px}
 
 /* all cards more see-through: 64% to 55% opacity */
-:root{--card:rgba(255,255,255,.55);--glass:rgba(255,255,255,.13);--glass-open:rgba(255,255,255,.34);--mist:2px}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.13);--glass-open:rgba(16,34,56,.34)}}
-:root[data-theme="dark"]{--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.13);--glass-open:rgba(16,34,56,.34)}
+:root{--card:rgba(255,255,255,.55);--glass:rgba(255,255,255,.13);--glass-open:rgba(255,255,255,.55);--mist:2px}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.13);--glass-open:rgba(16,34,56,.55)}}
+:root[data-theme="dark"]{--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.13);--glass-open:rgba(16,34,56,.55)}
 
 /* C: same center height as + (55px vs 34px = 10.5px lift); horizontal unchanged */
 #nvrc{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 10.5px)}
@@ -584,5 +584,5 @@ body[data-route] #m-nav#m-nav #sponsor{left:calc(var(--x) + 241px);right:auto;ma
    Its words carry a thin halo in the ground color, like the street names. In camera view it stays thicker, a road moves behind it */
 #m-nav:has(#nvstage.road){--glass:rgba(16,34,56,.64);--glass-open:var(--glass);--mist:13px}
 #m-nav#m-nav#m-nav#m-nav#m-nav#m-nav :is(#nvst,#nvpanel,.nvinfo,#traepill,#traebox,#dock-fab,.dk:not([aria-expanded="true"]),.nvsum,#nvtg:not(.locked),#nvrc){background:var(--glass);-webkit-backdrop-filter:blur(var(--mist));backdrop-filter:blur(var(--mist))}
-#traebox,.nvsum,#nvpanel:not(.collapsed){--glass:var(--glass-open)}   /* what there is to read is darker than the buttons, all three the same 34 percent: his open box, the trip card, the open search */
+#traebox,.nvsum,#nvpanel:not(.collapsed){--glass:var(--glass-open)}   /* what there is to read is darker than the buttons, all three the same 55 percent: his open box, the trip card, the open search */
 #m-nav :is(#nvst,#nvpanel,#traepill,#traebox,.nvsum){text-shadow:0 0 2px var(--bg1),0 0 3px var(--bg1),0 0 5px var(--bg1)}
