@@ -1705,7 +1705,10 @@ function ownOne(q,n){return TreadMaps.find(q,fresh()?G.pos:null).then(function(a
 /* a new route while he drives has to go on the way he is going. The route service knows places, not directions: so it hears where he was a moment ago, through where he is now, to where he goes. Then it does not send him back */
 var TRAIL=[];                                            // the last 34 seconds of driving. On this phone, gone after that
 function behind(T,p,now){for(var i=T.length-1;i>=0&&T.length&&now-T[T.length-1][0]<5000;i--)if(hav(T[i][1],p)>=55)return T[i][1];return null}
-function routeOn(a,b){var t=WAY==='car'&&behind(TRAIL,[a.lat,a.lon],Date.now());return t?fetchRoute({lat:t[0],lon:t[1]},b,[a.lat,a.lon]).catch(function(){return fetchRoute(a,b)}):fetchRoute(a,b)}
+/* just opened, and already rolling: no drive to look back on yet, but the phone knows which way it goes. The same, from 34 m behind, unless that lands on another road */
+function rolls(g,now){return g.speed>2.5&&g.heading!=null&&g.acc<=34&&now-g.ts<5000?[g.pos[0]-Math.cos(g.heading*RAD)*34/111195,g.pos[1]-Math.sin(g.heading*RAD)*34/(111195*Math.cos(g.pos[0]*RAD))]:null}
+function routeOn(a,b){var now=Date.now(),t=WAY==='car'&&behind(TRAIL,[a.lat,a.lon],now),g=!t&&WAY==='car'&&hav(G.pos||[0,0],[a.lat,a.lon])<34?rolls(G,now):null,from=t||g;if(!from)return fetchRoute(a,b);
+ return fetchRoute({lat:from[0],lon:from[1]},b,[a.lat,a.lon]).then(function(r){var l=t?null:locate(buildRoute(r),[a.lat,a.lon]);if(l&&(l.d>34||l.along>89))throw 0;return r}).catch(function(){return fetchRoute(a,b)})}
 function fetchRoute(a,b,via){
   var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},15000);
   return TreadMaps.own().then(function(own){if(own)return TreadMaps.route(a,b,ctl.signal,{way:WAY,via:via?[via[0],via[1]]:undefined});if(WAY!=='car')throw new Error('say:Bike and walking routes are not available right now.');return osrm(a,b,ctl.signal)}).then(function(x){clearTimeout(to);return x},function(e){clearTimeout(to);throw e});

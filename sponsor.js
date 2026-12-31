@@ -4,7 +4,7 @@
    On a trip it comes 5 seconds after the trip card, on the open map 5 seconds after the map. Up from the bottom edge, it stands 24 seconds, is away for a while, and comes again.
    A trip starts or ends: the card goes, and the other bucket takes over. The trip card moves up to make room and is otherwise left alone.
    Each picture has its own tap: it opens a link, leads to the shop, or calls it.
-   The same rhythm all along the trip, driving or standing. Never in Trae's voice, never over the camera.
+   Never while driving: the moment the car rolls it goes, and it stays away until the car has stood for a while, so not at a red light either. Never in Trae's voice, never over the camera.
    A campaign may be meant for the surroundings of one place: this phone checks that itself, its position goes nowhere. What is sent is that a card was seen or tapped, and nothing about the driver. */
 (function(root){
 'use strict';
@@ -12,11 +12,14 @@ var BOARD=[['Your business here','Advertise with us'],['Own a business?','Put it
 /* several campaigns share the place: see draw */
 var STAY=24000,AFTER=5000,AWAY={trip:13000,map:13000};                                 // in sight (ms); behind the trip card or the open map; away until the next one, unless the owner set another pause for that bucket
 var SEEN=5000;                                                         // it counts as seen after this long
+var ROLLS=2.5,PARKED=144000;                                           // m/s: this is driving; and this long after it (ms) it is still a drive
 var EACH=8000;                                                         // several pictures take turns, this long each. One alone stays the whole time
 var safe=function(l){return !l||/^https:\/\//.test(l)};
 /* a tap that is more than a link: {act:'go',to:{lat,lon,name}} or {act:'call',phone} */
 function does(p){var t=p&&p.tap;return !!t&&(t.act==='go'?!!t.to&&!!t.to.name&&isFinite(t.to.lat)&&isFinite(t.to.lon):t.act==='call'&&/^\+?[0-9]{7,15}$/.test(t.phone))}
 function running(list,day){return (Array.isArray(list)?list:[]).filter(function(s){return s&&s.name&&s.pics&&s.pics.length&&s.pics.length<4&&safe(s.link)&&s.pics.every(function(p){return p&&safe(p.link)&&(!p.tap||does(p))&&/^\/api\/sponsors\/[0-9a-f]+\.webp$/.test(p.src)})&&(!s.until||day<=s.until)})}
+/* rolled = when the car last rolled. Before the first time it stands where the trip begins */
+function driving(rolled,now){return rolled>0&&now-rolled<PARKED}
 /* which turn it is after ms */
 function turn(n,ms){return n>1?Math.min(Math.floor(ms/EACH),Math.ceil(STAY/EACH)-1):0}
 /* chance, at two levels. Which campaign: drawn anew every time the card comes up, each with the same chance, however many one sponsor has.
@@ -28,7 +31,7 @@ function bucket(list,place){return list.filter(function(s){var w=s.spot||'trip';
 /* the campaigns meant for where this phone is now: those for everywhere, and those whose place is near enough */
 function local(list,pos){return list.filter(function(s){var z=s.area;if(!z)return true;if(!pos)return false;var r=Math.PI/180,x=Math.sin((z.lat-pos[0])*r/2),y=Math.sin((z.lon-pos[1])*r/2);
  return 2*6371*Math.asin(Math.min(1,Math.sqrt(x*x+Math.cos(pos[0]*r)*Math.cos(z.lat*r)*y*y)))<=z.miles*1.609344})}
-if(typeof module!=='undefined'){module.exports={does:does,running:running,turn:turn,draw:draw,shuffle:shuffle,local:local,bucket:bucket};return}
+if(typeof module!=='undefined'){module.exports={driving:driving,does:does,running:running,turn:turn,draw:draw,shuffle:shuffle,local:local,bucket:bucket};return}
 var d=new Date(),day=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
 var all=[],next=null,heard=false,home=document.getElementById('driver');
 if(!home||root.TREAD_CARDS)return;
@@ -61,8 +64,14 @@ a.addEventListener('click',function(e){if(!a.hasAttribute('href'))return;tell('t
  e.preventDefault();tell('go');var t=on.tap.to,p={lat:t.lat,lon:t.lon,label:t.name.toLowerCase().indexOf(cur.name.toLowerCase())===0?t.name:cur.name+', '+t.name};if(root.TreadTalk&&TreadTalk.stop)TreadTalk.stop(p);else TreadNav.to(p)});   // a picture without a link opens nothing, so it is no tap
 function up(s){var e=$(s);return !!e&&!e.hidden&&e.getClientRects().length>0}
 function show(on){a.classList.toggle('up',on);document.body.classList.toggle('sponsored',on);a.tabIndex=on?0:-1;a.setAttribute('aria-hidden',String(!on))}
+var rolled=0,mark=null;
+/* some phones tell no speed: then 34 m in 8 seconds do */
+function rolling(g,now){if(!g||!g.pos||now-g.ts>30000)return false;if(g.speed>ROLLS)return true;if(g.acc>34||mark&&now-mark.t<8000)return false;var r=Math.PI/180,m=mark,p=g.pos;mark={t:now,p:p.slice()};
+ return !!m&&now-m.t<13000&&6371000*Math.hypot((p[0]-m.p[0])*r,(p[1]-m.p[1])*r*Math.cos(p[0]*r))>34}
 function look(){var nav=root.TreadNav,g=nav&&nav.gps(),t=nav&&nav.trip(),now=Date.now(),on=till>0,place=document.body.dataset.route?'trip':'map',is=place==='map'?'map':t&&up('.nvsum')?t.id:null;
  function away(ms){if(on)show(false);on=false;till=0;due=now+ms}
+ if(rolling(g,now))rolled=now;
+ if(driving(rolled,now)){away(AFTER);return}                                                       // eyes on the road
  if(is===null){away(AFTER);at=null;return}                                                          // the trip card comes first
  if(is!==at){if(now-asked>21000)ask();at=is;away(AFTER)}                                            // the map opens, a new route, or the end of one
  var ok=!!nav&&heard&&!$('#nvstage').classList.contains('road')&&!$('#nvpanel:not(.collapsed):focus-within')&&!$('#install.up')&&!['#nvsheet','#nvpl','#shop','#tell'].some(up);
