@@ -3,7 +3,8 @@
 Kept in the database Tread already has (DATABASE_URL), in one table of its own that is made on first use and starts with
 what is in the banners folder. Without a database, or while it does not answer, that folder is what the phones get.
 Only what the sponsor wants shown is in here. A campaign may be for everywhere or for the surroundings of one place; the phone checks that
-itself and never says where it is. Counted is how often a card was seen and tapped, one total per campaign and day. Never by whom.
+itself and never says where it is. Two buckets, each with its own campaigns and its own pause: "trip", the card that comes with the trip card, and
+"map", the card on the open map while nobody is on a trip. Counted is how often a card was seen and tapped, one total per campaign and day. Never by whom.
 """
 import base64
 import binascii
@@ -33,14 +34,17 @@ LATER = ("ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS area jsonb",       # add
          "CREATE TABLE IF NOT EXISTS sponsor_counts (sponsor text NOT NULL, day date NOT NULL, seen integer NOT NULL DEFAULT 0, taps integer NOT NULL DEFAULT 0, PRIMARY KEY (sponsor, day))",
          "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS pins integer NOT NULL DEFAULT 0",
          "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS went integer NOT NULL DEFAULT 0",
-         "CREATE TABLE IF NOT EXISTS sponsor_pause (one boolean PRIMARY KEY DEFAULT true CHECK (one), seconds integer NOT NULL)")
+         "CREATE TABLE IF NOT EXISTS sponsor_pause (one boolean PRIMARY KEY DEFAULT true CHECK (one), seconds integer NOT NULL)",
+         "ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS spot text NOT NULL DEFAULT 'trip'",
+         "ALTER TABLE sponsor_pause ADD COLUMN IF NOT EXISTS map integer")
+SPOTS = ("trip", "map")
 PAUSE, PAUSES = 13, (5, 8, 13, 21, 34, 55, 89, 144)                        # seconds the map is free between two cards; what the owner can pick
 PLUS = "plus"                                      # /plus counts here too: opened, and "I want this". Campaign ids are hex, so never the same
 ADDRESS_DAY = 610                                  # counts taken from one internet address in a day
 _lock = threading.Lock()
 _ready = [False]
 _told = {"day": "", "by": {}}                      # address -> counts today. In memory only
-_now = {"rows": None, "till": 0.0, "pause": PAUSE}
+_now = {"rows": None, "till": 0.0, "pause": {k: PAUSE for k in SPOTS}}
 
 
 class No(Exception):
@@ -86,16 +90,16 @@ def _open():
 
 
 def _write(c, s):
-    c.execute("INSERT INTO sponsors (id,name,link,until,live,pics,area,shop) VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb) ON CONFLICT (id) DO UPDATE SET "
-              "name=EXCLUDED.name, link=EXCLUDED.link, until=EXCLUDED.until, live=EXCLUDED.live, pics=EXCLUDED.pics, area=EXCLUDED.area, shop=EXCLUDED.shop",
-              (s["id"], s["name"], s["link"], s["until"], s["live"], json.dumps(s["pics"]), json.dumps(s["area"]) if s.get("area") else None, json.dumps(s["shop"]) if s.get("shop") else None))
+    c.execute("INSERT INTO sponsors (id,name,link,until,live,pics,area,shop,spot) VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s) ON CONFLICT (id) DO UPDATE SET "
+              "name=EXCLUDED.name, link=EXCLUDED.link, until=EXCLUDED.until, live=EXCLUDED.live, pics=EXCLUDED.pics, area=EXCLUDED.area, shop=EXCLUDED.shop, spot=EXCLUDED.spot",
+              (s["id"], s["name"], s["link"], s["until"], s["live"], json.dumps(s["pics"]), json.dumps(s["area"]) if s.get("area") else None, json.dumps(s["shop"]) if s.get("shop") else None, s.get("spot") or "trip"))
 
 
 def _read():
     with _open() as c:
-        p = c.execute("SELECT seconds FROM sponsor_pause").fetchone()
-        _now["pause"] = p["seconds"] if p and p["seconds"] in PAUSES else PAUSE
-        return c.execute("SELECT id,name,link,until,live,pics,area,shop FROM sponsors ORDER BY made, id").fetchall()
+        p = c.execute("SELECT seconds AS trip, map FROM sponsor_pause").fetchone() or {}
+        _now["pause"] = {k: p.get(k) if p.get(k) in PAUSES else PAUSE for k in SPOTS}
+        return c.execute("SELECT id,name,link,until,live,pics,area,shop,spot FROM sponsors ORDER BY made, id").fetchall()
 
 
 def rows(fresh=False):
@@ -128,7 +132,7 @@ def _files(s):
 def _show(s):
     p = s.get("shop")
     return {"shop": {"lat": p["lat"], "lon": p["lon"], "name": p["name"], "src": "/api/sponsors/%s.webp" % mark(p)} if p else None,
-            "id": s["id"], "name": s["name"], "link": s["link"], "until": s["until"], "area": s.get("area"),
+            "id": s["id"], "name": s["name"], "link": s["link"], "until": s["until"], "area": s.get("area"), "spot": s.get("spot") or "trip",
             "pics": [{"src": "/api/sponsors/%s.webp" % mark(p), "link": p.get("link", ""), "tap": p.get("tap")} for p in s["pics"]]}
 
 
@@ -138,7 +142,7 @@ def public():
 
 
 def pause():
-    """Seconds between two cards. The owner sets it while he drives with it; phones hear of it at their next trip."""
+    """Seconds between two cards, one number per bucket. The owner sets them; phones hear of it at their next trip, or when the app opens."""
     rows()
     return _now["pause"]
 
@@ -146,8 +150,12 @@ def pause():
 def rest(d):
     if d.get("seconds") not in PAUSES or isinstance(d.get("seconds"), bool):
         raise No(400, "Pick one of the pauses")
+    if d.get("spot") not in SPOTS:
+        raise No(400, "Pick trip or map")
+    rows(True)
+    new = dict(_now["pause"], **{d["spot"]: d["seconds"]})
     with _open() as c:
-        c.execute("INSERT INTO sponsor_pause (one,seconds) VALUES (true,%s) ON CONFLICT (one) DO UPDATE SET seconds=EXCLUDED.seconds", (d["seconds"],))
+        c.execute("INSERT INTO sponsor_pause (one,seconds,map) VALUES (true,%s,%s) ON CONFLICT (one) DO UPDATE SET seconds=EXCLUDED.seconds, map=EXCLUDED.map", (new["trip"], new["map"]))
     return desk()
 
 
@@ -266,6 +274,9 @@ def save(d):
     link, asked, area = _link(d.get("link")), d.get("pics"), _area(d.get("area"))
     if not isinstance(asked, list) or not 1 <= len(asked) <= MOST or not all(isinstance(p, dict) for p in asked):
         raise No(400, "One, two or three pictures")
+    spot = d.get("spot")
+    if spot not in SPOTS:
+        raise No(400, "Pick trip or map")
     have = {mark(p): p["data"] for s in rows(True) for p in _files(s)}
     sid = str(d.get("id") or "")
     pics = []
@@ -275,7 +286,7 @@ def save(d):
     with _open() as c:
         if sid and not c.execute("SELECT 1 FROM sponsors WHERE id=%s", (sid,)).fetchone():
             raise No(404, "That sponsor is gone")
-        _write(c, {"id": sid or secrets.token_hex(8), "name": name, "link": link, "until": until, "live": d.get("live") is True, "pics": pics, "area": area, "shop": shop})
+        _write(c, {"id": sid or secrets.token_hex(8), "name": name, "link": link, "until": until, "live": d.get("live") is True, "pics": pics, "area": area, "shop": shop, "spot": spot})
     return desk()
 
 
@@ -311,5 +322,5 @@ def results(days=0):
                         + TODAY + " - %s GROUP BY sponsor", (days, days)).fetchall()
     by = {g["sponsor"]: g for g in got}
     zero = {"seen": 0, "taps": 0, "pins": 0, "went": 0, "since": ""}
-    out = [{"id": s["id"], "name": s["name"], "live": s["live"], "until": s["until"], "shop": bool(s.get("shop")), **{k: by.get(s["id"], zero)[k] for k in zero}} for s in rows(True)]
+    out = [{"id": s["id"], "name": s["name"], "live": s["live"], "until": s["until"], "shop": bool(s.get("shop")), "spot": s.get("spot") or "trip", **{k: by.get(s["id"], zero)[k] for k in zero}} for s in rows(True)]
     return sorted(out, key=lambda s: -s["seen"]) + [dict(zero, **by.get(PLUS, {}), id=PLUS, name="Treadrive Plus", live=True, until="")]

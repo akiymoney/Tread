@@ -6,6 +6,8 @@ Updated Dec 29, 2026.
 
 One card, up to **3 free pictures**, in a new random order every time. No templates, no rules about colors or words. Pictures speak louder, and the randomness never gets old. Each picture has its own tap: **Route**, **Call** or **Website**.
 
+**Two buckets**, on `/admin/sponsors`: **Trip card ads** come with the trip card, **Map ads** come on the open map while there is no trip. Same rhythm: 5 seconds, 24 up, a pause. Each bucket has its own sponsors and its own pause. Campaigns bought on `/campaigns` go into the trip bucket.
+
 One price: **$34** for 1 month, **$89** for 3 months, **$233** for 1 year. Around the shop or everywhere, logo on the map included.
 
 ## The way
