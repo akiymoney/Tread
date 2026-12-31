@@ -40,4 +40,8 @@ assert(h.includes('routeOn(a,old.door||old.b).then'))
 // just opened while rolling: the phone's own direction
 const G0=eval('('+h.match(/function rolls\(g,now\)\{.*\}/)[0].replace(/RAD/g,'(Math.PI/180)')+')'),g=o=>G0(Object.assign({speed:9,heading:180,acc:8,ts:6000,pos:p},o),7000),k=g({});assert(k[0]>p[0]&&Math.abs(hav(k,p)-34)<1&&Math.abs(k[1]-p[1])<1e-9,'driving south: 34 m north of here');
 assert(!g({speed:0})&&!g({heading:null})&&!g({acc:80})&&!g({ts:0}),'standing, no direction, a poor or an old position: as before')}
+// rolling against the route: a route asked for while standing may point the wrong way
+{const A=eval('('+h.match(/function against\(rt,l,g\)\{.*\}/)[0].replace(/RAD/g,'(Math.PI/180)')+')'),rt={pts:[[29.70,-95.37],[29.71,-95.37],[29.71,-95.36]]},g=(o,i)=>A(rt,{i:i||0},Object.assign({speed:9,heading:180,acc:8},o));
+assert(g({})&&g({heading:190})&&g({heading:270},1),'north is the way, he drives south');assert(!g({heading:0})&&!g({heading:350})&&!g({heading:90})&&!g({heading:270})&&!g({heading:0},1),'with it, or turning: fine');assert(!g({speed:1})&&!g({heading:null})&&!g({acc:80}),'standing or unsure: nothing');
+assert(h.indexOf('ROUTE.backAt>=2000&&hav(G.pos,ROUTE.from)>=21')>0&&h.indexOf('ROUTE.backAt>=2000')<h.indexOf('ROUTE.offAt=ROUTE.offAt||now'),'before waiting until he is off the route')}
 console.log('come back: ok');
