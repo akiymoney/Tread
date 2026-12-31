@@ -84,4 +84,4 @@ assert all("$%d" % v in (HERE / "campaigns.html").read_text(encoding="utf-8") fo
 print("waiting: ok")
 import re
 for f in ("accounts.py", "waiting.py", "sponsors.py"):
-    assert not re.search(r"\b(FROM|INTO|UPDATE|TABLE|EXISTS|JOIN) campaigns\b", open(f, encoding="utf-8").read()), "the other app in this database owns the table named campaigns"
+    assert not re.search(r"\b(FROM|INTO|UPDATE|TABLE|EXISTS|JOIN) campaigns\b", open(f, encoding="utf-8").read()), "another app of ours owns the table named campaigns"

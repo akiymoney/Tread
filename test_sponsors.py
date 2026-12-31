@@ -31,7 +31,7 @@ def no(status, f, *a):
 
 # without a database: the folder that comes with the app
 first = S.public()
-assert len(first) == 1 and 1 <= len(first[0]["pics"]) <= S.MOST
+assert [(x["name"], x["spot"]) for x in first] == [("Miranda Oben", "trip"), ("Treadrive", "trip"), ("Miranda Oben", "map"), ("Treadrive", "map")] and all(1 <= len(x["pics"]) <= S.MOST for x in first)
 for s in S.folder():
     for p in s["pics"]:
         img = cv2.imdecode(np.frombuffer(base64.b64decode(p["data"]), np.uint8), cv2.IMREAD_COLOR)
@@ -40,6 +40,7 @@ for s in S.folder():
 src = first[0]["pics"][0]["src"]
 assert S.picture(re.fullmatch(r"/api/sponsors/([0-9a-f]{21})\.webp", src)[1])[:4] == b"RIFF" and S.picture("0" * 21) is None
 no(503, S.desk)
+four = S.folder(); S.folder = lambda: four[:1]          # from here on one is enough
 
 
 class Rows(list):

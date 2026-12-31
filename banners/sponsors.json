@@ -3,6 +3,8 @@
   "id": "first",
   "name": "Miranda Oben",
   "link": "https://www.mirandaoben.com",
+  "until": "2080-12-28",
+  "spot": "trip",
   "pics": [
    {
     "file": "arena.webp",
@@ -11,6 +13,57 @@
    {
     "file": "ret.webp",
     "link": "https://www.thereturnees.africa"
+   }
+  ]
+ },
+ {
+  "id": "2339eee57a61ae98",
+  "name": "Treadrive",
+  "link": "",
+  "until": "2080-12-28",
+  "spot": "trip",
+  "pics": [
+   {
+    "file": "advertise.webp",
+    "link": "https://www.treadrive.com/advertise"
+   },
+   {
+    "file": "plus.webp",
+    "link": "https://www.treadrive.com/plus"
+   }
+  ]
+ },
+ {
+  "id": "3102eb0e9f7bd8a6",
+  "name": "Miranda Oben",
+  "link": "https://www.mirandaoben.com",
+  "until": "2080-12-28",
+  "spot": "map",
+  "pics": [
+   {
+    "file": "arena.webp",
+    "link": "https://www.facebook.com/TheSpeakersARENA/"
+   },
+   {
+    "file": "ret.webp",
+    "link": "https://www.thereturnees.africa"
+   }
+  ]
+ },
+ {
+  "id": "e947356097bc3f44",
+  "name": "Treadrive",
+  "link": "",
+  "until": "2080-12-28",
+  "spot": "map",
+  "pics": [
+   {
+    "file": "advertise.webp",
+    "link": "https://www.treadrive.com/advertise"
+   },
+   {
+    "file": "plus.webp",
+    "link": "https://www.treadrive.com/plus"
    }
   ]
  }
