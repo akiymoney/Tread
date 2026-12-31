@@ -121,13 +121,13 @@ function heard(t){
 function propose(L,i,stop,lead){
   var p=L[i];if(!p){offer=null;return out('That’s all I found.')}
   offer={L:L,i:i,stop:stop};var d=N.far(p);out((lead?lead+' ':'')+(lead?'':i?'Next one: '+name(p)+(d?', '+d+' away':'')+'. ':L.length>1?name(p)+' is the closest'+(d?', '+d+' away':'')+'. ':name(p)+(d?', '+d+' away':'')+'. ')+(stop?'Want to stop there?':'Want to go?'),true,true)}
-/* he opens the way you used him last: listening, or with the keyboard. And when you go to the same place around this hour, he asks first */
+/* he opens the way you used him last: listening, or open and quiet. The keyboard waits until he taps the line to type. And when you go to the same place around this hour, he asks first */
 function kept(v){try{if(v)localStorage.setItem('trae-talk',v);return localStorage.getItem('trae-talk')}catch(e){return''}}
 function greet(){
   var g=!N.dest()&&root.TreadMemory&&TreadMemory.usual?TreadMemory.usual():null,P=N.places(),as='';if(g)['home','work'].forEach(function(k){var p=P[k];if(p&&Math.abs(p.lat-g.lat)<.002&&Math.abs(p.lon-g.lon)<.002)as=k});
   offer=g?{L:[g],i:0,stop:false,habit:true}:null;say(N.dest()?'What do you need?':g?(as==='home'?'Going home?':'To '+(as||name(g))+'?'):'Where to?');
   if(g){var b=document.createElement('button'),s=document.createElement('small');b.type='button';b.className='go';b.textContent='Let’s go';s.textContent=N.far(g);b.appendChild(s);b.onclick=function(){hands();start(g)};list.appendChild(b);fit()}}
-function open(){if(kept()==='voice'&&E.can()){bubble();return talk(true)}clearTimeout(shutT);wants=quiz=null;voice=false;ears();greet();box.hidden=false;pill.setAttribute('aria-expanded','true');void box.offsetWidth;wrap.classList.add('open');inp.focus({preventScroll:true});fit()}
+function open(){if(kept()==='voice'&&E.can()){bubble();return talk(true)}clearTimeout(shutT);wants=quiz=null;voice=false;ears();greet();box.hidden=false;pill.setAttribute('aria-expanded','true');void box.offsetWidth;wrap.classList.add('open');fit()}
 function shut(){clearTimeout(shutT);turn++;wants=offer=quiz=null;if(voice){E.drop();TreadAI.free(true);voice=false}wrap.classList.remove('hearing');wrap.classList.remove('open');pill.setAttribute('aria-expanded','false');inp.blur();inp.value='';shutT=setTimeout(function(){box.hidden=true},340)}
 function done(t,ms){if(voice)return out(t);say(t);inp.blur();clearTimeout(shutT);shutT=setTimeout(shut,ms||2100)}
 function fit(){var v=root.visualViewport,h=v?v.height+v.offsetTop:innerHeight,r=host.getBoundingClientRect();wrap.style.setProperty('--room',Math.round(Math.max(0,r.bottom-h))+'px')}      // stay above the keyboard
