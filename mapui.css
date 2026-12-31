@@ -41,7 +41,7 @@ body[data-route] #nvmsg{top:var(--nvmsg-top,calc(max(8px,env(safe-area-inset-top
 .dk:hover{color:var(--ink);background:var(--tile)}
 .dk[aria-expanded="true"]{color:var(--teal);background:var(--tile);box-shadow:none}
 .dk::after{background:var(--teal);box-shadow:none}
-/* right column: info, view toggle, recenter */
+/* right column: info, view toggle, compass */
 .nvtg,.nvrc{right:max(8px,env(safe-area-inset-right));color:var(--ink);font-size:13px;padding:5px 13px;min-height:34px;letter-spacing:.04em}
 .nvtg{top:calc(max(8px,env(safe-area-inset-top)) + 55px)}
 .nvrc{top:calc(max(8px,env(safe-area-inset-top)) + 89px)}
@@ -138,18 +138,12 @@ body[data-route] #m-nav .nvsum{padding:8px;gap:5px}
 /* the open arc lies over the trip card and the sponsor card. It hides neither: nobody gets rid of an ad by opening the places */
 #dock.open{z-index:7}
 
-/* C one Fibonacci step smaller: 55 to 34 */
-#nvrc{width:34px;height:34px;min-height:34px}
-
 /* all cards more see-through: 64% to 55% opacity */
 :root{--card:rgba(255,255,255,.55);--glass:rgba(255,255,255,.13);--glass-open:rgba(255,255,255,.55);--mist:2px}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.13);--glass-open:rgba(16,34,56,.55)}}
 :root[data-theme="dark"]{--card:rgba(16,34,56,.55);--glass:rgba(16,34,56,.13);--glass-open:rgba(16,34,56,.55)}
 
-/* C: same center height as + (55px vs 34px = 10.5px lift); horizontal unchanged */
-#nvrc{bottom:calc(max(21px,env(safe-area-inset-bottom)) + 10.5px)}
-
-/* LIVE/MAP VIEW: 55px circle, 13px above C, sharing its vertical center line */
+/* LIVE/MAP VIEW: 55px circle, 13px above the compass, sharing its vertical center line */
 #nvtg{top:auto;left:auto;right:calc(max(21px,env(safe-area-inset-right)) - 10.5px);bottom:calc(max(21px,env(safe-area-inset-bottom)) + 57.5px);width:55px;height:55px;min-height:55px;padding:0 5px;border-radius:50%;white-space:normal;text-align:center;line-height:13px;font-size:13px;letter-spacing:0}
 #nvtg::before{display:none}
 
@@ -171,17 +165,16 @@ body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,en
 #nv-rec:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 #nv-rec:active{transform:scale(.94)}
 #nv-rec.recording{background:#b8403c;color:#fff}
-/* view toggle: same spot in every view; C and zoom move to suit it */
+/* view toggle: same spot in every view; compass and zoom move to suit it */
 #nvtg{right:max(21px,env(safe-area-inset-right));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 68px)}
-#nvrc{right:calc(max(21px,env(safe-area-inset-right)) + 10.5px)}
 #nvstage .leaflet-top.leaflet-left{right:max(21px,env(safe-area-inset-right));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 136px)}
 #m-nav#driver>.hd{left:50%!important;right:auto!important;transform:translateX(-50%)!important;margin:0!important;width:max-content;max-width:calc(100% - 26px)}
-/* a compass: N E S W stand where they are on the map and stay upright, the needle in the middle points north. Letters as big as "GPS" across from it */
-#nvrc i{--a:calc(var(--north,0deg) + var(--k,0deg));grid-area:1/1;font:800 8px/1 var(--f-head,inherit);letter-spacing:0;font-style:normal;transform:rotate(var(--a)) translateY(-10px) rotate(calc(-1*var(--a)))}
+/* a compass: N E S W stand where they are on the map and stay upright, the needle in the middle points north */
+#nvrc i{--a:calc(var(--north,0deg) + var(--k,0deg));grid-area:1/1;font:800 7px/1 var(--f-head,inherit);letter-spacing:0;font-style:normal;transform:rotate(var(--a)) translateY(-18px) rotate(calc(-1*var(--a)))}
 #nvrc i:nth-child(2){--k:90deg}#nvrc i:nth-child(3){--k:180deg}#nvrc i:nth-child(4){--k:270deg}
 #nvrc::after{content:"";position:absolute;inset:-2px;background:currentColor;transform:rotate(var(--north,0deg));
- -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='1.7' d='M13.7 18.900L12.700 21.700l4.300-2.200 4.300 2.200L17 11l-1.100 2.700M14.700 16.300h.01'/%3E%3C/svg%3E") center/27px 27px no-repeat;
- mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='1.7' d='M13.7 18.900L12.700 21.700l4.300-2.200 4.300 2.200L17 11l-1.100 2.700M14.700 16.300h.01'/%3E%3C/svg%3E") center/27px 27px no-repeat}
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='1.7' d='M13.7 18.900L12.700 21.700l4.300-2.200 4.300 2.200L17 11l-1.100 2.700M14.700 16.300h.01'/%3E%3C/svg%3E") center/44px 44px no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='1.7' d='M13.7 18.900L12.700 21.700l4.300-2.200 4.300 2.200L17 11l-1.100 2.700M14.700 16.300h.01'/%3E%3C/svg%3E") center/44px 44px no-repeat}
 #nvgo{width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border-radius:50%}
 /* ===== LIVE VIEW HEADER ===== */
 #m-nav:has(#nvstage.road) #nv-live-badge{width:144px;justify-content:center;gap:5px;padding-left:8px;padding-right:8px;white-space:nowrap;overflow:hidden}
@@ -473,9 +466,8 @@ body[data-route].sponsored #m-nav .nvsum{translate:0 -60px}
 #m-nav:has(#nvstage.road) .pills .trs .trw:not([hidden]){display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* one family, on the map and in camera view: every round button wears the light of the search button, the small one that of the GPS circle.
    The camera button's light still tells what Trae sees: lit with a bright blue camera = it sees, turning = starting, no light and crossed out = off */
-#dock #dock-fab,#dock .dk,#nvtg:not(.locked),#nv-cam-ph,#nv-rec,#nv-rec:hover{background:var(--card);color:var(--ink);border:1px solid var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
+#dock #dock-fab,#dock .dk,#nvtg:not(.locked),#nvrc,#nvrc:hover,#nv-cam-ph,#nv-rec,#nv-rec:hover{background:var(--card);color:var(--ink);border:1px solid var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2)}
 #dock .dk[aria-expanded="true"]{background:var(--teal);color:var(--bg1);border-color:var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 21px 2px var(--glow)}
-#nvrc,#nvrc:hover{background:var(--card);color:var(--ink);border:2px solid var(--teal);box-shadow:0 0 13px -2px var(--teal),inset 0 0 13px -5px var(--teal)}
 #nv-cam[data-s="live"]{border-width:1px;box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow)}
 #nv-cam[data-s="sim"]{border-width:1px;box-shadow:0 0 0 2px var(--lit),0 0 13px -2px var(--lit)}
 /* record: a red dot in the same ring. While it records the whole button turns red, ring and light too */
