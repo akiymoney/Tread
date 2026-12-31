@@ -92,7 +92,7 @@ famous.all=LAND;famous.rests=[];famous.ahead=ahead;api.famous=famous;
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadFamous=famous;
 if(root.TREAD_CARDS||!root.TreadNav||!document.getElementById('driver'))return;
-var GO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.500 6l6 6-6 6"/></svg>',BUTTONS=['#nvtg','#nvrc','#dock-fab','#traepill','#nvinfo'],on={},all=LAND,seen='',when=0,hush=0,stops=[],trip=null,ours=[],goal=null,mine=null;
+var GO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.500 6l6 6-6 6"/></svg>',BUTTONS=['#nvtg','#nvrc','#dock-fab','#traepill','#nvmenu'],on={},all=LAND,seen='',when=0,hush=0,stops=[],trip=null,ours=[],goal=null,mine=null;
 function quiet(){clearTimeout(hush);for(var n in on)if(on[n].e.classList.contains('ask')){on[n].e.classList.remove('ask');on[n].e.firstChild.setAttribute('aria-expanded','false')}}
 /* the piece and its card: a photo (233 x 144), what it is, how far, and one button. The photo comes when it comes, the card does not wait for it */
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}

@@ -1506,7 +1506,7 @@ function applyUpMap(){var U=window.TreadUp?TreadUp.get():0;if(typeof syncMe==='f
  window.__treadGL.when(function(){if(map._gl.getLayer('label-place'))map._gl.setLayoutProperty('label-place','text-rotate',U);if(map._gl.getLayer('label-road'))signs()});
  var nv=$('#nvrc');if(nv)nv.style.setProperty('--north',(-map._gl.getBearing()-(BIRD?0:U))+'deg')}
 document.addEventListener('tread:up',applyUpMap);applyUpMap();
-if(map){map.on('dragstart',function(){follow=false});}   // whose map it is: #nvattr, and in full behind the info button
+if(map){map.on('dragstart',function(){follow=false});}   // whose map it is: #nvattr, and in full behind the i in the menu
 else if(window.TREAD_CARDS){}
 else if(window.L){
   map=L.map('nvmap',{zoomControl:true,attributionControl:false}).setView(TreadLast.at||[39.5,-98.35],TreadLast.at?15:4);
@@ -2026,7 +2026,7 @@ startNote();
     TreadCorridor.drawMarks(ctx,map,L.lanes);
     ctx.restore()}
     var lt=L.error&&L.error!=='landscape_only'&&({model_not_found:'LANES: model file not found',model_blocked:'LANES: model storage refused',model_link_missing:'LANES: model link missing',model_wrong_file:'LANES: wrong model file',model_download_failed:'LANES: model download failed'}[L.error]||'LANES UNAVAILABLE');
-    if(lt)laneSay(ctx,lt);   // the model's name and version live behind the info button, not on the road
+    if(lt)laneSay(ctx,lt);   // the model's name and version live behind the i in the menu, not on the road
    }
    // boxes: same family as the corridor. Mint = in our lane, blue = other lanes, amber = unknown. Every box is BaYou-Light's.
    bx.forEach(function(b){if(!window.showsBox(b))return;
