@@ -70,12 +70,12 @@ class Fake:
             Fake.counts.pop(a[0], None)
         elif "sponsor_pause" in q:
             if q.startswith("INSERT"):
-                Fake.pause = a[0]
-            return Rows([{"seconds": Fake.pause}] if q.startswith("SELECT") and Fake.pause else [])
+                Fake.pause = a
+            return Rows([{"trip": Fake.pause[0], "map": Fake.pause[1]}] if q.startswith("SELECT") and Fake.pause else [])
         elif q.startswith("CREATE"):
             Fake.table = {}
         elif q.startswith("INSERT"):
-            Fake.table[a[0]] = dict(zip(("id", "name", "link", "until", "live"), a), pics=json.loads(a[5]), area=json.loads(a[6]) if a[6] else None, shop=json.loads(a[7]) if a[7] else None)
+            Fake.table[a[0]] = dict(zip(("id", "name", "link", "until", "live"), a), pics=json.loads(a[5]), area=json.loads(a[6]) if a[6] else None, shop=json.loads(a[7]) if a[7] else None, spot=a[8])
         elif q.startswith("DELETE"):
             Fake.table.pop(a[0], None)
         elif q.startswith("SELECT 1"):
@@ -100,13 +100,14 @@ os.environ["DATABASE_URL"] = "x"
 
 d = S.desk()
 assert [x["id"] for x in d] == ["first"] and d[0]["live"], "the first time the folder goes in"
-assert S.pause() == 13; S.rest({"seconds": 34}); assert S.pause() == 34, "the owner's pause"
-for bad in ({}, {"seconds": 12}, {"seconds": "34"}, {"seconds": 0}, {"seconds": True}):
+assert S.pause() == {"trip": 13, "map": 13}; S.rest({"seconds": 34, "spot": "trip"}); assert S.pause() == {"trip": 34, "map": 13}, "the owner's pause, one per bucket"
+S.rest({"seconds": 21, "spot": "map"}); assert S.pause() == {"trip": 34, "map": 21}
+for bad in ({}, {"seconds": 12}, {"seconds": "34"}, {"seconds": 0}, {"seconds": True}, {"seconds": 13, "spot": "x"}):
     try:
-        S.rest(bad); raise SystemExit("no")
+        S.rest(dict({"spot": "trip"}, **bad)); raise SystemExit("no")
     except S.No as e:
         assert e.status == 400
-new = {"name": " Shop   one ", "link": "shop.example/a", "until": "2099-01-31", "live": True, "pics": [{"src": b64(960, 240)}, {"src": b64(1280, 320, ".jpg"), "link": "https://b.example"}]}
+new = {"spot": "trip", "name": " Shop   one ", "link": "shop.example/a", "until": "2099-01-31", "live": True, "pics": [{"src": b64(960, 240)}, {"src": b64(1280, 320, ".jpg"), "link": "https://b.example"}]}
 d = S.save(new)
 one = d[1]
 assert (one["name"], one["link"], len(one["pics"])) == ("Shop one", "https://shop.example/a", 2) and len(S.public()) == 2, "saved: the next phone has it"
@@ -116,7 +117,9 @@ assert d[1]["name"] == "Shop 1" and d[1]["pics"] == one["pics"][::-1] and len(d)
 assert len(S.public()) == 1, "a draft is not shown"
 S.save(dict(one, until="2020-01-01"))
 assert len(S.public()) == 1, "nor is one that has ended"
-for bad in ({"name": ""}, {"name": "x" * 56}, {"link": "javascript:alert(1)"}, {"link": "http://a.example"}, {"link": 'https://a.example/"x'}, {"until": "soon"}, {"until": "2027-02-30"},
+assert S.save(dict(one, spot="map"))[1]["spot"] == "map" and [x["spot"] for x in S.public()] == ["trip", "map"], "moved to the other bucket, the first one stays"
+S.save(dict(one, until="2020-01-01"))
+for bad in ({"spot": ""}, {"spot": "x"}, {"name": ""}, {"name": "x" * 56}, {"link": "javascript:alert(1)"}, {"link": "http://a.example"}, {"link": 'https://a.example/"x'}, {"until": "soon"}, {"until": "2027-02-30"},
             {"pics": []}, {"pics": [{"src": b64(960, 240)}] * 4}, {"pics": "x"}, {"pics": [1]}, {"pics": [{"src": b64(500, 500)}]}, {"pics": [{"src": "data:,PHN2Zz4="}]}, {"pics": [{"src": "%%%"}]},
             {"pics": [{"src": b64(960, 240), "link": "data:text/html,x"}]}):
     no(400, S.save, dict(new, **bad))

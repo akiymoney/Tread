@@ -9,6 +9,7 @@ input,textarea,select{width:100%;padding:var(--f8) var(--f13);border:1px solid #
 button{background:var(--accent);color:var(--ink);border:0;border-radius:var(--f8);padding:var(--f13) var(--f21);font:inherit;font-weight:800;cursor:pointer;margin-top:var(--f21)}
 button:disabled{opacity:.5}
 button.ghost,nav a{display:inline-block;background:none;color:var(--paper);border:1px solid #555;border-radius:var(--f8);font-weight:800;text-decoration:none;padding:var(--f8) var(--f13);margin:0 var(--f5) var(--f5) 0}
+.tabs{display:flex;gap:var(--f8);margin:var(--f13) 0 var(--f21)}.tabs button{flex:1;margin:0;background:none;color:var(--paper);border:1px solid #555}.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--ink);border-color:var(--accent)}
 nav a[aria-current]{border-color:var(--accent);color:var(--accent)}
 .prod{border:1px solid #333;border-radius:var(--f13);padding:var(--f13);margin:var(--f8) 0}.prod p{margin:var(--f5) 0 var(--f8);opacity:.8}
 #msg{color:var(--accent);min-height:var(--f21);position:sticky;top:0;background:var(--ink);padding:var(--f5) 0;margin:0;z-index:2}
@@ -28,7 +29,8 @@ small{opacity:.8}
 <button>Log in</button></form>
 <div id="desk" hidden>
 <button class="ghost" id="logout">Log out</button>
-<label for="pause">Pause between two ads</label><select id="pause"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="13">13 seconds</option><option value="21">21 seconds</option><option value="34">34 seconds</option><option value="55">55 seconds</option><option value="89">89 seconds</option><option value="144">144 seconds</option></select><small>Saved at once. A phone uses it from its next trip on.</small>
+<div class="tabs" role="group" aria-label="Which ads"><button type="button" data-spot="trip">Trip card ads</button><button type="button" data-spot="map">Map ads</button></div>
+<label for="pause">Pause between two ads</label><select id="pause"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="13">13 seconds</option><option value="21">21 seconds</option><option value="34">34 seconds</option><option value="55">55 seconds</option><option value="89">89 seconds</option><option value="144">144 seconds</option></select><small id="pausenote"></small>
 <form id="form">
 <h2 id="formhead">New sponsor</h2>
 <label for="sname">Sponsor name</label><input id="sname" required maxlength="55" placeholder="Shop name">
@@ -37,6 +39,7 @@ small{opacity:.8}
 <input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple>
 <div id="pics"></div>
 <div id="seen" hidden><label>How it looks, phone and tablet</label><div class="see"><div class="card" id="c1" style="width:191px"></div><div class="card" id="c2" style="width:335px"></div></div></div>
+<label for="bucket">Bucket</label><select id="bucket"><option value="trip">trip card ads</option><option value="map">map ads</option></select>
 <label for="where">Where it shows</label><select id="where"><option value="">everywhere</option><option value="near">near one place</option></select>
 <div id="near" hidden><label for="town">Town or address</label><input id="town" autocomplete="off" placeholder="Houston, Texas"><button type="button" class="ghost" id="findit" style="margin-top:8px">Find</button>
 <div id="found"></div><p id="spot"></p>
@@ -49,7 +52,7 @@ small{opacity:.8}
 <label for="until">Last day (empty = no end)</label><input id="until" type="date">
 <label for="status">Status</label><select id="status"><option value="live">live</option><option value="draft">draft</option></select>
 <button id="save">SAVE SPONSOR</button> <button type="button" class="ghost" id="fresh" hidden>Cancel</button></form>
-<h2>Sponsors</h2><div id="list"></div>
+<h2 id="listhead">Sponsors</h2><div id="list"></div>
 <h2>Gemini banner prompt</h2><p><small>Attach the sponsor’s logo in Gemini, paste this, then upload the result above. Best shape is 4:1. Other shapes fit too.</small></p>
 <textarea id="prompt" rows="13" readonly>Redraw the attached logo as a brand new, razor-sharp advertising banner.
 
@@ -64,16 +67,20 @@ QUALITY: crisp vector look, no blur, no JPEG noise, no shadows that make letters
 <!--FIT-->
 <script>
 'use strict';
-const $=i=>document.getElementById(i);let pics=[],editing='',rows=[],turn=0,spot=null,shop=null,logo=null;
+const $=i=>document.getElementById(i);let pics=[],editing='',rows=[],turn=0,spot=null,side='trip',away={},shop=null,logo=null;
 const make=(t,o,...k)=>{const e=Object.assign(document.createElement(t),o||{});e.append(...k);return e},say=t=>{$('msg').textContent=t};
 const ghost=(t,f)=>make('button',{type:'button',className:'ghost',textContent:t,onclick:f});
 async function ask(u,body){
  let r;try{r=await fetch(u,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch(e){throw Error('No connection. Try again')}
  const d=await r.json().catch(()=>({}));if(!r.ok){const e=Error(typeof d.detail==='string'?d.detail:'That did not work. Try again');e.status=r.status;throw e}return d}
+/* two buckets: the tab says which one is on the desk. Its pause, its sponsors, and a new sponsor goes into it */
+const SIDE={trip:'Trip card ads',map:'Map ads'};
+function took(d){rows=d.sponsors;away={trip:d.away,map:d.away_map};list()}
+document.querySelectorAll('[data-spot]').forEach(b=>b.onclick=()=>{side=b.dataset.spot;if(!editing)$('bucket').value=side;say('');list()});
 function fail(e){if(e.status===401&&!$('desk').hidden){$('desk').hidden=true;$('loginbox').hidden=false;say('Log in again. What you typed is still here')}else say(e.message)}
-async function open_(){try{const d=await ask('/api/admin/sponsors');rows=d.sponsors;$('pause').value=d.away;$('loginbox').hidden=true;$('desk').hidden=false;say('');list()}catch(e){if(e.status!==401)say(e.message)}}
+async function open_(){try{const d=await ask('/api/admin/sponsors');took(d);$('loginbox').hidden=true;$('desk').hidden=false;say('')}catch(e){if(e.status!==401)say(e.message)}}
 $('loginbox').onsubmit=async e=>{e.preventDefault();try{await ask('/api/login',{password:$('pw').value});$('pw').value='';await open_()}catch(x){say(x.message)}};
-$('pause').onchange=async()=>{try{await ask('/api/admin/sponsors/pause',{seconds:+$('pause').value});say('Saved: '+$('pause').value+' seconds between two ads')}catch(e){fail(e)}};
+$('pause').onchange=async()=>{try{took(await ask('/api/admin/sponsors/pause',{seconds:+$('pause').value,spot:side}));say('Saved: '+away[side]+' seconds between two '+SIDE[side].toLowerCase())}catch(e){fail(e)}};
 $('logout').onclick=async()=>{try{await ask('/api/logout',{});location.reload()}catch(e){fail(e)}};
 const fit=Fit.card;                                                     /* fit.js: any picture becomes 4:1 */
 $('files').onchange=async()=>{const all=[...$('files').files];$('files').value='';say('');
@@ -114,16 +121,18 @@ const square=()=>{Fit.square(logo);showlogo()};
 function showlogo(){$('logosee').hidden=!logo;if(!logo)return;$('logoimg').src=logo.src;$('logofit').hidden=!logo.img;$('logofit').textContent=logo.whole?'Fill the circle':'Show it whole'}
 $('logofit').onclick=()=>{logo.whole=!logo.whole;square()};
 $('logo').onchange=async()=>{const f=$('logo').files[0];$('logo').value='';if(!f)return;const i=new Image();i.src=URL.createObjectURL(f);try{await i.decode()}catch(e){say('Could not open '+f.name);return}say('');logo={img:i,whole:true};square()};
-function clear(){editing='';pics=[];$('form').reset();where(null);onmap(null);$('formhead').textContent='New sponsor';$('fresh').hidden=true;draw()}
+function clear(){editing='';pics=[];$('form').reset();$('bucket').value=side;where(null);onmap(null);$('formhead').textContent='New sponsor';$('fresh').hidden=true;draw()}
 $('fresh').onclick=clear;
-function fill(s,copy){editing=copy?'':s.id;$('sname').value=s.name;$('link').value=s.link;$('until').value=s.until;where(s.area);onmap(s.shop);$('status').value=s.live&&!copy?'live':'draft';pics=s.pics.map(p=>({src:p.src,link:p.link,act:p.tap?p.tap.act:'',phone:p.tap&&p.tap.phone||'',to:p.tap&&p.tap.to||null}));
+function fill(s,copy){editing=copy?'':s.id;$('sname').value=s.name;$('link').value=s.link;$('until').value=s.until;where(s.area);$('bucket').value=s.spot;onmap(s.shop);$('status').value=s.live&&!copy?'live':'draft';pics=s.pics.map(p=>({src:p.src,link:p.link,act:p.tap?p.tap.act:'',phone:p.tap&&p.tap.phone||'',to:p.tap&&p.tap.to||null}));
  $('formhead').textContent=copy?'Copy of '+s.name:'Edit '+s.name;$('fresh').hidden=false;draw();scrollTo(0,0)}
 function list(){const n=new Date(),day=n.getFullYear()+'-'+('0'+(n.getMonth()+1)).slice(-2)+'-'+('0'+n.getDate()).slice(-2);
- $('list').replaceChildren(...(rows.length?rows.map(s=>make('div',{className:'prod'},make('div',{className:'strip'},...s.pics.map(p=>make('img',{src:p.src,alt:''}))),make('b',{textContent:s.name}),
+ document.querySelectorAll('[data-spot]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.spot===side));$('pause').value=away[side];$('listhead').textContent=SIDE[side];$('pausenote').textContent='Saved at once, for '+SIDE[side].toLowerCase()+' only. A phone uses it from its next '+(side==='trip'?'trip':'visit')+' on.';
+ const mine=rows.filter(s=>s.spot===side);
+ $('list').replaceChildren(...(mine.length?mine.map(s=>make('div',{className:'prod'},make('div',{className:'strip'},...s.pics.map(p=>make('img',{src:p.src,alt:''}))),make('b',{textContent:s.name}),
   make('p',{textContent:[s.live?(s.until&&s.until<day?'ended':'live'):'draft',s.until?'last day '+s.until:'no end',s.area?s.area.miles+' miles around '+s.area.name:'everywhere',s.pics.length+(s.pics.length>1?' photos':' photo'),s.shop?'logo on the map':'',s.pics.map(p=>p.tap?p.tap.act==='go'?'to the shop':'call':'link').join(', ')+' on tap',s.link].filter(Boolean).join(' · ')}),
-  ghost('Edit',()=>fill(s)),ghost('Duplicate',()=>fill(s,true)),ghost('Delete',async()=>{if(!confirm('Delete '+s.name+' and its photos and results? This cannot be undone.'))return;try{rows=(await ask('/api/admin/sponsors/delete',{id:s.id})).sponsors;if(editing===s.id)clear();list();say('Deleted')}catch(e){fail(e)}}))):[make('p',{textContent:'No sponsors yet. The card advertises itself.'})]))}
+  ghost('Edit',()=>fill(s)),ghost('Duplicate',()=>fill(s,true)),ghost('Delete',async()=>{if(!confirm('Delete '+s.name+' and its photos and results? This cannot be undone.'))return;try{took(await ask('/api/admin/sponsors/delete',{id:s.id}));if(editing===s.id)clear();say('Deleted')}catch(e){fail(e)}}))):[make('p',{textContent:'No sponsors yet. The card advertises itself.'})]))}
 $('form').onsubmit=async e=>{e.preventDefault();if(!pics.length){say('Add at least one photo');return}if($('where').value==='near'&&!spot){say('Pick the place first: type it and tap Find');return}const lost=pics.findIndex(p=>p.act==='go'&&!p.to);if(lost>=0){say('Photo '+(lost+1)+': pick the address. Type it and tap Find');return}if($('onmap').value&&!shop){say('Pick the shop address first: type it and tap Find');return}if($('onmap').value&&!logo){say('Add the logo for the map');return}$('save').disabled=true;say('Saving…');
- try{rows=(await ask('/api/admin/sponsors',{id:editing,name:$('sname').value,link:$('link').value,until:$('until').value,live:$('status').value==='live',area:$('where').value==='near'?{...spot,miles:+$('miles').value}:null,shop:$('onmap').value?{...shop,src:logo.src}:null,pics:pics.map(p=>({src:p.src,link:p.act?'':p.link,tap:p.act?{act:p.act,phone:p.phone,to:p.to}:null}))})).sponsors;const on=$('status').value==='live';clear();list();say(on?'Saved. New visits to Tread get it now':'Saved as a draft')}catch(x){fail(x)}$('save').disabled=false};
+ try{const to=$('bucket').value,d=await ask('/api/admin/sponsors',{id:editing,spot:to,name:$('sname').value,link:$('link').value,until:$('until').value,live:$('status').value==='live',area:$('where').value==='near'?{...spot,miles:+$('miles').value}:null,shop:$('onmap').value?{...shop,src:logo.src}:null,pics:pics.map(p=>({src:p.src,link:p.act?'':p.link,tap:p.act?{act:p.act,phone:p.phone,to:p.to}:null}))});const on=$('status').value==='live';side=to;took(d);clear();say(on?'Saved. New visits to Tread get it now':'Saved as a draft')}catch(x){fail(x)}$('save').disabled=false};
 $('copy').onclick=async()=>{const t=$('prompt');try{await navigator.clipboard.writeText(t.value);say('Prompt copied')}catch(e){t.focus();t.select();say('Press copy on your keyboard')}};
 open_();
 </script></body></html>

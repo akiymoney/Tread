@@ -33,7 +33,7 @@ const over=eval('('+h.match(/function tripOver\(o\)\{.*\}/)[0].replace('{','{var
 assert(h.includes('var REST=28000,ENOUGH=144000;'));assert(q(),'28 seconds at rest');assert(!q({at:1e6-27000}),'not a second earlier');assert(!q({at:0}),'not before he is there');
 assert(!q({at:1e6-60000,moved:1e6-5000}),'still looking for a parking spot: not yet');assert(q({at:1e6-144000,moved:1e6}),'but not forever');assert(q({at:1e6-9e6}),'a phone that slept for hours ends it at once');
 assert(!q({at:1e6-9e6,onward:true}),'a stop on the way: the trip goes on from there');assert(/onward:function\(\)\{return !!after\}/.test(require('fs').readFileSync(__dirname+'/trae.js','utf8')));
-{const s=require('fs').readFileSync(__dirname+'/sponsor.js','utf8'),n=k=>+s.match(new RegExp(k+'=([0-9]+)'))[1];assert(28000>n('AFTER')+n('SEEN')&&/away\(AFTER\);trip=null/.test(s),'time enough to see the sponsor, and he leaves together with the trip card')}
+{const s=require('fs').readFileSync(__dirname+'/sponsor.js','utf8'),n=k=>+s.match(new RegExp(k+'=([0-9]+)'))[1];assert(28000>n('AFTER')+n('SEEN')&&/away\(AFTER\);at=null/.test(s),'time enough to see the sponsor, and he leaves together with the trip card')}
 assert(/ROUTE\.hereAt=[^\n]*tell\(TreadNav\.trip\(\)\.to==='home'\?'You\\'re home\.':'You\\'ve arrived\.'/.test(h),'and he says so');
 // a new route while driving: from where he was, through where he is. Never back the way he came
 {const hav=(a,b)=>6371000*Math.hypot((a[0]-b[0])*Math.PI/180,(a[1]-b[1])*Math.PI/180*Math.cos(a[0]*Math.PI/180)),B=eval('('+h.match(/function behind\(T,p,now\)\{.*\}/)[0]+')'),T=[0,1,2,3,4,5,6].map(i=>[i*1000,[29.76+i*.0001,-95.37]]),p=[29.7606,-95.37];

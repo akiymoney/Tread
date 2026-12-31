@@ -422,7 +422,7 @@ def sponsor_count(request: Request, payload: dict = Body(...)):
 
 @app.get("/api/sponsors")
 def sponsor_list():
-    return JSONResponse({"sponsors": sponsors.public(), "away": sponsors.pause()}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"sponsors": sponsors.public(), "away": sponsors.pause()["trip"], "away_map": sponsors.pause()["map"]}, headers={"Cache-Control": "no-store"})
 
 
 # ---- the home screen: what a phone needs to put Treadrive beside its other apps. The pictures ship as .b64 text, like the banners
@@ -459,7 +459,7 @@ async def _desk(request: Request, work):
     except ValueError:
         raise HTTPException(400, "That could not be read")
     try:
-        return JSONResponse({"sponsors": await run_in_threadpool(work, d), "away": sponsors._now["pause"]}, headers={"Cache-Control": "no-store"})
+        return JSONResponse({"sponsors": await run_in_threadpool(work, d), "away": sponsors._now["pause"]["trip"], "away_map": sponsors._now["pause"]["map"]}, headers={"Cache-Control": "no-store"})
     except sponsors.No as e:
         raise HTTPException(e.status, e.text)
     except Exception as e:
