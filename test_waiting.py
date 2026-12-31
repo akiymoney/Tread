@@ -45,7 +45,7 @@ no(409, W.send, other, want(id=c["id"])); W.leave(other, {"id": c["id"]}); asser
 no(409, W.send, other, want(pics=[{"src": c["pics"][0]["src"], "tap": CALL}]))
 
 # the line: oldest first. A change keeps the place
-T.Db.file.execute("UPDATE campaigns SET sent='2026-01-01 00:00:00'"); W.send(other, want(months=1))
+T.Db.file.execute("UPDATE sponsor_campaigns SET sent='2026-01-01 00:00:00'"); W.send(other, want(months=1))
 L = W.line()["line"]; assert [k["name"] for k in L] == ["Corner Coffee", "Other"] and L[0]["price"] == 89 and L[1]["price"] == 34 and L[0]["email"] == "me@corner.example"
 seen = L[0]["mark"]; W.send(me, want(id=c["id"], pics=[{"src": c["pics"][1]["src"], "tap": CALL}]))
 no(409, W.decide, {"what": "live", "id": c["id"], "mark": seen}); assert road() == before, "he only ever approves what he looked at"
@@ -75,10 +75,13 @@ no(409, W.send, me, want()); A._hits.clear()
 # turned down, and gone
 x = next(k for k in W.line()["line"] if k["name"] == "Other"); W.decide({"what": "no", "id": x["id"], "mark": x["mark"]}); assert W.page(other)["campaigns"][0]["state"] == "no"; assert W.leave(other, {"id": x["id"]})["campaigns"] == []
 T.Db.file.execute("UPDATE sponsors SET until='' WHERE id=?", (c["id"],)); S.rows(True); assert "Corner Coffee" in road()
-A.remove((me["id"], 1)); assert road() == before and not T.Db.file.execute("SELECT 1 AS x FROM campaigns WHERE member=?", (me["id"],)).fetchone(), "an account that is deleted takes its card off the road"
+A.remove((me["id"], 1)); assert road() == before and not T.Db.file.execute("SELECT 1 AS x FROM sponsor_campaigns WHERE member=?", (me["id"],)).fetchone(), "an account that is deleted takes its card off the road"
 assert W.last("2027-01-31", 1) == "2027-02-28" and W.last("2026-12-29", 1) == "2027-01-29" and W.last("2028-02-29", 12) == "2029-02-28"
 
 page = (HERE / "banners/waiting.html").read_text(encoding="utf-8"); fit = (HERE / "banners/fit.js").read_text(encoding="utf-8")
 assert "innerHTML" not in page + fit and "<!--FIT-->" in page and "<!--FIT-->" in (HERE / "banners/desk.html").read_text(encoding="utf-8") and "<!--FIT-->" in (HERE / "campaigns.html").read_text(encoding="utf-8")
 assert all("$%d" % v in (HERE / "campaigns.html").read_text(encoding="utf-8") for v in W.PLANS.values()) and "print(" not in (HERE / "waiting.py").read_text(encoding="utf-8")
 print("waiting: ok")
+import re
+for f in ("accounts.py", "waiting.py", "sponsors.py"):
+    assert not re.search(r"\b(FROM|INTO|UPDATE|TABLE|EXISTS|JOIN) campaigns\b", open(f, encoding="utf-8").read()), "the other app in this database owns the table named campaigns"

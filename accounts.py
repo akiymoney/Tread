@@ -32,16 +32,17 @@ MOST_WAITING = 2584                                                        # que
 DAYS = 34                                                                  # logged in on one device
 HOUR = {"start": 55, "join": 8, "send": 21, "link": 8, "mail": 3}                                # per internet address and hour; campaigns sent, per sponsor; links, per email
 COOKIE = "tread_member"
+# The database is shared with another app of ours that has a table named "campaigns": ours is sponsor_campaigns
 TABLES = ("""CREATE TABLE IF NOT EXISTS members (id text PRIMARY KEY, name text NOT NULL, email text NOT NULL UNIQUE,
  round integer NOT NULL DEFAULT 1, made timestamptz NOT NULL DEFAULT now())""",
           """CREATE TABLE IF NOT EXISTS member_keys (id text PRIMARY KEY, member text NOT NULL REFERENCES members(id) ON DELETE CASCADE,
  pub text NOT NULL, uses bigint NOT NULL DEFAULT 0, made timestamptz NOT NULL DEFAULT now())""",
-          """CREATE TABLE IF NOT EXISTS campaigns (id text PRIMARY KEY, member text NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+          """CREATE TABLE IF NOT EXISTS sponsor_campaigns (id text PRIMARY KEY, member text NOT NULL REFERENCES members(id) ON DELETE CASCADE,
  pics jsonb NOT NULL, area jsonb, shop jsonb, months integer NOT NULL, state text NOT NULL DEFAULT 'sent', said text NOT NULL DEFAULT '',
  mark text NOT NULL, sent timestamptz NOT NULL DEFAULT now())""",
-          "ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS bill text NOT NULL DEFAULT ''",                       # the open bill at Stripe
-          "ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS paid integer NOT NULL DEFAULT 0",                     # dollars
-          "ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS intent text NOT NULL DEFAULT ''",                     # what a refund needs
+          "ALTER TABLE sponsor_campaigns ADD COLUMN IF NOT EXISTS bill text NOT NULL DEFAULT ''",                       # the open bill at Stripe
+          "ALTER TABLE sponsor_campaigns ADD COLUMN IF NOT EXISTS paid integer NOT NULL DEFAULT 0",                     # dollars
+          "ALTER TABLE sponsor_campaigns ADD COLUMN IF NOT EXISTS intent text NOT NULL DEFAULT ''",                     # what a refund needs
           "CREATE TABLE IF NOT EXISTS member_links (id text PRIMARY KEY, member text NOT NULL REFERENCES members(id) ON DELETE CASCADE, kind text NOT NULL, till bigint NOT NULL)")
 LINK = 13                                                                  # minutes a link from an email is good, once
 _lock = threading.Lock()
@@ -254,8 +255,8 @@ def me(who):
 def remove(who):
     m = me(who)
     with _open() as c:
-        c.execute("DELETE FROM sponsor_counts WHERE sponsor IN (SELECT id FROM campaigns WHERE member=%s)", (m["id"],))
-        c.execute("DELETE FROM sponsors WHERE id IN (SELECT id FROM campaigns WHERE member=%s)", (m["id"],))      # a card on the road ends too
+        c.execute("DELETE FROM sponsor_counts WHERE sponsor IN (SELECT id FROM sponsor_campaigns WHERE member=%s)", (m["id"],))
+        c.execute("DELETE FROM sponsors WHERE id IN (SELECT id FROM sponsor_campaigns WHERE member=%s)", (m["id"],))      # a card on the road ends too
         c.execute("DELETE FROM members WHERE id=%s", (m["id"],))            # its keys and campaigns go with it
     sponsors.rows(True)
     return {}
