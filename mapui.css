@@ -176,9 +176,12 @@ body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,en
 #nvrc{right:calc(max(21px,env(safe-area-inset-right)) + 10.5px)}
 #nvstage .leaflet-top.leaflet-left{right:max(21px,env(safe-area-inset-right));bottom:calc(max(21px,env(safe-area-inset-bottom)) + 136px)}
 #m-nav#driver>.hd{left:50%!important;right:auto!important;transform:translateX(-50%)!important;margin:0!important;width:max-content;max-width:calc(100% - 26px)}
+/* a compass: N E S W stand where they are on the map and stay upright, the needle in the middle points north. Letters as big as "GPS" across from it */
+#nvrc i{--a:calc(var(--north,0deg) + var(--k,0deg));grid-area:1/1;font:800 8px/1 var(--f-head,inherit);letter-spacing:0;font-style:normal;transform:rotate(var(--a)) translateY(-10px) rotate(calc(-1*var(--a)))}
+#nvrc i:nth-child(2){--k:90deg}#nvrc i:nth-child(3){--k:180deg}#nvrc i:nth-child(4){--k:270deg}
 #nvrc::after{content:"";position:absolute;inset:-2px;background:currentColor;transform:rotate(var(--north,0deg));
- -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 4v2M17 28v2M4 17h2M28 17h2'/%3E%3Cpath stroke-width='1.7' d='M13.7 18.900L12.700 21.700l4.300-2.200 4.300 2.200L17 11l-1.100 2.700M14.700 16.300h.01'/%3E%3C/svg%3E") center/34px 34px no-repeat;
- mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 4v2M17 28v2M4 17h2M28 17h2'/%3E%3Cpath stroke-width='1.7' d='M13.7 18.900L12.700 21.700l4.300-2.200 4.300 2.200L17 11l-1.100 2.700M14.700 16.300h.01'/%3E%3C/svg%3E") center/34px 34px no-repeat}
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='1.7' d='M13.7 18.900L12.700 21.700l4.300-2.200 4.300 2.200L17 11l-1.100 2.700M14.700 16.300h.01'/%3E%3C/svg%3E") center/27px 27px no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='1.7' d='M13.7 18.900L12.700 21.700l4.300-2.200 4.300 2.200L17 11l-1.100 2.700M14.700 16.300h.01'/%3E%3C/svg%3E") center/27px 27px no-repeat}
 #nvgo{width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border-radius:50%}
 /* ===== LIVE VIEW HEADER ===== */
 #m-nav:has(#nvstage.road) #nv-live-badge{width:144px;justify-content:center;gap:5px;padding-left:8px;padding-right:8px;white-space:nowrap;overflow:hidden}
