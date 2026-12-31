@@ -200,7 +200,7 @@ body[data-route] #m-nav #nvmsg{left:0;right:0;margin:0 auto;top:calc(max(21px,en
 /* ===== CORNERS: menu button, live badge, map status box ===== */
 /* the menu: the twin of the GPS circle, mirrored in the other corner */
 #nvmenu{position:absolute;z-index:1200;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));display:grid;place-items:center;width:34px;height:34px;min-height:34px;padding:0;border:2px solid var(--teal);border-radius:50%;color:var(--ink);box-shadow:0 0 13px -2px var(--teal),inset 0 0 13px -5px var(--teal)}
-#nvmenu svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#nvmenu svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #nvmenu::after{content:"";position:absolute;inset:-8px;border-radius:50%}
 #m-nav:has(#nvstage.road) #nvmenu{top:max(5px,env(safe-area-inset-top));right:max(5px,env(safe-area-inset-right))}
 #m-nav:has(#nvstage.road) #nv-live-badge{width:233px;height:34px;font-size:21px;gap:8px;padding:0 13px}
