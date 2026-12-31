@@ -190,7 +190,7 @@ page = (HERE / "banners/desk.html").read_text(encoding="utf-8")
 assert "innerHTML" not in page and "innerHTML" not in (HERE / "banners/results.html").read_text(encoding="utf-8")
 price = (HERE / "campaigns.html").read_text(encoding="utf-8")
 assert all(x in price for x in ("$34", "$89", "$233"))
-assert price.count("<span>Sample ad</span>") == 2 and "The shops are made up" in price and "<dt>0</dt><dd>sounds, and never over the camera view</dd>" in price, "only what is true"
+assert price.count("<span>Sample ad</span>") == 2 and "The shops are made up" in price and "<dt>0</dt><dd>cards while driving, and never a sound</dd>" in price, "only what is true"
 bars = [(HERE / "banners" / (n + ".html")).read_text(encoding="utf-8") for n in ("home", "desk", "results")]
 bars = [(b.split("<nav>")[1].split("</nav>")[0], "innerHTML" in b) for b in bars]
 assert len({b.replace(' aria-current="page"', "") for b, _ in bars}) == 1 and all(b.count("aria-current") == 1 and not x for b, x in bars), "one menu on every admin page"
