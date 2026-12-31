@@ -1,21 +1,32 @@
 # Campaigns: from "Create account" to a driver at the door
 
-Updated Dec 29, 2026.
+Updated Dec 31, 2026.
 
 ## The idea
 
 One card, up to **3 free pictures**, in a new random order every time. No templates, no rules about colors or words. Pictures speak louder, and the randomness never gets old. Each picture has its own tap: **Route**, **Call** or **Website**.
 
-**Two buckets**, on `/admin/sponsors`: **Trip card ads** come with the trip card, **Map ads** come on the open map while there is no trip. Same rhythm: 5 seconds, 24 up, a pause. Each bucket has its own sponsors and its own pause. Campaigns bought on `/campaigns` go into the trip bucket.
+**Two buckets**, on `/admin/sponsors`: **Trip card ads** come with the trip card, **Map ads** come on the open map while there is no trip. Same rhythm: 5 seconds, 24 up, a pause. Each bucket has its own sponsors and its own pause. A campaign bought on `/campaigns` goes live in the place it was bought for. **Both** is in the two at once. **Sticker** is only the logo on the map.
 
-One price: **$34** for 1 month, **$89** for 3 months, **$233** for 1 year. Around the shop or everywhere, logo on the map included.
+| | Where | 1 month | 3 months | 1 year |
+|---|---|---|---|---|
+| **Sticker** | The logo on the map, where the shop is | $13 | $34 | $89 |
+| **Map card** | The open map, while nobody is on a trip | $21 | $55 | $144 |
+| **Trip card** | All along a trip | $34 | $89 | $233 |
+| **Both cards** | Both | $55 | $144 | $377 |
+
+The sticker is free with every card. Around the shop or everywhere costs the same. Both cards always cost what the two cost. The prices live in `PLANS` in `waiting.py`, and once more on the page: a test compares them.
+
+**Founding prices.** The page promises: who keeps running without a break keeps the price when ours go up. Nothing in the code does that yet, because nothing went up yet. Before a price changes: whoever has a campaign that is live, or ended the day before the next one starts, pays the old price.
+
+**What is counted**, per campaign and day, never by whom: card seen (5 seconds on the screen), on a trip or on the map, card tapped, sticker in sight (5 seconds, once per visit), sticker tapped, way asked for. People are not counted: we never know who it was.
 
 ## The way
 
 | | Who | What happens | State |
 |---|---|---|---|
 | 1 | Sponsor | `/campaigns`: business name, email, unlocks the phone. No password exists | |
-| 2 | Sponsor | Pictures, taps, where, how long, logo for the map | |
+| 2 | Sponsor | Picks the place. Pictures and taps (not for a sticker), where, how long, logo for the map | |
 | 3 | Sponsor | Pays on Stripe's page | `pay` |
 | 4 | Owner | Gets an email. `/admin/waiting`, oldest first | `sent` |
 | 5 | Owner | **Go live**, or **Ask for a change**, or **Turn it down** | `live`, `change`, `no` |
@@ -25,7 +36,7 @@ One price: **$34** for 1 month, **$89** for 3 months, **$233** for 1 year. Aroun
 
 ## Promises, and where they are kept
 
-- **Nobody sees a picture before the owner did.** It lives in `campaigns` and reaches the phones' list only at Go live. `waiting.py`
+- **Nobody sees a picture before the owner did.** It lives in `sponsor_campaigns` and reaches the phones' list only at Go live. `waiting.py`
 - **The owner approves exactly what he looked at.** If the sponsor changed it meanwhile, Go live refuses and shows the new one.
 - **Paid once, for the right price.** The price is the server's, never the page's. An older bill is closed before a new one opens. `pay.py`
 - **What is not run is paid back.** Turned down, taken back or account deleted before it was live: all of it. If Stripe does not answer, nothing changes and it can be tapped again.

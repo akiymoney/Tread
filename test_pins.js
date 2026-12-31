@@ -10,6 +10,6 @@ assert(n({})===1&&n({shop:null})===0&&n({until:'2026-12-27'})===0&&n({until:'202
 assert(n({shop:{lat:1,lon:2,name:'x',src:'https://evil.example/a.webp'}})===0&&P.shops(null,'').length===0);
 const j=fs.readFileSync('pins.js','utf8'),css=fs.readFileSync('mapui.css','utf8'),m=fs.readFileSync('main.py','utf8');
 assert(!/speak|tell\(txt|gps\(\)[^;]*body/.test(j)&&/'Ad'/.test(j));assert(!/shoppin[^}]*animation/.test(css),'it keeps still');
-const body=j.match(/body:JSON\.stringify\((\{.*?\})\)/g);assert(body.length===1&&body[0]==='body:JSON.stringify({id:cur.id,what:what})','nothing about the driver is sent');
+const body=j.match(/body:JSON\.stringify\((\{.*?\})\)/g);assert(body.length===1&&body[0]==='body:JSON.stringify({id:s.id,what:what})','nothing about the driver is sent');
 assert(m.includes('_read("sponsor.js"), _read("pins.js")'));
 console.log('pins: ok');

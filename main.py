@@ -409,9 +409,9 @@ def result_desk():
 
 @app.post("/api/sponsors/count")
 def sponsor_count(request: Request, payload: dict = Body(...)):
-    """A card was seen or tapped: one total per campaign and day goes up. No phone and no place is kept."""
+    """A card or a sticker was seen or tapped: one total per campaign and day goes up. place = on a trip or on the open map. No phone and no position is kept."""
     try:
-        sponsors.count(payload.get("id"), payload.get("what"), _who(request)["address"])
+        sponsors.count(payload.get("id"), payload.get("what"), _who(request)["address"], payload.get("place"))
     except sponsors.No as e:
         return Response(status_code=e.status)
     except Exception as e:

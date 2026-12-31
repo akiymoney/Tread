@@ -49,16 +49,19 @@ def _call(path, data=None, once=""):
         raise No(503, AWAY)
 
 
-def begin(cid, name, mail, months, price):
+NAMES = {"pin": "sticker", "map": "map card", "trip": "trip card", "both": "map card and trip card"}
+
+
+def begin(cid, name, mail, months, price, kind):
     """A bill for one campaign -> (its id, the page to pay it)."""
     long = {1: "1 month", 3: "3 months", 12: "1 year"}[months]
     s = _call("checkout/sessions", {
         "mode": "payment", "success_url": HOME + "?paid", "cancel_url": HOME, "client_reference_id": cid, "customer_email": mail,
         "line_items[0][quantity]": 1, "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][unit_amount]": price * 100,
-        "line_items[0][price_data][product_data][name]": "Treadrive campaign, " + long,
+        "line_items[0][price_data][product_data][name]": "Treadrive " + NAMES[kind] + ", " + long,
         "line_items[0][price_data][product_data][description]": "For %s. Your days start when it goes live." % name,
         "allowed_payment_method_types[0]": "card", "allowed_payment_method_types[1]": "link",      # paid means paid, at once
-        "metadata[campaign]": cid, "metadata[months]": months, "payment_intent_data[metadata][campaign]": cid, "payment_intent_data[receipt_email]": mail})
+        "metadata[campaign]": cid, "metadata[months]": months, "metadata[kind]": kind, "payment_intent_data[metadata][campaign]": cid, "payment_intent_data[receipt_email]": mail})
     return s["id"], s["url"]
 
 
@@ -70,7 +73,7 @@ def look(bill):
         return "gone", None
     if s.get("payment_status") == "paid":
         m = s.get("metadata") or {}
-        return "paid", {"campaign": m.get("campaign"), "months": int(m.get("months") or 0), "cents": s.get("amount_total"), "intent": s.get("payment_intent") or ""}
+        return "paid", {"campaign": m.get("campaign"), "kind": m.get("kind") or "trip", "months": int(m.get("months") or 0), "cents": s.get("amount_total"), "intent": s.get("payment_intent") or ""}
     return ("open" if s.get("status") == "open" else "gone"), None
 
 

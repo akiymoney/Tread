@@ -21,7 +21,7 @@ if(!pics){const p=await b.newPage({viewport:{width:960,height:240}});pics=[];for
 
 /* 1. the sponsor */
 const s=await phone('sponsor');await s.goto(U+'/advertise');assert.equal(s.url(),U+'/campaigns');await s.tap('#new');await s.fill('#biz','Corner Coffee');await s.fill('#mail','owner@corner.example');await s.tap('#join .btn');await s.view('me');ok('account made, and the old link still leads there');
-async function make(months){await s.tap('#first');await s.view('camp');await s.setInputFiles('#file',pics);await s.waitForFunction(()=>document.querySelectorAll('.one').length===3);const t=(n,x)=>s.tap('#pics>div:nth-child('+n+') .pills button:has-text("'+x+'")');
+async function make(months){await s.tap('#first');await s.view('kind');await s.shot('kind');await s.tap('#kinds button:has-text("Trip card")');await s.view('camp');await s.setInputFiles('#file',pics);await s.waitForFunction(()=>document.querySelectorAll('.one').length===3);const t=(n,x)=>s.tap('#pics>div:nth-child('+n+') .pills button:has-text("'+x+'")');
  await t(1,'Route');await s.fill('#pics input','1200 Main Street');await s.tap('.list button');await t(2,'Call');await s.fill('#pics input[type=tel]','(713) 555-0100');await t(3,'Website');await s.fill('#pics input[type=url]','corner.example/menu');
  await s.tap('#next');await s.view('where');await s.setInputFiles('#logo',pics[0]);await s.waitForSelector('#dot img');await s.tap('#plans button:nth-child('+months+')')}
 await make(1);await s.tap('#send');await s.waitForURL('**checkout.stripe.com/**');await s.goto(U+'/campaigns');await s.view('me');assert.match(await s.textContent('.camp'),/Not paid yet/);
@@ -59,6 +59,13 @@ await s.tap('.acts .text:has-text("Run it again")');await s.view('camp');assert.
 /* 8. paid and never came back; Stripe down for a while; turned down, money back */
 await test('pay?bill=cs_3');await s.goto('about:blank');await test('down?is=yes');await o.reload();await o.waitForSelector('#acts .text');assert.equal(await o.textContent('#head'),'Nobody is waiting.');await test('down?is=no');await o.reload();await o.waitForSelector('.item');ok('Stripe was away: the line still opened, and found the payment later');
 await o.tap('.item');await o.waitForSelector('dl');await o.tap('text=Turn it down');await o.fill('textarea','Not this time');await test('down?is=yes');await o.tap('#acts .btn');await o.says(/did not answer/);assert.deepEqual((await test('look')).back,{});await test('down?is=no');await o.tap('#acts .btn');await o.says(/Turned down/);w=await test('look');assert.deepEqual(Object.keys(w.back),['pi_cs_3']);assert.match((await letter('owner@corner.example',/can.t run/)).text,/\$233 is on its way back/);ok('turned down: nothing half done, then the money went back once');
+
+/* 8b. a sticker alone: no pictures, no miles, and it is on the map, never on a card */
+await s.goto(U+'/campaigns');await s.view('me');await s.tap('#first');await s.view('kind');await s.tap('#kinds button:has-text("Sticker")');await s.view('where');assert(await s.isHidden('#miles'));await s.tap('#send');await s.says(/Add your logo first/);
+await s.setInputFiles('#logo',pics[0]);await s.waitForSelector('#dot img');await s.tap('#send');await s.says(/address/);await s.fill('#place input','1200 Main Street');await s.tap('#place .list button');await s.shot('sticker');
+await s.tap('#plans button:nth-child(1)');await s.tap('#send');await s.waitForURL('**/cs_4');assert.equal((await test('look')).bills.cs_4.amount_total,1300);await test('pay?bill=cs_4');await o.reload();await o.tap('.item');await o.waitForSelector('dl');assert.match(await o.textContent('dl'),/Sticker/);await o.shot('owner_sticker');await o.tap('#acts .btn');await o.says(/is live/);
+const pin=(await (await fetch(U+'/api/sponsors')).json()).sponsors.find(x=>x.name==='Corner Coffee');assert(pin.spot==='pin'&&!pin.pics.length&&pin.shop);ok('a sticker alone, $13: on the map, and no card');
+await s.goto('about:blank');await s.goto(U+'/campaigns');await s.view('me');assert.match(await s.locator('.camp').first().textContent(),/Sticker.*\$13.*0times seen/);await s.shot('sponsor_sticker');
 
 /* 9. the phone is lost */
 const x=await phone('new phone');await x.goto(U+'/campaigns');await x.tap('#in');await x.waitForFunction(()=>!document.getElementById('help').hidden&&!document.getElementById('go').disabled);await x.tap('#help');await x.fill('#mail2','owner@corner.example');await x.tap('#ask .btn');await x.says(/on its way/);

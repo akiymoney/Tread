@@ -63,10 +63,10 @@ class Fake:
         if q.startswith("ALTER") or "sponsor_counts (sponsor text" in q:
             pass
         elif q.startswith("INSERT INTO sponsor_counts"):
-            x = Fake.counts.setdefault(a[0], [0] * 4); x[:] = [m + n for m, n in zip(x, a[1:])]
+            x = Fake.counts.setdefault(a[0], [0] * 6); x[:] = [m + n for m, n in zip(x, a[1:])]
         elif q.startswith("SELECT sponsor"):
             assert a in ((0, 0), (7, 7), (30, 30))
-            return Rows([{"sponsor": k, "seen": v[0], "taps": v[1], "pins": v[2], "went": v[3], "since": "2026-12-28"} for k, v in Fake.counts.items()])
+            return Rows([{"sponsor": k, "seen": v[0], "taps": v[1], "pins": v[2], "went": v[3], "looks": v[4], "mapped": v[5], "since": "2026-12-28"} for k, v in Fake.counts.items()])
         elif q.startswith("DELETE FROM sponsor_counts"):
             Fake.counts.pop(a[0], None)
         elif "sponsor_pause" in q:
@@ -144,6 +144,7 @@ for bad in (dict(M, src=""), dict(M, src=b64(960, 240)), dict(M, src=b64(55, 55)
 no(409, S.save, dict(one, shop=dict(M, src="/api/sponsors/%s.webp" % ("0" * 21))))
 S.count(one["id"], "pin", "z"); S.count(one["id"], "pin", "z"); S.count(one["id"], "go", "z"); no(400, S.count, "plus", "pin")
 assert [(x["pins"], x["went"], x["shop"]) for x in S.results() if x["id"] == one["id"]] == [(2, 1, True)]
+S.count(one["id"], "look"); S.count(one["id"], "seen", "", "map"); S.count(one["id"], "seen", "", "trip"); x = next(x for x in S.results() if x["id"] == one["id"]); assert (x["looks"], x["mapped"]) == (1, 1), "in sight, and seen on the open map"
 Fake.counts.clear(); assert S.save(dict(one, shop=None))[1]["shop"] is None
 # what a tap does, for each picture: the link, the way to an address, or a call
 G = {"act": "go", "to": {"lat": 29.760412, "lon": -95.369803, "name": " 1200  Main Street, Houston"}}
