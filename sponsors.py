@@ -3,8 +3,8 @@
 Kept in the database Tread already has (DATABASE_URL), in one table of its own that is made on first use and starts with
 what is in the banners folder. Without a database, or while it does not answer, that folder is what the phones get.
 Only what the sponsor wants shown is in here. A campaign may be for everywhere or for the surroundings of one place; the phone checks that
-itself and never says where it is. Two buckets, each with its own campaigns and its own pause: "trip", the card that comes with the trip card, and
-"map", the card on the open map while nobody is on a trip. Counted is how often a card was seen and tapped, one total per campaign and day. Never by whom.
+itself and never says where it is. Where it shows, its spot: "trip", the card that comes with the trip card. "map", the card on the open map while
+nobody is on a trip. "both" of them. Or "pin": only the logo on the map, the sticker, which every other one may have too. Trip and map each have their own pause. Counted is how often a card was seen and tapped, one total per campaign and day. Never by whom.
 """
 import base64
 import binascii
@@ -36,8 +36,11 @@ LATER = ("ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS area jsonb",       # add
          "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS went integer NOT NULL DEFAULT 0",
          "CREATE TABLE IF NOT EXISTS sponsor_pause (one boolean PRIMARY KEY DEFAULT true CHECK (one), seconds integer NOT NULL)",
          "ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS spot text NOT NULL DEFAULT 'trip'",
-         "ALTER TABLE sponsor_pause ADD COLUMN IF NOT EXISTS map integer")
-SPOTS = ("trip", "map")
+         "ALTER TABLE sponsor_pause ADD COLUMN IF NOT EXISTS map integer",
+         "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS looks integer NOT NULL DEFAULT 0",       # the logo on the map was in sight
+         "ALTER TABLE sponsor_counts ADD COLUMN IF NOT EXISTS mapped integer NOT NULL DEFAULT 0")      # how many of seen were on the open map, not on a trip
+SPOTS = ("trip", "map")                                                    # each with its own pause
+KINDS = SPOTS + ("both", "pin")                                            # where a campaign shows
 PAUSE, PAUSES = 13, (5, 8, 13, 21, 34, 55, 89, 144)                        # seconds the map is free between two cards; what the owner can pick
 PLUS = "plus"                                      # /plus counts here too: opened, and "I want this". Campaign ids are hex, so never the same
 ADDRESS_DAY = 610                                  # counts taken from one internet address in a day
@@ -138,7 +141,7 @@ def _show(s):
 
 def public():
     yesterday = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1)).strftime("%Y-%m-%d")   # the phone knows its own day
-    return [_show(s) for s in rows() if s["live"] and s["pics"] and (not s["until"] or s["until"] >= yesterday)]
+    return [_show(s) for s in rows() if s["live"] and (s["pics"] or s.get("spot") == "pin" and s.get("shop")) and (not s["until"] or s["until"] >= yesterday)]
 
 
 def pause():
@@ -272,17 +275,19 @@ def save(d):
         except ValueError:
             raise No(400, "The last day must be a date")
     link, asked, area = _link(d.get("link")), d.get("pics"), _area(d.get("area"))
-    if not isinstance(asked, list) or not 1 <= len(asked) <= MOST or not all(isinstance(p, dict) for p in asked):
-        raise No(400, "One, two or three pictures")
     spot = d.get("spot")
-    if spot not in SPOTS:
-        raise No(400, "Pick trip or map")
+    if spot not in KINDS:
+        raise No(400, "Pick where it shows")
+    if not isinstance(asked, list) or not (spot != "pin") <= len(asked) <= MOST or not all(isinstance(p, dict) for p in asked):
+        raise No(400, "One, two or three pictures")
     have = {mark(p): p["data"] for s in rows(True) for p in _files(s)}
     sid = str(d.get("id") or "")
     pics = []
     for p in asked:
         pics.append({"data": _data(str(p.get("src") or ""), have), "link": _link(p.get("link")), "tap": _tap(p.get("tap"))})
     shop = _shop(d.get("shop"), have)
+    if spot == "pin" and not shop:
+        raise No(400, "A sticker needs the logo and the address")
     with _open() as c:
         if sid and not c.execute("SELECT 1 FROM sponsors WHERE id=%s", (sid,)).fetchone():
             raise No(404, "That sponsor is gone")
@@ -297,9 +302,9 @@ def remove(sid):
     return desk()
 
 
-def count(sid, what, address=""):
+def count(sid, what, address="", place=""):
     """One more. Only for a campaign that is live, and one address can not run a number up for ever. Nothing about the phone is kept."""
-    if what not in ("seen", "tap", "pin", "go") or not (sid == PLUS and what in ("seen", "tap") or any(s["id"] == sid for s in public())):
+    if what not in ("seen", "tap", "pin", "go", "look") or not (sid == PLUS and what in ("seen", "tap") or any(s["id"] == sid for s in public())):
         raise No(400, "Bad request")
     today = time.strftime("%Y-%m-%d", time.gmtime())
     with _lock:
@@ -308,19 +313,20 @@ def count(sid, what, address=""):
         n = _told["by"][address] = _told["by"].get(address, 0) + 1
     if n > ADDRESS_DAY:
         raise No(429, "Enough for today")
-    one = [int(what == w) for w in ("seen", "tap", "pin", "go")]           # the card stood there, its link opened, the logo on the map tapped, the way there asked for
+    # the card stood there, its link opened, the logo on the map tapped, the way there asked for, the logo in sight, and seen on the open map
+    one = [int(what == w) for w in ("seen", "tap", "pin", "go", "look")] + [int(what == "seen" and place == "map")]
     with _open() as c:
-        c.execute("INSERT INTO sponsor_counts (sponsor,day,seen,taps,pins,went) VALUES (%s," + TODAY + ",%s,%s,%s,%s) ON CONFLICT (sponsor,day) DO UPDATE SET "
-                  "seen=sponsor_counts.seen+EXCLUDED.seen, taps=sponsor_counts.taps+EXCLUDED.taps, pins=sponsor_counts.pins+EXCLUDED.pins, went=sponsor_counts.went+EXCLUDED.went", (sid, *one))
+        c.execute("INSERT INTO sponsor_counts (sponsor,day,seen,taps,pins,went,looks,mapped) VALUES (%s," + TODAY + ",%s,%s,%s,%s,%s,%s) ON CONFLICT (sponsor,day) DO UPDATE SET "
+                  "seen=sponsor_counts.seen+EXCLUDED.seen, taps=sponsor_counts.taps+EXCLUDED.taps, pins=sponsor_counts.pins+EXCLUDED.pins, went=sponsor_counts.went+EXCLUDED.went, looks=sponsor_counts.looks+EXCLUDED.looks, mapped=sponsor_counts.mapped+EXCLUDED.mapped", (sid, *one))
 
 
 def results(days=0):
     """Every campaign with its totals, the most seen first, and /plus at the end. days = how many days back, today included; 0 = since the beginning."""
     days = days if days in (7, 30) else 0
     with _open() as c:
-        got = c.execute("SELECT sponsor, sum(seen)::int AS seen, sum(taps)::int AS taps, sum(pins)::int AS pins, sum(went)::int AS went, min(day)::text AS since FROM sponsor_counts WHERE %s=0 OR day > "
+        got = c.execute("SELECT sponsor, sum(seen)::int AS seen, sum(taps)::int AS taps, sum(pins)::int AS pins, sum(went)::int AS went, sum(looks)::int AS looks, sum(mapped)::int AS mapped, min(day)::text AS since FROM sponsor_counts WHERE %s=0 OR day > "
                         + TODAY + " - %s GROUP BY sponsor", (days, days)).fetchall()
     by = {g["sponsor"]: g for g in got}
-    zero = {"seen": 0, "taps": 0, "pins": 0, "went": 0, "since": ""}
+    zero = {"seen": 0, "taps": 0, "pins": 0, "went": 0, "looks": 0, "mapped": 0, "since": ""}
     out = [{"id": s["id"], "name": s["name"], "live": s["live"], "until": s["until"], "shop": bool(s.get("shop")), "spot": s.get("spot") or "trip", **{k: by.get(s["id"], zero)[k] for k in zero}} for s in rows(True)]
-    return sorted(out, key=lambda s: -s["seen"]) + [dict(zero, **by.get(PLUS, {}), id=PLUS, name="Treadrive Plus", live=True, until="")]
+    return sorted(out, key=lambda s: -max(s["seen"], s["looks"])) + [dict(zero, **by.get(PLUS, {}), id=PLUS, name="Treadrive Plus", live=True, until="")]

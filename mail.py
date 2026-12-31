@@ -56,7 +56,7 @@ def got(to, price):
 
 
 def live(to, until):
-    send(to, "Your campaign is live", "You are on the road.", ["Your card is live on Treadrive until %s. On your page you see how often it was seen and tapped." % until], ("See your campaign", HOME + "campaigns"))
+    send(to, "Your campaign is live", "You are on the road.", ["It is live on Treadrive until %s. On your page you see how often it was seen and tapped." % until], ("See your campaign", HOME + "campaigns"))
 
 
 def change(to, said):

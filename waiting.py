@@ -15,9 +15,10 @@ import pay
 import sponsors
 from sponsors import No
 
-PLANS = {1: 34, 3: 89, 12: 233}                                            # months -> dollars, as on /campaigns
+PLANS = {"pin": {1: 13, 3: 34, 12: 89}, "map": {1: 21, 3: 55, 12: 144},     # what -> months -> dollars, as on /campaigns
+         "trip": {1: 34, 3: 89, 12: 233}, "both": {1: 55, 3: 144, 12: 377}}   # pin: the sticker alone. It is free with every card
 MOST = 5                                                                   # one sponsor's campaigns waiting at once
-HAS = "id, member, pics, area, shop, months, state, said, mark, bill, paid, intent, sent::text AS sent"
+HAS = "id, member, kind, began, pics, area, shop, months, state, said, mark, bill, paid, intent, sent::text AS sent"
 
 
 def _data(p):
@@ -55,11 +56,11 @@ def settle(member=None):
         what, p = pay.look(k["bill"])
         if what == "open":
             continue
-        fine = what == "paid" and p["campaign"] == k["id"] and PLANS.get(p["months"], 0) * 100 == p["cents"]
+        fine = what == "paid" and p["campaign"] == k["id"] and PLANS.get(p["kind"], {}).get(p["months"], 0) * 100 == p["cents"]
         with accounts._open() as c:
             if fine:                                                       # they get as long as they paid for, whatever was tapped since
-                new = c.execute("UPDATE sponsor_campaigns SET state='sent', paid=%s, months=%s, intent=%s, bill='', sent=CURRENT_TIMESTAMP WHERE id=%s AND bill=%s AND state='pay' RETURNING id",
-                                (p["cents"] // 100, p["months"], p["intent"], k["id"], k["bill"])).fetchone()
+                new = c.execute("UPDATE sponsor_campaigns SET state='sent', paid=%s, kind=%s, months=%s, intent=%s, bill='', sent=CURRENT_TIMESTAMP WHERE id=%s AND bill=%s AND state='pay' RETURNING id",
+                                (p["cents"] // 100, p["kind"], p["months"], p["intent"], k["id"], k["bill"])).fetchone()
             else:
                 c.execute("UPDATE sponsor_campaigns SET bill='' WHERE id=%s AND bill=%s", (k["id"], k["bill"]))
         if fine and new:
@@ -79,14 +80,14 @@ def bill(m, cid):
     for _ in range(2):
         settle(m["id"])                                                    # the second time: it was paid, or it ran out, in this very moment
         with accounts._open() as c:
-            k = c.execute("SELECT months, bill FROM sponsor_campaigns WHERE id=%s AND member=%s AND state='pay'", (cid, m["id"])).fetchone()
+            k = c.execute("SELECT kind, months, bill FROM sponsor_campaigns WHERE id=%s AND member=%s AND state='pay'", (cid, m["id"])).fetchone()
         if not k:
             return page(m)
         if not k["bill"] or pay.close(k["bill"]):
             break
     else:
         raise No(503, pay.AWAY)
-    new, url = pay.begin(cid, m["name"], m["email"], k["months"], PLANS[k["months"]])
+    new, url = pay.begin(cid, m["name"], m["email"], k["months"], PLANS[k["kind"]][k["months"]], k["kind"])
     with accounts._open() as c:
         ok = c.execute("UPDATE sponsor_campaigns SET bill=%s WHERE id=%s AND bill=%s AND state='pay' RETURNING id", (new, cid, k["bill"])).fetchone()
     if not ok:                                                             # two taps at once: the other one has it
@@ -101,7 +102,7 @@ def page(m):
     with accounts._open() as c:
         got = c.execute("SELECT " + HAS + " FROM sponsor_campaigns WHERE member=%s ORDER BY sent DESC, id", (m["id"],)).fetchall()
         up = {s["id"]: s for s in c.execute("SELECT id, live, until FROM sponsors WHERE id IN (SELECT id FROM sponsor_campaigns WHERE member=%s)", (m["id"],)).fetchall()}
-        n = {s["sponsor"]: s for s in c.execute("SELECT sponsor, sum(seen)::int AS seen, sum(taps)::int AS taps, sum(went)::int AS went FROM sponsor_counts "
+        n = {s["sponsor"]: s for s in c.execute("SELECT sponsor, sum(seen)::int AS seen, sum(taps)::int AS taps, sum(went)::int AS went, sum(pins)::int AS pins, sum(looks)::int AS looks, sum(mapped)::int AS mapped FROM sponsor_counts "
                                                 "WHERE sponsor IN (SELECT id FROM sponsor_campaigns WHERE member=%s) GROUP BY sponsor", (m["id"],)).fetchall()}
         day = c.execute("SELECT " + sponsors.TODAY + "::text AS day").fetchone()["day"]
     out = []
@@ -109,24 +110,26 @@ def page(m):
         s, state = up.get(k["id"]), k["state"]
         if state == "live" and not (s and s["live"] and (not s["until"] or s["until"] >= day)):
             state = "over"
-        out.append({"id": k["id"], "state": state, "paid": k["paid"], "said": k["said"], "months": k["months"], "area": k["area"], "shop": _shop(k), "pics": _pics(k),
-                    "until": s["until"] if s else "", **{w: n[k["id"]][w] if k["id"] in n else 0 for w in ("seen", "taps", "went")}})
+        out.append({"id": k["id"], "kind": k["kind"], "began": k["began"], "state": state, "paid": k["paid"], "said": k["said"], "months": k["months"], "area": k["area"], "shop": _shop(k), "pics": _pics(k),
+                    "until": s["until"] if s else "", **{w: n[k["id"]][w] if k["id"] in n else 0 for w in ("seen", "taps", "went", "pins", "looks", "mapped")}})
     return dict(accounts.shown(m), pay=pay.on(), mail=mail.on(), campaigns=out)
 
 
 def send(m, d):
     """A sponsor hands in a campaign, or the same one again after a change. It keeps its place in the line."""
-    asked, area = d.get("pics"), sponsors._area(d.get("area"))
-    if not isinstance(asked, list) or not 1 <= len(asked) <= sponsors.MOST or not all(isinstance(p, dict) for p in asked):
+    kind, asked, area = d.get("kind"), d.get("pics"), sponsors._area(d.get("area"))
+    if not isinstance(kind, str) or kind not in PLANS:
+        raise No(400, "Pick what you want")
+    if not isinstance(asked, list) or not len(asked) <= sponsors.MOST or not all(isinstance(p, dict) for p in asked):
         raise No(400, "One, two or three pictures")
     months = d.get("months")
-    if isinstance(months, bool) or months not in PLANS:
+    if isinstance(months, bool) or months not in PLANS[kind]:
         raise No(400, "Pick how long")
     does = [_tapped(p, n + 1) for n, p in enumerate(asked)]
     accounts._calm("send", m["id"])
     settle(m["id"])
     with accounts._open() as c:
-        mine = c.execute("SELECT id, state, paid, months, pics, shop FROM sponsor_campaigns WHERE member=%s", (m["id"],)).fetchall()
+        mine = c.execute("SELECT id, kind, state, paid, months, pics, shop FROM sponsor_campaigns WHERE member=%s", (m["id"],)).fetchall()
     have = {sponsors.mark(p): p["data"] for k in mine for p in sponsors._files(k)}          # only their own pictures can be used again
     pics = [dict(t, data=sponsors._data(str(p.get("src") or ""), have)) for p, t in zip(asked, does)]
     shop = sponsors._shop(d.get("shop"), have)
@@ -135,17 +138,23 @@ def send(m, d):
         raise No(409, "%d campaigns are waiting already" % MOST)
     was = next((k for k in mine if k["id"] == old), None)
     if was and was["paid"]:
-        months = was["months"]                                             # what is paid for stays
+        kind, months = was["kind"], was["months"]                          # what is paid for stays
+    if kind == "pin":                                                      # a sticker stands where the shop is: no pictures, no miles
+        pics, area = [], None
+        if not shop:
+            raise No(400, "A sticker needs your logo and your address")
+    elif not pics:
+        raise No(400, "One, two or three pictures")
     state, cid = "pay" if pay.on() and not (was and was["paid"]) else "sent", old or secrets.token_hex(8)
-    j = lambda v: json.dumps(v, sort_keys=True) if v else None
-    mark = hashlib.sha256(json.dumps([pics, area, shop, months], sort_keys=True).encode()).hexdigest()[:21]
+    j = lambda v: json.dumps(v, sort_keys=True) if v is not None else None
+    mark = hashlib.sha256(json.dumps([kind, pics, area, shop, months], sort_keys=True).encode()).hexdigest()[:21]
     with accounts._open() as c:
         if old:
-            if not c.execute("UPDATE sponsor_campaigns SET pics=%s::jsonb, area=%s::jsonb, shop=%s::jsonb, months=%s, state=%s, said='', mark=%s WHERE id=%s AND member=%s AND paid=%s AND state IN ('pay','sent','change') RETURNING id",
-                             (j(pics), j(area), j(shop), months, state, mark, old, m["id"], was["paid"] if was else 0)).fetchone():
+            if not c.execute("UPDATE sponsor_campaigns SET pics=%s::jsonb, area=%s::jsonb, shop=%s::jsonb, kind=%s, months=%s, state=%s, said='', mark=%s WHERE id=%s AND member=%s AND paid=%s AND state IN ('pay','sent','change') RETURNING id",
+                             (j(pics), j(area), j(shop), kind, months, state, mark, old, m["id"], was["paid"] if was else 0)).fetchone():
                 raise No(409, "This one can no longer be changed")
         else:
-            c.execute("INSERT INTO sponsor_campaigns (id,member,pics,area,shop,months,mark,state) VALUES (%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s,%s,%s)", (cid, m["id"], j(pics), j(area), j(shop), months, mark, state))
+            c.execute("INSERT INTO sponsor_campaigns (id,member,pics,area,shop,kind,months,mark,state) VALUES (%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s,%s,%s,%s)", (cid, m["id"], j(pics), j(area), j(shop), kind, months, mark, state))
     if state == "pay":
         return bill(m, cid)
     if not was or was["state"] == "change":
@@ -183,9 +192,9 @@ def remove(who):
 def line():
     _calmly()
     with accounts._open() as c:
-        got = c.execute("SELECT c.id, c.pics, c.area, c.shop, c.months, c.mark, c.paid, c.sent::text AS sent, m.name, m.email FROM sponsor_campaigns c JOIN members m ON m.id=c.member WHERE c.state='sent' ORDER BY c.sent, c.id").fetchall()
+        got = c.execute("SELECT c.id, c.kind, c.pics, c.area, c.shop, c.months, c.mark, c.paid, c.sent::text AS sent, m.name, m.email FROM sponsor_campaigns c JOIN members m ON m.id=c.member WHERE c.state='sent' ORDER BY c.sent, c.id").fetchall()
         away = c.execute("SELECT count(*)::int AS n FROM sponsor_campaigns WHERE state='change'").fetchone()["n"]
-    return {"away": away, "line": [{"id": k["id"], "name": k["name"], "email": k["email"], "sent": k["sent"], "mark": k["mark"], "months": k["months"], "price": PLANS[k["months"]], "paid": k["paid"],
+    return {"away": away, "line": [{"id": k["id"], "name": k["name"], "email": k["email"], "sent": k["sent"], "mark": k["mark"], "kind": k["kind"], "months": k["months"], "price": PLANS[k["kind"]][k["months"]], "paid": k["paid"],
                                     "area": k["area"], "shop": _shop(k), "pics": _pics(k)} for k in got]}
 
 
@@ -203,7 +212,7 @@ def decide(d):
     if what == "change" and not said:
         raise No(400, "Say what should change")
     with accounts._open() as c:
-        k = c.execute("UPDATE sponsor_campaigns SET state=%s, said=%s WHERE id=%s AND mark=%s AND state='sent' RETURNING member, pics, area, shop, months, paid, intent", (what, said, cid, mark)).fetchone()
+        k = c.execute("UPDATE sponsor_campaigns SET state=%s, said=%s WHERE id=%s AND mark=%s AND state='sent' RETURNING member, kind, pics, area, shop, months, paid, intent", (what, said, cid, mark)).fetchone()
         if not k:
             raise No(409, "They changed it just now. Look again")
         who = c.execute("SELECT name, email FROM members WHERE id=%s", (k["member"],)).fetchone()
@@ -217,8 +226,8 @@ def decide(d):
                 pics[int(n)]["data"] = sponsors._data(str(src), {})
             day = c.execute("SELECT " + sponsors.TODAY + "::text AS day").fetchone()["day"]
             until = last(day, k["months"])
-            c.execute("UPDATE sponsor_campaigns SET pics=%s::jsonb WHERE id=%s", (json.dumps(pics), cid))
-            sponsors._write(c, {"id": cid, "name": who["name"], "link": "", "until": until, "live": True, "pics": pics, "area": k["area"], "shop": k["shop"]})
+            c.execute("UPDATE sponsor_campaigns SET pics=%s::jsonb, began=%s WHERE id=%s", (json.dumps(pics), day, cid))
+            sponsors._write(c, {"id": cid, "name": who["name"], "link": "", "until": until, "live": True, "pics": pics, "area": k["area"], "shop": k["shop"], "spot": k["kind"]})
     if what == "live":
         sponsors.rows(True)                                                # phones get it with their next visit
         mail.live(who["email"], datetime.date.fromisoformat(until).strftime("%B %d, %Y").replace(" 0", " "))

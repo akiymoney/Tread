@@ -43,6 +43,8 @@ TABLES = ("""CREATE TABLE IF NOT EXISTS members (id text PRIMARY KEY, name text 
           "ALTER TABLE sponsor_campaigns ADD COLUMN IF NOT EXISTS bill text NOT NULL DEFAULT ''",                       # the open bill at Stripe
           "ALTER TABLE sponsor_campaigns ADD COLUMN IF NOT EXISTS paid integer NOT NULL DEFAULT 0",                     # dollars
           "ALTER TABLE sponsor_campaigns ADD COLUMN IF NOT EXISTS intent text NOT NULL DEFAULT ''",                     # what a refund needs
+          "ALTER TABLE sponsor_campaigns ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'trip'",           # what they bought: waiting.PLANS
+          "ALTER TABLE sponsor_campaigns ADD COLUMN IF NOT EXISTS began text NOT NULL DEFAULT ''",              # the day it went live
           "CREATE TABLE IF NOT EXISTS member_links (id text PRIMARY KEY, member text NOT NULL REFERENCES members(id) ON DELETE CASCADE, kind text NOT NULL, till bigint NOT NULL)")
 LINK = 13                                                                  # minutes a link from an email is good, once
 _lock = threading.Lock()

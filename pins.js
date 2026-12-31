@@ -1,8 +1,8 @@
 /* Shops on the map: a sponsor's round logo where the shop is, always marked Ad. A logo keeps still, like a sign at the road, so it stays while driving too. It never talks, moves or opens by itself.
-   A tap opens the shop's card: Take me there, or its website. This phone picks which shops are near by itself, its position goes nowhere. Counted is that a logo was tapped or the way asked for, never by whom. */
+   A tap opens the shop's card: Take me there, or its website. This phone picks which shops are near by itself, its position goes nowhere. Counted is that a logo was in sight, tapped or the way asked for, never by whom. */
 (function(root){
 'use strict';
-var MOST=5,ROOM=55,EDGE=21,NEAR=11,STAY=21000;                         // logos in sight at once; pixels between two; and to the rim; from this zoom on; the card goes by itself on a trip (ms)
+var MOST=5,ROOM=55,EDGE=21,NEAR=11,STAY=21000,LOOK=9;                         // logos in sight at once; pixels between two; and to the rim; from this zoom on; the card goes by itself on a trip (ms); in sight for this many looks around, 5 seconds, it counts, once per visit
 /* which ones: none on top of another, nor on Home and Work (held = [{x,y}]). Where many shops crowd one corner they take turns: every visit draws a new order, each with the same chance, and it holds for that visit so nothing blinks.
    Closer in there is more room, so more of them show. L = [{x,y,turn}], x and y in pixels on the map */
 function choose(L,w,h,held){var out=[];held=held||[];L.filter(function(p){return p.x>=EDGE&&p.y>=EDGE&&p.x<=w-EDGE&&p.y<=h-EDGE}).sort(function(a,b){return a.turn-b.turn}).forEach(function(p){
@@ -12,8 +12,8 @@ if(typeof module!=='undefined'){module.exports={choose:choose,shops:shops};retur
 var home=document.getElementById('driver'),$=function(q){return document.querySelector(q)};if(!home||root.TREAD_CARDS||!root.TreadBoard)return;
 var all=[],on={},cur=null,till=0,el=function(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
 root.TreadBoard.then(function(l){var d=new Date();all=shops(l,d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2));all.forEach(function(s){s.turn=Math.random()})});
-function tell(what){if(!cur)return;try{if(localStorage.getItem('tread-nocount'))return}catch(e){}
- fetch('/api/sponsors/count',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cur.id,what:what})}).catch(function(){})}
+function tell(what,s){s=s||cur;if(!s)return;try{if(localStorage.getItem('tread-nocount'))return}catch(e){}
+ fetch('/api/sponsors/count',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.id,what:what})}).catch(function(){})}
 /* the card */
 var c=el('section');c.id='shop';c.hidden=true;c.setAttribute('role','dialog');
 var ban=el('div','ban'),pic=el('img'),x=el('button','x'),head=el('b'),where=el('p'),row=el('div','row'),go=el('button','go','Take me there'),web=el('a','',"Website");
@@ -39,6 +39,7 @@ function look(){var g=root.__treadGL,m=g&&g.map,road=$('#nvstage').classList.con
  root.TreadShops=want.map(function(q){return{x:q.x,y:q.y}});                                        // the stickers make room for them
  var up=root.TreadUp?TreadUp.get():0,keep={};
  want.forEach(function(p){var s=p.s;keep[s.id]=1;if(!on[s.id]){var e=pin(s);on[s.id]={e:e,m:new maplibregl.Marker({element:e,anchor:'center'}).setLngLat([s.shop.lon,s.shop.lat]).addTo(m)};paint()}on[s.id].m.setRotation(up)});
+ all.forEach(function(s){if(!keep[s.id]){if(s.n<LOOK)s.n=0}else if((s.n=(s.n||0)+1)===LOOK)tell('look',s)});
  for(var id in on)if(!keep[id]){on[id].m.remove();delete on[id]}
  paint();document.body.classList.toggle('to-shop',to&&want.some(function(q){return headed(q.s)}))}
 setInterval(look,610);

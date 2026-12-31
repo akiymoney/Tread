@@ -78,7 +78,7 @@ class Outside(BaseHTTPRequestHandler):
         if p == ["checkout", "sessions"]:
             n = "cs_%d" % (len(bills) + 1)
             bills[n] = {"id": n, "url": "https://checkout.stripe.com/c/pay/" + n, "status": "open", "payment_status": "unpaid", "amount_total": int(d["line_items[0][price_data][unit_amount]"]),
-                        "metadata": {"campaign": d["metadata[campaign]"], "months": d["metadata[months]"]}, "payment_intent": None}
+                        "metadata": {"campaign": d["metadata[campaign]"], "months": d["metadata[months]"], "kind": d["metadata[kind]"]}, "payment_intent": None}
             return self.say(bills[n])
         if p == ["refunds"]:
             k, once = d["payment_intent"], self.headers.get("Idempotency-Key")

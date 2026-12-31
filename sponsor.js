@@ -23,8 +23,8 @@ function turn(n,ms){return n>1?Math.min(Math.floor(ms/EACH),Math.ceil(STAY/EACH)
    And its pictures: shuffled every time, so any of them can open. Two take turns, three are all seen */
 function draw(n,rnd){return Math.min(n-1,Math.floor((rnd||Math.random)()*n))}
 function shuffle(n,rnd){var o=[],i,k,t;for(i=0;i<n;i++)o.push(i);for(i=n-1;i>0;i--){k=draw(i+1,rnd);t=o[i];o[i]=o[k];o[k]=t}return o}
-/* the campaigns of one bucket. One without a bucket belongs to the trip, as they all did */
-function bucket(list,place){return list.filter(function(s){return(s.spot==='map'?'map':'trip')===place})}
+/* the campaigns of one bucket. 'both' is in both, 'pin' is only a logo on the map (pins.js) and in neither. One without a bucket belongs to the trip, as they all did */
+function bucket(list,place){return list.filter(function(s){var w=s.spot||'trip';return w==='both'||w===place})}
 /* the campaigns meant for where this phone is now: those for everywhere, and those whose place is near enough */
 function local(list,pos){return list.filter(function(s){var z=s.area;if(!z)return true;if(!pos)return false;var r=Math.PI/180,x=Math.sin((z.lat-pos[0])*r/2),y=Math.sin((z.lon-pos[1])*r/2);
  return 2*6371*Math.asin(Math.min(1,Math.sqrt(x*x+Math.cos(pos[0]*r)*Math.cos(z.lat*r)*y*y)))<=z.miles*1.609344})}
@@ -56,7 +56,7 @@ root.TreadBoard=ask().catch(function(){return[]});   // pins.js reads the same l
 function pick(pos,place){if(next){all=next;next=null}var l=local(bucket(all,place),pos);if(!l.length)l=BOARD;cur=l[draw(l.length)];told=!cur.id;put()}
 /* one more seen, or tapped. The owner can leave his own phone out, on /admin/results */
 function tell(what){if(!cur.id)return;try{if(localStorage.getItem('tread-nocount'))return}catch(e){}
- fetch('/api/sponsors/count',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cur.id,what:what})}).catch(function(){})}
+ fetch('/api/sponsors/count',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cur.id,what:what,place:at==='map'?'map':'trip'})}).catch(function(){})}
 a.addEventListener('click',function(e){if(!a.hasAttribute('href'))return;tell('tap');var on=cur.pics&&cur.pics[shown];if(!does(on)||on.tap.act!=='go')return;
  e.preventDefault();tell('go');var t=on.tap.to,p={lat:t.lat,lon:t.lon,label:t.name.toLowerCase().indexOf(cur.name.toLowerCase())===0?t.name:cur.name+', '+t.name};if(root.TreadTalk&&TreadTalk.stop)TreadTalk.stop(p);else TreadNav.to(p)});   // a picture without a link opens nothing, so it is no tap
 function up(s){var e=$(s);return !!e&&!e.hidden&&e.getClientRects().length>0}

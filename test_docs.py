@@ -17,7 +17,7 @@ for f in re.findall(r"ReadMe/\S+", read("TreadNotePad")):
     assert (HERE / f).exists(), f
 assert "tread-6jrz" not in read("TreadNotePad") + "".join(docs.values())
 
-assert all("$%d" % v in docs["Campaigns.md"] for v in waiting.PLANS.values())
+assert all("$%d" % v in docs["Campaigns.md"] for p in waiting.PLANS.values() for v in p.values())
 plus = read("plus.html")
 assert all(x in docs["Plus.md"] and x in plus for x in ("$1.99", "$12.99")) and "Coming soon" in plus, "Plus is on hold in the documents: is it on the page?"
 
