@@ -32,7 +32,7 @@ function ask(kind,t){
   TreadMaps.trae(b).then(function(r){if(r.status===503)OFF=true;if(r.status!==200)throw 0;return r.json()}).then(function(j){
     var s=atob(j.sound||''),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
     var until=Date.now()+13000;(function wait(){   // a turn or a warning came first: hold it a moment, then let it go
-      var n=TreadNav.trip();if(Date.now()>until||(t&&(!n||n.id!==t.id)))return;
+      var n=TreadNav.trip();if(Date.now()>until||(t&&(n?n.id!==t.id:!t.arrived)))return;   // there: the trip ends 3 seconds later, his word still counts
       if(TreadAI.quiet()&&roomy(n,8))TreadAI.chat(j.text,s?u.buffer:null);else setTimeout(wait,500)})();
   }).catch(function(){}).then(function(){busy=false})}
 
@@ -41,7 +41,7 @@ setInterval(function(){
   var t=TreadNav.trip();if(!t||t.way!=='car')return;   // no route, or finding a new one
   if(!trip||trip.id!==t.id||Date.now()-trip.seen>89000){trip={id:t.id,at:Date.now(),first:t.min,counted:false};said={};mem=memo()}
   trip.seen=Date.now();t.age=(Date.now()-trip.at)/1000;var g=TreadNav.gps();if(t.live&&g&&g.pos&&!(g.acc>89)){trip.from=trip.from||g.pos.slice();if(!trip.counted&&gone(trip.from,g.pos)){trip.counted=true;trips(true)}}var k=due(t,said,trip.first);
-  if(k&&!busy&&!document.hidden&&TreadAI.quiet()&&roomy(t,13)){said[k]=1;if(k==='middle')said.start=1;ask(k,t)}
+  if(k&&!busy&&!document.hidden&&(k==='arrived'?TreadAI.heard()&&!(root.TreadTongue&&TreadTongue.other()):TreadAI.quiet())&&roomy(t,13)){said[k]=1;if(k==='middle')said.start=1;ask(k,t)}
 },1000);
 
 document.addEventListener('pointerup',function hi(){   // hello: after the first tap, because a phone lets no page speak before one
