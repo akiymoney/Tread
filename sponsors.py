@@ -63,7 +63,7 @@ def folder():
             # Pictures ship as .b64 text (the repo tool cannot carry binary); content is unchanged.
             data = (HOME / (p["file"] + ".b64")).read_text().strip() if not f.exists() else base64.b64encode(f.read_bytes()).decode()
             pics.append({"data": data, "link": p.get("link", "")})
-        out.append({"id": s["id"], "name": s["name"], "link": s.get("link", ""), "until": s.get("until", ""), "live": True, "pics": pics, "area": None, "shop": None})
+        out.append({"id": s["id"], "name": s["name"], "link": s.get("link", ""), "until": s.get("until", ""), "live": True, "pics": pics, "area": None, "shop": None, "spot": s["spot"]})
     return out
 
 

@@ -32,7 +32,7 @@ MOST_WAITING = 2584                                                        # que
 DAYS = 34                                                                  # logged in on one device
 HOUR = {"start": 55, "join": 8, "send": 21, "link": 8, "mail": 3}                                # per internet address and hour; campaigns sent, per sponsor; links, per email
 COOKIE = "tread_member"
-# The database is shared with another app of ours that has a table named "campaigns": ours is sponsor_campaigns
+# Never plain "campaigns": another app of ours has a table with that name, and the two once shared a database
 TABLES = ("""CREATE TABLE IF NOT EXISTS members (id text PRIMARY KEY, name text NOT NULL, email text NOT NULL UNIQUE,
  round integer NOT NULL DEFAULT 1, made timestamptz NOT NULL DEFAULT now())""",
           """CREATE TABLE IF NOT EXISTS member_keys (id text PRIMARY KEY, member text NOT NULL REFERENCES members(id) ON DELETE CASCADE,
