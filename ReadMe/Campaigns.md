@@ -6,13 +6,13 @@ Updated Dec 31, 2026.
 
 One card, up to **3 free pictures**, in a new random order every time. No templates, no rules about colors or words. Pictures speak louder, and the randomness never gets old. Each picture has its own tap: **Route**, **Call** or **Website**.
 
-**Two buckets**, on `/admin/sponsors`: **Trip card ads** come with the trip card, **Map ads** come on the open map while there is no trip. Same rhythm: 5 seconds, 24 up, a pause. Each bucket has its own sponsors and its own pause. A campaign bought on `/campaigns` goes live in the place it was bought for. **Both** is in the two at once. **Sticker** is only the logo on the map.
+**Two buckets**, on `/admin/sponsors`: **Trip card ads** come with the trip card, **Map ads** come on the open map while there is no trip. Same rhythm: 5 seconds, 24 up, a pause. **No card while driving:** it goes the moment the car rolls and stays away until the car has stood for 144 seconds. The sticker stays. Each bucket has its own sponsors and its own pause. A campaign bought on `/campaigns` goes live in the place it was bought for. **Both** is in the two at once. **Sticker** is only the logo on the map.
 
 | | Where | 1 month | 3 months | 1 year |
 |---|---|---|---|---|
 | **Sticker** | The logo on the map, where the shop is | $13 | $34 | $89 |
 | **Map card** | The open map, while nobody is on a trip | $21 | $55 | $144 |
-| **Trip card** | All along a trip | $34 | $89 | $233 |
+| **Trip card** | When a trip begins, before the car rolls | $34 | $89 | $233 |
 | **Both cards** | Both | $55 | $144 | $377 |
 
 The sticker is free with every card. Around the shop or everywhere costs the same. Both cards always cost what the two cost. The prices live in `PLANS` in `waiting.py`, and once more on the page: a test compares them.
