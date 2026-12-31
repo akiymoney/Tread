@@ -31,7 +31,8 @@ assert(!/#nvmap[^{]*\{[^}]*transform/.test(css),'map canvas never CSS-rotated');
 // Map: bearing -U, place labels text-rotate U; road labels follow their line.
 assert(s.includes('map._gl.setBearing(-U)'),'map setBearing(-U)');
 assert(s.includes("setLayoutProperty('label-place','text-rotate',U)"),'place labels text-rotate U');
-assert(s.includes("setLayoutProperty('label-road','text-rotate',BIRD?U:0)"),'road labels not rotated from above; upright like signs from behind the car');
+assert(s.includes("var a=BIRD||U?'viewport':'auto'")&&s.includes("setLayoutProperty('label-road','text-rotate',U)"),'road names: along the road from above, straight like signs from behind the car and whenever the phone is sideways');
+{const c=fs.readFileSync(__dirname+'/mapui.css','utf8'),a=/#nvrc::after\{[^}]*\}/.exec(c)[0];assert(!/rotate/.test(a)&&/#nvrc i\{--a:calc\(var\(--north/.test(c),'compass: the arrow stands still, the letters turn')}
 assert(s.includes('roll:-U'),'behind the car the map tilts toward the driver, also with the screen locked upright');
 // Pin and destination marker rotate U, pivot at the tip.
 assert(s.includes('U=window.TreadUp?TreadUp.get():0,kind=')&&s.includes('if(!nav)turn=U;'),'pin rotates U');

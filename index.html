@@ -827,7 +827,7 @@ if(VOICE.ok){pickVoice();if('onvoiceschanged' in speechSynthesis)speechSynthesis
 vLabel();
 
 window.TreadAI={wake:vWake,on:function(){if(!VOICE.ok||VOICE.on)return;VOICE.on=true;VOICE.blocked=false;try{localStorage.setItem('trae-voice','on')}catch(x){}vLabel();vWake()},heard:function(){return VOICE.ok&&VOICE.on},speak:function(){   // the next language this phone has a voice for, and a word in it
-  var T=window.TreadTongue;if(!T||!VOICE.ok)return;T.set(T.after());TreadAI.hush();vSay(T.about[T.lang()].hello,{rec:[['s:hello']],now:true})},hush:function(){VOICE.chat=0;VOICE.chatU=null;VOICE.q=[];VOICE.busy=false;VOICE.free=0;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}},quiet:function(){return VOICE.ok&&VOICE.on&&!VOICE.blocked&&!VOICE.busy&&!VOICE.q.length&&!VOICE.chat&&VOICE.free<Date.now()&&!VOICE.talk&&!LIVE.pending&&!(window.TreadTongue&&TreadTongue.other())},
+  var T=window.TreadTongue;if(!T||!VOICE.ok)return;T.set(T.after());TreadAI.hush();vSay(T.about[T.lang()].hello,{rec:[['s:hello']],now:true})},hush:function(){VOICE.chat=0;VOICE.chatU=null;VOICE.q=[];VOICE.busy=false;VOICE.free=0;VOICE.curRank=null;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}},speaking:function(){return VOICE.ok&&VOICE.on&&(VOICE.busy||VOICE.q.length>0)},quiet:function(){return VOICE.ok&&VOICE.on&&!VOICE.blocked&&!VOICE.busy&&!VOICE.q.length&&!VOICE.chat&&VOICE.free<Date.now()&&!VOICE.talk&&!LIVE.pending&&!(window.TreadTongue&&TreadTongue.other())},
   chat:function(text,sound){   // small talk: only into silence. His own voice, or the phone's own when no sound came or it can't be played
     var V=window.TreadVoice;if(!V||!TreadAI.quiet())return false;
     var me=VOICE.chat=(VOICE.chats=(VOICE.chats||0)+1);function end(){if(VOICE.chat===me){VOICE.chat=0;VOICE.chatU=null;VOICE.free=Date.now()+vPause()*1000}}
@@ -1500,14 +1500,15 @@ function applyTheme(){
 }
 setInterval(applyTheme,55000);
 document.addEventListener('visibilitychange',applyTheme);
-map=treadMap();applyTheme();if(map&&map._gl){var north=function(){$('#nvrc').style.setProperty('--north',(-map._gl.getBearing()-(BIRD?0:window.TreadUp?TreadUp.get():0))+'deg')}   /* needle sits in the sheet, which already turns by U */;map._gl.on('rotate',north);north();}
+map=treadMap();applyTheme();if(map&&map._gl){var north=function(){$('#nvrc').style.setProperty('--north',(-map._gl.getBearing()-(BIRD?0:window.TreadUp?TreadUp.get():0))+'deg')}   /* the letters sit in the sheet, which already turns by U */;map._gl.on('rotate',north);north();}
 /* One up on the map: bearing -U (never CSS-rotate the map), place labels
-   text-rotate U so they read upright for the driver. The compass needle
+   text-rotate U so they read upright for the driver. The compass letters
    (--north = -bearing) and the car arrow (rotationAlignment:'map', heading
    rotation in syncMe) already follow the bearing, so both stay correct. */
-/* road names: from above they lie along their road, from behind the car they stand up like signs */
-function signs(){var g=map&&map._gl,U=window.TreadUp?TreadUp.get():0;if(!g||!g.getLayer||!g.getLayer('label-road'))return;var a=BIRD?'viewport':'auto',k=BIRD+'/'+U;if(signs.was===k)return;signs.was=k;if(!BIRD)reach(false);$('#nvrc').style.setProperty('--north',(-g.getBearing()-(BIRD?0:U))+'deg');
- g.setLayoutProperty('label-road','text-pitch-alignment',a);g.setLayoutProperty('label-road','text-rotation-alignment',a);g.setLayoutProperty('label-road','text-rotate',BIRD?U:0);g.setLayoutProperty('label-road','text-size',BIRD?13:11)}
+/* road names: from above they lie along their road, from behind the car they stand up like signs. So they do with the phone sideways:
+   the map library keeps names along a road readable from the top edge of the phone only, half of them would be upside down */
+function signs(){var g=map&&map._gl,U=window.TreadUp?TreadUp.get():0;if(!g||!g.getLayer||!g.getLayer('label-road'))return;var a=BIRD||U?'viewport':'auto',k=BIRD+'/'+U;if(signs.was===k)return;signs.was=k;if(!BIRD)reach(false);$('#nvrc').style.setProperty('--north',(-g.getBearing()-(BIRD?0:U))+'deg');
+ g.setLayoutProperty('label-road','text-pitch-alignment',a);g.setLayoutProperty('label-road','text-rotation-alignment',a);g.setLayoutProperty('label-road','text-rotate',U);g.setLayoutProperty('label-road','text-size',BIRD?13:11)}
 function tip(){var U=window.TreadUp?TreadUp.get():0;return U===90?[14,0]:U===180?[0,14]:U===270?[-14,0]:[0,-14]}   // the pin's point on its spot, however the phone is held
 function applyUpMap(){var U=window.TreadUp?TreadUp.get():0;if(typeof syncMe==='function')syncMe();layers.forEach(function(l){if(l._marker&&l._marker.setRotation){l._marker.setRotation(U);l._marker.setOffset(tip())}});if(!map||!map._gl)return;if(BIRD&&follow)birdTo(0);else if(WHOLE===1&&ROUTE)whole();else if(follow&&ROUTE&&G.pos)map._gl.jumpTo(Object.assign(flat(),{center:[G.pos[1],G.pos[0]]}));else map._gl.setBearing(-U);
  window.__treadGL.when(function(){if(map._gl.getLayer('label-place'))map._gl.setLayoutProperty('label-place','text-rotate',U);if(map._gl.getLayer('label-road'))signs()});
@@ -1537,7 +1538,7 @@ function comeBack(o){return !o.follow&&o.trip&&o.driving&&!o.held&&!o.card&&o.no
 function low(){var p={top:0,right:0,bottom:0,left:0};if(!BIRD)return p;
  var d=$('#driver'),h=d.offsetHeight,c=document.querySelector('.nvsum'),end=d.offsetWidth>h?h-64:c.offsetWidth?c.offsetTop-60:h,y=Math.max(h/2,Math.min(h*2/3,end-34-27.5));p[['top','right','bottom','left'][(window.TreadUp?TreadUp.get():0)/90]]=2*y-h;return p}
 function slid(){var p=map&&map._gl&&map._gl.getPadding();return !!p&&p.top+p.right+p.bottom+p.left>0}
-function flat(){return{bearing:-(window.TreadUp?TreadUp.get():0),pitch:0,roll:0,padding:low()}}   // north on top, whichever way the phone is held: the needle turns with the map
+function flat(){return{bearing:-(window.TreadUp?TreadUp.get():0),pitch:0,roll:0,padding:low()}}   // north on top, whichever way the phone is held: the compass turns with the map
 function northUp(){BIRD=0;if(map&&map._gl)map._gl.jumpTo(flat())}
 var WHOLE=0;                                             // 1: the whole trip is in sight, 2: and then moved by a finger
 var BIRD=0,HELD=0,birdH=null,birdOf=null,birdZ=0;        // flying; a finger on the map; the way we look, on which trip; how much closer or further he likes it
@@ -1587,16 +1588,17 @@ if(map&&map._gl){['dragstart','zoomstart'].forEach(function(n){map._gl.on(n,func
  ['rotatestart','pitchstart'].forEach(function(n){map._gl.on(n,function(e){if(BIRD&&e&&e.originalEvent)follow=false})});
  map._gl.on('zoomend',function(e){if(BIRD&&follow&&e&&e.originalEvent)birdZ=map.getZoom()-birdZoom(G.speed)})}   // pinched: that is how close he likes it, for this trip
 setInterval(function(){if((WHOLE||BIRD)&&(!ROUTE||ROUTE.arrived)){if(ROUTE||BIRD)near();else{WHOLE=0;follow=true}}lookLabel()},1000);
-/* there: the trip ends by itself, 28 seconds after the car came to rest. The sponsor's card comes up 5 seconds after that and stays 24, so both leave together and the trip card never drops back down.
-   By the clock, not by counting: a phone that slept in a pocket ends it the moment it wakes, and a garage without GPS ends it too. A stop on the way (trae.js) stays: from there the trip goes on */
-var REST=28000,ENOUGH=144000;
-function tripOver(o){return !!o.at&&!o.onward&&(o.now-Math.max(o.at,o.moved||0)>=REST||o.now-o.at>=ENOUGH)}
-(function(){var moved=0,touched=0,ending=null;$('#nvmap').addEventListener('pointerdown',function(){touched=Date.now()},true);
- function check(){var now=Date.now(),R=ROUTE;if(G.speed>2.5&&now-G.ts<5000)moved=now;if(!R||!R.arrived||ending===R||typeof busy!=='undefined'&&busy)return;R.restAt=R.restAt||now;
-  if(!tripOver({now:now,at:R.restAt,moved:moved,onward:!!(window.TreadTalk&&TreadTalk.onward&&TreadTalk.onward())}))return;
+/* there: the trip ends by itself, 3 seconds after Trae has said so. Voice off, or a language that says it with the last turn: 3 seconds after arriving.
+   By the clock, not by counting: a phone that slept in a pocket ends it the moment it wakes. A stop on the way (trae.js) stays: from there the trip goes on */
+var STAY=3000,BACK=650;   // the last 650 ms the map moves back to where he is
+function tripOver(o){return !!o.said&&!o.onward&&o.now-o.said>=STAY-BACK}
+(function(){var touched=0,ending=null;$('#nvmap').addEventListener('pointerdown',function(){touched=Date.now()},true);
+ function check(){var now=Date.now(),R=ROUTE;if(!R||!R.arrived||ending===R||typeof busy!=='undefined'&&busy)return;
+  R.there=R.there||now;if(!R.said&&(!(window.TreadAI&&TreadAI.speaking())||now-R.there>=13000))R.said=now;   // 13 s: a voice that never reports its end does not hold the trip
+  if(!tripOver({now:now,said:R.said,onward:!!(window.TreadTalk&&TreadTalk.onward&&TreadTalk.onward())}))return;
   ending=R;if(mode!=='road'&&fresh()&&now-touched>=13000)near();   // back to where he is, unless he is looking around on the map
-  setTimeout(function(){ending=null;if(ROUTE===R)stopNav('gently')},document.hidden||now-R.restAt>=ENOUGH?0:650)}   // gently: Trae finishes his sentence
- setInterval(check,1000);document.addEventListener('visibilitychange',check)})();
+  setTimeout(function(){ending=null;if(ROUTE===R)stopNav('gently')},document.hidden?0:BACK)}   // gently: Trae finishes his sentence
+ setInterval(check,250);document.addEventListener('visibilitychange',check)})();
 
 
 function bias(){var p=fresh()?G.pos:null;return p?'&lat='+p[0].toFixed(4)+'&lon='+p[1].toFixed(4):''}
