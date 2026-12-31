@@ -15,12 +15,14 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 BASE = "https://api.geoapify.com/"
 DAY_CREDITS = 2700            # the free plan gives 3,000 a day
 TYPING = .55                  # suggestions while typing may use this much of the day. The rest is kept for routes
 PHONE_HOUR = 34               # routes one phone may ask for in an hour
 ADDRESS_HOUR = 377            # and everyone behind one internet address (phone companies put many people behind one)
+SHORT_TRIP = 89_000           # meters as the crow flies: up to here the shortest way is looked for too
 BREATH = 0.55                 # seconds
 WAYS = {"car": "drive", "bike": "bicycle", "foot": "walk"}
 FULL = "Directions are full for today. The map and live view still work."
@@ -39,6 +41,7 @@ def key():
 
 
 _lock = threading.Lock()
+_pool = ThreadPoolExecutor(8)
 _day = [None, 0]              # which day, credits used
 _hits = {}                    # who -> times of their routes in the last hour. In memory only, no places
 
@@ -185,6 +188,23 @@ def to_app(j):
     return {**out, "roads": roads} if roads else out
 
 
+def _read(j, a):
+    try:
+        r = to_app(j)
+        first = r["geometry"]["coordinates"][0]
+        if meters(a, (first[1], first[0])) > 21_000:       # not our start: never send a driver somewhere else
+            raise ValueError("wrong start")
+        r["distance"] + r["duration"]
+        return r
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise Refused(502, "down", "Routing is unavailable right now. Try again in a moment.")
+
+
+def better(usual, short):
+    """The shorter one, unless it takes over a minute longer: fewer miles through every stop sign is no favor."""
+    return short if short["distance"] < usual["distance"] and short["duration"] <= usual["duration"] + 60 else usual
+
+
 def route(a, b, phone="", address="", way="car", via=None):
     a, b = point(a), point(b)
     if not isinstance(way, str) or way not in WAYS:
@@ -201,15 +221,27 @@ def route(a, b, phone="", address="", way="car", via=None):
         args["waypoints"] = f"{a[0]:.6f},{a[1]:.6f}|{v[0]:.6f},{v[1]:.6f}|{b[0]:.6f},{b[1]:.6f}"
         args["intermediate_waypoint_mode"] = "pass_through"
         spend(1)
-    j = _get("v1/routing", args)
+    cost, short = 2 if "intermediate_waypoint_mode" in args else 1, None
+    if way == "car" and meters(a, b) < SHORT_TRIP:          # two kinds of route at the same time: the usual best one, and the shortest there is
+        try:
+            spend(cost)
+            short = _pool.submit(_get, "v1/routing", {**args, "type": "short"})
+        except Refused:
+            pass                                           # the day is nearly used up: one is enough
+    r = no = None
     try:
-        r = to_app(j)
-        first = r["geometry"]["coordinates"][0]
-        if meters(a, (first[1], first[0])) > 21_000:       # not our start: never send a driver somewhere else
-            raise ValueError("wrong start")
-        far = int(r["distance"] // 500_000)                # long routes cost one more credit for each full 500 km
-    except (KeyError, IndexError, TypeError, ValueError):
-        raise Refused(502, "down", "Routing is unavailable right now. Try again in a moment.")
+        r = _read(_get("v1/routing", args), a)
+    except Refused as e:
+        no = e
+    if short:                                              # always waited for: either answer alone is a route
+        try:
+            other = _read(short.result(), a)
+            r = better(r, other) if r else other
+        except Refused:
+            pass
+    if not r:
+        raise no
+    far = int(r["distance"] // 500_000)                    # long routes cost one more credit for each full 500 km
     if far:
         try:
             spend(far)

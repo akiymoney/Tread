@@ -67,11 +67,27 @@ def test_his_own_way():
     with geo(trip()) as asked: refused(lambda: D.route(HERE, THERE, "v", via="x"), 400, "bad"); assert not asked
 
 
+def test_the_shorter_one():
+    """Dec 31, Houston: 3.5 miles and 7 minutes were shown, 2.2 miles and 5 minutes were there."""
+    def two(usual, short):
+        def answer(url):
+            d, t = short if "type=short" in url else usual; j = trip(d); j["features"][0]["properties"]["time"] = t; return j
+        with geo(answer): return D.route(HERE, THERE, "s")["distance"]
+    assert two((5600, 420), (3500, 300)) == 3500, "shorter and faster"; assert two((5600, 420), (5000, 480)) == 5000, "shorter, a minute more"
+    assert two((5600, 420), (3500, 481)) == 5600, "over a minute more: no"; assert two((3500, 300), (5600, 290)) == 3500
+    with geo(lambda url: {"features": []} if "type=short" in url else trip()): assert D.route(HERE, THERE, "s")["distance"] == 9000, "no second answer: the first one stands"
+    with geo(lambda url: trip(8000) if "type=short" in url else {"features": []}): assert D.route(HERE, THERE, "s")["distance"] == 8000, "and the other way round"
+    with geo(trip()) as asked:
+        try: D.route(HERE, [48.1, 11.5], "s")
+        except D.Refused: pass
+        assert len(asked) == 1, "a long trip: one question"
+
+
 def test_by_car_by_bike_and_on_foot():
     for way, mode in (("car", "drive"), ("bike", "bicycle"), ("foot", "walk")):
         with geo(trip()) as asked:
             r = D.route(HERE, THERE, "w" + way, way=way)
-        assert len(asked) == 1 and "mode=" + mode in asked[0] and "traffic" not in asked[0] and "busy" not in r and "roads" not in r
+        assert len(asked) == (2 if way == "car" else 1) and "mode=" + mode in asked[0] and "traffic" not in asked[0] and "busy" not in r and "roads" not in r
     refused(lambda: D.route(HERE, THERE, "w", way="rocket"), 400, "bad"); refused(lambda: D.route(HERE, THERE, "w", way=["car"]), 400, "bad")
 
 
@@ -79,7 +95,7 @@ def test_no_guess_about_busy_days():
     """One route, one question. "Maybe 1 hr 10 min if it's busy" came from the kind of road, not from anything anybody saw."""
     with geo(trip()) as asked:
         r = D.route(HERE, THERE, "b")
-    assert len(asked) == 1 and "traffic" not in asked[0] and "busy" not in r
+    assert len(asked) == 2 and "traffic" not in asked[0] + asked[1] and "busy" not in r
     here = os.path.dirname(os.path.abspath(__file__)); code = [f for f in os.listdir(here) if f.endswith((".py", ".js", ".html")) and not f.startswith("test_")]
     for f in code:
         text = open(os.path.join(here, f), encoding="utf-8").read()
@@ -104,13 +120,14 @@ def test_limits():
     with geo(trip()) as asked:
         for _ in range(D.PHONE_HOUR): D.route(HERE, THERE, "a", "ip")
         refused(lambda: D.route(HERE, THERE, "a", "ip"), 429, "slow")
-        D.route(HERE, THERE, "b", "ip"); assert len(asked) == 35
+        D.route(HERE, THERE, "b", "ip"); assert len(asked) == 70 and D._day[1] == 70, "two questions a route"
         D._day[1] = D.DAY_CREDITS
         assert refused(lambda: D.route(HERE, THERE, "c", "ip"), 429, "full").text.startswith("Directions are full for today")
-        assert len(asked) == 35
-        D._day[0] = "yesterday"; D.route(HERE, THERE, "c", "ip"); assert D._day[1] == 1
+        assert len(asked) == 70
+        D._day[0] = "yesterday"; D.route(HERE, THERE, "c", "ip"); assert D._day[1] == 2
+        D._day[1] = D.DAY_CREDITS - 1; D.route(HERE, THERE, "c", "ip"); assert D._day[1] == D.DAY_CREDITS, "the last credit of the day still gives a route"
     with geo(trip(2_600_000)):
-        D.route(HERE, THERE, "a"); assert D._day[1] == 6, "1, and 1 for each full 500 km"
+        D.route(HERE, [48.1, 11.5], "a"); assert D._day[1] == 6, "1, and 1 for each full 500 km"
 
 
 def test_find():
