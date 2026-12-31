@@ -1,4 +1,4 @@
-/* Trae remembers the roads you drive. All of it lives on this phone, in its own storage, and goes nowhere. "Forget my roads" under About wipes it.
+/* Trae remembers the roads you drive. All of it lives on this phone, in its own storage, and goes nowhere. "Forget my roads" behind the i in the menu wipes it.
    YOUR TIMES  every 233 m of a trip: how long it really took against what the route said, by direction, kind of road, and time of the week. The next trip over the same road counts with it, a little more each time.
    YOUR WAY    left the suggested route at the same place three trips in a row? Then your way is the route.
    YOUR HOURS  from the same place, around the same time, to the same goal, on three different days: then Trae asks about it before you do.
