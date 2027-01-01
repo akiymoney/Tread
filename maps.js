@@ -16,6 +16,20 @@ function near(items,far,open){      // open: the first one has no right to stay
   return out;
 }
 
+/* ---- "Austin", typed in Houston: he means the city, not the street around the corner. A town that is called exactly what was typed goes first.
+        One close by wins ("Pasadena" in Houston is the one in Texas), else the one the whole world knows by that name: wide = the same search without a location, best known first.
+        Not when it is a chain with two or more doors close by: then it is the shop. "Austin, TX" and "austin texas" count, "austin street" does not */
+var STATE={};'al:alabama ak:alaska az:arizona ar:arkansas ca:california co:colorado ct:connecticut de:delaware dc:district of columbia fl:florida ga:georgia hi:hawaii id:idaho il:illinois in:indiana ia:iowa ks:kansas ky:kentucky la:louisiana me:maine md:maryland ma:massachusetts mi:michigan mn:minnesota ms:mississippi mo:missouri mt:montana ne:nebraska nv:nevada nh:new hampshire nj:new jersey nm:new mexico ny:new york nc:north carolina nd:north dakota oh:ohio ok:oklahoma or:oregon pa:pennsylvania ri:rhode island sc:south carolina sd:south dakota tn:tennessee tx:texas ut:utah vt:vermont va:virginia wa:washington wv:west virginia wi:wisconsin wy:wyoming ab:alberta bc:british columbia mb:manitoba nb:new brunswick nl:newfoundland and labrador ns:nova scotia on:ontario pe:prince edward island qc:quebec sk:saskatchewan uk:united kingdom us:united states usa:united states'.replace(/(\w+):([a-z ]+?)(?= \w+:|$)/g,function(_,k,v){STATE[k]=v.split(' ')});
+function plain(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(function(w){return w==='st'?'saint':w})}
+function named(q,it){
+  var W=plain(q),N=plain(it.label.split(',')[0]),rest=W.slice(N.length),R=plain(it.label.split(',').slice(1).join(' ')+' '+(it.country||''));
+  return !!N.length&&N.every(function(w,i){return W[i]===w})&&(!rest.length||rest.every(function(w){return(STATE[w]||[w]).every(function(x){return R.indexOf(x)>=0})}))}
+function town(q,here,wide,far){
+  var near1=far?here.filter(function(t){return t.town&&named(q,t)&&far(t)<=CLOSE}).sort(function(a,b){return far(a)-far(b)})[0]:null;if(near1)return near1;
+  var t=wide.slice(0,3).filter(function(t){return t.town&&named(q,t)})[0];if(!t)return null;
+  return far&&here.filter(function(p){return !p.town&&!p.land&&far(p)<=CLOSE&&named(q,p)}).length>1?null:t}
+function first(t,L){return t?[Object.assign({},t,{sure:true})].concat(L.filter(function(p){return p.label!==t.label})).slice(0,MAX):L}
+
 /* ---- "8036 par": a house number and the start of a street. The search takes such a number for the name of a road somewhere far away.
         So the street is looked up alone, close by, and gets the number back. want: the number still has to be found on that street */
 function house(q){var m=/^\s*(\d+[A-Za-z]?)\s+(\S.*)$/.exec(q);return m?{n:m[1],street:m[2].trim()}:null}
@@ -76,7 +90,7 @@ function recRule(ask,far,now){
   };
 }
 
-var api={near:near,house:house,box:box,numbered:numbered,places:places,recRule:recRule,MAX:MAX};
+var api={near:near,town:town,first:first,house:house,box:box,numbered:numbered,places:places,recRule:recRule,MAX:MAX};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 
 /* ---- our own server ---- */
