@@ -54,9 +54,9 @@ function cells(rt,from,most){
   for(i=0;i<rt.pts.length-1&&out.length<most;i++){if(rt.cum[i+1]<from)continue;var a=rt.pts[i],b=rt.pts[i+1],L=rt.cum[i+1]-rt.cum[i],n=Math.max(1,Math.ceil(L/987)),k0=Math.max(0,Math.floor((from-rt.cum[i])/Math.max(1,L)*n));for(k=k0;k<=n&&out.length<most;k++)one([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
   return out}
 var api={cells:cells,along:along,place:place,sort:sort,late:late,next:next,say:say,brief:brief,EVERY:EVERY,SOON:SOON,
-  look:function(rt,wait,from){                                       // what the road authority says and what other drivers say. One of them silent: the other still counts. Both: what we knew stays
+  look:function(rt,wait,from,plan){                                       // plan: nobody drives yet, he only asks (know.js). What the road authority says and what other drivers say. One of them silent: the other still counts. Both: what we knew stays
     var M=root.TreadMaps,none=0,t=new Promise(function(f){setTimeout(function(){f(null)},wait||8000)}),part=function(p){return Promise.race([p.catch(function(){return null}),t]).then(function(L){if(!L)none++;return L||[]})},
-        A=rt.roads&&rt.roads.length?part(M.traffic(rt.roads)):Promise.resolve([]),B=root.TreadDrivers?part(M.drivers(root.TreadDrivers.tiles(rt,from))):Promise.resolve([]),C=M.tomtom()?part(M.jams(cells(rt,from||0,21))):Promise.resolve([]);
+        A=rt.roads&&rt.roads.length?part(M.traffic(rt.roads)):Promise.resolve([]),B=root.TreadDrivers?part(M.drivers(root.TreadDrivers.tiles(rt,from))):Promise.resolve([]),C=M.tomtom(!plan)?part(M.jams(cells(rt,from||0,21),!plan)):Promise.resolve([]);
     return Promise.all([A,B,C]).then(function(L){var all=L[0].concat(L[1],L[2]);if(none&&!all.length)throw 0;return sort(rt,all)})}};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadTraffic=api;
