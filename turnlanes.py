@@ -1,5 +1,5 @@
 """Which lane? The arrows painted before exits and turns, as people marked them in OpenStreetMap ("turn:lanes"), in every country where somebody did.
-The lane book: once a month GitHub's computers read the open map and keep only these arrows (lanebook.py, .github/workflows/lanes.yml), in squares of half a degree, on the branch "lanes" of our own repository. This server fetches a square when a trip needs it and keeps it in memory.
+The lane book: once a month GitHub's computers read the open map and keep only these arrows (lanebook.py, .github/workflows/lanes.yml), in squares of half a degree, on a shelf of our own on Cloudflare (worker/lanes.js). This server fetches a square when a trip needs it and keeps it in memory.
 The phone sends the next turns of its trip. They are looked up here and forgotten: nobody outside learns who drives where.
 Nothing marked, or not sure that it is our road: silence. Never a guess."""
 import gzip
@@ -10,9 +10,9 @@ import time
 import urllib.request
 from collections import OrderedDict
 
-BOOK = "https://raw.githubusercontent.com/akiymoney/Tread/lanes/"
+BOOK = "https://treadrive-lanes.aakiymolabs.workers.dev/"
 MOST = 13                      # turns one phone may ask about at once
-DAY, REST = 86400, 89          # seconds: how long the list of squares is good; and quiet after no answer
+GOOD, REST = 21600, 89         # seconds: how long the list of squares is good; and quiet after no answer
 ROOM = 13                      # squares in memory
 WAIT, BIGGEST = 5, 8_000_000
 BACK, AHEAD, ASIDE, TURNED = 34, 8, 8, 34       # meters before, behind and beside the turn where the marked road must end; degrees it may differ
@@ -106,7 +106,7 @@ def _pieces(sq):
                 j = _get("index.json")
                 if j["built"] != _list["built"]:
                     _kept.clear()
-                _list.update(cells=j["cells"], built=j["built"], till=now + DAY)
+                _list.update(cells=j["cells"], built=j["built"], till=now + (GOOD if j["cells"] else 610))
             got = [p for part in _list["cells"].get(sq, ()) for p in _get("%s/%s.json.gz" % (part, sq))]
         except Exception as e:
             _rest[0] = time.time() + REST

@@ -34,13 +34,17 @@ B.sort([line(road, up), line(road, up), line(road, up, "Polygon"), "\n", line(ro
 assert sorted(cells) == ["29.5_-95.5", "30.0_-95.5"] and len(cells["29.5_-95.5"]) == 2 and len(cells["30.0_-95.5"]) == 1, "each once, and at the edge in both squares"
 assert set(B.PARTS) >= {"usa", "germany", "asia"} and len(sum(B.PARTS.values(), [])) == len(set(sum(B.PARTS.values(), [])))
 y = (Path(__file__).resolve().parent / ".github" / "workflows" / "lanes.yml").read_text()
-assert "secrets." not in y and "!= 'pull_request'" in y and re.search(r"cron: \"\d+ \d+ \d+ \* \*\"", y)
+assert "secrets." not in y and "github.event_name != 'pull_request'" in y and "contents: write" not in y and re.search(r"cron: \"\d+ \d+ \d+ \* \*\"", y)
 with tempfile.TemporaryDirectory() as d:
     for name in ("usa", "america"):
         os.mkdir(d + "/" + name)
         Path(d, name, "29.5_-95.5.json.gz").write_bytes(gzip.compress(json.dumps(p if name == "usa" else []).encode()))
-    B.index(d)
-    assert json.loads(Path(d, "index.json").read_text())["cells"] == {"29.5_-95.5": ["america", "usa"]} and "OpenStreetMap contributors" in Path(d, "README.md").read_text()
+    # publishing: the squares first, their list last, each with a pass
+    put, B._pass = [], lambda: "pass"
+    B._put = lambda name, body, token: put.append((name, body, token))
+    B.publish("usa", d)
+    assert [x[0] for x in put] == ["usa/29.5_-95.5.json.gz", "usa/index.json"] and json.loads(put[1][1])["cells"] == ["29.5_-95.5"] and put[0][2] == "pass"
+    Path(d, "index.json").write_text(json.dumps({"built": "x", "cells": {"29.5_-95.5": ["america", "usa"]}}))
     # reading it back
     asked = []
     def get(name):

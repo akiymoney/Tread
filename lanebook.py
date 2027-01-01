@@ -1,14 +1,17 @@
 """Makes the lane book that turnlanes.py reads. Runs on GitHub's computers once a month (.github/workflows/lanes.yml), never on our server.
   python lanebook.py plan [small]     the parts of the world, as a matrix for the workflow
   python lanebook.py part NAME DIR    downloads the countries of one part from Geofabrik, keeps the roads with arrows, writes DIR/NAME/<square>.json.gz
-  python lanebook.py index DIR        writes DIR/index.json over all parts that are there"""
+  python lanebook.py publish NAME DIR  puts them on the shelf on Cloudflare (worker/lanes.js)"""
 import datetime
 import gzip
 import json
 import os
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import turnlanes as T
@@ -78,13 +81,39 @@ def part(name, out):
     print("%s: %d squares" % (name, len(cells)))
 
 
-def index(out):
-    cells = {}
-    for f in sorted(Path(out).glob("*/*.json.gz")):
-        cells.setdefault(f.name[:-8], []).append(f.parent.name)
-    (Path(out) / "index.json").write_text(json.dumps({"built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M"), "cells": cells}, separators=(",", ":")))
-    (Path(out) / "README.md").write_text("The lane book of Treadrive: arrows painted on roads (`turn:lanes`). Made by `lanebook.py` on the main branch, nothing here is edited by hand.\n\nContains data from OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License (ODbL): https://www.openstreetmap.org/copyright\n")
-    print("%d squares" % len(cells))
+def _pass():
+    """A pass GitHub signs for this very run, good for a few minutes. There is no key to keep or to lose."""
+    r = urllib.request.Request(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=treadrive-lanes", headers={"Authorization": "bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+    with urllib.request.urlopen(r, timeout=21) as a:
+        return json.load(a)["value"]
+
+
+def _put(name, body, token):
+    for wait in (3, 13, 34, 0):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(T.BOOK + name, data=body, method="PUT", headers={"Authorization": "Bearer " + token, "User-Agent": "Treadrive lane book"}), timeout=34):
+                return
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 403, 413) or not wait:
+                raise
+        except OSError:
+            if not wait:
+                raise
+        time.sleep(wait)
+
+
+def publish(name, out):
+    """All squares of a part, and its list last: until then readers see the old one."""
+    files = sorted((Path(out) / name).glob("*.json.gz"))
+    if not files:
+        raise SystemExit("nothing to publish")
+    with ThreadPoolExecutor(8) as pool:
+        for i in range(0, len(files), 233):                 # a fresh pass now and then
+            token = _pass()
+            list(pool.map(lambda f: _put("%s/%s" % (name, f.name), f.read_bytes(), token), files[i:i + 233]))
+    built = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M")
+    _put(name + "/index.json", json.dumps({"built": built, "cells": [f.name[:-8] for f in files]}).encode(), _pass())
+    print("%s: %d squares published" % (name, len(files)))
 
 
 if __name__ == "__main__":
@@ -93,5 +122,5 @@ if __name__ == "__main__":
         print("parts=" + json.dumps(list(SMALL if more == ["small"] else PARTS)))
     elif what == "part":
         part(*more)
-    elif what == "index":
-        index(*more)
+    elif what == "publish":
+        publish(*more)
