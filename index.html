@@ -1351,9 +1351,14 @@ function label(p){
   if(p.state)a.push(p.state);else if(p.country)a.push(p.country);
   return a.filter(function(x,k){return x&&a.indexOf(x)===k}).join(', ')||'Unnamed place';
 }
+function isTown(p){return p.type==='city'||p.osm_key==='place'&&/^(?:city|town|village)$/.test(p.osm_value)}
+/* the same search without where he is: which town does the world know by this name? Not asked for a house number, and nobody waits long for it */
+function wide(q,sig){if(/\d/.test(q))return Promise.resolve([]);function ours(){return TreadMaps.suggest(q,null,sig).then(function(P){return P.map(spareOne)})}
+  return Promise.race([Date.now()<photonOut?ours():fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=5&lang=en',{signal:sig}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(parsePhoton).catch(function(e){if(sig&&sig.aborted)throw e;return ours()}),new Promise(function(ok){setTimeout(ok,2100,[])})]).catch(function(){return[]})}
+function spareOne(p){return{lat:+p.lat,lon:+p.lon,label:label(p),num:p.housenumber,country:p.country,land:!!p.street&&(!p.name||p.name===p.street)||!!p.name&&p.name===p.county,town:!p.street&&!p.housenumber&&!!p.city&&(!p.name||p.name===p.city)}}   // one place from our own server, in the same shape
 function parsePhoton(j){
   return((j&&j.features)||[]).filter(function(f){return f&&f.geometry&&f.geometry.coordinates&&f.geometry.coordinates.length>=2}).map(function(f){
-    return{lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],label:label(f.properties||{}),num:(f.properties||{}).housenumber}});
+    return{lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],label:label(f.properties||{}),num:(f.properties||{}).housenumber,country:(f.properties||{}).country,land:/^(?:highway|place|boundary)$/.test((f.properties||{}).osm_key),town:isTown(f.properties||{})}});
 }
 
 
@@ -1641,8 +1646,8 @@ function ac(inp,box,onChange,onEnter){
     var sig=st.ctl.signal,h=fresh()?TreadMaps.house(q):null;
     function ask(u){return fetch(PHOTON+u+'&limit=21&lang=en'+bias(),{signal:sig}).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(parsePhoton)}
     // the public search first. No answer in 3.4 seconds, or an error: our own server asks Geoapify, and is asked first for the next 5 minutes
-    function spare(){return TreadMaps.suggest(q,fresh()?G.pos:null,sig).then(function(P){return P.map(function(p){return{lat:+p.lat,lon:+p.lon,label:label(p),num:p.housenumber}}).filter(function(p){return p.label})})}
-    var whole=Date.now()<photonOut?spare():Promise.race([ask('?q='+encodeURIComponent(q)),new Promise(function(_,no){setTimeout(no,3400,new Error('slow'))})]).catch(function(e){if(e.name==='AbortError'||sig.aborted)throw e;photonOut=Date.now()+300000;return spare()}),L=!h?whole.then(function(W){return TreadMaps.near(W,fresh()?farOf:null)})
+    function spare(){return TreadMaps.suggest(q,fresh()?G.pos:null,sig).then(function(P){return P.map(spareOne).filter(function(p){return p.label})})}
+    var whole=Date.now()<photonOut?spare():Promise.race([ask('?q='+encodeURIComponent(q)),new Promise(function(_,no){setTimeout(no,3400,new Error('slow'))})]).catch(function(e){if(e.name==='AbortError'||sig.aborted)throw e;photonOut=Date.now()+300000;return spare()}),L=!h?Promise.all([whole,fresh()?wide(q,sig):[]]).then(function(A){var d=fresh()?farOf:null;return TreadMaps.first(d&&TreadMaps.town(q,A[0],A[1],d),TreadMaps.near(A[0],d))})
       :Promise.all([ask('?q='+encodeURIComponent(h.street)+'&layer=street&bbox='+TreadMaps.box(G.pos)).catch(function(e){if(e.name==='AbortError')throw e;return[]}),whole.catch(function(e){if(e.name==='AbortError')throw e;return[]})])
         .then(function(A){var M=mapStreets();if(!A[0].length&&!A[1].length&&!M.length)throw new Error('http');return TreadMaps.numbered(h,A[0],M,A[1],farOf)});
     L.then(function(M){if(document.activeElement===inp)render(M)})   // he already pressed go: too late for a list
@@ -1695,6 +1700,8 @@ function nomOne(q){
 }
 function geocodeOne(q){
   var n=wantNum(q);
+  return (n?Promise.resolve([]):findAll(q).catch(function(){return[]})).then(function(L){return L[0]&&L[0].sure?L[0]:oneOf(q,n)})}
+function oneOf(q,n){
   return TreadMaps.own().then(function(own){return own?ownOne(q,n):n?nomOne(q):null}).catch(function(){return null}).then(function(p){return p||photonOne(q).then(function(r){if(r&&n)r.noNum=n;return r})});
 }
 function ownOne(q,n){return TreadMaps.find(q,fresh()?G.pos:null).then(function(a){
@@ -1954,14 +1961,16 @@ function applyMode(){
 $('#nvtg').onclick=function(){msg('');if(WAY!=='car'&&mode==='map'){msg('The camera is for driving. Choose Car under the search to use it.');hintT=setTimeout(function(){msg('')},5000);return}mode=mode==='map'?'road':'map';applyMode()};   // a message belongs to the view it was said in
 /* for Trae's box (trae.js): the same search, start and stop as a finger, but with an answer */
 function findAll(q){if(wantNum(q))return geocodeOne(q).then(function(r){return r?[r]:[]});
-  return Promise.race([fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=21&lang=en'+bias()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(parsePhoton),new Promise(function(_,no){setTimeout(no,3400)})]).catch(function(){return TreadMaps.suggest(q,fresh()?G.pos:null).then(function(P){return P.map(function(p){return{lat:+p.lat,lon:+p.lon,label:label(p)}})})}).then(function(L){return L.filter(function(p){return p.label})})}
+  return Promise.all([findHere(q),fresh()?wide(q):[]]).then(function(A){return TreadMaps.first(TreadMaps.town(q,A[0],A[1],fresh()?farOf:null),A[0])})}
+function findHere(q){
+  return Promise.race([fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=21&lang=en'+bias()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(parsePhoton),new Promise(function(_,no){setTimeout(no,3400)})]).catch(function(){return TreadMaps.suggest(q,fresh()?G.pos:null).then(function(P){return P.map(spareOne)})}).then(function(L){return L.filter(function(p){return p.label})})}
 function begin(p,free){if(busy)return Promise.resolve(false);HOW=free?{free:true}:null;A_to.start(p);return new Promise(function(done){var t=Date.now();(function look(){if(!busy)done(!!(ROUTE&&ROUTE.b&&hav([p.lat,p.lon],[ROUTE.b.lat,ROUTE.b.lon])<21));else if(Date.now()-t>34000)done(false);else setTimeout(look,200)})()})}
 window.TreadNav={begin:begin,plan:function(p){return fresh()?routeOn({lat:G.pos[0],lon:G.pos[1]},p).then(buildRoute):Promise.reject(0)},   /* how long would it take? (know.js) */
   otherLook:function(o){var R=ROUTE;return R&&fresh()?routeOn({lat:G.pos[0],lon:G.pos[1]},R.door||R.b,Object.assign({},R.how,o)).then(function(r){return buildRoute(r)}):Promise.reject(0)},otherWay:function(o){return ROUTE&&fresh()&&!ROUTE.arrived&&!ROUTE.asking?reroute(Object.assign({},ROUTE.how,o)):Promise.resolve(false)},   /* tolls.js */
   find:findAll,end:function(){if(navOn())stopNav()},way:function(w){if(WAY!==w){if(navOn())stopNav();setWay(w)}},save:function(k,p){return saved().set(k,p)},where:function(){return startGps()?fresh()?Promise.resolve(true):waitFix(12000):Promise.resolve(false)},
   around:function(kind){return TreadMaps.nearby(kind,G.pos).then(function(L){return L.map(function(p){return{lat:+p.lat,lon:+p.lon,label:label(p)||p.street||'',bare:!p.name,street:p.street||''}})})},meters:function(p){return fresh()?farOf(p):null},dest:function(){return ROUTE&&!ROUTE.arrived?ROUTE.b:null},goal:function(){return ROUTE?ROUTE.b:null},
   gps:function(){return G},to:function(p){A_to.start(p)},places:function(){return saved().all()},movePlace:function(k,pos){var p=saved().all()[k];return !!p&&saved().set(k,{label:p.label,lat:pos[0],lon:pos[1]})},far:function(p){return fresh()?fmtDist(farOf(p),IMP):''},miles:function(){return IMP},dist:function(m){return fmtDist(m,IMP).replace(/ mi$/,' miles').replace(/^1 miles$/,'1 mile').replace(/ km$/,' kilometers').replace(/ ft$/,' feet').replace(/ m$/,' meters')},startGps:startGps,source:function(){return displaySource},showLab:function(){if(window.TREAD_CARDS)return;displaySource='lab';mode='road';applyMode()},enterCamera:function(){if(displaySource==='camera'&&mode==='road')return false;displaySource='camera';mode='road';applyMode();return true},onFrame:function(c){if(window.TREAD_CARDS){if(window.TreadCards)TreadCards.frame(c);return}if(mode!=='road'||displaySource!=='lab')return;var nr=$('#nvroad');if(nr.width!==c.width||nr.height!==c.height){nr.width=c.width;nr.height=c.height}rc.drawImage(c,0,0,nr.width,nr.height)},facts:function(){return NAVF},been:function(){return saved().all().recent.length>0},
-  road:function(){return ROUTE?{rt:ROUTE.rt,along:ROUTE.left?ROUTE.rt.total-ROUTE.left.m:0,live:!!(ROUTE.left&&ROUTE.left.live&&fresh()),off:!!ROUTE.off,arrived:!!ROUTE.arrived,way:WAY,acc:G.acc||0,jams:ROUTE.jams,how:ROUTE.how||{}}:null},
+  road:function(){return ROUTE?{rt:ROUTE.rt,along:ROUTE.left?ROUTE.rt.total-ROUTE.left.m:0,live:!!(ROUTE.left&&ROUTE.left.live&&fresh()),off:!!ROUTE.off,arrived:!!ROUTE.arrived,way:WAY,acc:G.acc||0,jams:ROUTE.jams,how:ROUTE.how||{},feeds:ROUTE.feeds}:null},
   trip:function(){var L=ROUTE&&ROUTE.left;if(!L||ROUTE.off)return null;var P=saved().all(),at=function(p){return p&&ROUTE.b&&hav([p.lat,p.lon],[ROUTE.b.lat,ROUTE.b.lon])<89};
     return{id:ROUTE.b,way:WAY,live:L.live,min:L.sec/60,arrived:!!ROUTE.arrived,next:NAVF.distance_m,speed:G.speed||0,to:at(P.home)?'home':at(P.work)?'work':''}}};
 
