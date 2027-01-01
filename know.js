@@ -34,7 +34,7 @@ function parse(s){
   if(/\b(?:unesco|world heritage)\b/.test(l)){m=/ (?:in|near|around) (?!me\b|here\b|the (?:world|area)|by\b)([a-z].+)$/.exec(l);return{know:'heritage',place:m?m[1]:''}}
   var w=when(l),t=w.t;
   if(/\b(?:sunset|sunrise|sun(?:light)? (?:go(?:es)? down|set|sets|rise|rises|come up|comes up)|get(?:s|ting)? dark|go(?:es)? dark|is it dark|daylight left)\b/.test(t)){var up=/rise|come/.test(t);m=/ (?:in|at) ([a-z].+)$/.exec(t);return{know:'sun',up:up,place:m?m[1]:'',when:w.when}}
-  if(/\b(?:traffic|congestion|jams?)\b/.test(t)&&t.split(' ').length<=9)return{know:'traffic'};
+  if(/\b(?:traffic|congestion|jams?)\b/.test(t)&&t.split(' ').length<=11){m=/\b(?:to|towards?|on (?:the|my) way to) (?:the |my )?([a-z0-9].+?)(?: (?:right )?now| today| tonight)?$/.exec(t);return{know:'traffic',place:m&&!/^(?:be|get|go|see)\b/.test(m[1])?m[1]:''}}
   if(/\b(?:flights?|airports?|planes?)\b/.test(t)&&/\b(?:delay(?:s|ed)?|late|on time|cancel\w*|held|status|running|how(?:'s| is| are)|any)\b/.test(t)||/\b(?:delay(?:s|ed)?|late)\b/.test(t)&&/\b(?:hobby|iah|hou|intercontinental|jfk|lax|dfw|o'hare)\b/.test(t))return{know:'airports',q:t};
   if(/\b(?:warnings?|alerts?|tornado(?:es)?|flood(?:s|ing|ed)?|hurricanes?)\b/.test(t)&&!/\bamber\b/.test(t)&&t.split(' ').length<=11)return{know:'warnings',q:t};
   var core=/\b(?:weather|forecast|temperatures?|umbrella|(?:rain ?coat|jacket)|degrees (?:is it|outside))\b/.test(t),ask=new RegExp("^(?:is|will|does|do|did|are|when(?: will| does| is)?|how|any)\\b.*\\b(?:"+WET+")\\b").test(t)||new RegExp('^(?:'+WET+')$').test(t);
@@ -116,7 +116,7 @@ function flights(L,ok){
   var late=L.filter(function(p){return p[4]}),fine=L.filter(function(p){return!p[4]}).map(function(p){return p[1]});
   return late.map(function(p){return p[4]}).concat(fine.length?['The FAA lists no big delays at '+(fine.length>1?fine.slice(0,-1).join(', ')+' or '+fine[fine.length-1]:fine[0])+' right now.']:[]).concat('Your own flight can still differ.').join(' ')}
 var DUNNO=['That page isn’t in my book.','You got me. That one isn’t in my book.','Not my road, that one.'],HELP='Ask me about the weather anywhere or along your whole trip, storm warnings, late airports, sunset, traffic, World Heritage sites, or what a place is. I also find gas, food and parking, and take you there.';
-var api={CHAT:CHAT,parse:parse,clean:clean,here:here,day:day,trip:trip,points:points,sun:sun,ports:ports,flights:flights,HELP:HELP,DUNNO:DUNNO,span:span};
+var api={CHAT:CHAT,parse:parse,clean:clean,here:here,day:day,trip:trip,points:points,sun:sun,ports:ports,flights:flights,HELP:HELP,DUNNO:DUNNO,span:span,ahead:ahead};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadKnow=api;if(root.TREAD_CARDS||!root.TreadNav||!root.TreadMaps)return;
 
@@ -154,7 +154,17 @@ function usa(p){return p.lat>24.3&&p.lat<49.5&&p.lon>-125&&p.lon<-66.8||p.lat>51
 function sunny(a){return(a.place?find(a.place):mine()).then(function(p){var now=Date.now(),from=a.when==='tomorrow'?now+864e5:now,t=sun(TreadFeeds.sun,from,p.lat,p.lon,a.up),w=a.up?'Sunrise':'Sunset',n=a.place&&!p.as?' in '+name(p):'';if(!t)return'The sun doesn’t '+(a.up?'come up':'go down')+n+' within a day right now.';
   return a.when==='tomorrow'?w+n+' tomorrow is '+(far(p)&&a.place?'in about '+span(t-now):'at '+clock(t))+'.':w+n+(a.place&&far(p)?' is in about '+span(t-now)+'.':' is at '+clock(t)+', in about '+span(t-now)+'.')})}
 function airports(a){var p=me();return M.know({about:'airports'}).then(function(j){return flights(ports(j.ports,a.q,p?[p.lat,p.lon]:null,function(a,b){var k=Math.PI/180;return 6371000*Math.hypot((b[0]-a[0])*k,(b[1]-a[1])*k*Math.cos(a[0]*k))}),j.ok)})}
-function traffic(){var r=N.road(),on=N.dest();if(!on||!r)return Promise.resolve('Tell me where to, and I’ll watch the traffic on the way.');
+/* before a trip: how long it takes right now, and how much of that is traffic */
+function ahead(min,jams,knows,to){var w=min<60?Math.max(1,Math.round(min))+(Math.round(min)===1?' minute':' minutes'):Math.floor(Math.round(min)/60)+' hr '+Math.round(min)%60+' min';
+  if(!knows)return'I can’t see the traffic on that way. Without any, it’s about '+w+to+'.';
+  var late=Math.round(jams.late),shut=jams.shut?' A road on the way is reported closed.':'';return(late>=1?'About '+w+to+'. Traffic adds about '+late+(late===1?' minute':' minutes')+' of that.':'About '+w+to+'. I see no jam reported on the way.')+shut}
+
+function traffic(a){var r=N.road(),on=N.dest();
+  if(a.place||!on||!r){if(!a.place)return Promise.resolve('Where to? Ask me “how’s the traffic to work?” and I’ll look.');
+    var P=N.places(),own=a.place==='home'||a.place==='work';if(own&&!P[a.place])return Promise.resolve('I don’t know where '+a.place+' is yet. Say “take me '+(a.place==='work'?'to ':'')+a.place+'” once.');
+    return N.where().then(function(ok){if(!ok)throw new Error('say:I need your location for that.');return own?P[a.place]:find(a.place)}).then(function(p){return N.plan(p).then(function(rt){
+      var to=' to '+(own?a.place:name(p)),T=root.TreadTraffic;return T.look(rt,5500,0,true).then(function(J){var late=T.late(J,0);return ahead(rt.dur/60+late,{late:late,shut:J.some(function(w){return w.what==='closed'})},J.length||M.tomtom()||rt.roads&&rt.roads.length,to)},function(){return ahead(rt.dur/60,null,false,to)})})})}
+
   if((r.jams||[]).length)return Promise.resolve('There is slow road ahead on this trip. I’ll tell you before we get there.');
   return Promise.resolve('Nobody has reported a jam on this trip. I keep listening.')}
 /* what a place is, with its photo, and the way there */
@@ -181,6 +191,6 @@ api.answer=function(a){var k=a.know;return Promise.resolve().then(function(){
   if(k==='chat'){var C=CHAT[a.about],n=nth[a.about]=((nth[a.about]===undefined?Math.floor(Math.random()*C.length):nth[a.about]+1)%C.length);return{text:C[n].replace(/'/g,'’'),kind:a.about==='tired'?'coffee':''}}
   if(k==='help')return HELP;if(k==='time')return'It’s '+clock(Date.now())+', '+new Date().toLocaleDateString(US?'en-US':undefined,{weekday:'long',month:'long',day:'numeric'})+'.';
   if(k==='fact')return fact().then(function(t){return t?cap(t):HELP});
-  return k==='weather'?weather(a):k==='sun'?sunny(a):k==='traffic'?traffic():k==='airports'?airports(a):k==='warnings'?warnings():k==='heritage'?heritage(a):k==='place'?place(a):null})
+  return k==='weather'?weather(a):k==='sun'?sunny(a):k==='traffic'?traffic(a):k==='airports'?airports(a):k==='warnings'?warnings():k==='heritage'?heritage(a):k==='place'?place(a):null})
   .then(function(t){return typeof t==='string'?{text:t}:t}).catch(function(e){var m=String(e&&e.message||'');return{text:m.indexOf('say:')===0?m.slice(4):m==='noroute'?'I found no road there.':'I can’t look right now. Try again in a moment.'}})};
 })(typeof window!=='undefined'?window:globalThis);

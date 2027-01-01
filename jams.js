@@ -1,4 +1,4 @@
-/* What TomTom reports on the road ahead (tomtom.py, traffic.js): a small piece on the map for a crash, a closed road, roadworks, a broken-down car, water. And when it costs real time, a look for another way: only if that one truly saves something, he asks.
+/* What TomTom reports on the road ahead (tomtom.py, traffic.js), today on the owner's own phone only: a small piece on the map for a crash, a closed road, roadworks, a broken-down car, water. And when it costs real time, a look for another way: only if that one truly saves something, he asks.
    The other way is checked for its own traffic first. A yes leads around these spots, and every new route of that trip stays away from them. */
 (function(root){
 'use strict';
@@ -31,7 +31,7 @@ function lang(){return root.TreadTongue&&TreadTongue.other()||'en'}
 function left(rt,along,jams){return rt.dur*(1-along/Math.max(1,rt.total))/60+T.late(jams,along)}
 function look(){
   var r=N.road(),g=N.goal();draw(r);
-  if(!r||!g){tried=ready=null;return}if(!r.live||r.off||r.arrived||r.way!=='car'||!TreadMaps.tomtom())return;
+  if(!r||!g){tried=ready=null;return}if(!r.live||r.off||r.arrived||r.way!=='car'||!TreadMaps.tomtom(true))return;
   if(!tried||tried.g!==g)tried={g:g,late:0,shut:false};
   if(ready){
     if(ready.rt!==r.rt||Date.now()-ready.t>89000||!trouble(r.jams,r.along,T.late)){ready=null;return}

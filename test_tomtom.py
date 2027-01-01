@@ -41,7 +41,7 @@ def tom(answer, keyed=True):
         asked.append(r.full_url); a = answer(r.full_url) if callable(answer) else answer
         if isinstance(a, int): raise urllib.error.HTTPError(r.full_url, a, "no", {}, io.BytesIO(b""))
         return io.BytesIO(a)
-    T.urllib.request.urlopen = urlopen; T._kept.clear(); T._busy.clear(); T._day[:] = [None, 0]; T._rest[0] = 0; T._switch.update(on=None, till=0)
+    T.urllib.request.urlopen = urlopen; T._day[:] = [None, 0]; T._rest[0] = 0; T._switch.update(on=None, till=0)
     os.environ.pop("TOMTOM_KEY", None)
     if keyed: os.environ["TOMTOM_KEY"] = SECRET
     try: yield asked
@@ -54,7 +54,7 @@ with tom(tile(({"id": "a", "icon_category_0": 6, "delay": 600}, [(0, 2048), (409
     assert len(asked) == 1 and "/12/963/1691.pbf?key=" in asked[0] and len(got) == 1 and got[0]["what"] == "jam" and got[0]["min"] == 10 and got[0]["t"] == 1, got
     (la, lo), (lb, lp) = got[0]["line"][0], got[0]["line"][-1]
     assert abs(lo - (CX / 4096 * 360 - 180)) < 1e-4 and abs(lp - ((CX + 1) / 4096 * 360 - 180)) < 1e-4 and abs(la - math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (CY + .5) / 4096))))) < 1e-4 and la == lb
-    T.ahead([cell]); assert len(asked) == 1 and T._day[1] == 1, "kept for a moment: ten phones are one question"
+    T.ahead([cell]); assert len(asked) == 2 and T._day[1] == 2 and not hasattr(T, "_kept"), "nothing is kept or shared: that is TomTom's rule"
 
 # one jam over two tiles shares its delay, and the edges that overlap count once
 two = tile(({"id": "a", "icon_category": 6, "delay": 600}, [(-400, 100), (4500, 100)]))
@@ -73,7 +73,7 @@ with contextlib.redirect_stdout(out):
     for bad in (b"\x1a\xff\xff\x03abc", 500, 403, 429):
         with tom(bad) as asked: assert T.ahead([cell]) is None, "nobody knows is not the same as nothing"
     with tom(403) as asked:
-        T.ahead([cell]); T._kept.clear(); T.ahead([cell]); assert len(asked) == 1 and T.state()["refused"], "a key that is refused is left alone for an hour"
+        T.ahead([cell]); T.ahead([cell]); assert len(asked) == 1 and T.state()["refused"], "a key that is refused is left alone for an hour"
 assert SECRET not in out.getvalue() and "key=" not in out.getvalue()
 with tom(b"", keyed=False) as asked: assert T.ahead([cell]) is None and not asked and not T.on()
 with tom(b"") as asked: T._day[:] = [T.time.strftime("%Y-%m-%d", T.time.gmtime()), T.DAY]; assert T.ahead([cell]) is None and not asked, "the day is used up"

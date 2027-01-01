@@ -1,7 +1,8 @@
 """Live traffic and closed roads from TomTom, in the many countries it covers. Off without its key: TOMTOM_KEY in Render's settings. The owner can also switch it off on /admin, without a deploy.
 
-The phone names the squares of map ahead of it (zoom 12, about 8 km wide), never its route or a place, and finds out for itself what lies on its own road (traffic.js).
-Asked are the incident tiles, because 200,000 of them a month are free and only 2,500 of the written lists. A tile is kept for a moment, so ten phones in one town are one question. In memory only.
+Where it may be used: on the open map and before a trip (live.js, know.js), for everybody. TomTom's terms (2.1, December 2026) leave turn-by-turn navigation out without an agreement of its own, so during a trip only the owner's own phone gets it, as a test (jams.js).
+The phone names squares of map (zoom 12, about 8 km wide), never its route or a place, and finds out for itself what lies on its road (traffic.js).
+Asked are the incident tiles, because 200,000 of them a month are free and only 2,500 of the written lists.
 The key is used here and nowhere else: never in the page, an answer or a log.
 """
 import math
@@ -18,8 +19,7 @@ BASE = "https://api.tomtom.com/traffic/map/4/tile/incidents/"
 CELL = re.compile(r"12/(\d{1,4})/(\d{1,4})")
 MOST = 21                     # squares one phone may ask about at once
 DAY = 5500                    # tiles a day: 200,000 a month with some air
-KEEP, AGAIN, REST = 144, 55, 3600      # seconds an answer is good; after no answer; after TomTom said no to the key
-ROOM = 610                    # tiles in memory
+AGAIN, REST = 55, 3600       # seconds: after no answer; after TomTom said no to the key
 WAIT, BIGGEST, POINTS = 5, 1_500_000, 34
 JAM = 3                       # minutes: less is not worth a word
 WHAT = {1: "crash", 6: "jam", 7: "lane", 8: "closed", 9: "works", 11: "water", 14: "breakdown"}      # fog, rain, ice and wind come from the weather feeds
@@ -28,7 +28,6 @@ FRESH = 610                   # seconds the switch is remembered. Longer than a 
 
 _lock = threading.Lock()
 _pool = ThreadPoolExecutor(max_workers=8)
-_kept, _busy = {}, {}         # cell -> (good until, pieces) ; cell -> lock
 _day, _rest = [None, 0], [0.0]
 _switch = {"on": None, "till": 0.0}
 
@@ -69,9 +68,6 @@ def switch(to):
         c.execute("CREATE TABLE IF NOT EXISTS switches (name text PRIMARY KEY, is_on boolean NOT NULL)")
         c.execute("INSERT INTO switches (name,is_on) VALUES ('tomtom',%s) ON CONFLICT (name) DO UPDATE SET is_on=EXCLUDED.is_on", (to,))
     _switch.update(on=to, till=time.time() + FRESH)
-    if not to:
-        with _lock:
-            _kept.clear()
     return state()
 
 
@@ -262,29 +258,16 @@ def _spend():
 
 
 def _one(cell):
-    """The pieces in one square, or None when nobody knows. None is never "all clear"."""
-    with _lock:
-        one = _busy.setdefault(cell, threading.Lock())
-    with one:
-        now = time.time()
-        until, had = _kept.get(cell, (0, None))
-        if now < until:
-            return had
-        got = None
-        if now >= _rest[0] and _spend():
-            try:
-                got = read(_get(cell), *[int(x) for x in CELL.fullmatch(cell).groups()])
-            except OSError:
-                pass
-            except Exception as e:
-                print("[tomtom] a tile could not be read (%s)" % type(e).__name__)
-        with _lock:
-            _kept[cell] = (now + (KEEP if got is not None else AGAIN), got)
-            if len(_kept) > ROOM:
-                for k in sorted(_kept, key=lambda k: _kept[k][0])[:ROOM // 5]:
-                    _kept.pop(k, None)
-                    _busy.pop(k, None)
-        return got
+    """The pieces in one square, or None when nobody knows. None is never "all clear". Nothing is kept: TomTom's rules give every phone its own answer."""
+    if time.time() < _rest[0] or not _spend():
+        return None
+    try:
+        return read(_get(cell), *[int(x) for x in CELL.fullmatch(cell).groups()])
+    except OSError:
+        return None
+    except Exception as e:
+        print("[tomtom] a tile could not be read (%s)" % type(e).__name__)
+        return None
 
 
 def _thin(line):

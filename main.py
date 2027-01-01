@@ -219,7 +219,7 @@ def home(request: Request):
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
     html = html.replace("</body>", "<script>window.TreadLines=" + json.dumps(lines.book()).replace("<", "\\u003c") + "</script>\n</body>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("ear.js"), _read("reports.js"), _read("trae.js"), _read("traffic.js"), _read("hours.js"), _read("tolls.js"), _read("jams.js"), _read("parked.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("ear.js"), _read("reports.js"), _read("trae.js"), _read("traffic.js"), _read("hours.js"), _read("tolls.js"), _read("jams.js"), _read("live.js"), _read("parked.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -600,9 +600,15 @@ def _no(e):
     return JSONResponse({"code": e.code, "text": e.text}, status_code=e.status)
 
 
+def _mine(request: Request):
+    """Is this the owner's own phone, logged in?"""
+    return bool(PASSWORD) and bool(_valid(request.cookies.get("tread_session", "")))
+
+
 @app.get("/api/maps")
-def maps_status():
-    return {"directions": "geoapify" if directions.key() else None, "traffic": "tomtom" if tomtom.on() else None}
+def maps_status(request: Request):
+    """traffic: "tomtom" on the open map, "owner" on trips too."""
+    return {"directions": "geoapify" if directions.key() else None, "traffic": ("owner" if _mine(request) else "tomtom") if tomtom.on() else None}
 
 
 @app.post("/api/route")
@@ -652,7 +658,9 @@ def maps_jams(request: Request, payload: dict = Body(...)):
         who = _who(request)
         directions.allow("a:" + who["address"], 987)
         directions.allow("j:" + (who["phone"] or who["address"]), 144)
-        return {"ahead": tomtom.ahead(payload.get("cells")) if tomtom.on() else []}              # switched off: the phones forget what they had
+        if not tomtom.on() or payload.get("trip") is not False and not _mine(request):          # switched off, or a trip that is not the owner's
+            return {"ahead": []}
+        return {"ahead": tomtom.ahead(payload.get("cells"))}
     except ValueError:
         raise HTTPException(400, "Bad request.")
     except directions.Refused as e:
