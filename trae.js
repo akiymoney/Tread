@@ -26,6 +26,9 @@ function parse(s){
   if(/^(?:i'?m|i am|we'?re|we are) (?:so |really |very |getting )?(?:hungry|starving)$/.test(l.replace(/’/g,"'")))return{do:'list',kind:'food',nearest:true,stop:false};
   if(/^(?:i|we) (?:really )?(?:need|have|gotta|got) (?:to )?(?:pee|go to the (?:bathroom|restroom|toilet))$/.test(l))return{do:'list',kind:'restroom',nearest:true,stop:false};
   if(/(?:low on|out of|need(?: some| to get)?) (?:gas|fuel)$/.test(l))return{do:'list',kind:'gas',nearest:true,stop:false};
+  if(/^(?:(?:take|use|find|show|give me|i want|switch to|change to|go) )?(?:the |a |on the )?(?:free|toll[- ]?free) (?:way|route|road|one)$|^(?:(?:go|drive|find a way|a way|route|a route|find a route) )?(?:avoid|avoiding|no|without|skip)(?: the| any| all)? tolls?(?: roads?)?$/.test(l))return{do:'free'};
+  if(/^(?:(?:is|are) there |does (?:this|the|my|our) (?:way|route|trip) have |do (?:we|i) (?:have to |need to )?(?:pay|have) |will (?:we|i) (?:have to )?pay )?(?:any |a |some )?tolls?(?: roads?)?(?: (?:on|along) (?:the|this|my|our) (?:way|route|trip|road))?(?: ahead)?$/.test(l))return{do:'tolls'};
+  m=/[.,;]?\s*(?:and |but |please )*(?:avoiding|avoid|without|with no|no)(?: the| any| all)? tolls?(?: roads?)?$/i.exec(t);if(m&&m.index>2){var w=parse(t.slice(0,m.index));if(w&&w.do==='go')w.free=true;return w&&w.do==='go'?w:null}
   var r=t.replace(/[.,;]?\s*(?:and |then |and then )?(?:please )?(?:start|begin|go|start (?:it|the route|driving|now)|start it now)$/i,'')||t,stop=/ (?:on the way|along the way|first|on my route|on our way)$/i.test(r),go=false,near=false,show=false;
   r=r.replace(/ (?:on the way|along the way|first|on my route|on our way)$/i,'').replace(/[\s.,;]+$/,'');
   if(ROUTE.test(r)){r=r.replace(ROUTE,'');go=true}else if(GO.test(r+' ')&&GO.test(r)){r=r.replace(GO,'');go=true}
@@ -58,7 +61,7 @@ var api={parse:parse,kind:kind,mine:mine,pick:pick,onWay:onWay,KIND:KIND,SAY:SAY
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 if(root.TREAD_CARDS||!root.TreadNav||!document.getElementById('driver'))return;
 
-var N=TreadNav,host=document.getElementById('driver'),wrap=document.createElement('div'),turn=0,shutT=0,after=null,wants=null,calm=0,last=null,voice=false,offer=null,quiz=null,mark=null,sent=null,took=null,soft=false,V=root.TreadReports,outs=0,again=0,E=root.TreadEar||{can:function(){return false},drop:function(){}};
+var N=TreadNav,host=document.getElementById('driver'),wrap=document.createElement('div'),turn=0,shutT=0,after=null,wants=null,calm=0,last=null,voice=false,offer=null,quiz=null,mark=null,sent=null,took=null,nofee=false,soft=false,V=root.TreadReports,outs=0,again=0,E=root.TreadEar||{can:function(){return false},drop:function(){}};
 wrap.id='trae';wrap.innerHTML='<button type="button" id="traepill" aria-label="Ask Trae" aria-expanded="false"><span>Trae</span><svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button><form id="traebox" role="dialog" aria-label="Ask Trae" hidden autocomplete="off"><p id="traesay" aria-live="polite"></p><div id="traelist"></div><div class="tr"><input id="traein" type="text" maxlength="144" enterkeyhint="send" placeholder="Ask Trae" aria-label="Ask Trae"><button type="submit" aria-label="Send"><svg class="send" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500L12 5l6.500 6.500"/></svg><svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button></div></form>';
 host.appendChild(wrap);
 var pill=wrap.firstChild,box=wrap.lastChild,line=box.querySelector('p'),list=box.querySelector('#traelist'),inp=box.querySelector('input'),key=box.querySelector('.tr button');
@@ -92,7 +95,7 @@ function listen(byHand){
 function sure(t){var r=E.reply(t),l=E.tidy(t).toLowerCase().replace(/[^a-z' ]/g,'').trim();
   if(r==='no'||/^(?:no|nope|nah)\b|\b(?:gone|cleared|not (?:there|anymore|any more)|(?:it'?s|it is) (?:clear|fixed|open|working))\b/.test(l))return false;
   return r==='yes'||/^(?:yes|yeah|yep|yup)\b|^(?:it(?:'?s| is)|still|they(?:'re| are))(?: still)?(?: (?:there|here|closed|out))?$|^tell (?:them|everyone|everybody)$/.test(l)?true:null}
-function choose(q,f){quiz=f;out(q,true);list.textContent='';var two=document.createElement('div');two.className='yn';list.appendChild(two);[['Yes',true],['No',false]].forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[0];b.onclick=function(){var g=quiz;hands();quiz=g;settle(x[1])};two.appendChild(b)});fit()}
+function choose(q,f,W){quiz=f;out(q,true);list.textContent='';var two=document.createElement('div');two.className='yn';list.appendChild(two);[[W?W[0]:'Yes',true],[W?W[1]:'No',false]].forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[0];b.onclick=function(){var g=quiz;hands();quiz=g;settle(x[1])};two.appendChild(b)});fit()}
 function settle(yes){var f=quiz,me=turn;quiz=null;if(!f)return;Promise.resolve(f(yes)).then(function(t){if(me===turn){if(voice)out(t);else done(t,2100)}})}
 /* he saw something. He shares: it goes out right away, and a no takes it back. He doesn't, or it was the server's guess: Trae asks, and only a yes tells the others */
 function report(a,unsure){
@@ -103,7 +106,8 @@ function report(a,unsure){
   choose(V.ASK[a.kind]+' '+V.ASKS,function(yes){return yes?V.tell(a,h).then(function(){return V.SENT},function(e){return e&&e.message==='usa'?V.USA:V.FAILED}):'Okay.'})}
 /* stop: there first, then on to where we were going (the sponsor's card, sponsor.js) */
 root.TreadTalk={stop:function(p){var on=N.dest();if(on&&Math.abs(on.lat-p.lat)<1e-4&&Math.abs(on.lon-p.lon)<1e-4)return Promise.resolve(true);return N.begin(p).then(function(ok){if(ok)after=on?{stop:p,p:on,at:null}:null;return ok})},onward:function(){return !!after},free:function(){return !wrap.classList.contains('open')&&E.can()&&!document.getElementById('nvstage').classList.contains('road')&&!document.querySelector('#dock.open,#nvpanel:focus-within')},
-  ask:function(q,f){offer=wants=null;turn++;voice=true;again=0;bubble();choose(q,f)}};
+  ask:function(q,f){offer=wants=null;turn++;voice=true;again=0;bubble();choose(q,f)},
+  card:function(q,f,W){offer=wants=null;turn++;voice=false;ears();bubble();choose(q,f,W);clearTimeout(shutT);shutT=setTimeout(shut,21000)}};   // the same question for a phone that may not listen: two buttons, and after 21 seconds it goes
 /* right after: "no" takes a report back, "another one" goes to the next place of that name */
 function again1(t){var now=Date.now();return !quiz&&!offer&&(sent&&now-sent.t<89000&&(E.reply(t)==='no'||/\b(?:take (?:it|that) back|undo|not what i said|that'?s wrong|delete (?:it|that))\b/i.test(t))?'undo':took&&now-took.t<144000&&E.reply(t)==='next'?'next':'')}
 function undo(){var s=sent;sent=null;if(s)V.undo(s.id).then(out,function(){out(V.FAILED)})}
@@ -136,7 +140,7 @@ function far(p){var m=N.meters(p);return m===null?0:m}
 function name(p){return p.label.split(',')[0]}
 function start(p,stop,then0){
   var me=turn,on=N.dest(),then=then0||stop&&on||null;say(name(p)+(then?' first, then '+name(then)+'.':'. On it.'));
-  return N.begin(p).then(function(ok){if(ok)after=then?{stop:p,p:then,at:null}:null;if(me!==turn)return;if(ok){say(name(p)+(then?' first, then '+name(then)+'.':'. Have a good trip.'));inp.blur();clearTimeout(shutT);shutT=setTimeout(shut,1300)}else{var e=document.getElementById('nvmsg');out(e&&!e.hidden&&e.textContent||'I couldn’t start that route.')}})}
+  return N.begin(p,nofee).then(function(ok){if(ok)after=then?{stop:p,p:then,at:null}:null;if(me!==turn)return;if(ok){say(name(p)+(then?' first, then '+name(then)+'.':'. Have a good trip.'));inp.blur();clearTimeout(shutT);shutT=setTimeout(shut,1300)}else{var e=document.getElementById('nvmsg');out(e&&!e.hidden&&e.textContent||'I couldn’t start that route.')}})}
 function show(L,t,stop){say(t);L.forEach(function(p){var b=document.createElement('button'),s=document.createElement('small');b.type='button';b.textContent=name(p);s.textContent=[p.label.split(',').slice(1,2).join().trim(),N.far(p)].filter(Boolean).join(' · ');b.appendChild(s);b.onclick=function(){hands();start(p,stop)};list.appendChild(b)});fit();if(voice)propose(L,0,stop)}
 function hands(){inp.blur();offer=quiz=null;clearTimeout(shutT);if(voice){turn++;outs++;E.drop();wrap.classList.remove('hearing');TreadAI.free()}}   // a finger was faster than the answer
 var AGAIN='I didn’t catch that. Say it one more time?';
@@ -165,7 +169,8 @@ function resting(){
 function called(L,kind){return L.map(function(p){if(!p.bare)return p;var w=SAY[kind]||'Here',R=p.label.split(', ').slice(p.street?1:0).filter(function(x){return x!=='Unnamed place'});return Object.assign({},p,{label:[w+(p.street?' on '+p.street:'')].concat(R).join(', ')})})}
 function act(a){
   if(a.way&&!N.dest())N.way(a.way);else if(a.way&&(a.do==='go')){N.end();N.way(a.way)}
-  if(a.do==='go'||a.do==='list')return place(a);
+  if(a.do==='go'||a.do==='list'){nofee=!!a.free;return place(a)}
+  if((a.do==='free'||a.do==='tolls')&&root.TreadTolls)return a.do==='free'?free():out(TreadTolls.tell(N),null);
   if(a.do==='cancel'){if(!N.dest())return out('No trip is running.');after=null;N.end();return done('Trip ended.')}
   if(a.do==='eta'){var f=N.facts();return N.dest()&&f&&f.remaining_trip?done(f.remaining_trip.replace(/, arrive /,'. We arrive at ')+'.',5000):out('No trip is running. Where to?',true)}
   if(a.do==='quiet'||a.do==='talk'){var v=TreadAI.heard(),b=document.getElementById('vb');if(a.do==='talk'){if(!v)TreadAI.on();return done('I’m back.')}if(v&&b)b.click();return done('Quiet it is.')}
@@ -173,6 +178,7 @@ function act(a){
   if(a.do==='know')return tell({know:a.about,place:a.place,when:a.when,trip:a.trip,up:a.up,q:a.place});
   if(a.friendly&&a.say)return out(a.say);
   return shrug(a.say,a.serious)}
+function free(){var me=turn;if(!N.dest())return out('Where to? I’ll go without toll roads if you say “without tolls” at the end.');say('One moment…');return TreadTolls.take().then(function(t){if(me===turn)out(t)})}
 /* a question his book can answer (know.js): in words, sometimes with a photo and the way there */
 function shrug(t,serious){var me=turn;say('Let me see…');return TreadKnow.shrug(t,serious).then(function(x){if(me===turn)out(x)})}
 function tell(q){var me=turn;say('Let me see…');TreadKnow.answer(q).then(function(r){if(me!==turn)return;if(!r)return shrug('');if(!voice||!r.go&&!r.list)out(r.text,r.kind?null:false);else say(r.text);
@@ -201,6 +207,6 @@ setInterval(function(){
   if(!after)return;var r=N.road(),g=N.gps();                             // the stop is done and the car rolls again: on to where we were going
   if(!r){after=null;return}
   if(!after.at){var b=N.dest();if(b&&(Math.abs(b.lat-after.stop.lat)>1e-4||Math.abs(b.lon-after.stop.lon)>1e-4))after=null;else if(r.arrived)after.at=g.pos.slice()}
-  else{var m=N.meters({lat:after.at[0],lon:after.at[1]});if(m!==null&&m>89){var p=after.p;after=null;N.begin(p)}}
+  else{var m=N.meters({lat:after.at[0],lon:after.at[1]});if(m!==null&&m>89){var p=after.p;after=null;N.begin(p,nofee)}}
 },1000);
 })(typeof window!=='undefined'?window:globalThis);

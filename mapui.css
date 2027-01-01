@@ -508,7 +508,7 @@ body[data-route].sponsored #m-nav .nvsum{translate:0 -60px}
 .piece span{position:absolute;left:50%;top:100%;translate:-50% 3px;display:none;padding:8px 13px;border-radius:987px;background:#94d7c3;color:#06101b;font:700 15px/1.2 Manrope,system-ui,sans-serif;white-space:nowrap;box-shadow:0 5px 13px rgba(6,16,27,.44)}.piece.ask{z-index:5!important}body[data-route] .menav{z-index:4}   /* driving, the arrow is never hidden */.piece.ask span{display:block}
 :is(.to-piece,.to-sticker,.to-shop) .dest{visibility:hidden}   /* on the way there the piece itself is the goal */
 /* Trae's box: a pill on the edge, gone while the car moves */
-#trae{position:absolute;right:0;z-index:1190;bottom:calc(50% - 44px);pointer-events:none}
+#trae{position:absolute;right:0;z-index:1190;bottom:calc(50% - 44px);pointer-events:none}#trae.open{z-index:1201}   /* nothing lies on his question */
 #trae>*{pointer-events:auto}
 #traepill{position:absolute;right:-13px;bottom:0;width:47px;height:89px;padding:0 13px 0 0;border-radius:21px 0 0 21px;font-size:13px;font-weight:700;letter-spacing:.04em;background:var(--card);color:var(--ink);border:1px solid var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 13px 2px var(--glow);-webkit-backdrop-filter:blur(13px) saturate(1.2);backdrop-filter:blur(13px) saturate(1.2);transition:transform .34s ease}
 #traepill span{display:block;transform:rotate(-90deg)}

@@ -152,6 +152,19 @@ def motorways(steps, pts):
     return list(dict.fromkeys(got))
 
 
+def tolls(steps, last):
+    """Where the toll roads on the way begin, and for how many meters: [[point of the line, meters]]. Pieces that follow each other are one."""
+    out, on = [], False
+    for s in steps:
+        pay = s.get("toll") is True
+        if pay and on:
+            out[-1][1] += s.get("distance") or 0
+        elif pay:
+            out.append([max(0, min(int(s["from_index"]), last)), s.get("distance") or 0])
+        on = pay
+    return [[i, round(m)] for i, m in out if m]
+
+
 def to_app(j):
     """Geoapify's answer in the shape the app already reads."""
     f = j["features"][0]
@@ -185,7 +198,8 @@ def to_app(j):
     out = {"duration": p["time"], "distance": p["distance"],
            "geometry": {"type": "LineString", "coordinates": [c[:2] for c in pts]}, "legs": [{"steps": steps}]}
     roads = motorways(p["legs"][0]["steps"], pts)
-    return {**out, "roads": roads} if roads else out
+    toll = tolls(p["legs"][0]["steps"], len(pts) - 1)
+    return {**out, **({"roads": roads} if roads else {}), **({"tolls": toll} if toll else {})}
 
 
 def _read(j, a):
@@ -205,7 +219,7 @@ def better(usual, short):
     return short if short["distance"] < usual["distance"] and short["duration"] <= usual["duration"] + 60 else usual
 
 
-def route(a, b, phone="", address="", way="car", via=None):
+def route(a, b, phone="", address="", way="car", via=None, free=False):
     a, b = point(a), point(b)
     if not isinstance(way, str) or way not in WAYS:
         raise Refused(400, "bad", "I know the way by car, by bike and on foot.")
@@ -221,8 +235,11 @@ def route(a, b, phone="", address="", way="car", via=None):
         args["waypoints"] = f"{a[0]:.6f},{a[1]:.6f}|{v[0]:.6f},{v[1]:.6f}|{b[0]:.6f},{b[1]:.6f}"
         args["intermediate_waypoint_mode"] = "pass_through"
         spend(1)
+    if free and way == "car":                               # no toll roads: one credit more. The shortest way is not asked for then
+        args["avoid"] = "tolls"
+        spend(1)
     cost, short = 2 if "intermediate_waypoint_mode" in args else 1, None
-    if way == "car" and meters(a, b) < SHORT_TRIP:          # two kinds of route at the same time: the usual best one, and the shortest there is
+    if way == "car" and not args.get("avoid") and meters(a, b) < SHORT_TRIP:          # two kinds of route at the same time: the usual best one, and the shortest there is
         try:
             spend(cost)
             short = _pool.submit(_get, "v1/routing", {**args, "type": "short"})
@@ -249,6 +266,7 @@ def route(a, b, phone="", address="", way="car", via=None):
             pass                                           # already spent: the driver still gets this route
     if way != "car":
         r.pop("roads", None)
+        r.pop("tolls", None)
     return r
 
 
