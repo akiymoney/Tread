@@ -7,7 +7,7 @@ import re
 import chatter as C
 import directions as D
 
-DO = ("go", "list", "cancel", "eta", "quiet", "talk", "know", "report", "say", "free")
+DO = ("go", "list", "cancel", "eta", "quiet", "talk", "know", "report", "say", "free", "car")
 HAZARDS = ("police", "crash", "object", "stalled", "pothole", "closed", "water", "animal", "light", "works")      # reports.py
 BOOK = ("weather", "warnings", "airports", "sun", "traffic", "heritage", "place", "help", "time")      # what know.js answers from the live feeds
 WHEN = ("today", "tonight", "tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -25,6 +25,7 @@ do:
  know   = a question the app's live book can answer. Set about: weather (rain, heat, what to wear; also on the way), warnings (storm, flood, tornado), airports (late flights), sun (sunrise, sunset), traffic, heritage (UNESCO World Heritage sites near here or near a place), place (what is or tell me about a town, park, landmark or building), help (what can you do), time. Set place in every case where they name one, when for a day, trip true when they mean the weather along the drive, up true for sunrise.
  report = the driver TELLS that something is on the road right here, for the other drivers ("there is a tree down"). Never when they ask. Set hazard.
  free   = change the trip under way to a route without toll roads ("I don't want to pay a toll").
+ car    = where they parked, or back to their own parked car ("I can't find my car").
  say    = anything else. Put the answer in "say".
 hazard: one of HAZARDS (police = police on the road, never when they need the police; stalled = a stopped vehicle, light = a traffic light that is out, works = construction, water = flooding).
 kind: one of KINDS, when they want any place of that sort. Empty when they name one.

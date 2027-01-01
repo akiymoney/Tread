@@ -506,7 +506,7 @@ body[data-route].sponsored #m-nav .nvsum{translate:0 -60px}
 /* Home and Work: pieces on the board, a little taller than their round base */
 #nvmap#nvmap .piece{position:absolute;left:0;top:0;margin:0;translate:none;scale:none;transition:none;width:55px;height:55px;min-height:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;pointer-events:auto;overflow:visible;z-index:3}.piece svg{display:block;width:55px;height:55px;filter:drop-shadow(0 5px 5px rgba(6,16,27,.44))}.piece.on svg{filter:drop-shadow(0 0 5px #3fe0ff) drop-shadow(0 5px 5px rgba(6,16,27,.44))}
 .piece span{position:absolute;left:50%;top:100%;translate:-50% 3px;display:none;padding:8px 13px;border-radius:987px;background:#94d7c3;color:#06101b;font:700 15px/1.2 Manrope,system-ui,sans-serif;white-space:nowrap;box-shadow:0 5px 13px rgba(6,16,27,.44)}.piece.ask{z-index:5!important}body[data-route] .menav{z-index:4}   /* driving, the arrow is never hidden */.piece.ask span{display:block}
-:is(.to-piece,.to-sticker,.to-shop) .dest{visibility:hidden}   /* on the way there the piece itself is the goal */
+:is(.to-piece,.to-sticker,.to-shop,.to-car) .dest{visibility:hidden}   /* on the way there the piece itself is the goal */
 /* Trae's box: a pill on the edge, gone while the car moves */
 #trae{position:absolute;right:0;z-index:1190;bottom:calc(50% - 44px);pointer-events:none}#trae.open{z-index:1201}   /* nothing lies on his question */
 #trae>*{pointer-events:auto}
