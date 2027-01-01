@@ -70,6 +70,9 @@ def test_toll_roads():
         r = D.route(HERE, THERE, "t"); assert r["tolls"] == [[1, 200]] and D._day[1] == 2 and not any("avoid" in u for u in asked), r
         f = D.route(HERE, THERE, "t", free=True); assert "tolls" not in f and len(asked) == 3 and "avoid=tolls" in asked[2] and "type=short" not in asked[2] and D._day[1] == 4
         assert "tolls" not in D.route(HERE, THERE, "t", way="bike", free=True) and "avoid" not in asked[3]
+    with geo(paid) as asked:
+        D.route(HERE, THERE, "t", free=True, around=[[29.7, -95.4], [29.71, -95.41]]); assert "avoid=tolls|location:29.700000,-95.400000|location:29.710000,-95.410000" in asked[0] and len(asked) == 1 and D._day[1] == 3, asked
+        refused(lambda: D.route(HERE, THERE, "t", around=["x"]), 400, "bad")
     s = lambda i, t, m=100: {"from_index": i, "distance": m, **({"toll": t} if t is not None else {})}
     assert D.tolls([s(0, None), s(1, True), s(2, False), s(3, True), s(4, True)], 9) == [[1, 100], [3, 200]] and D.tolls([s(0, True, 0), s(1, "yes")], 9) == []
 
@@ -247,12 +250,12 @@ def test_server_paths():
     except ImportError as e:
         print("   (skipped here: %s)" % e); return
     c = TestClient(main.app)
-    assert c.get("/api/maps").json() == {"directions": None}
+    assert c.get("/api/maps").json() == {"directions": None, "traffic": None}   # no keys here: neither directions nor TomTom
     r = c.post("/api/route", json={"from": HERE, "to": THERE}); assert r.status_code == 503 and r.json()["code"] == "nokey"
     assert c.post("/api/recording-rule", json={"lat": 29.76, "lon": -95.37}).json()["recording"] == "full"
     assert c.post("/api/recording-rule", json={}).status_code == 400
     with geo(trip()):
-        assert c.get("/api/maps").json() == {"directions": "geoapify"}
+        assert c.get("/api/maps").json() == {"directions": "geoapify", "traffic": None}
         r = c.post("/api/route", json={"from": HERE, "to": THERE}, headers={"X-Tread-Phone": "a"})
         assert r.status_code == 200 and SECRET not in r.text
         assert c.post("/api/find", json={"q": "x"}).status_code == 400

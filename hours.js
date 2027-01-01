@@ -58,8 +58,7 @@ function feast(d){var k=(d.getMonth()+1)+'-'+d.getDate();return k==='1-1'||k==='
 var api={read:read,at:at,minute:minute,verdict:verdict,say:say,answer:answer,feast:feast,W:W};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadHours=api;api.first=function(){return false};if(root.TREAD_CARDS||!root.TreadNav||!root.TreadMaps||!document.getElementById('driver'))return;
-var N=TreadNav,M=TreadMaps,now=null,mic=false,HOLI=' It’s a holiday, so call ahead.';
-if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'microphone'}).then(function(p){var f=function(){mic=p.state==='granted'};p.onchange=f;f()}).catch(function(){});
+var N=TreadNav,M=TreadMaps,now=null,HOLI=' It’s a holiday, so call ahead.';
 function lang(){return root.TreadTongue&&TreadTongue.other()||'en'}
 function title(p){return String(p.label||'').split(',')[0].trim()}
 /* a place with a name, not a house number, not Home, Work or the parked car */
@@ -71,16 +70,13 @@ api.tell=function(place){
   var dest=N.goal(),P=place?N.where().then(function(ok){return N.find(place)}).then(function(L){return L.slice().sort(function(a,b){var x=N.meters(a),y=N.meters(b);return(x===null?0:x)-(y===null?0:y)})[0]}):Promise.resolve(dest);
   return P.then(function(p){if(!p)return place?'I couldn’t find that place.':'Which place? Ask me “is Starbucks open?”';return look(p).then(function(h){return h?answer(h.J,minute(Date.now(),h.zone),title(p))+(feast(new Date())?HOLI:''):'I don’t know the hours of '+title(p)+'.'})}).catch(function(){return'I can’t look right now. Try again in a moment.'})};
 function ask(t){
-  var l=lang(),T=words(l),A=root.TreadAI,K=root.TreadTalk,box=document.getElementById('trae'),goal=now.g;
-  function done(yes){if(yes)return T.stay;if(N.goal()===goal)N.end();return T.end}
-  function voice(s){if(l==='en')A.answer(s,function(){});else A.say('info',s,{now:true})}
-  if(!K||document.getElementById('nvstage').classList.contains('road')||box.classList.contains('away'))return voice(t);
-  var q=t+(l==='zh'?'':' ')+T.ask;if(l==='en'&&mic&&K.free()&&A.heard())return K.ask(q,done);K.card(q,done,[T.yes,T.no]);voice(q)}
+  var l=lang(),T=words(l),goal=now.g;
+  TreadTalk.offer(l,t,T.ask,[T.yes,T.no],function(yes){if(yes)return T.stay;if(N.goal()===goal)N.end();return T.end})}
 setInterval(function(){
-  var g=N.goal(),t=N.trip(),A=root.TreadAI;if(!g){now=null;return}if(!now||now.g!==g){now={g:g,st:0,at:Date.now()};if(!named(g))now.st=3}
+  var g=N.goal(),t=N.trip();if(!g){now=null;return}if(!now||now.g!==g){now={g:g,st:0,at:Date.now()};if(!named(g))now.st=3}
   if(now.st===0){now.st=1;var q=now;look(g).then(function(h){q.h=h;q.st=h?1.5:3},function(){q.st=3})}
   if(now.st!==1.5&&now.st!==2||!t||!t.live||t.arrived)return;
   var v=verdict(now.h.J,minute(Date.now(),now.h.zone),Math.round(t.min));if(!v){now.st=2;return}         // 2: fine so far. A long delay can still change that, so he keeps an eye on it
-  var box=document.getElementById('trae');if(Date.now()-now.at<3400||A.speaking()||!A.idle()||box&&box.classList.contains('open')||t.next!=null&&t.speed>2.5&&t.next/t.speed<13)return;
+  if(Date.now()-now.at<3400||!TreadTalk.calm())return;
   now.st=3;ask(say(v,title(g),lang()))},987);
 })(typeof window!=='undefined'?window:globalThis);

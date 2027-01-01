@@ -16,7 +16,7 @@ function span(n,T){return n<60?T.m[n===1?0:1].replace('{n}',n):T.h.replace('{h}'
 function say(min,l){var T=words(l),s=l==='zh'?'':' ';return T.has+(min===null?'':s+(min<1?T.same:T.more.replace('{m}',span(min,T)))+s)}
 /* the first toll road still far enough ahead to choose */
 function first(rt,along){return(rt.tolls||[]).filter(function(t){return t.at-along>ROOM})[0]||null}
-function longer(rt,along,free){return free.tolls&&free.tolls.length?null:Math.round((free.duration-rt.dur*(1-along/Math.max(1,rt.total)))/60)}
+function longer(rt,along,free){return free.tolls&&free.tolls.length?null:Math.round((free.dur-rt.dur*(1-along/Math.max(1,rt.total)))/60)}
 /* "are there tolls?" */
 function tell(N){var r=N.road();if(!N.dest()||!r)return'No trip is running. Tell me where to, and I’ll say if there’s a toll.';if(r.way!=='car')return'No tolls for you.';
   var L=(r.rt.tolls||[]).filter(function(t){return t.at+t.m>r.along}),t=L[0];if(!t)return'I know of no toll road ahead on this way.';
@@ -24,34 +24,26 @@ function tell(N){var r=N.road();if(!N.dest()||!r)return'No trip is running. Tell
 var api={say:say,first:first,longer:longer,tell:tell,W:W};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadTolls=api;api.spots=[];if(root.TREAD_CARDS||!root.TreadNav||!document.getElementById('driver'))return;
-var N=TreadNav,asked=null,now=null,mic=false,pins=[],drawn=null;
-if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'microphone'}).then(function(p){var f=function(){mic=p.state==='granted'};p.onchange=f;f()}).catch(function(){});
+var N=TreadNav,asked=null,now=null,pins=[],drawn=null;
 function lang(){return root.TreadTongue&&TreadTongue.other()||'en'}
-api.take=function(){return N.freeLook().then(function(r){if(r.tolls&&r.tolls.length)throw 0;return N.freeWay()}).then(function(ok){if(!ok)throw 0;asked=N.goal();return words(lang()).done},function(){return words(lang()).fail}).catch(function(){return words(lang()).fail})};
-function answer(yes){if(!yes)return words(lang()).stay;return N.freeWay().then(function(ok){return words(lang())[ok?'done':'fail']})}
-function ask(q){
-  var l=lang(),T=words(l),t=say(q.min,l),A=root.TreadAI,K=root.TreadTalk,view=document.getElementById('nvstage').classList.contains('road');
-  function voice(s){if(l==='en')A.answer(s,function(){});else A.say('info',s,{now:true})}
-  if(q.min===null||!K||view||document.getElementById('trae').classList.contains('away'))return voice(t.trim());          // nothing to choose, or the camera is on: he only says it. "No tolls" still works
-  t+=T.ask;if(l==='en'&&mic&&K.free()&&A.heard())return K.ask(t,answer);
-  K.card(t,answer,[T.yes,T.no]);voice(t)}
+api.take=function(){return N.otherLook({free:true}).then(function(r){if(r.tolls&&r.tolls.length)throw 0;return N.otherWay({free:true})}).then(function(ok){if(!ok)throw 0;asked=N.goal();return words(lang()).done},function(){return words(lang()).fail}).catch(function(){return words(lang()).fail})};
+function answer(yes){if(!yes)return words(lang()).stay;return N.otherWay({free:true}).then(function(ok){return words(lang())[ok?'done':'fail']})}
+function ask(q){var l=lang(),T=words(l),t=say(q.min,l).trim();if(q.min===null)TreadTalk.offer(l,t);else TreadTalk.offer(l,t,T.ask,[T.yes,T.no],answer)}      // nothing to choose: he only says it. "No tolls" still works
 function look(){
-  var r=N.road(),g=N.goal(),A=root.TreadAI;draw(r);
+  var r=N.road(),g=N.goal();draw(r);
   if(!r||!r.live||r.off||r.arrived||r.way!=='car'||!g){if(!r)now=null;return}
-  if(asked===g)return;if(r.free||r.rt.mine){asked=g;return}
+  if(asked===g)return;if(r.how.free||r.rt.mine){asked=g;return}
   var t=first(r.rt,r.along);if(!t){now=null;return}
-  if(!now||now.g!==g||now.rt!==r.rt){var q=now={g:g,rt:r.rt,at:Date.now(),min:undefined};N.freeLook().then(function(f){var x=N.road();q.min=x&&x.rt===q.rt?longer(q.rt,x.along,f):null},function(){q.min=null});return}
+  if(!now||now.g!==g||now.rt!==r.rt){var q=now={g:g,rt:r.rt,at:Date.now(),min:undefined};N.otherLook({free:true}).then(function(f){var x=N.road();q.min=x&&x.rt===q.rt?longer(q.rt,x.along,f):null},function(){q.min=null});return}
   if(root.TreadHours&&TreadHours.first(g)){now.at=Date.now();return}       // is it open at all? That question comes first
   if(now.min===undefined)return;if(Date.now()-now.at>WAIT){asked=g;return}
-  var box=document.getElementById('trae');if(Date.now()-now.at<3400||A.speaking()||!A.idle()||box&&box.classList.contains('open'))return;      // first where we go and when we get there
+  if(Date.now()-now.at<3400||!TreadTalk.calm())return;      // first where we go and when we get there
   asked=g;ask(now)}
 /* the toll gates on the map, only on a trip */
 function draw(r){
   var G=root.__treadGL,m=G&&G.map,F=root.TreadFamous,rt=r&&r.way==='car'?r.rt:null;if(!m||!root.maplibregl||!F)return;
   if(rt!==drawn){pins.forEach(function(p){p.remove()});pins=[];drawn=rt;api.spots=[];
-    (rt&&rt.tolls||[]).slice(0,13).forEach(function(t){var e=document.createElement('div'),b=document.createElement('button'),s=document.createElement('span');e.className='piece sticker toll';b.type='button';b.className='st';b.innerHTML=F.svg('toll');b.setAttribute('aria-label',words(lang()).sign);s.textContent=words(lang()).sign+(t.m>=300?' · '+N.dist(t.m):'');
-      b.addEventListener('click',function(v){v.stopPropagation();e.classList.toggle('ask');clearTimeout(e._t);e._t=setTimeout(function(){e.classList.remove('ask')},5000)});e.append(b,s);
-      pins.push(new maplibregl.Marker({element:e,anchor:'center',offset:[0,-26]}).setLngLat([t.p[1],t.p[0]]).addTo(m));api.spots.push(t.p)})}
+    (rt&&rt.tolls||[]).slice(0,13).forEach(function(t){var T=words(lang());pins.push(F.mark(m,'toll',t.p,T.sign+(t.m>=300?' · '+N.dist(t.m):'')));api.spots.push(t.p)})}
   var up=root.TreadUp?TreadUp.get():0;pins.forEach(function(p){p.setRotation(up)})}
 setInterval(function(){if(!document.hidden)look()},987);
 })(typeof window!=='undefined'?window:globalThis);
