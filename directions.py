@@ -166,6 +166,11 @@ def tolls(steps, last):
     return [[i, round(m)] for i, m in out if m]
 
 
+def rough(steps):
+    """Three kilometers or more slower than a bicycle, and no ferry: that is sand, a track, or no road at all."""
+    return any((s.get("distance") or 0) >= 3000 and (s.get("time") or 0) * 3.6 > s["distance"] and not str((s.get("instruction") or {}).get("type")).startswith("Ferry") for s in steps)
+
+
 def to_app(j):
     """Geoapify's answer in the shape the app already reads."""
     f = j["features"][0]
@@ -200,7 +205,7 @@ def to_app(j):
            "geometry": {"type": "LineString", "coordinates": [c[:2] for c in pts]}, "legs": [{"steps": steps}]}
     roads = motorways(p["legs"][0]["steps"], pts)
     toll = tolls(p["legs"][0]["steps"], len(pts) - 1)
-    return {**out, **({"roads": roads} if roads else {}), **({"tolls": toll} if toll else {})}
+    return {**out, **({"roads": roads} if roads else {}), **({"tolls": toll} if toll else {}), **({"rough": True} if rough(p["legs"][0]["steps"]) else {})}
 
 
 def _read(j, a):
@@ -274,6 +279,7 @@ def route(a, b, phone="", address="", way="car", via=None, free=False, around=No
     if way != "car":
         r.pop("roads", None)
         r.pop("tolls", None)
+        r.pop("rough", None)
     return r
 
 

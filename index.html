@@ -1308,7 +1308,7 @@ function buildRoute(r){
     if(best)seg=best.j;
     steps.push({at:best?cum[best.j]+best.t*(cum[best.j+1]-cum[best.j]):0,s:s});
   });
-  return{pts:pts,cum:cum,total:cum[cum.length-1],dur:r.duration,steps:steps,roads:r.roads||null,tolls:(r.tolls||[]).map(function(t){return{at:cum[t[0]],m:t[1],p:pts[t[0]]}})};
+  return{pts:pts,cum:cum,total:cum[cum.length-1],dur:r.duration,steps:steps,roads:r.roads||null,rough:!!r.rough,tolls:(r.tolls||[]).map(function(t){return{at:cum[t[0]],m:t[1],p:pts[t[0]]}})};
 }
 function locate(rt,p,hint){
   var n=rt.pts.length-2;
@@ -1830,7 +1830,7 @@ function jams(along,live){
   var T=window.TreadTraffic,R=ROUTE,e=$('#nvjam'),w=T?T.next(R.jams,along):null;
   var f=window.TreadFeeds&&WAY==='car'&&!R.arrived?TreadFeeds.ahead(R.feeds,along).filter(function(x){return!x.hide&&(!x.low||x.at-along<x.soon)})[0]:null;if(f&&w&&!(f.risk&&f.at<=w.at))f=null;   // a danger that comes first goes first
   e.hidden=!w&&!f;if(f){e.textContent=TreadFeeds.brief(f,Math.max(0,f.at-along),fmtDist(Math.max(0,f.at-along),IMP));e.dataset.k=f.risk?'risk':'maybe'}else if(w){var d=Math.max(0,w.at-along);e.textContent=T.brief(Object.assign({},w,{min:w.what==='one'?w.min:T.late([w],along),road:w.t?roadAt(R.rt,w.at):w.road}),d,fmtDist(d,IMP));e.dataset.k=/jam|drivers|breakdown/.test(w.what)?'slow':w.what==='one'?'maybe':'risk'}
-  var mine=!w&&!f&&!R.arrived&&WAY==='car'&&window.TreadMemory&&TreadMemory.sure(TreadMemory.of(R.rt));if(mine){e.hidden=false;e.dataset.k='maybe';e.textContent=R.rt.mine?'Your way, your time':'Your own time'}
+  var mine=!w&&!f&&!R.arrived&&WAY==='car'&&window.TreadMemory&&TreadMemory.sure(TreadMemory.of(R.rt));if(!w&&!f&&!R.arrived&&R.rt.rough&&WAY==='car'){e.hidden=false;e.dataset.k='risk';e.textContent='Part of it may be sand or dirt'}else if(mine){e.hidden=false;e.dataset.k='maybe';e.textContent=R.rt.mine?'Your way, your time':'Your own time'}
   if(!T||!live||R.arrived||R.hold||WAY!=='car')return;
   if(Date.now()-(R.jamAt||0)>T.EVERY)jamLook(R).then(function(){if(ROUTE===R)update()});
   if(!w)return;var k=jamKey(w),told=(R.told||{})[k],close=w.at-along;
@@ -1903,6 +1903,8 @@ function callouts(rt,k,st,along){
 }
 
 
+/* a long piece slower than a bicycle: sand, or a track (directions.py). He says so before anybody drives there */
+var ROUGH={en:'Careful. Part of this trip is hardly a road. It may be sand or dirt, and need four-wheel drive.',de:'Vorsicht. Ein Teil dieser Strecke ist kaum eine Straße. Das kann Sand oder ein Feldweg sein und Allradantrieb brauchen.',fr:'Attention. Une partie de ce trajet est à peine une route. Ce peut être du sable ou de la terre, et demander quatre roues motrices.',es:'Cuidado. Parte de esta ruta apenas es un camino. Puede ser arena o tierra, y requerir tracción en las cuatro ruedas.',zh:'请注意，这条路线有一段几乎不是公路，可能是沙地或土路，需要四驱车。'};
 var busy=false,HOW=null;   // HOW: how the next trip goes: {free: without toll roads}
 function resolve(inp,A,what){
   var q=inp.value.trim(),p=A.pick;
@@ -1929,7 +1931,7 @@ function go(played){   // played: the play button itself was pressed
         var rt=buildRoute(r);rt.mine=!!v;ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label,b:b,door:d===b?null:d,from:[a.lat,a.lon],how:how};saved().add(b);NAVF={active:false};
         var _look=wish(),_fly=_look==='bird'&&a.gps&&canFly();WHOLE=_look==='whole'?1:0;BIRD=0;follow=!WHOLE&&!_fly;drawRoute(rt,a,d,a.gps);if(WHOLE)setTimeout(function(){if(WHOLE===1)whole()},987);if(_fly||a.gps&&!WHOLE)setTimeout(function(){if(ROUTE&&ROUTE.rt===rt&&!WHOLE&&(_fly||follow))(_fly?bird:near)()},987);   // a glance at the whole trip, then down behind the car
         ROUTE.hold=true;update();syncMe();if(a.gps)tell(window.TreadTongue&&TreadTongue.say('ready')||'Your route is ready.',{rec:[['s:ready']],now:true});   // at once
-        var R=ROUTE;jamLook(R,R.rt.roads?3400:1300).then(function(){if(ROUTE!==R)return;update();return sayTrip({now:true})}).then(function(){if(ROUTE!==R)return;var w=window.TreadTraffic&&TreadTraffic.next(R.jams,0);if(w)return jamSay(R,w,0,{now:true})}).then(function(){if(ROUTE!==R)return;var w=newsNext(R,0);if(w)return newsSay(R,w,0,{now:true})}).then(function(){R.hold=false;if(ROUTE===R)update()});   // then where to, when and how far, and then the first turn
+        var R=ROUTE;jamLook(R,R.rt.roads?3400:1300).then(function(){if(ROUTE!==R)return;update();return sayTrip({now:true})}).then(function(){if(ROUTE!==R)return;if(R.rt.rough){var l=window.TreadTongue&&TreadTongue.other()||'en';return voiced(R,{kind:'answer',text:ROUGH[l]},ROUGH[l],{now:true})}}).then(function(){if(ROUTE!==R)return;var w=window.TreadTraffic&&TreadTraffic.next(R.jams,0);if(w)return jamSay(R,w,0,{now:true})}).then(function(){if(ROUTE!==R)return;var w=newsNext(R,0);if(w)return newsSay(R,w,0,{now:true})}).then(function(){R.hold=false;if(ROUTE===R)update()});   // then where to, when and how far, and then the first turn
         setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
     });
