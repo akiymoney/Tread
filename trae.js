@@ -32,6 +32,8 @@ function parse(s){
   if(/^(?:i(?:'m| am|'ve| have)? (?:just )?parked(?: (?:right )?here)?|(?:remember|save|mark|keep) (?:where (?:i|we)(?:'m| am)? parked|(?:this|my|our|the) (?:parking(?: spot| space)?|spot|car)))$/.test(l.replace(/’/g,"'")))return{do:'park'};
   if(/^(?:forget|delete|remove) (?:(?:where )?(?:i|we) parked|my (?:car|parking(?: spot)?))$/.test(l))return{do:'unpark'};
   if(/^(?:where(?:'s| is| did| have)? (?:(?:i|we) (?:left? |put )?(?:park(?:ed)?|my car|the car)(?: (?:my|the|our) car)?|(?:my|the|our) car)(?: parked)?|(?:(?:find|show me|locate) (?:my|the|our) car)|(?:(?:take|bring|walk|guide|lead) (?:me|us) |(?:go|walk|directions) )(?:back )?to (?:my|the|our) (?:parked )?car|i (?:can't|cannot|can’t) find my car|back to (?:my|the) car)$/.test(l.replace(/’/g,"'")))return{do:'car'};
+  m=/^(?:is|are) (?:(it|they|this place|that place|the place)|(.{2,55}?)) (?:still |even )?open(?: (?:today|tonight|now|right now|yet|when (?:we|i) (?:get|arrive)(?: there)?))?$/i.exec(t)||/^(?:when|what time|how late|until when) (?:does|do|is|are) (?:(it|they|this place|that place|the place)|(.{2,55}?)) (?:open|close|open until|open till)(?: (?:today|tonight|up))?$/i.exec(t)||/^()(?:opening |business |store )?hours$/i.exec(t);
+  if(m&&!/^(?:there|any|anything|something|the road|the way|traffic|the (?:freeway|highway|bridge|border))\b/i.test(m[2]||''))return{do:'open',place:(m[2]||'').replace(/^(?:the|a) /i,'')};
   var r=t.replace(/[.,;]?\s*(?:and |then |and then )?(?:please )?(?:start|begin|go|start (?:it|the route|driving|now)|start it now)$/i,'')||t,stop=/ (?:on the way|along the way|first|on my route|on our way)$/i.test(r),go=false,near=false,show=false;
   r=r.replace(/ (?:on the way|along the way|first|on my route|on our way)$/i,'').replace(/[\s.,;]+$/,'');
   if(ROUTE.test(r)){r=r.replace(ROUTE,'');go=true}else if(GO.test(r+' ')&&GO.test(r)){r=r.replace(GO,'');go=true}
@@ -173,6 +175,7 @@ function called(L,kind){return L.map(function(p){if(!p.bare)return p;var w=SAY[k
 function act(a){
   if(a.way&&!N.dest())N.way(a.way);else if(a.way&&(a.do==='go')){N.end();N.way(a.way)}
   if(a.do==='go'||a.do==='list'){nofee=!!a.free;return place(a)}
+  if(a.do==='open'&&root.TreadHours){var me=turn;say('Let me see…');return TreadHours.tell(a.place).then(function(x){if(me===turn)out(x)})}
   if(a.do==='car'&&root.TreadCar){var q=TreadCar.tell();return q.go?choose(q.text+' Want me to take you there?',function(yes){if(!yes)return'Okay.';return TreadCar.go().then(function(ok){return ok?'This way.':'I couldn’t start that route.'})}):out(q.text)}
   if(a.do==='park'&&root.TreadCar)return out(TreadCar.here());
   if(a.do==='unpark'&&root.TreadCar){TreadCar.forget();return out('Forgotten.')}

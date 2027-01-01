@@ -387,6 +387,37 @@ def _places(kind, here, around):
     return out, len(got) < 20
 
 
+SHOPS = "catering,commercial,service,healthcare,entertainment,leisure,tourism,rental,education,office,pet"
+
+
+def _plain(s):
+    return {w for w in re.sub(r"[^\w]+", " ", re.sub(r"['’]", "", str(s or "").lower())).split() if len(w) > 1}
+
+
+def hours(name, at, phone="", address=""):
+    """When this very place is open, as the map writes it ("Mo-Fr 08:00-18:00"), and its time zone. Nothing when the map does not know: then nobody guesses. Not kept, not logged."""
+    want, (lat, lon) = _plain(str(name or "")[:89]), point(at)
+    if not want:
+        raise Refused(400, "bad", "That place could not be read.")
+    if not key():
+        raise Refused(503, "nokey", "Places are not set up on this server.")
+    allow("a:" + address, ADDRESS_HOUR)
+    allow("h:" + (phone or address), 2 * PHONE_HOUR)
+    spend(1, .89)                                          # the last of the day is for routes
+    best = None
+    for f in _get("v2/places", {"categories": SHOPS, "filter": f"circle:{lon:.5f},{lat:.5f},144", "bias": f"proximity:{lon:.5f},{lat:.5f}", "limit": 20, "lang": "en"}).get("features") or []:
+        p = f.get("properties") or {}
+        raw = (p.get("datasource") or {}).get("raw") or {}
+        says = p.get("opening_hours") or raw.get("opening_hours")
+        if not isinstance(says, str) or p.get("lat") is None or p.get("lon") is None:
+            continue
+        fit = max((len(want & w) / max(len(want), len(w)) for w in (_plain(p.get("name")), _plain(raw.get("brand")), _plain(raw.get("operator"))) if w), default=0)
+        far = meters((lat, lon), (p["lat"], p["lon"]))
+        if fit >= .5 and (best is None or (-fit, far) < best[0]):
+            best = (-fit, far), says[:377], (p.get("timezone") or {}).get("name")
+    return {"hours": best[1], "zone": best[2] if isinstance(best[2], str) else None} if best else None
+
+
 def _airports(here):
     """The airports people fly from. In the US the big ones we know (feeds/airports.py), led to a terminal and not to the middle of the runways; elsewhere every one with an airline code."""
     from feeds.airports import AIRPORTS

@@ -41,6 +41,7 @@ function look(){
   if(asked===g)return;if(r.free||r.rt.mine){asked=g;return}
   var t=first(r.rt,r.along);if(!t){now=null;return}
   if(!now||now.g!==g||now.rt!==r.rt){var q=now={g:g,rt:r.rt,at:Date.now(),min:undefined};N.freeLook().then(function(f){var x=N.road();q.min=x&&x.rt===q.rt?longer(q.rt,x.along,f):null},function(){q.min=null});return}
+  if(root.TreadHours&&TreadHours.first(g)){now.at=Date.now();return}       // is it open at all? That question comes first
   if(now.min===undefined)return;if(Date.now()-now.at>WAIT){asked=g;return}
   var box=document.getElementById('trae');if(Date.now()-now.at<3400||A.speaking()||!A.idle()||box&&box.classList.contains('open'))return;      // first where we go and when we get there
   asked=g;ask(now)}
