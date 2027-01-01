@@ -23,4 +23,14 @@ const A=[['HOU','Houston Hobby',29.65,-95.28,'Flights to Houston Hobby are being
 assert.strictEqual(n('are flights late at hobby'),'HOU');assert.strictEqual(n('is iah delayed'),'IAH');assert.strictEqual(n('houston flights'),'HOU,IAH');assert.strictEqual(n('any flight delays',[29.7,-95.3]),'HOU,IAH');assert.strictEqual(n('flights',[50,7]),'');
 assert(/held on the ground.*no big delays at Houston Bush right now\. Your own flight can still differ/.test(K.flights(A.slice(0,2),true)));assert(/can’t reach the FAA/.test(K.flights(A,false)),'silence is not good news');
 const j=r('know.js');assert(!/fetch\(|sendBeacon|localStorage/.test(j)&&!/\bsafe\b/.test(j.replace(/\/\*[\s\S]*?\*\//g,'')),'he never calls a road safe');assert(/api\.know=function\(q\)\{return post\('\/api\/know',q\)/.test(r('maps.js')));assert(/never from an AI/.test(r('mapui.js')));
+// on a trip: what is ahead, how far, and what it costs
+{const J=[{what:'works',road:'US 90',at:64374,end:66000,min:0},{what:'jam',road:'',at:96560,end:99000,min:6}],p=1/27;
+ assert.strictEqual(K.onRoad(J,0,p,'').text,'I see roadworks on US 90, 40 miles ahead, and slow traffic, 60 miles ahead. It adds about 6 minutes.');
+ assert.strictEqual(K.onRoad(J,0,p,'shut').text,'I know of no closed road on this trip. But I see roadworks on US 90, 40 miles ahead, and slow traffic, 60 miles ahead. It adds about 6 minutes.');
+ assert.strictEqual(K.onRoad(J.concat({what:'closed',road:'TX 71',at:160934,end:161000,min:0}),0,p,'shut').text,'I see a closed road on TX 71, 100 miles ahead.');
+ assert.strictEqual(K.onRoad(J,0,p,'far').text,'40 miles ahead, about 40 minutes from here.');assert.strictEqual(K.onRoad(J,65000,p,'').text,'I see roadworks on US 90, right where we are, and slow traffic, 20 miles ahead. It adds about 6 minutes.');
+ assert(/Nobody has reported a jam/.test(K.onRoad([],0,p,'').text)&&/no closed road/.test(K.onRoad(null,0,p,'shut').text));
+ for(const q of ['any blocked roads','is there any construction ahead','road closures','any accidents on the way'])assert.strictEqual(K.parse(q).know,'traffic',q);
+ assert(K.parse('any blocked roads').shut);assert(!K.parse('any construction').shut);assert.strictEqual(K.parse('i had an accident').know,'danger');
+ for(const q of ['how far ahead','how far into the trip is it','how far is it','where is it','how far'])assert(K.HOWFAR.test(q),q);assert(!K.HOWFAR.test('how far is austin'))}
 console.log('know: ok');
