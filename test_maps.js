@@ -11,6 +11,17 @@ assert.deepStrictEqual(got.map(x=>x.label),['A','B','C','D','Dallas, Texas']);
  assert.deepStrictEqual(names([P('S9',29.78,-95.37),far1].concat(st(5))),names([P('S9',29.78,-95.37)].concat(st(5))),'5 or more within 30 miles: nothing farther');assert(!names([P('S9',29.78,-95.37),far1].concat(st(5))).includes('Waco'));
  assert.deepStrictEqual(names([P('S0',29.77,-95.37),far1,D]),['S0','Waco','Dallas, Texas'],'too few close by: farther ones fill the card')}
 assert.deepStrictEqual(M.near([P('x',1,1),P('y',2,2)],null).map(x=>x.label),['x','y'],'no location: the order it came in');
+// "Austin", typed in Houston: the city first, not the street around the corner
+{const Q=(label,lat,lon,o)=>Object.assign(P(label,lat,lon),{country:'United States'},o),T={town:true,land:true},L={land:true};
+ const here=[Q('Austin Street, Houston, Texas',29.74,-95.36,L),Q('Austin High School, 1700 Dumble Street, Houston, Texas',29.72,-95.32),Q('Austin, Pasadena, Texas',29.66,-95.2,L),Q('Austin, Texas',29.9,-96.25,T)],wide=[Q('Austin, Texas',30.27,-97.74,T),Q('Austin County, Texas',29.89,-96.27,L),Q('Austin, Minnesota',43.67,-92.97,T)];
+ const go=(q,h,w)=>{const t=M.town(q,h,w,d);return M.first(t,M.near(h,d))};
+ for(const q of ['Austin','austin','Austin, TX','austin tx','Austin Texas','Austin, Texas, USA']){const r=go(q,here,wide);assert(r[0].label==='Austin, Texas'&&r[0].lat===30.27&&r[0].sure,q);assert.strictEqual(r.filter(x=>x.label==='Austin, Texas').length,1,'not twice');assert(r[1].label.startsWith('Austin Street'),'then the closest ones')}
+ for(const q of ['Austin Street','austin st','Aust','Austin High School','Austin, MI'])assert.strictEqual(M.town(q,here,wide,d),null,q);
+ const pas=[Q('Pasadena, Texas',29.69,-95.2,T),Q('Pasadena Boulevard, Pasadena, Texas',29.7,-95.2,L)],cal=[Q('Pasadena, California',34.15,-118.14,Object.assign({},T))];
+ assert.strictEqual(M.town('Pasadena',pas,cal,d).label,'Pasadena, Texas','the one close by');assert.strictEqual(M.town('Pasadena, CA',pas,cal,d).label,'Pasadena, California','unless he says which');
+ assert.strictEqual(M.town('Chase',[Q('Chase, 1 Main Street, Houston, Texas',29.75,-95.36),Q('Chase, 9 Elm Street, Houston, Texas',29.77,-95.4)],[Q('Chase, Kansas',38.35,-98.35,T)],d),null,'a chain with two doors here is the shop');
+ assert.strictEqual(M.town('Paris, France',[],[Q('Paris, Ile-de-France',48.86,2.35,Object.assign({country:'France'},T))],d).label,'Paris, Ile-de-France');assert.strictEqual(M.town('St Louis',[],[Q('Saint Louis, Missouri',38.63,-90.2,T)],d).label,'Saint Louis, Missouri');
+ assert.strictEqual(M.town('Austin',here,[],d),null,'no answer: as before')}
 // saved places
 const box={};const store=()=>({getItem:k=>k in box?box[k]:null,setItem:(k,v)=>{box[k]=v},removeItem:k=>{delete box[k]}});
 const S=M.places(store,far);for(let i=1;i<=15;i++)S.add(P('p'+i,i,i));
