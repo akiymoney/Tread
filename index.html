@@ -410,6 +410,7 @@ details[open]>summary{margin-bottom:5px}
   <p class="note" id="nvmsg" role="status" aria-live="polite" hidden></p>
   <div class="nvsum">
     <div class="tile"><small>Next maneuver</small><b id="nvman">Enter a destination and tap GO.</b><span id="nvdist"></span></div>
+    <div id="nvlanes" role="img" hidden></div>
     <div class="tile"><small>Trip</small><span id="nvdest"></span><b id="nvtot">&mdash;</b><i id="nvjam" hidden></i><button type="button" class="nvsay" id="nvsay" aria-label="Hear the destination and arrival time" hidden>SAY ETA</button></div>
   </div>
   <p class="note" id="nvnote">Map view. Trae reads out your turns as you drive. Navigation does not steer the car.</p>
@@ -840,6 +841,8 @@ window.TreadAI={wake:vWake,on:function(){if(!VOICE.ok||VOICE.on)return;VOICE.on=
     VOICE.cur=null;VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;VOICE.free=0;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}
     VOICE.q=VOICE.q.filter(function(x){return!x.done});if(e&&!e.done)VOICE.q.unshift(e);VOICE.held=true;VOICE.broke=broke;return true},
   free:function(over){if(over)VOICE.ans=(VOICE.ans||0)+1;VOICE.held=false;VOICE.broke=null;if(over)VOICE.talk=false;VOICE.q=VOICE.q.filter(function(x){return x.now||Date.now()-x.at<13000});vNext()},
+  /* a sentence of his that never changes, fetched before it is needed: its name once it is here, false while it is not, null when the phone's own voice reads to him anyway */
+  ready:function(t){var id=(window.TreadLines||{})[t],V=window.TreadVoice;if(!id||!V||!V.ready())return null;if(V.has('l:'+id))return'l:'+id;vFetch({id:id}).catch(function(){});return false},
   idle:function(){return!VOICE.busy&&!VOICE.q.length},
   answer:function(text,done){if(!VOICE.ok||!VOICE.on||VOICE.blocked){setTimeout(done,Math.min(8000,1300+text.length*55));return}aiAdd('info',text,null);
     var me=VOICE.ans=(VOICE.ans||0)+1;function go(rec){if(me===VOICE.ans)vSay(text,{now:true,lang:'en',rec:rec,done:done})}
@@ -1799,7 +1802,7 @@ function update(){
   $('#nvtot').textContent=(live?'':'If you left now: ')+fmtDur(sec)+' · '+fmtDist(rem,IMP)+' · arrive '+eta;
   var _side=st&&st.s.maneuver&&/right/.test(st.s.maneuver.modifier||'')?'right':st&&st.s.maneuver&&/left/.test(st.s.maneuver.modifier||'')?'left':'';var _dm=st?Math.max(0,st.at-along):null;NAVF={active:true,live:live,off_route:false,destination:ROUTE.dest||'',next_maneuver:st?mtxt(st.s):'Follow the route',turn_side:_side,distance_m:_dm,distance_to_maneuver:st?'in '+fmtDist(_dm,IMP):'',remaining_trip:fmtDur(sec)+', '+fmtDist(rem,IMP)+', arrive '+eta};if(window.TreadArrows)TreadArrows(_side,_dm,k);
   if(ROUTE.arrived&&ROUTE.hereAt){$('#nvman').textContent='You’re here';$('#nvdist').textContent='';$('#nvtot').textContent='Arrived at '+ROUTE.hereAt}   // no countdown to a place he is at
-  fitTurn();if(live&&!ROUTE.arrived)callouts(rt,k,st,along);
+  if(window.TreadLanes)TreadLanes.show(live&&!ROUTE.arrived?st:null,_dm);fitTurn();if(live&&!ROUTE.arrived)callouts(rt,k,st,along);
 }
 
 
@@ -1881,12 +1884,13 @@ function lc(t){return t.charAt(0).toLowerCase()+t.slice(1)}
 function callouts(rt,k,st,along){
   if(!st||ROUTE.hold)return;
   var A=ROUTE.ann||(ROUTE.ann={k:-1,done:{}}),d=Math.max(0,st.at-along),isNew=A.k!==k;
-  if(isNew){A.k=k;A.done={}}
-  var S=STAGES_OF[WAY]||STAGES,crossed=S.filter(function(m){return d<=m}),arr=!!(st.s.maneuver&&st.s.maneuver.type==='arrive'),txt,front=false;
+  if(isNew){A.k=k;A.done={};A.lane=0}
+  var Ln=WAY==='car'&&window.TreadLanes||null,add=null,S=STAGES_OF[WAY]||STAGES;if(Ln&&Ln.early(st,G.speed||0))S=S.concat(1597);
+  var crossed=S.filter(function(m){return d<=m}),arr=!!(st.s.maneuver&&st.s.maneuver.type==='arrive'),txt,front=false;
   if(crossed.length){
     var low=crossed[0];if(A.done[low])return;
     crossed.forEach(function(m){A.done[m]=1});
-    front=low===S[0];
+    front=low===S[0];if(Ln&&!front&&!arr&&(low>300||!A.lane))add=Ln.add(st,window.TreadTongue&&TreadTongue.other());      // which lane: while there is still time to get over
     txt=arr?(front?'Your destination is just ahead.':'Your destination is in '+fmtDist(d,IMP)+'.'):(front?mtxt(st.s)+'.':'In '+fmtDist(d,IMP)+', '+lc(mtxt(st.s))+'.');
   }else if(isNew){    // a new step became next while it is still far away: say what is coming
     txt=arr?'Your destination is in '+fmtDist(d,IMP)+'.':'In '+fmtDist(d,IMP)+', '+lc(mtxt(st.s))+'.';
@@ -1894,6 +1898,7 @@ function callouts(rt,k,st,along){
   var T=window.TreadTongue,l=T&&T.other();if(l)txt=T.callout(l,{st:st.s,d:d,arrive:arr,now:front,imp:IMP});
   var rec=window.TreadVoice?TreadVoice.callout({st:st.s,d:d,imp:IMP,now:front,arrive:arr,fresh:!!ROUTE.say}):null;
   if(ROUTE.say){txt=(l?T.say('route'):ROUTE.say)+txt;ROUTE.say='';front=true}
+  if(add){A.lane=1;txt+=(l==='zh'?'':' ')+add.text;if(rec&&add.rec)rec=rec.concat([[add.rec]])}
   tell(txt,{front:front,rec:rec});
 }
 
