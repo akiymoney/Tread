@@ -29,6 +29,9 @@ function parse(s){
   if(/^(?:(?:take|use|find|show|give me|i want|switch to|change to|go) )?(?:the |a |on the )?(?:free|toll[- ]?free) (?:way|route|road|one)$|^(?:(?:go|drive|find a way|a way|route|a route|find a route) )?(?:avoid|avoiding|no|without|skip)(?: the| any| all)? tolls?(?: roads?)?$/.test(l))return{do:'free'};
   if(/^(?:(?:is|are) there |does (?:this|the|my|our) (?:way|route|trip) have |do (?:we|i) (?:have to |need to )?(?:pay|have) |will (?:we|i) (?:have to )?pay )?(?:any |a |some )?tolls?(?: roads?)?(?: (?:on|along) (?:the|this|my|our) (?:way|route|trip|road))?(?: ahead)?$/.test(l))return{do:'tolls'};
   m=/[.,;]?\s*(?:and |but |please )*(?:avoiding|avoid|without|with no|no)(?: the| any| all)? tolls?(?: roads?)?$/i.exec(t);if(m&&m.index>2){var w=parse(t.slice(0,m.index));if(w&&w.do==='go')w.free=true;return w&&w.do==='go'?w:null}
+  if(/^(?:i(?:'m| am|'ve| have)? (?:just )?parked(?: (?:right )?here)?|(?:remember|save|mark|keep) (?:where (?:i|we)(?:'m| am)? parked|(?:this|my|our|the) (?:parking(?: spot| space)?|spot|car)))$/.test(l.replace(/’/g,"'")))return{do:'park'};
+  if(/^(?:forget|delete|remove) (?:(?:where )?(?:i|we) parked|my (?:car|parking(?: spot)?))$/.test(l))return{do:'unpark'};
+  if(/^(?:where(?:'s| is| did| have)? (?:(?:i|we) (?:left? |put )?(?:park(?:ed)?|my car|the car)(?: (?:my|the|our) car)?|(?:my|the|our) car)(?: parked)?|(?:(?:find|show me|locate) (?:my|the|our) car)|(?:(?:take|bring|walk|guide|lead) (?:me|us) |(?:go|walk|directions) )(?:back )?to (?:my|the|our) (?:parked )?car|i (?:can't|cannot|can’t) find my car|back to (?:my|the) car)$/.test(l.replace(/’/g,"'")))return{do:'car'};
   var r=t.replace(/[.,;]?\s*(?:and |then |and then )?(?:please )?(?:start|begin|go|start (?:it|the route|driving|now)|start it now)$/i,'')||t,stop=/ (?:on the way|along the way|first|on my route|on our way)$/i.test(r),go=false,near=false,show=false;
   r=r.replace(/ (?:on the way|along the way|first|on my route|on our way)$/i,'').replace(/[\s.,;]+$/,'');
   if(ROUTE.test(r)){r=r.replace(ROUTE,'');go=true}else if(GO.test(r+' ')&&GO.test(r)){r=r.replace(GO,'');go=true}
@@ -170,6 +173,9 @@ function called(L,kind){return L.map(function(p){if(!p.bare)return p;var w=SAY[k
 function act(a){
   if(a.way&&!N.dest())N.way(a.way);else if(a.way&&(a.do==='go')){N.end();N.way(a.way)}
   if(a.do==='go'||a.do==='list'){nofee=!!a.free;return place(a)}
+  if(a.do==='car'&&root.TreadCar){var q=TreadCar.tell();return q.go?choose(q.text+' Want me to take you there?',function(yes){if(!yes)return'Okay.';return TreadCar.go().then(function(ok){return ok?'This way.':'I couldn’t start that route.'})}):out(q.text)}
+  if(a.do==='park'&&root.TreadCar)return out(TreadCar.here());
+  if(a.do==='unpark'&&root.TreadCar){TreadCar.forget();return out('Forgotten.')}
   if((a.do==='free'||a.do==='tolls')&&root.TreadTolls)return a.do==='free'?free():out(TreadTolls.tell(N),null);
   if(a.do==='cancel'){if(!N.dest())return out('No trip is running.');after=null;N.end();return done('Trip ended.')}
   if(a.do==='eta'){var f=N.facts();return N.dest()&&f&&f.remaining_trip?done(f.remaining_trip.replace(/, arrive /,'. We arrive at ')+'.',5000):out('No trip is running. Where to?',true)}
