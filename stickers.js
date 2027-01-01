@@ -36,6 +36,7 @@ var ART={
  falls:p('M10 50V22l9-4 5 3v29zM54 50V22l-9-4-5 3v29z',G)+p('M10 22l9-4 5 3-6 5zM54 22l-9-4-5 3 6 5z',M)+p('M22 17h20v29H22z',C)+p('M22 17h7v29h-7z',W)+p('M27 20v18M33 23v20M38 19v16')+p('M14 47c2-6 7-5 8-2 2-5 8-5 10-1 2-4 8-4 10 1 1-3 6-4 8 2 2 5-36 5-36 0z',W),
  camp:p('M32 15L11 50h42z',C)+p('M32 15L11 50h21z',W)+p('M32 26l-9 24h18z',N)+p('M32 26l-9 24h5z',Y)+p('M32 15l-3-5M32 15l3-5'),
  rest:p('M44 48V32',N)+p('M43 8c6 0 9 4 9 8 3 3 2 11-4 12h-9c-6-1-7-8-3-11 0-6 2-9 7-9z',M)+p('M43 8c6 0 9 4 9 8 3 3 2 11-4 12h-5c5-6 4-13 0-20z',G)+p('M9 31h30v5H9z',W)+p('M6 40h36v4H6z',C)+p('M16 36L11 51M32 36L37 51'),
+ toll:p('M9 50V24h16v26z',W)+p('M25 50V24l6-3v29z',M)+p('M6 24l4-7h23l1 4-7 3z',C)+p('M13 30h8v7h-8z',B)+p('M29 33l27-9v6l-27 9z',W)+p('M36 30.700l6-2v6l-6 2zM48 26.700l6-2v6l-6 2z',R)+p('M17 50v-8'),
  university:p('M19 34v10c0 6 26 6 26 0V34z',M)+p('M32 18L7 30l25 12 25-12z',C)+p('M32 18L7 30l25 12z',W)+p('M51 33v11')+'<circle cx="51" cy="46.500" r="2.600" fill="'+Y+'"/>'};
 function svg(k){var a=ART[k],halo=a.replace(/ fill="(?!none)[^"]*"/g,'');return'<svg viewBox="0 0 64 64" aria-hidden="true">'+DISC+'<g fill="#f4f8fb" stroke="#f4f8fb" stroke-width="6.500" stroke-linejoin="round" stroke-linecap="round">'+halo+'</g><g stroke="'+N+'" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round">'+a+'</g></svg>'}
 /* the famous ones: look, name, where */
@@ -88,7 +89,7 @@ var api={rests:rests,ahead:ahead,ART:ART,svg:svg,LAND:LAND,read:read,once:once,c
 /* a famous place by the name people really use: "Big Bend" is the national park, not the river bend in South Dakota. The whole name, or a national park without those two words */
 function plain(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’.]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/^the /,'')}
 function famous(q){var w=plain(q),p=w&&famous.all.filter(function(p){var n=plain(p.name);return n===w||n.replace(/ national (park|seashore)$/,'')===w})[0];return p?{label:p.name,lat:p.lat,lon:p.lon,k:p.k}:null}
-famous.all=LAND;famous.rests=[];famous.ahead=ahead;api.famous=famous;
+famous.all=LAND;famous.rests=[];famous.svg=svg;famous.ahead=ahead;api.famous=famous;
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadFamous=famous;
 if(root.TREAD_CARDS||!root.TreadNav||!document.getElementById('driver'))return;
@@ -116,7 +117,7 @@ function look(){var g=root.__treadGL,m=g&&g.map;if(!m||!root.maplibregl||documen
  if((r&&r.rt)!==(trip&&trip.rt)||stops!==famous.stops){trip=r&&{rt:r.rt};stops=famous.stops;ours=r?ahead(stops||[],r.rt,0):stops||[]}
  if(at!==seen&&now-when>2100||now-when>21000){seen=at;when=now;var R=1.5*Math.max(m.getContainer().clientWidth,m.getContainer().clientHeight)/512*360/Math.pow(2,z),L=famous.all.filter(function(s){return Math.abs(s.lat-c.lat)<R&&Math.abs(((s.lon-c.lng)%360+540)%360-180)<R});Object.keys(FROM).forEach(function(k){try{L=L.concat(read(k,m.querySourceFeatures('ofm',{sourceLayer:k})))}catch(e){}});all=once(L).concat(ours.filter(function(s){return Math.abs(s.lat-c.lat)<R&&Math.abs(s.lon-c.lng)<R}))}
  var G=TreadNav.goal&&document.body.dataset.route?TreadNav.goal():null;if(G!==goal){goal=G;mine=null}if(goal&&!mine)mine=all.concat(famous.all).filter(function(s){return toward(s,goal)})[0]||null;
- var b=m.getBounds(),k=m.getContainer(),P=TreadNav.places(),held=[P.home,P.work].filter(Boolean).map(function(q){return m.project([q.lon,q.lat])}).concat(root.TreadShops||[],BUTTONS.map(function(q){var e=document.querySelector(q),r=e&&e.getBoundingClientRect(),h=k.getBoundingClientRect();return r&&r.width?{x:r.left+r.width/2-h.left,y:r.top+r.height/2-h.top}:null}).filter(Boolean)),
+ var b=m.getBounds(),k=m.getContainer(),P=TreadNav.places(),held=[P.home,P.work].filter(Boolean).map(function(q){return m.project([q.lon,q.lat])}).concat(root.TreadShops||[],(root.TreadTolls&&TreadTolls.spots||[]).map(function(q){var x=m.project([q[1],q[0]]);return{x:x.x,y:x.y-UP}}),BUTTONS.map(function(q){var e=document.querySelector(q),r=e&&e.getBoundingClientRect(),h=k.getBoundingClientRect();return r&&r.width?{x:r.left+r.width/2-h.left,y:r.top+r.height/2-h.top}:null}).filter(Boolean)),
      want=choose(all.filter(function(s){return z>=s.from&&b.contains([s.lon,s.lat])&&!(mine&&s.name===mine.name&&Math.abs(s.lat-mine.lat)<.13)}).map(function(s){var q=m.project([s.lon,s.lat]);return Object.assign({x:q.x,y:q.y-UP},s)}),k.clientWidth,k.clientHeight,held,many(k.clientWidth,k.clientHeight,!!(TreadNav.dest&&TreadNav.dest()))),
      up=root.TreadUp?TreadUp.get():0,keep={};
  if(mine)want=want.concat(mine);document.body.classList.toggle('to-sticker',!!mine);

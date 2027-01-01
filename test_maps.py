@@ -60,6 +60,20 @@ def test_route_in_the_shape_the_app_reads():
     assert SECRET not in json.dumps(r)
 
 
+def test_toll_roads():
+    """Pieces that follow each other are one toll road, the free way asks for no tolls, and that is counted."""
+    def paid(url):
+        j = trip(); s = j["features"][0]["properties"]["legs"][0]["steps"]
+        if "avoid=tolls" not in url: s[1]["toll"] = s[2]["toll"] = True
+        return j
+    with geo(paid) as asked:
+        r = D.route(HERE, THERE, "t"); assert r["tolls"] == [[1, 200]] and D._day[1] == 2 and not any("avoid" in u for u in asked), r
+        f = D.route(HERE, THERE, "t", free=True); assert "tolls" not in f and len(asked) == 3 and "avoid=tolls" in asked[2] and "type=short" not in asked[2] and D._day[1] == 4
+        assert "tolls" not in D.route(HERE, THERE, "t", way="bike", free=True) and "avoid" not in asked[3]
+    s = lambda i, t, m=100: {"from_index": i, "distance": m, **({"toll": t} if t is not None else {})}
+    assert D.tolls([s(0, None), s(1, True), s(2, False), s(3, True), s(4, True)], 9) == [[1, 100], [3, 200]] and D.tolls([s(0, True, 0), s(1, "yes")], 9) == []
+
+
 def test_his_own_way():
     with geo(trip()) as asked: r = D.route(HERE, THERE, "v", via=[29.77, -95.38])
     assert "waypoints=29.760000,-95.370000|29.770000,-95.380000|29.750000,-95.400000" in asked[0] and "intermediate_waypoint_mode=pass_through" in asked[0] and r["duration"] == 700, asked

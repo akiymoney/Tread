@@ -218,7 +218,7 @@ def home(request: Request):
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
     html = html.replace("</body>", "<script>window.TreadLines=" + json.dumps(lines.book()).replace("<", "\\u003c") + "</script>\n</body>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("ear.js"), _read("reports.js"), _read("trae.js"), _read("traffic.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("ear.js"), _read("reports.js"), _read("trae.js"), _read("traffic.js"), _read("tolls.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -607,7 +607,7 @@ def maps_status():
 @app.post("/api/route")
 def maps_route(request: Request, payload: dict = Body(...)):
     try:
-        return directions.route(payload.get("from"), payload.get("to"), way=payload.get("way", "car"), via=payload.get("via"), **_who(request))
+        return directions.route(payload.get("from"), payload.get("to"), way=payload.get("way", "car"), via=payload.get("via"), free=payload.get("free") is True, **_who(request))
     except directions.Refused as e:
         return _no(e)
 
