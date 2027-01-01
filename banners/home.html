@@ -24,6 +24,7 @@ h2{font-size:13px;letter-spacing:.08em;opacity:.8;margin:var(--f34) 0 var(--f8)}
 <a href="/admin/sponsors"><span><b>Sponsors</b><span>Add, change and end campaigns</span></span><strong id="live"></strong></a>
 <a href="/admin/results"><span><b>Results</b><span id="taps">Views and taps</span></span><strong id="seen"></strong></a>
 </div>
+<h2>LIVE TRAFFIC</h2><div class="go"><button class="ghost" id="tt" role="switch" aria-checked="false" style="margin:0;padding:var(--f13) var(--f21);min-height:89px;text-align:left" disabled><b>TomTom</b><span id="ttsay" style="font-weight:400;opacity:.8">Log in to see it</span></button></div>
 <h2>WHAT VISITORS SEE</h2><div class="go out">
 <a href="/"><span><b>Treadrive</b></span></a>
 <a href="/campaigns"><span><b>Campaigns</b></span></a>
@@ -36,9 +37,12 @@ h2{font-size:13px;letter-spacing:.08em;opacity:.8;margin:var(--f34) 0 var(--f8)}
 const $=i=>document.getElementById(i),say=t=>{$('msg').textContent=t},num=n=>n.toLocaleString('en-US'),big=(e,n,w)=>{const s=document.createElement('small');s.textContent=w;$(e).replaceChildren(num(n),s)};
 async function ask(u,body){let r;try{r=await fetch(u,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch(e){throw Error('No connection. Try again')}
  const d=await r.json().catch(()=>({}));if(!r.ok){const e=Error(typeof d.detail==='string'?d.detail:'That did not work. Try again');e.status=r.status;throw e}return d}
+/* TomTom on or off, for every phone within a few minutes */
+const tt=s=>{const b=$('tt');b.disabled=!s.key;b.setAttribute('aria-checked',s.on&&s.key);b.setAttribute('aria-pressed',s.on&&s.key);$('ttsay').textContent=!s.key?'Asleep. It wakes up with TOMTOM_KEY in Render.':!s.on?'Off. Tap to switch it on.':s.refused?'On, but TomTom says no to the key.':'On. '+num(s.today)+' of '+num(s.day)+' looks used today. Tap to switch it off.'};
+$('tt').onclick=async()=>{const b=$('tt');b.disabled=true;try{tt(await ask('/api/admin/traffic',{on:b.getAttribute('aria-checked')!=='true'}))}catch(e){b.disabled=false;say(e.message)}};
 /* the links always work; the numbers need the login, and one question brings them all */
 async function load(){try{const l=(await ask('/api/admin/results?days=7')).sponsors,d=new Date(),day=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-'),c=l.filter(s=>s.id!=='plus'),p=l.find(s=>s.id==='plus'),sum=k=>c.reduce((n,s)=>n+s[k],0);
- $('loginbox').hidden=true;$('logout').hidden=false;say('');ask('/api/admin/waiting').then(d=>big('wait',d.sponsors.line.length,'waiting')).catch(()=>{});big('live',c.filter(s=>s.live&&(!s.until||s.until>=day)).length,'live now');big('seen',sum('seen'),sum('seen')===1?'view':'views');$('taps').textContent='Last 7 days, '+num(sum('taps'))+(sum('taps')===1?' tap':' taps');if(p)$('want').textContent=num(p.taps)+(p.taps===1?' phone wants':' phones want')+' it, last 7 days'}
+ $('loginbox').hidden=true;$('logout').hidden=false;say('');ask('/api/admin/traffic').then(tt).catch(()=>{});ask('/api/admin/waiting').then(d=>big('wait',d.sponsors.line.length,'waiting')).catch(()=>{});big('live',c.filter(s=>s.live&&(!s.until||s.until>=day)).length,'live now');big('seen',sum('seen'),sum('seen')===1?'view':'views');$('taps').textContent='Last 7 days, '+num(sum('taps'))+(sum('taps')===1?' tap':' taps');if(p)$('want').textContent=num(p.taps)+(p.taps===1?' phone wants':' phones want')+' it, last 7 days'}
  catch(e){if(e.status===401)$('loginbox').hidden=false;else say(e.message)}}
 $('loginbox').onsubmit=async e=>{e.preventDefault();try{await ask('/api/login',{password:$('pw').value});$('pw').value='';await load()}catch(x){say(x.message)}};
 $('logout').onclick=async()=>{try{await ask('/api/logout',{});location.reload()}catch(e){say(e.message)}};

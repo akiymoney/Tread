@@ -1707,11 +1707,12 @@ var TRAIL=[];                                            // the last 34 seconds 
 function behind(T,p,now){for(var i=T.length-1;i>=0&&T.length&&now-T[T.length-1][0]<5000;i--)if(hav(T[i][1],p)>=55)return T[i][1];return null}
 /* just opened, and already rolling: no drive to look back on yet, but the phone knows which way it goes. The same, from 34 m behind, unless that lands on another road */
 function rolls(g,now){return g.speed>2.5&&g.heading!=null&&g.acc<=34&&now-g.ts<5000?[g.pos[0]-Math.cos(g.heading*RAD)*34/111195,g.pos[1]-Math.sin(g.heading*RAD)*34/(111195*Math.cos(g.pos[0]*RAD))]:null}
-function routeOn(a,b,free){var now=Date.now(),t=WAY==='car'&&behind(TRAIL,[a.lat,a.lon],now),g=!t&&WAY==='car'&&hav(G.pos||[0,0],[a.lat,a.lon])<34?rolls(G,now):null,from=t||g;if(!from)return fetchRoute(a,b,null,free);
- return fetchRoute({lat:from[0],lon:from[1]},b,[a.lat,a.lon],free).then(function(r){var l=t?null:locate(buildRoute(r),[a.lat,a.lon]);if(l&&(l.d>34||l.along>89))throw 0;return r}).catch(function(){return fetchRoute(a,b,null,free)})}
-function fetchRoute(a,b,via,free){
+function routeOn(a,b,how){var now=Date.now(),t=WAY==='car'&&behind(TRAIL,[a.lat,a.lon],now),g=!t&&WAY==='car'&&hav(G.pos||[0,0],[a.lat,a.lon])<34?rolls(G,now):null,from=t||g;if(!from)return fetchRoute(a,b,null,how);
+ return fetchRoute({lat:from[0],lon:from[1]},b,[a.lat,a.lon],how).then(function(r){var l=t?null:locate(buildRoute(r),[a.lat,a.lon]);if(l&&(l.d>34||l.along>89))throw 0;return r}).catch(function(){return fetchRoute(a,b,null,how)})}
+/* how: {free: without toll roads, around: [[lat, lon]] spots to stay away from}, or nothing */
+function fetchRoute(a,b,via,how){
   var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},15000);
-  return TreadMaps.own().then(function(own){if(own)return TreadMaps.route(a,b,ctl.signal,{way:WAY,via:via?[via[0],via[1]]:undefined,free:free||undefined});if(WAY!=='car')throw new Error('say:Bike and walking routes are not available right now.');return osrm(a,b,ctl.signal)}).then(function(x){clearTimeout(to);return x},function(e){clearTimeout(to);throw e});
+  return TreadMaps.own().then(function(own){if(own)return TreadMaps.route(a,b,ctl.signal,{way:WAY,via:via?[via[0],via[1]]:undefined,free:how&&how.free||undefined,around:how&&how.around||undefined});if(WAY!=='car')throw new Error('say:Bike and walking routes are not available right now.');return osrm(a,b,ctl.signal)}).then(function(x){clearTimeout(to);return x},function(e){clearTimeout(to);throw e});
 }
 function osrm(a,b,signal){
   var url=OSRM+a.lon.toFixed(6)+','+a.lat.toFixed(6)+';'+b.lon.toFixed(6)+','+b.lat.toFixed(6)+'?overview=full&geometries=geojson&steps=true';
@@ -1753,12 +1754,12 @@ function etaText(sec,sp){
 /* true = the car drives the route backwards */
 function against(rt,l,g){if(!(g.speed>2.5)||g.heading==null||g.acc>34)return false;var a=rt.pts[l.i],b=rt.pts[l.i+1],w=Math.atan2((b[1]-a[1])*Math.cos(a[0]*RAD),b[0]-a[0])/RAD;return Math.abs(((g.heading-w)%360+540)%360-180)>135}
 var OFF_MS=5000,AGAIN_MS=21000;   // off the route this long before we act; never more than one new route in this time
-function reroute(free){   // free: without toll roads, and then for the rest of the trip. from where the car is now to the same place. The old route stays on screen until the new one is here
-  var old=ROUTE,a={lat:G.pos[0],lon:G.pos[1]};old.asking=true;old.next=Date.now()+AGAIN_MS;if(free!==true)free=!!old.free;
-  return routeOn(a,old.door||old.b,free).then(function(r){if(ROUTE!==old)return false;
-    var rt=buildRoute(r);ROUTE={rt:rt,mode:'gps',hint:null,dest:old.dest,b:old.b,door:old.door,from:[a.lat,a.lon],next:old.next,say:'New route. ',free:free};if(window.TreadTrip)TreadTrip.detour();
+function reroute(how){   // how: without tolls, or around a jam. Without it: as this trip went so far. from where the car is now to the same place. The old route stays on screen until the new one is here
+  var old=ROUTE,a={lat:G.pos[0],lon:G.pos[1]};old.asking=true;old.next=Date.now()+AGAIN_MS;how=how||old.how;
+  return routeOn(a,old.door||old.b,how).then(function(r){if(ROUTE!==old)return false;
+    var rt=buildRoute(r);ROUTE={rt:rt,mode:'gps',hint:null,dest:old.dest,b:old.b,door:old.door,from:[a.lat,a.lon],next:old.next,say:'New route. ',how:how};if(window.TreadTrip)TreadTrip.detour();
     ROUTE.told=old.told;ROUTE.jamAt=1;ROUTE.known=old.known;ROUTE.saidAt=old.saidAt;msg('');drawRoute(rt,a,old.door||old.b,true,true);update();syncMe();return true;
-  }).catch(function(e){if(ROUTE!==old)return false;old.asking=false;if(free&&!old.free)return false;var m=String(e&&e.message||'');
+  }).catch(function(e){if(ROUTE!==old)return false;old.asking=false;if(how!==old.how)return false;var m=String(e&&e.message||'');
     if(m.indexOf('say:')===0){old.next=Date.now()+300000;$('#nvman').textContent='Off route.';msg(m.slice(4))}   // used up for now: do not keep asking
     else $('#nvman').textContent='Off route. No new route yet, trying again.';return false});
 }
@@ -1798,15 +1799,17 @@ function update(){
 /* live traffic on the route (traffic.js): the line on the trip card, the amber stretch on the map, and Trae's word: at the start, when something new comes up, and once more just before it */
 function jamDraw(R){
   (R.jamLay||[]).forEach(function(l){layers=layers.filter(function(x){return x!==l});map.removeLayer(l)});R.jamLay=[];if(!map||!map._gl||!(R.jams||[]).length)return;
-  var G2=window.__treadGL,m=map._gl,rt=R.rt;R.jams.forEach(function(w){var p=[],i;for(i=0;i<rt.pts.length;i++)if(rt.cum[i]>=w.at-55&&rt.cum[i]<=w.end+55)p.push([rt.pts[i][1],rt.pts[i][0]]);if(p.length<2)return;
+  var G2=window.__treadGL,m=map._gl,rt=R.rt;R.jams.forEach(function(w){if(w.mute)return;var p=[],i;for(i=0;i<rt.pts.length;i++)if(rt.cum[i]>=w.at-55&&rt.cum[i]<=w.end+55)p.push([rt.pts[i][1],rt.pts[i][0]]);if(p.length<2)return;
     var id=G2.uid();G2.when(function(){m.addSource(id,{type:'geojson',data:G2.gj({type:'LineString',coordinates:p})});m.addLayer({id:id,type:'line',source:id,paint:{'line-color':/jam|drivers|breakdown|one/.test(w.what)?'#ffb25a':'#e5484d','line-width':5},layout:{'line-cap':'round','line-join':'round'}})});
     var l={_id:id};R.jamLay.push(l);layers.push(l)})}
 function jamLook(R,wait){var T=window.TreadTraffic;if(!T||WAY!=='car'||R.mode!=='gps')return Promise.resolve();R.jamAt=Date.now();newsLook(R);
   return T.look(R.rt,wait,R.left?R.rt.total-R.left.m:0).then(function(L){if(ROUTE!==R)return;R.jams=L;jamDraw(R)},function(){})}   // no answer: what we knew stays
+/* what the road is called there, from the route itself */
+function roadAt(rt,at){var n='';rt.steps.forEach(function(s){if(s.at<=at+21&&s.s.name)n=s.s.name});return n.split(/[;,\/]/)[0].trim().slice(0,34)}
 function jamSay(R,w,along,o){
-  var T=TreadTraffic,d=Math.max(0,w.at-along),n=Object.assign({},w,{min:w.what==='jam'||w.what==='drivers'?Math.max(1,T.late([w],along)):w.min}),l=window.TreadTongue&&TreadTongue.other(),far=l?TreadTongue.dist(l,d,IMP,true):fmtDist(d,IMP).replace(/ mi$/,' miles').replace(/ km$/,' kilometers').replace(/ ft$/,' feet').replace(/ m$/,' meters'),text=T.say(n,d,l||'en',far);
+  var T=TreadTraffic,d=Math.max(0,w.at-along),n=Object.assign({},w,{min:w.what==='jam'||w.what==='drivers'?Math.max(1,T.late([w],along)):w.min,road:w.t?roadAt(R.rt,w.at):w.road}),l=window.TreadTongue&&TreadTongue.other(),far=l?TreadTongue.dist(l,d,IMP,true):fmtDist(d,IMP).replace(/ mi$/,' miles').replace(/ km$/,' kilometers').replace(/ ft$/,' feet').replace(/ m$/,' meters'),text=T.say(n,d,l||'en',far);
   (R.told=R.told||{})[jamKey(w)]=n.min+.1;if(d<=T.SOON)(R.near=R.near||{})[jamKey(w)]=1;
-  return voiced(R,{kind:'road',what:w.what,road:w.road,m:Math.round(d),min:n.min,imp:IMP},text,o)}
+  return voiced(R,w.t?{kind:'answer',text:text}:{kind:'road',what:w.what,road:w.road,m:Math.round(d),min:n.min,imp:IMP},text,o)}
 /* in Trae's own voice from the server (chatter.py). No answer in 4 seconds, or another language: the phone says it */
 function voiced(R,q,text,o){
   R.saidAt=Date.now();if((window.TreadTongue&&TreadTongue.other())||!(window.TreadAI&&TreadAI.heard())){tell(text,o);return Promise.resolve()}
@@ -1816,7 +1819,7 @@ function jamKey(w){return w.road+w.what+(w.road?'':Math.round(w.at/5000))}
 function jams(along,live){
   var T=window.TreadTraffic,R=ROUTE,e=$('#nvjam'),w=T?T.next(R.jams,along):null;
   var f=window.TreadFeeds&&WAY==='car'&&!R.arrived?TreadFeeds.ahead(R.feeds,along).filter(function(x){return!x.hide&&(!x.low||x.at-along<x.soon)})[0]:null;if(f&&w&&!(f.risk&&f.at<=w.at))f=null;   // a danger that comes first goes first
-  e.hidden=!w&&!f;if(f){e.textContent=TreadFeeds.brief(f,Math.max(0,f.at-along),fmtDist(Math.max(0,f.at-along),IMP));e.dataset.k=f.risk?'risk':'maybe'}else if(w){var d=Math.max(0,w.at-along);e.textContent=T.brief(Object.assign({},w,{min:w.what==='one'?w.min:T.late([w],along)}),d,fmtDist(d,IMP));e.dataset.k=/jam|drivers|breakdown/.test(w.what)?'slow':w.what==='one'?'maybe':'risk'}
+  e.hidden=!w&&!f;if(f){e.textContent=TreadFeeds.brief(f,Math.max(0,f.at-along),fmtDist(Math.max(0,f.at-along),IMP));e.dataset.k=f.risk?'risk':'maybe'}else if(w){var d=Math.max(0,w.at-along);e.textContent=T.brief(Object.assign({},w,{min:w.what==='one'?w.min:T.late([w],along),road:w.t?roadAt(R.rt,w.at):w.road}),d,fmtDist(d,IMP));e.dataset.k=/jam|drivers|breakdown/.test(w.what)?'slow':w.what==='one'?'maybe':'risk'}
   var mine=!w&&!f&&!R.arrived&&WAY==='car'&&window.TreadMemory&&TreadMemory.sure(TreadMemory.of(R.rt));if(mine){e.hidden=false;e.dataset.k='maybe';e.textContent=R.rt.mine?'Your way, your time':'Your own time'}
   if(!T||!live||R.arrived||R.hold||WAY!=='car')return;
   if(Date.now()-(R.jamAt||0)>T.EVERY)jamLook(R).then(function(){if(ROUTE===R)update()});
@@ -1888,7 +1891,7 @@ function callouts(rt,k,st,along){
 }
 
 
-var busy=false,FREE=false;   // FREE: the next trip goes without toll roads
+var busy=false,HOW=null;   // HOW: how the next trip goes: {free: without toll roads}
 function resolve(inp,A,what){
   var q=inp.value.trim(),p=A.pick;
   if(p&&!p.want)return Promise.resolve(p);
@@ -1902,16 +1905,16 @@ function go(played){   // played: the play button itself was pressed
   var toTxt=$('#nvto').value.trim();
   if(A_to.set&&toTxt){A_to.saveTyped();return}
   if(!toTxt){if(!played)return;msg('Enter a destination first.');hintOn=true;hintT=setTimeout(function(){msg('')},5000);$('#nvto').focus();return}
-  var free=FREE;FREE=false;busy=true;$('#nvgo').disabled=true;delete $('#nvgo').dataset.icon;$('#nvgo').textContent='…';
+  var how=HOW;HOW=null;busy=true;$('#nvgo').disabled=true;delete $('#nvgo').dataset.icon;$('#nvgo').textContent='…';
   
   var startP=(startGps()?(fresh()?Promise.resolve(true):(setSt('Locating…'),waitFix(12000))):Promise.resolve(false)).then(function(ok){
     if(!ok)throw new Error('nogps');return{lat:G.pos[0],lon:G.pos[1],gps:true}});
   startP.then(function(a){
     return resolve($('#nvto'),A_to,'destination').then(function(b){
       if(hav([a.lat,a.lon],[b.lat,b.lon])<25)throw new Error('there');
-      var Me=WAY==='car'&&window.TreadMemory,d=Me?Me.door(b):b,v=Me&&!free&&Me.way(a,b);   // his own door, and his own way when he always takes it (memory.js)
-      return (v?fetchRoute(a,d,v):routeOn(a,d,free)).then(function(r){if(v&&r.distance>v[2]*1.21){v=null;return routeOn(a,d)}return r},function(e){if(!v)throw e;v=null;return routeOn(a,d)}).then(function(r){
-        var rt=buildRoute(r);rt.mine=!!v;ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label,b:b,door:d===b?null:d,from:[a.lat,a.lon],free:free};saved().add(b);NAVF={active:false};
+      var Me=WAY==='car'&&window.TreadMemory,d=Me?Me.door(b):b,v=Me&&!how&&Me.way(a,b);   // his own door, and his own way when he always takes it (memory.js)
+      return (v?fetchRoute(a,d,v):routeOn(a,d,how)).then(function(r){if(v&&r.distance>v[2]*1.21){v=null;return routeOn(a,d)}return r},function(e){if(!v)throw e;v=null;return routeOn(a,d)}).then(function(r){
+        var rt=buildRoute(r);rt.mine=!!v;ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label,b:b,door:d===b?null:d,from:[a.lat,a.lon],how:how};saved().add(b);NAVF={active:false};
         var _look=wish(),_fly=_look==='bird'&&a.gps&&canFly();WHOLE=_look==='whole'?1:0;BIRD=0;follow=!WHOLE&&!_fly;drawRoute(rt,a,d,a.gps);if(WHOLE)setTimeout(function(){if(WHOLE===1)whole()},987);if(_fly||a.gps&&!WHOLE)setTimeout(function(){if(ROUTE&&ROUTE.rt===rt&&!WHOLE&&(_fly||follow))(_fly?bird:near)()},987);   // a glance at the whole trip, then down behind the car
         ROUTE.hold=true;update();syncMe();if(a.gps)tell(window.TreadTongue&&TreadTongue.say('ready')||'Your route is ready.',{rec:[['s:ready']],now:true});   // at once
         var R=ROUTE;jamLook(R,R.rt.roads?3400:1300).then(function(){if(ROUTE!==R)return;update();return sayTrip({now:true})}).then(function(){if(ROUTE!==R)return;var w=window.TreadTraffic&&TreadTraffic.next(R.jams,0);if(w)return jamSay(R,w,0,{now:true})}).then(function(){if(ROUTE!==R)return;var w=newsNext(R,0);if(w)return newsSay(R,w,0,{now:true})}).then(function(){R.hold=false;if(ROUTE===R)update()});   // then where to, when and how far, and then the first turn
@@ -1952,13 +1955,13 @@ $('#nvtg').onclick=function(){msg('');if(WAY!=='car'&&mode==='map'){msg('The cam
 /* for Trae's box (trae.js): the same search, start and stop as a finger, but with an answer */
 function findAll(q){if(wantNum(q))return geocodeOne(q).then(function(r){return r?[r]:[]});
   return Promise.race([fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=21&lang=en'+bias()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(parsePhoton),new Promise(function(_,no){setTimeout(no,3400)})]).catch(function(){return TreadMaps.suggest(q,fresh()?G.pos:null).then(function(P){return P.map(function(p){return{lat:+p.lat,lon:+p.lon,label:label(p)}})})}).then(function(L){return L.filter(function(p){return p.label})})}
-function begin(p,free){if(busy)return Promise.resolve(false);FREE=!!free;A_to.start(p);return new Promise(function(done){var t=Date.now();(function look(){if(!busy)done(!!(ROUTE&&ROUTE.b&&hav([p.lat,p.lon],[ROUTE.b.lat,ROUTE.b.lon])<21));else if(Date.now()-t>34000)done(false);else setTimeout(look,200)})()})}
+function begin(p,free){if(busy)return Promise.resolve(false);HOW=free?{free:true}:null;A_to.start(p);return new Promise(function(done){var t=Date.now();(function look(){if(!busy)done(!!(ROUTE&&ROUTE.b&&hav([p.lat,p.lon],[ROUTE.b.lat,ROUTE.b.lon])<21));else if(Date.now()-t>34000)done(false);else setTimeout(look,200)})()})}
 window.TreadNav={begin:begin,
-  freeLook:function(){var R=ROUTE;return R&&fresh()?routeOn({lat:G.pos[0],lon:G.pos[1]},R.door||R.b,true):Promise.reject(0)},freeWay:function(){return ROUTE&&fresh()&&!ROUTE.arrived&&!ROUTE.asking?reroute(true):Promise.resolve(false)},   /* tolls.js */
+  otherLook:function(o){var R=ROUTE;return R&&fresh()?routeOn({lat:G.pos[0],lon:G.pos[1]},R.door||R.b,Object.assign({},R.how,o)).then(function(r){return buildRoute(r)}):Promise.reject(0)},otherWay:function(o){return ROUTE&&fresh()&&!ROUTE.arrived&&!ROUTE.asking?reroute(Object.assign({},ROUTE.how,o)):Promise.resolve(false)},   /* tolls.js */
   find:findAll,end:function(){if(navOn())stopNav()},way:function(w){if(WAY!==w){if(navOn())stopNav();setWay(w)}},save:function(k,p){return saved().set(k,p)},where:function(){return startGps()?fresh()?Promise.resolve(true):waitFix(12000):Promise.resolve(false)},
   around:function(kind){return TreadMaps.nearby(kind,G.pos).then(function(L){return L.map(function(p){return{lat:+p.lat,lon:+p.lon,label:label(p)||p.street||'',bare:!p.name,street:p.street||''}})})},meters:function(p){return fresh()?farOf(p):null},dest:function(){return ROUTE&&!ROUTE.arrived?ROUTE.b:null},goal:function(){return ROUTE?ROUTE.b:null},
   gps:function(){return G},to:function(p){A_to.start(p)},places:function(){return saved().all()},movePlace:function(k,pos){var p=saved().all()[k];return !!p&&saved().set(k,{label:p.label,lat:pos[0],lon:pos[1]})},far:function(p){return fresh()?fmtDist(farOf(p),IMP):''},miles:function(){return IMP},dist:function(m){return fmtDist(m,IMP).replace(/ mi$/,' miles').replace(/^1 miles$/,'1 mile').replace(/ km$/,' kilometers').replace(/ ft$/,' feet').replace(/ m$/,' meters')},startGps:startGps,source:function(){return displaySource},showLab:function(){if(window.TREAD_CARDS)return;displaySource='lab';mode='road';applyMode()},enterCamera:function(){if(displaySource==='camera'&&mode==='road')return false;displaySource='camera';mode='road';applyMode();return true},onFrame:function(c){if(window.TREAD_CARDS){if(window.TreadCards)TreadCards.frame(c);return}if(mode!=='road'||displaySource!=='lab')return;var nr=$('#nvroad');if(nr.width!==c.width||nr.height!==c.height){nr.width=c.width;nr.height=c.height}rc.drawImage(c,0,0,nr.width,nr.height)},facts:function(){return NAVF},been:function(){return saved().all().recent.length>0},
-  road:function(){return ROUTE?{rt:ROUTE.rt,along:ROUTE.left?ROUTE.rt.total-ROUTE.left.m:0,live:!!(ROUTE.left&&ROUTE.left.live&&fresh()),off:!!ROUTE.off,arrived:!!ROUTE.arrived,way:WAY,acc:G.acc||0,jams:ROUTE.jams,free:!!ROUTE.free}:null},
+  road:function(){return ROUTE?{rt:ROUTE.rt,along:ROUTE.left?ROUTE.rt.total-ROUTE.left.m:0,live:!!(ROUTE.left&&ROUTE.left.live&&fresh()),off:!!ROUTE.off,arrived:!!ROUTE.arrived,way:WAY,acc:G.acc||0,jams:ROUTE.jams,how:ROUTE.how||{}}:null},
   trip:function(){var L=ROUTE&&ROUTE.left;if(!L||ROUTE.off)return null;var P=saved().all(),at=function(p){return p&&ROUTE.b&&hav([p.lat,p.lon],[ROUTE.b.lat,ROUTE.b.lon])<89};
     return{id:ROUTE.b,way:WAY,live:L.live,min:L.sec/60,arrived:!!ROUTE.arrived,next:NAVF.distance_m,speed:G.speed||0,to:at(P.home)?'home':at(P.work)?'work':''}}};
 

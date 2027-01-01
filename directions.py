@@ -22,6 +22,7 @@ DAY_CREDITS = 2700            # the free plan gives 3,000 a day
 TYPING = .55                  # suggestions while typing may use this much of the day. The rest is kept for routes
 PHONE_HOUR = 34               # routes one phone may ask for in an hour
 ADDRESS_HOUR = 377            # and everyone behind one internet address (phone companies put many people behind one)
+AROUND = 5                    # spots one route may be led around
 SHORT_TRIP = 89_000           # meters as the crow flies: up to here the shortest way is looked for too
 BREATH = 0.55                 # seconds
 WAYS = {"car": "drive", "bike": "bicycle", "foot": "walk"}
@@ -219,7 +220,7 @@ def better(usual, short):
     return short if short["distance"] < usual["distance"] and short["duration"] <= usual["duration"] + 60 else usual
 
 
-def route(a, b, phone="", address="", way="car", via=None, free=False):
+def route(a, b, phone="", address="", way="car", via=None, free=False, around=None):
     a, b = point(a), point(b)
     if not isinstance(way, str) or way not in WAYS:
         raise Refused(400, "bad", "I know the way by car, by bike and on foot.")
@@ -235,9 +236,15 @@ def route(a, b, phone="", address="", way="car", via=None, free=False):
         args["waypoints"] = f"{a[0]:.6f},{a[1]:.6f}|{v[0]:.6f},{v[1]:.6f}|{b[0]:.6f},{b[1]:.6f}"
         args["intermediate_waypoint_mode"] = "pass_through"
         spend(1)
+    rules = []
     if free and way == "car":                               # no toll roads: one credit more. The shortest way is not asked for then
-        args["avoid"] = "tolls"
+        rules.append("tolls")
         spend(1)
+    if isinstance(around, list) and around and way == "car":      # around a jam or a closed road (jams.js): all these spots together one credit more
+        rules += ["location:%.6f,%.6f" % point(p) for p in around[:AROUND]]
+        spend(1)
+    if rules:
+        args["avoid"] = "|".join(rules)
     cost, short = 2 if "intermediate_waypoint_mode" in args else 1, None
     if way == "car" and not args.get("avoid") and meters(a, b) < SHORT_TRIP:          # two kinds of route at the same time: the usual best one, and the shortest there is
         try:

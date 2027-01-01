@@ -91,9 +91,11 @@ api.rests=function(){return fetch('/api/rests').then(function(r){if(!r.ok)throw 
 api.know=function(q){return post('/api/know',q).then(answer)};   /* what the live feeds know: squares of map, never a position */
 api.trae=function(facts){return post('/api/trae',facts)};   /* Trae's small talk */
 api.still=function(blob,name){return fetch('/api/stills',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Tread-Phone':phone(),'X-Still':name},body:blob})};   /* stills.js */
-var mine=null;
+var mine=null,tt=false;
+api.tomtom=function(){return tt};   /* is TomTom on? */
+api.jams=function(cells){return post('/api/jams',{cells:cells}).then(answer).then(function(j){return j.ahead})};   /* null: nobody knows */
 api.own=function(){   /* does the server have its own directions? Asked once */
-  return mine||(mine=fetch('/api/maps').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return!!(j&&j.directions)}).catch(function(){mine=null;return false}));
+  return mine||(mine=fetch('/api/maps').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){tt=!!(j&&j.traffic);return!!(j&&j.directions)}).catch(function(){mine=null;return false}));
 };
 function answer(r){return r.json().catch(function(){return{}}).then(function(j){
   if(r.ok)return j;
@@ -116,5 +118,5 @@ api.own().then(function(yes){if(!yes)return;document.body.dataset.near='1';     
   document.querySelectorAll('.rtby').forEach(function(e){e.textContent='Geoapify'});
   var at=document.getElementById('nvattr');if(!at)return;
   var l=document.createElement('a');l.href='https://www.geoapify.com/';l.target='_blank';l.rel='noopener';l.textContent='Powered by Geoapify';l.style.color='inherit';
-  at.appendChild(document.createTextNode(' · '));at.appendChild(l)});
+  at.appendChild(document.createTextNode(' · '));at.appendChild(l);if(tt)at.appendChild(document.createTextNode(' · Traffic © TomTom'))});
 })(typeof window!=='undefined'?window:globalThis);

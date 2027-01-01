@@ -36,7 +36,7 @@ assert(/ROUTE\.hereAt=[^\n]*tell\(TreadNav\.trip\(\)\.to==='home'\?'You\\'re hom
 // a new route while driving: from where he was, through where he is. Never back the way he came
 {const hav=(a,b)=>6371000*Math.hypot((a[0]-b[0])*Math.PI/180,(a[1]-b[1])*Math.PI/180*Math.cos(a[0]*Math.PI/180)),B=eval('('+h.match(/function behind\(T,p,now\)\{.*\}/)[0]+')'),T=[0,1,2,3,4,5,6].map(i=>[i*1000,[29.76+i*.0001,-95.37]]),p=[29.7606,-95.37];
 assert.deepStrictEqual(B(T,p,6000),[29.7601,-95.37],'55 m back, on the road he really drove');assert.strictEqual(B(T,p,60000),null,'parked for a while: no direction');assert.strictEqual(B([],p,0),null);
-assert(h.includes('routeOn(a,old.door||old.b,free).then'))
+assert(h.includes('routeOn(a,old.door||old.b,how).then'))
 // just opened while rolling: the phone's own direction
 const G0=eval('('+h.match(/function rolls\(g,now\)\{.*\}/)[0].replace(/RAD/g,'(Math.PI/180)')+')'),g=o=>G0(Object.assign({speed:9,heading:180,acc:8,ts:6000,pos:p},o),7000),k=g({});assert(k[0]>p[0]&&Math.abs(hav(k,p)-34)<1&&Math.abs(k[1]-p[1])<1e-9,'driving south: 34 m north of here');
 assert(!g({speed:0})&&!g({heading:null})&&!g({acc:80})&&!g({ts:0}),'standing, no direction, a poor or an old position: as before')}

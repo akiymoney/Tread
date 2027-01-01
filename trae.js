@@ -113,6 +113,14 @@ function report(a,unsure){
 root.TreadTalk={stop:function(p){var on=N.dest();if(on&&Math.abs(on.lat-p.lat)<1e-4&&Math.abs(on.lon-p.lon)<1e-4)return Promise.resolve(true);return N.begin(p).then(function(ok){if(ok)after=on?{stop:p,p:on,at:null}:null;return ok})},onward:function(){return !!after},free:function(){return !wrap.classList.contains('open')&&E.can()&&!document.getElementById('nvstage').classList.contains('road')&&!document.querySelector('#dock.open,#nvpanel:focus-within')},
   ask:function(q,f){offer=wants=null;turn++;voice=true;again=0;bubble();choose(q,f)},
   card:function(q,f,W){offer=wants=null;turn++;voice=false;ears();bubble();choose(q,f,W);clearTimeout(shutT);shutT=setTimeout(shut,21000)}};   // the same question for a phone that may not listen: two buttons, and after 21 seconds it goes
+/* a choice on the trip (hours.js, tolls.js, jams.js): he asks aloud and shows two buttons. He listens for the answer when the phone lets him and speaks English; with the camera on he only says it.
+   calm: a good moment, nothing is being said and no turn is right ahead */
+var mic=false;if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'microphone'}).then(function(p){var f=function(){mic=p.state==='granted'};p.onchange=f;f()}).catch(function(){});
+TreadTalk.calm=function(){var t=N.trip();return !TreadAI.speaking()&&TreadAI.idle()&&!wrap.classList.contains('open')&&!(t&&!t.arrived&&t.next!=null&&t.speed>2.5&&t.next/t.speed<13)};
+TreadTalk.offer=function(l,t,q,W,f){
+  function voice(s){if(l==='en')TreadAI.answer(s,function(){});else TreadAI.say('info',s,{now:true})}
+  if(!q||document.getElementById('nvstage').classList.contains('road')||wrap.classList.contains('away'))return voice(t);
+  var all=t+(l==='zh'?'':' ')+q;if(l==='en'&&mic&&TreadTalk.free()&&TreadAI.heard())return TreadTalk.ask(all,f);TreadTalk.card(all,f,W);voice(all)};
 /* right after: "no" takes a report back, "another one" goes to the next place of that name */
 function again1(t){var now=Date.now();return !quiz&&!offer&&(sent&&now-sent.t<89000&&(E.reply(t)==='no'||/\b(?:take (?:it|that) back|undo|not what i said|that'?s wrong|delete (?:it|that))\b/i.test(t))?'undo':took&&now-took.t<144000&&E.reply(t)==='next'?'next':'')}
 function undo(){var s=sent;sent=null;if(s)V.undo(s.id).then(out,function(){out(V.FAILED)})}

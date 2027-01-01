@@ -47,6 +47,7 @@ They live only in Render. Never in this repo: it is public.
 | `TREAD_PASSWORD`, `TREAD_SECRET` | The owner's pages, and every login |
 | `DATABASE_URL` | Sponsors, accounts, campaigns, counts. Its own project at Neon, named Treadrive |
 | `GEOAPIFY_KEY` | Directions, search, places nearby |
+| `TOMTOM_KEY` | Live traffic and closed roads. Without it: none. On or off on /admin |
 | `OPENAI_API_KEY` | Trae's understanding and small talk (gpt-6-luna) |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | Trae's own voice |
 | `STILLS_...` | Teaching pictures from drivers who said yes |
