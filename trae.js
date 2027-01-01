@@ -55,6 +55,7 @@ function pick(L,q,near,far){
   L=L.filter(function(p,i){return !L.slice(0,i).some(function(o){return o.label.split(',')[0]===p.label.split(',')[0]&&Math.abs(o.lat-p.lat)<.002&&Math.abs(o.lon-p.lon)<.002})});if(L.length<2)return L;      // the same place twice
   var by=L.slice().sort(function(a,b){return far(a)-far(b)});if(near)return by.slice(0,1);
   var W=words(q).join(' '),same=by.filter(function(p){return words(p.label.split(',')[0]).join(' ')===W});
+  if(L[0].sure)return[L[0]];      // the town of that name (maps.js put it first)
   if(W&&same.length===1&&(same[0]===L[0]||far(same[0])<48280))return same;                // it is called exactly that, and only one is
   if(W&&same.length>1&&far(same[0])<48280&&far(same[1])>5*far(same[0]))return same.slice(0,1);
   var top=L[0],C=[top].concat(by.filter(function(p){return p!==top})).slice(0,ASKS);return C.sort(function(a,b){return far(a)-far(b)})}

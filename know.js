@@ -34,6 +34,7 @@ function parse(s){
   if(/\b(?:unesco|world heritage)\b/.test(l)){m=/ (?:in|near|around) (?!me\b|here\b|the (?:world|area)|by\b)([a-z].+)$/.exec(l);return{know:'heritage',place:m?m[1]:''}}
   var w=when(l),t=w.t;
   if(/\b(?:sunset|sunrise|sun(?:light)? (?:go(?:es)? down|set|sets|rise|rises|come up|comes up)|get(?:s|ting)? dark|go(?:es)? dark|is it dark|daylight left)\b/.test(t)){var up=/rise|come/.test(t);m=/ (?:in|at) ([a-z].+)$/.exec(t);return{know:'sun',up:up,place:m?m[1]:'',when:w.when}}
+  if(/^(?:(?:are|is) there |do you see |see )?(?:any(?:thing)? |a |some )?(?:(?:blocked|closed|shut)(?: off)?(?: (?:roads?|streets?|lanes?))?|(?:road|lane|street) (?:closures?|closings?|blocks?|works?)|roadblocks?|closures?|roadworks?|construction|accidents?|crash(?:es)?|wrecks?|delays?|slow ?downs?)(?: (?:on|along) (?:the|this|my|our) (?:way|route|trip|road))?(?: ahead)?$/.test(t))return{know:'traffic',place:'',shut:/block|clos|shut/.test(t)};
   if(/\b(?:traffic|congestion|jams?)\b/.test(t)&&t.split(' ').length<=11){m=/\b(?:to|towards?|on (?:the|my) way to) (?:the |my )?([a-z0-9].+?)(?: (?:right )?now| today| tonight)?$/.exec(t);return{know:'traffic',place:m&&!/^(?:be|get|go|see)\b/.test(m[1])?m[1]:''}}
   if(/\b(?:flights?|airports?|planes?)\b/.test(t)&&/\b(?:delay(?:s|ed)?|late|on time|cancel\w*|held|status|running|how(?:'s| is| are)|any)\b/.test(t)||/\b(?:delay(?:s|ed)?|late)\b/.test(t)&&/\b(?:hobby|iah|hou|intercontinental|jfk|lax|dfw|o'hare)\b/.test(t))return{know:'airports',q:t};
   if(/\b(?:warnings?|alerts?|tornado(?:es)?|flood(?:s|ing|ed)?|hurricanes?)\b/.test(t)&&!/\bamber\b/.test(t)&&t.split(' ').length<=11)return{know:'warnings',q:t};
@@ -116,7 +117,17 @@ function flights(L,ok){
   var late=L.filter(function(p){return p[4]}),fine=L.filter(function(p){return!p[4]}).map(function(p){return p[1]});
   return late.map(function(p){return p[4]}).concat(fine.length?['The FAA lists no big delays at '+(fine.length>1?fine.slice(0,-1).join(', ')+' or '+fine[fine.length-1]:fine[0])+' right now.']:[]).concat('Your own flight can still differ.').join(' ')}
 var DUNNO=['That page isn’t in my book.','You got me. That one isn’t in my book.','Not my road, that one.'],HELP='Ask me about the weather anywhere or along your whole trip, storm warnings, late airports, sunset, traffic, World Heritage sites, or what a place is. I also find gas, food and parking, and take you there.';
-var api={CHAT:CHAT,parse:parse,clean:clean,here:here,day:day,trip:trip,points:points,sun:sun,ports:ports,flights:flights,HELP:HELP,DUNNO:DUNNO,span:span,ahead:ahead};
+/* on a trip: what is ahead, how far, and what it costs. The nearest two */
+var IS={jam:'slow traffic',drivers:'slow traffic',one:'slow traffic',closed:'a closed road',crash:'an accident',works:'roadworks',lane:'a closed lane',breakdown:'a broken-down vehicle',water:'flooding',people:'people or animals on the road',object:'something lying on the road',wrongway:'a wrong-way driver'};
+function onRoad(J,along,pace,ask){
+  var L=(J||[]).filter(function(w){return w.end>along}).sort(function(a,b){return a.at-b.at}),S=L.filter(function(w){return w.what==='closed'});
+  function where(w){return w.at-along>144?dist(w.at-along)+' ahead':'right where we are'}
+  if(!L.length)return{n:0,text:ask==='shut'?'I know of no closed road on this trip. I keep listening.':'Nobody has reported a jam on this trip. I keep listening.'};
+  if(ask==='far'){var f=S[0]||L[0],m=Math.round((f.at-along)*pace/60);return{n:1,text:cap(where(f))+(m>1?', about '+span(m*6e4)+' from here':'')+'.'}}
+  var P=(ask==='shut'&&S.length?S:L).slice(0,2),late=P.reduce(function(s,w){return s+(w.what==='one'?0:w.min||0)},0),n=Math.round(late);
+  return{n:P.length,text:(ask==='shut'&&!S.length?'I know of no closed road on this trip. But I see ':'I see ')+P.map(function(w){return(IS[w.what]||'something')+(w.road?' on '+w.road:'')+', '+where(w)}).join(', and ')+'.'+(n>=1?' It adds about '+n+(n===1?' minute.':' minutes.'):'')}}
+var HOWFAR=/^(?:and |but |so |ok |okay )?(?:how far(?: (?:ahead|away|off|out|up|down)(?: (?:is (?:it|that|this)|the road))?| is (?:it|that|this)(?: (?:ahead|away|from (?:here|us|me)))?| in(?:to)?(?: the)? (?:trip|route|way|drive)(?: (?:is|are|was) (?:it|that|this|they))?)?|where(?: exactly)?(?: is (?:it|that|this))?|where'?s (?:it|that))$/;
+var api={CHAT:CHAT,parse:parse,clean:clean,here:here,day:day,trip:trip,points:points,sun:sun,ports:ports,flights:flights,HELP:HELP,DUNNO:DUNNO,span:span,ahead:ahead,onRoad:onRoad,HOWFAR:HOWFAR};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadKnow=api;if(root.TREAD_CARDS||!root.TreadNav||!root.TreadMaps)return;
 
@@ -140,10 +151,12 @@ function road(j){var C=j.geometry.coordinates,pts=[],cum=[0];C.forEach(function(
 /* every square the road ahead goes through */
 function squares(rt,from){var out=[],seen={};for(var i=0;i<rt.pts.length-1&&out.length<233;i++){if(rt.cum[i+1]<from)continue;var p=rt.pts[i],q=rt.pts[i+1],n=Math.max(1,Math.ceil((rt.cum[i+1]-rt.cum[i])/3400));for(var k=0;k<n;k++){var t=sq({lat:p[0]+(q[0]-p[0])*k/n,lon:p[1]+(q[1]-p[1])*k/n});if(!seen[t]){seen[t]=1;out.push(t)}}}return out}
 function along(rt,from,to){
-  var S=points(rt,from),now=Date.now();if(!S.length)return Promise.resolve(GONE);
+  var S=points(rt,from),now=Date.now(),r0=N.road();if(!r0||r0.rt!==rt)r0=null;if(!S.length)return Promise.resolve(GONE);
   return Promise.all([M.know({about:'trip',stops:S.map(function(p){return[sq(p),p.m]})}),M.know({about:'warnings',tiles:squares(rt,from)}).catch(function(){return null})]).then(function(x){
     var W=(x[1]&&x[1].items||[]).map(function(i){return TreadFeeds.place(rt,i,from,'',now)}).filter(Boolean).sort(function(a,b){return a.at-b.at}).map(function(w){return w.short+(w.at-from>144?' '+dist(w.at-from)+' ahead':' where you are')});
-    var t=trip(x[0].rows,S,to,now,W.filter(function(w,i){return W.indexOf(w)===i}));if(!t)return GONE;
+    var rows=x[0].rows;if(r0)(r0.feeds||[]).forEach(function(f){var k=/^wx-(\w+)$/.exec(f.id);if(!k||f.at<=from||!rows)return;k=k[1];var i=0;while(i<S.length&&S[i].s<f.at-from)i++;if([i-1,i].some(function(j){return rows[j]&&rows[j][2]===k}))return;      // the card looked closer, and saw something between two of my points
+      S.splice(i,0,{s:f.at-from,m:Math.round((f.at-from)*rt.dur/Math.max(1,rt.total)/60)});rows.splice(i,0,[0,null,k,''])});
+    var t=trip(rows,S,to,now,W.filter(function(w,i){return W.indexOf(w)===i}));if(!t)return GONE;
     return S.short?t.replace(/ when you arrive around /,' by ')+' That’s the next 12 hours. The rest I’ll see on the way.':t})}
 function warnings(){return mine().then(function(p){return M.know({about:'warnings',tiles:[sq(p)]}).then(function(j){
   if(!j.ok)return'I can’t reach the weather service right now. Try again in a moment.';
@@ -159,14 +172,16 @@ function ahead(min,jams,knows,to){var w=min<60?Math.max(1,Math.round(min))+(Math
   if(!knows)return'I can’t see the traffic on that way. Without any, it’s about '+w+to+'.';
   var late=Math.round(jams.late),shut=jams.shut?' A road on the way is reported closed.':'';return(late>=1?'About '+w+to+'. Traffic adds about '+late+(late===1?' minute':' minutes')+' of that.':'About '+w+to+'. I see no jam reported on the way.')+shut}
 
+var told=0;      // when he last told of something on the road: "how far ahead?" is about that
+api.parse=function(s){return told&&Date.now()-told<89000&&N.dest()&&HOWFAR.test(clean(s))?{know:'traffic',place:'',far:true}:parse(s)};
+
 function traffic(a){var r=N.road(),on=N.dest();
   if(a.place||!on||!r){if(!a.place)return Promise.resolve('Where to? Ask me “how’s the traffic to work?” and I’ll look.');
     var P=N.places(),own=a.place==='home'||a.place==='work';if(own&&!P[a.place])return Promise.resolve('I don’t know where '+a.place+' is yet. Say “take me '+(a.place==='work'?'to ':'')+a.place+'” once.');
     return N.where().then(function(ok){if(!ok)throw new Error('say:I need your location for that.');return own?P[a.place]:find(a.place)}).then(function(p){return N.plan(p).then(function(rt){
       var to=' to '+(own?a.place:name(p)),T=root.TreadTraffic;return T.look(rt,5500,0,true).then(function(J){var late=T.late(J,0);return ahead(rt.dur/60+late,{late:late,shut:J.some(function(w){return w.what==='closed'})},J.length||M.tomtom()||rt.roads&&rt.roads.length,to)},function(){return ahead(rt.dur/60,null,false,to)})})})}
 
-  if((r.jams||[]).length)return Promise.resolve('There is slow road ahead on this trip. I’ll tell you before we get there.');
-  return Promise.resolve('Nobody has reported a jam on this trip. I keep listening.')}
+  var s=onRoad(r.jams,r.along,r.rt.dur/Math.max(1,r.rt.total),a.far?'far':a.shut?'shut':'');told=s.n?Date.now():0;return Promise.resolve(s.text)}
 /* what a place is, with its photo, and the way there */
 function place(a){return find(a.place).then(function(p){var n=name(p),W=a.place.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(function(w){return w.length>2&&!/^(the|and|national|park|city)$/.test(w)}),L=p.label.toLowerCase();
   if(!W.some(function(w){return L.indexOf(w)>=0}))return null;
