@@ -74,6 +74,17 @@ def test_toll_roads():
     assert D.tolls([s(0, None), s(1, True), s(2, False), s(3, True), s(4, True)], 9) == [[1, 100], [3, 200]] and D.tolls([s(0, True, 0), s(1, "yes")], 9) == []
 
 
+def test_opening_hours():
+    """The place itself, by its name, and only what the map says."""
+    def p(name, hours=None, lat=29.76, **raw):
+        return {"properties": {"name": name, "lat": lat, "lon": -95.37, "timezone": {"name": "America/Chicago"}, "datasource": {"raw": {**raw, **({"opening_hours": hours} if hours else {})}}}}
+    with geo({"features": [p("Nail Salon", "24/7"), p("Crumbville Bakery", "Mo-Fr 08:00-18:00"), p(None, "Mo-Su 05:00-23:00", brand="Shell")]}) as asked:
+        assert D.hours("Crumbville Bakery", HERE, "o") == {"hours": "Mo-Fr 08:00-18:00", "zone": "America/Chicago"} and "circle:-95.37000,29.76000,144" in asked[0] and D._day[1] == 1
+        assert D.hours("Shell", HERE, "o")["hours"] == "Mo-Su 05:00-23:00" and D.hours("Taco Stand", HERE, "o") is None
+        refused(lambda: D.hours("", HERE), 400, "bad"); refused(lambda: D.hours("Shell", "x"), 400, "bad")
+    with geo({"features": [p("Crumbville Bakery")]}): assert D.hours("Crumbville Bakery", HERE, "o") is None, "no hours on the map: no guess"
+
+
 def test_his_own_way():
     with geo(trip()) as asked: r = D.route(HERE, THERE, "v", via=[29.77, -95.38])
     assert "waypoints=29.760000,-95.370000|29.770000,-95.380000|29.750000,-95.400000" in asked[0] and "intermediate_waypoint_mode=pass_through" in asked[0] and r["duration"] == 700, asked
