@@ -250,12 +250,12 @@ def test_server_paths():
     except ImportError as e:
         print("   (skipped here: %s)" % e); return
     c = TestClient(main.app)
-    assert c.get("/api/maps").json() == {"directions": None}
+    assert c.get("/api/maps").json() == {"directions": None, "traffic": None}   # no keys here: neither directions nor TomTom
     r = c.post("/api/route", json={"from": HERE, "to": THERE}); assert r.status_code == 503 and r.json()["code"] == "nokey"
     assert c.post("/api/recording-rule", json={"lat": 29.76, "lon": -95.37}).json()["recording"] == "full"
     assert c.post("/api/recording-rule", json={}).status_code == 400
     with geo(trip()):
-        assert c.get("/api/maps").json() == {"directions": "geoapify"}
+        assert c.get("/api/maps").json() == {"directions": "geoapify", "traffic": None}
         r = c.post("/api/route", json={"from": HERE, "to": THERE}, headers={"X-Tread-Phone": "a"})
         assert r.status_code == 200 and SECRET not in r.text
         assert c.post("/api/find", json={"q": "x"}).status_code == 400
