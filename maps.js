@@ -119,6 +119,7 @@ api.find=function(q,pos){return post('/api/find',{q:q,near:pos||null}).then(answ
 api.suggest=function(q,pos,signal){return post('/api/suggest',{q:q,near:pos||null},signal).then(answer).then(function(j){return j.places||[]})};   /* when the public search is out */
 api.nearby=function(kind,pos){return post('/api/nearby',{kind:kind,near:pos}).then(answer).then(function(j){return j.places||[]})};
 api.hours=function(name,p){return post('/api/hours',{name:name,at:[p.lat,p.lon]}).then(answer).then(function(j){return j.open})};   /* when a place is open (hours.js) */
+api.turnlanes=function(turns){return post('/api/turnlanes',{turns:turns}).then(answer).then(function(j){return j.lanes})};   /* the lanes before these turns (turnlanes.js) */
 api.traffic=function(roads){return post('/api/traffic',{roads:roads}).then(answer).then(function(j){return j.ahead||[]})};   /* names of motorways only */
 api.drivers=function(tiles){return post('/api/drivers',{tiles:tiles}).then(answer).then(function(j){return j.ahead||[]})};   /* squares of map, never the route */
 api.feeds=function(tiles,sky,stops){return post('/api/feeds',{tiles:tiles,sky:sky,stops:stops}).then(answer).then(function(j){return j.items||[]})};   /* the same squares. sky: the one where the sun stands low in front */

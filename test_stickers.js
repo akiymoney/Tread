@@ -1,6 +1,8 @@
 // Public places on the map: there everywhere, few at a time, never on top of a shop, never sold.
 const assert=require('assert'),fs=require('fs'),S=require('./stickers.js'),r=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
 for(const s of S.LAND)assert(S.ART[s.k]&&s.name&&Math.abs(s.lat)<=90&&Math.abs(s.lon)<=180,s.name);assert.strictEqual(S.once(S.LAND).length,S.LAND.length,'each once');
+// a beach at its visitor center, not 30 miles down the sand
+{const P=S.LAND.find(x=>x.name==='Padre Island National Seashore');assert(Math.abs(P.lat-27.424)<.01&&Math.abs(P.lon+97.299)<.01)}
 for(const k in S.ART){const v=S.svg(k);assert(!/undefined|NaN/.test(v)&&(v.match(/<path/g)||[]).length>=2&&v.startsWith('<svg'),k)}
 const f=(p,x,y,t)=>({properties:p,geometry:{type:t||'Point',coordinates:[x,y]}});
 let a=S.read('aerodrome_label',[f({name:'William P. Hobby Airport',class:'international',iata:'HOU'},-95.27,29.64),f({name:'Grass Strip',class:'private'},-95,29),f({class:'international',iata:'X'},1,1)]);assert.deepStrictEqual(a.map(x=>x.name),['William P. Hobby Airport'],'no grass strips, nothing nameless');

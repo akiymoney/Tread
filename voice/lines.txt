@@ -54,9 +54,6 @@ I can't see all of it.
 Your own flight can still differ.
 Nobody has reported a jam on this trip.
 I keep listening.
-Tell me where to, and I'll watch the traffic on the way.
-There is slow road ahead on this trip.
-I'll tell you before we get there.
 The National Weather Service has no storm or flood warning out for right here at the moment.
 That page isn't in my book.
 You got me.
@@ -96,3 +93,13 @@ Are the police still there?
 I only pass on police reports in the United States.
 I'm telling the others.
 Okay, I took it back.
+Use the right lane.
+Use the right two lanes.
+Use the right three lanes.
+Use the left lane.
+Use the left two lanes.
+Use the left three lanes.
+Use the middle lane.
+Use the middle lanes.
+Use the second lane from the right.
+Use the second lane from the left.

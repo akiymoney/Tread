@@ -24,6 +24,7 @@ import bayou_x
 import ask
 import autobahn
 import tomtom
+import turnlanes
 import chatter
 import directions
 import drivers
@@ -219,7 +220,7 @@ def home(request: Request):
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
     html = html.replace("</body>", "<script>window.TreadLines=" + json.dumps(lines.book()).replace("<", "\\u003c") + "</script>\n</body>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("ear.js"), _read("reports.js"), _read("trae.js"), _read("traffic.js"), _read("hours.js"), _read("tolls.js"), _read("jams.js"), _read("live.js"), _read("parked.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("ear.js"), _read("reports.js"), _read("trae.js"), _read("traffic.js"), _read("hours.js"), _read("tolls.js"), _read("jams.js"), _read("live.js"), _read("turnlanes.js"), _read("parked.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -665,6 +666,26 @@ def maps_jams(request: Request, payload: dict = Body(...)):
         raise HTTPException(400, "Bad request.")
     except directions.Refused as e:
         return _no(e)
+
+
+@app.post("/api/turnlanes")
+def maps_turnlanes(request: Request, payload: dict = Body(...)):
+    """The lanes before the next turns of a trip. The turns are looked up here and forgotten."""
+    try:
+        who = _who(request)
+        directions.allow("a:" + who["address"], 987)
+        directions.allow("w:" + (who["phone"] or who["address"]), 233)
+        return {"lanes": turnlanes.ahead(payload.get("turns"))}
+    except ValueError:
+        raise HTTPException(400, "Bad request.")
+    except directions.Refused as e:
+        return _no(e)
+
+
+@app.get("/api/turnlanes")
+def maps_turnlanes_work():
+    """Does the lane book answer? For a check after a deploy."""
+    return turnlanes.works()
 
 
 @app.get("/api/admin/traffic")

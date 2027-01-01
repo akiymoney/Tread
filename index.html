@@ -410,6 +410,7 @@ details[open]>summary{margin-bottom:5px}
   <p class="note" id="nvmsg" role="status" aria-live="polite" hidden></p>
   <div class="nvsum">
     <div class="tile"><small>Next maneuver</small><b id="nvman">Enter a destination and tap GO.</b><span id="nvdist"></span></div>
+    <div id="nvlanes" role="img" hidden></div>
     <div class="tile"><small>Trip</small><span id="nvdest"></span><b id="nvtot">&mdash;</b><i id="nvjam" hidden></i><button type="button" class="nvsay" id="nvsay" aria-label="Hear the destination and arrival time" hidden>SAY ETA</button></div>
   </div>
   <p class="note" id="nvnote">Map view. Trae reads out your turns as you drive. Navigation does not steer the car.</p>
@@ -840,6 +841,8 @@ window.TreadAI={wake:vWake,on:function(){if(!VOICE.ok||VOICE.on)return;VOICE.on=
     VOICE.cur=null;VOICE.busy=false;VOICE.curRoad=false;VOICE.curRank=null;VOICE.free=0;try{VOICE.cut&&VOICE.cut();speechSynthesis.cancel()}catch(x){}
     VOICE.q=VOICE.q.filter(function(x){return!x.done});if(e&&!e.done)VOICE.q.unshift(e);VOICE.held=true;VOICE.broke=broke;return true},
   free:function(over){if(over)VOICE.ans=(VOICE.ans||0)+1;VOICE.held=false;VOICE.broke=null;if(over)VOICE.talk=false;VOICE.q=VOICE.q.filter(function(x){return x.now||Date.now()-x.at<13000});vNext()},
+  /* a sentence of his that never changes, fetched before it is needed: its name once it is here, false while it is not, null when the phone's own voice reads to him anyway */
+  ready:function(t){var id=(window.TreadLines||{})[t],V=window.TreadVoice;if(!id||!V||!V.ready())return null;if(V.has('l:'+id))return'l:'+id;vFetch({id:id}).catch(function(){});return false},
   idle:function(){return!VOICE.busy&&!VOICE.q.length},
   answer:function(text,done){if(!VOICE.ok||!VOICE.on||VOICE.blocked){setTimeout(done,Math.min(8000,1300+text.length*55));return}aiAdd('info',text,null);
     var me=VOICE.ans=(VOICE.ans||0)+1;function go(rec){if(me===VOICE.ans)vSay(text,{now:true,lang:'en',rec:rec,done:done})}
@@ -1305,7 +1308,7 @@ function buildRoute(r){
     if(best)seg=best.j;
     steps.push({at:best?cum[best.j]+best.t*(cum[best.j+1]-cum[best.j]):0,s:s});
   });
-  return{pts:pts,cum:cum,total:cum[cum.length-1],dur:r.duration,steps:steps,roads:r.roads||null,tolls:(r.tolls||[]).map(function(t){return{at:cum[t[0]],m:t[1],p:pts[t[0]]}})};
+  return{pts:pts,cum:cum,total:cum[cum.length-1],dur:r.duration,steps:steps,roads:r.roads||null,rough:!!r.rough,tolls:(r.tolls||[]).map(function(t){return{at:cum[t[0]],m:t[1],p:pts[t[0]]}})};
 }
 function locate(rt,p,hint){
   var n=rt.pts.length-2;
@@ -1799,7 +1802,7 @@ function update(){
   $('#nvtot').textContent=(live?'':'If you left now: ')+fmtDur(sec)+' · '+fmtDist(rem,IMP)+' · arrive '+eta;
   var _side=st&&st.s.maneuver&&/right/.test(st.s.maneuver.modifier||'')?'right':st&&st.s.maneuver&&/left/.test(st.s.maneuver.modifier||'')?'left':'';var _dm=st?Math.max(0,st.at-along):null;NAVF={active:true,live:live,off_route:false,destination:ROUTE.dest||'',next_maneuver:st?mtxt(st.s):'Follow the route',turn_side:_side,distance_m:_dm,distance_to_maneuver:st?'in '+fmtDist(_dm,IMP):'',remaining_trip:fmtDur(sec)+', '+fmtDist(rem,IMP)+', arrive '+eta};if(window.TreadArrows)TreadArrows(_side,_dm,k);
   if(ROUTE.arrived&&ROUTE.hereAt){$('#nvman').textContent='You’re here';$('#nvdist').textContent='';$('#nvtot').textContent='Arrived at '+ROUTE.hereAt}   // no countdown to a place he is at
-  fitTurn();if(live&&!ROUTE.arrived)callouts(rt,k,st,along);
+  if(window.TreadLanes)TreadLanes.show(live&&!ROUTE.arrived?st:null,_dm);fitTurn();if(live&&!ROUTE.arrived)callouts(rt,k,st,along);
 }
 
 
@@ -1827,7 +1830,7 @@ function jams(along,live){
   var T=window.TreadTraffic,R=ROUTE,e=$('#nvjam'),w=T?T.next(R.jams,along):null;
   var f=window.TreadFeeds&&WAY==='car'&&!R.arrived?TreadFeeds.ahead(R.feeds,along).filter(function(x){return!x.hide&&(!x.low||x.at-along<x.soon)})[0]:null;if(f&&w&&!(f.risk&&f.at<=w.at))f=null;   // a danger that comes first goes first
   e.hidden=!w&&!f;if(f){e.textContent=TreadFeeds.brief(f,Math.max(0,f.at-along),fmtDist(Math.max(0,f.at-along),IMP));e.dataset.k=f.risk?'risk':'maybe'}else if(w){var d=Math.max(0,w.at-along);e.textContent=T.brief(Object.assign({},w,{min:w.what==='one'?w.min:T.late([w],along),road:w.t?roadAt(R.rt,w.at):w.road}),d,fmtDist(d,IMP));e.dataset.k=/jam|drivers|breakdown/.test(w.what)?'slow':w.what==='one'?'maybe':'risk'}
-  var mine=!w&&!f&&!R.arrived&&WAY==='car'&&window.TreadMemory&&TreadMemory.sure(TreadMemory.of(R.rt));if(mine){e.hidden=false;e.dataset.k='maybe';e.textContent=R.rt.mine?'Your way, your time':'Your own time'}
+  var mine=!w&&!f&&!R.arrived&&WAY==='car'&&window.TreadMemory&&TreadMemory.sure(TreadMemory.of(R.rt));if(!w&&!f&&!R.arrived&&R.rt.rough&&WAY==='car'){e.hidden=false;e.dataset.k='risk';e.textContent='Part of it may be sand or dirt'}else if(mine){e.hidden=false;e.dataset.k='maybe';e.textContent=R.rt.mine?'Your way, your time':'Your own time'}
   if(!T||!live||R.arrived||R.hold||WAY!=='car')return;
   if(Date.now()-(R.jamAt||0)>T.EVERY)jamLook(R).then(function(){if(ROUTE===R)update()});
   if(!w)return;var k=jamKey(w),told=(R.told||{})[k],close=w.at-along;
@@ -1881,12 +1884,13 @@ function lc(t){return t.charAt(0).toLowerCase()+t.slice(1)}
 function callouts(rt,k,st,along){
   if(!st||ROUTE.hold)return;
   var A=ROUTE.ann||(ROUTE.ann={k:-1,done:{}}),d=Math.max(0,st.at-along),isNew=A.k!==k;
-  if(isNew){A.k=k;A.done={}}
-  var S=STAGES_OF[WAY]||STAGES,crossed=S.filter(function(m){return d<=m}),arr=!!(st.s.maneuver&&st.s.maneuver.type==='arrive'),txt,front=false;
+  if(isNew){A.k=k;A.done={};A.lane=0}
+  var Ln=WAY==='car'&&window.TreadLanes||null,add=null,S=STAGES_OF[WAY]||STAGES;if(Ln&&Ln.early(st,G.speed||0))S=S.concat(1597);
+  var crossed=S.filter(function(m){return d<=m}),arr=!!(st.s.maneuver&&st.s.maneuver.type==='arrive'),txt,front=false;
   if(crossed.length){
     var low=crossed[0];if(A.done[low])return;
     crossed.forEach(function(m){A.done[m]=1});
-    front=low===S[0];
+    front=low===S[0];if(Ln&&!front&&!arr&&(low>300||!A.lane))add=Ln.add(st,window.TreadTongue&&TreadTongue.other());      // which lane: while there is still time to get over
     txt=arr?(front?'Your destination is just ahead.':'Your destination is in '+fmtDist(d,IMP)+'.'):(front?mtxt(st.s)+'.':'In '+fmtDist(d,IMP)+', '+lc(mtxt(st.s))+'.');
   }else if(isNew){    // a new step became next while it is still far away: say what is coming
     txt=arr?'Your destination is in '+fmtDist(d,IMP)+'.':'In '+fmtDist(d,IMP)+', '+lc(mtxt(st.s))+'.';
@@ -1894,10 +1898,13 @@ function callouts(rt,k,st,along){
   var T=window.TreadTongue,l=T&&T.other();if(l)txt=T.callout(l,{st:st.s,d:d,arrive:arr,now:front,imp:IMP});
   var rec=window.TreadVoice?TreadVoice.callout({st:st.s,d:d,imp:IMP,now:front,arrive:arr,fresh:!!ROUTE.say}):null;
   if(ROUTE.say){txt=(l?T.say('route'):ROUTE.say)+txt;ROUTE.say='';front=true}
+  if(add){A.lane=1;txt+=(l==='zh'?'':' ')+add.text;if(rec&&add.rec)rec=rec.concat([[add.rec]])}
   tell(txt,{front:front,rec:rec});
 }
 
 
+/* a long piece slower than a bicycle: sand, or a track (directions.py). He says so before anybody drives there */
+var ROUGH={en:'Careful. Part of this trip is hardly a road. It may be sand or dirt, and need four-wheel drive.',de:'Vorsicht. Ein Teil dieser Strecke ist kaum eine Straße. Das kann Sand oder ein Feldweg sein und Allradantrieb brauchen.',fr:'Attention. Une partie de ce trajet est à peine une route. Ce peut être du sable ou de la terre, et demander quatre roues motrices.',es:'Cuidado. Parte de esta ruta apenas es un camino. Puede ser arena o tierra, y requerir tracción en las cuatro ruedas.',zh:'请注意，这条路线有一段几乎不是公路，可能是沙地或土路，需要四驱车。'};
 var busy=false,HOW=null;   // HOW: how the next trip goes: {free: without toll roads}
 function resolve(inp,A,what){
   var q=inp.value.trim(),p=A.pick;
@@ -1924,7 +1931,7 @@ function go(played){   // played: the play button itself was pressed
         var rt=buildRoute(r);rt.mine=!!v;ROUTE={rt:rt,mode:a.gps?'gps':'manual',hint:null,dest:b.label,b:b,door:d===b?null:d,from:[a.lat,a.lon],how:how};saved().add(b);NAVF={active:false};
         var _look=wish(),_fly=_look==='bird'&&a.gps&&canFly();WHOLE=_look==='whole'?1:0;BIRD=0;follow=!WHOLE&&!_fly;drawRoute(rt,a,d,a.gps);if(WHOLE)setTimeout(function(){if(WHOLE===1)whole()},987);if(_fly||a.gps&&!WHOLE)setTimeout(function(){if(ROUTE&&ROUTE.rt===rt&&!WHOLE&&(_fly||follow))(_fly?bird:near)()},987);   // a glance at the whole trip, then down behind the car
         ROUTE.hold=true;update();syncMe();if(a.gps)tell(window.TreadTongue&&TreadTongue.say('ready')||'Your route is ready.',{rec:[['s:ready']],now:true});   // at once
-        var R=ROUTE;jamLook(R,R.rt.roads?3400:1300).then(function(){if(ROUTE!==R)return;update();return sayTrip({now:true})}).then(function(){if(ROUTE!==R)return;var w=window.TreadTraffic&&TreadTraffic.next(R.jams,0);if(w)return jamSay(R,w,0,{now:true})}).then(function(){if(ROUTE!==R)return;var w=newsNext(R,0);if(w)return newsSay(R,w,0,{now:true})}).then(function(){R.hold=false;if(ROUTE===R)update()});   // then where to, when and how far, and then the first turn
+        var R=ROUTE;jamLook(R,R.rt.roads?3400:1300).then(function(){if(ROUTE!==R)return;update();return sayTrip({now:true})}).then(function(){if(ROUTE!==R)return;if(R.rt.rough){var l=window.TreadTongue&&TreadTongue.other()||'en';return voiced(R,{kind:'answer',text:ROUGH[l]},ROUGH[l],{now:true})}}).then(function(){if(ROUTE!==R)return;var w=window.TreadTraffic&&TreadTraffic.next(R.jams,0);if(w)return jamSay(R,w,0,{now:true})}).then(function(){if(ROUTE!==R)return;var w=newsNext(R,0);if(w)return newsSay(R,w,0,{now:true})}).then(function(){R.hold=false;if(ROUTE===R)update()});   // then where to, when and how far, and then the first turn
         setSt(a.gps?'GPS ready · ±'+Math.max(1,Math.round(G.acc))+' m':(G.watch!=null&&fresh()?'GPS ready':'Route preview'));
       });
     });

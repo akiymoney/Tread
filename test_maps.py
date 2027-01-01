@@ -77,6 +77,13 @@ def test_toll_roads():
     assert D.tolls([s(0, None), s(1, True), s(2, False), s(3, True), s(4, True)], 9) == [[1, 100], [3, 200]] and D.tolls([s(0, True, 0), s(1, "yes")], 9) == []
 
 
+def test_hardly_a_road():
+    """Miles of sand on the way to the beach: said before anybody drives there. A ferry may be slow."""
+    s = lambda m, sec, kind=None: {"distance": m, "time": sec, "instruction": {"type": kind}}
+    assert D.rough([s(50000, 2000), s(48000, 90000)]) and D.rough([s(3000, 900)])
+    assert not D.rough([s(2900, 9000)]) and not D.rough([s(5000, 900)]) and not D.rough([s(9000, 9000, "FerryEnter")]) and not D.rough([s(None, None)])
+
+
 def test_opening_hours():
     """The place itself, by its name, and only what the map says."""
     def p(name, hours=None, lat=29.76, **raw):
