@@ -1,80 +1,68 @@
-"""The lane book: what the map says, which road is ours, one question per square, and a long rest after a no."""
+"""The lane book: what the map says, which road is ours, how it is made and read, and quiet after no answer."""
+import gzip
 import json
+import os
+import re
+import tempfile
 import time
+from pathlib import Path
 
+import lanebook as B
 import turnlanes as T
 
-T.GAP = 0
-way = lambda g, **t: {"type": "way", "tags": {k.replace("__", ":"): v for k, v in t.items()}, "geometry": [{"lat": a, "lon": b} for a, b in g]}
 up = [(29.7000, -95.40), (29.7050, -95.40), (29.7100, -95.40)]
 # reading
 assert T.lanes("||through;slight_right", {}) == ["", "", "through;slight_right"] and T.lanes("none|none|right", {}) == ["", "", "right"]
 assert T.lanes("right", {}) is None and T.lanes("|", {}) is None and T.lanes("<b>|x|right", {}) == ["", "", "right"], "one lane, nothing painted, and no foreign words"
 assert T.lanes("||||right", {"hov:lanes": "designated||||"}) == ["", "", "", "right"], "a carpool lane is not for everybody"
 assert T.lanes("left|through||right", {"bicycle:lanes": "||designated|"}) == ["left", "through", "right"]
-p = T.read({"elements": [way(up, highway="motorway", turn__lanes="||slight_right"), way(up, highway="primary", turn__lanes__forward="left|through", turn__lanes__backward="through|right"), way(up, highway="primary", turn__lanes="left|right"), way(up[:1], highway="motorway", turn__lanes="|right")]})
-assert len(p) == 3 and p[0][:3] == [29.71, -95.4, 0] and p[2][:3] == [29.7, -95.4, 180], "both directions; no direction on a two-way road: left out"
-for bad in ({}, {"elements": [], "remark": "runtime error: timed out"}):
-    try:
-        T.read(bad); raise SystemExit("took a half answer")
-    except ValueError:
-        pass
+road = {"highway": "motorway", "turn:lanes": "||slight_right"}
+p = T.pieces(road, up)
+assert p == [[29.71, -95.4, 0, ["", "", "slight_right"]]]
+both = T.pieces({"highway": "primary", "turn:lanes:forward": "left|through", "turn:lanes:backward": "through|right"}, up)
+assert [x[:3] for x in both] == [[29.71, -95.4, 0], [29.7, -95.4, 180]]
+assert T.pieces({"highway": "primary", "turn:lanes": "left|right"}, up) == [] and T.pieces(road, up[:1]) == [], "no direction on a two-way road: left out"
 # which road is ours
-assert T.match(p[:1], 29.71, -95.4, 3) == ["", "", "slight_right"] and T.match(p[:1], 29.7102, -95.4, 3), "the line ends 22 m before the turn"
-assert T.match(p[:1], 29.71, -95.4, 90) is None, "another direction"
-assert T.match(p[:1], 29.71, -95.39985, 0) is None and T.match(p[:1], 29.7105, -95.4, 0) is None, "the frontage road beside it, and a mark that ended long ago"
-# asking: once per square, in the background
-asked = []
-def ask(sq):
-    asked.append(sq)
-    return p
-T._ask = ask
-def until(f):
-    t = time.time()
-    while not f() and time.time() - t < 5:
-        time.sleep(.01)
-    assert f()
-here = [29.71, -95.4, 0]
-assert T.ahead([here, here]) == [None, None], "not known yet"
-until(lambda: not T._state["busy"])
-assert T.ahead([here, [29.75, -95.35, 10]]) == [["", "", "slight_right"], 0]
-assert asked[0] == T.square(29.71, -95.4) == "29.7,-95.4" and asked.count("29.7,-95.4") == 1
-assert T.square(-33.91, 151.2) == "-34.0,151.2"
-assert T.ahead([[29.72, -95.4, 0]]) == [0], "nothing marked there"
-# a no: a long rest, and longer after the next one. Nobody knocks again and again
-def no(sq):
-    asked.append(sq)
-    raise OSError("busy")
-T._ask, n = no, len(asked)
-for lat in (40.01, 41.01, 42.01):
-    T.ahead([[lat, -100.01, 0]])
-until(lambda: not T._state["busy"])
-assert len(asked) == n + 1, "one question, then quiet"
-first = T._state["rest"] - time.time()
-T._state["rest"] = 0
-T.ahead([[43.01, -100.01, 0]])
-until(lambda: not T._state["busy"])
-assert 600 < first < 620 and 1200 < T._state["rest"] - time.time() < 1230 and len(asked) == n + 2
-T._state.update(rest=0, n=T.DAY)
-T.ahead([[44.01, -100.01, 0]])
-until(lambda: not T._state["busy"])
-assert len(asked) == n + 2, "the day is used up"
+assert T.match(p, 29.71, -95.4, 3) == ["", "", "slight_right"] and T.match(p, 29.7102, -95.4, 3), "the line ends 22 m before the turn"
+assert T.match(p, 29.71, -95.4, 90) is None, "another direction"
+assert T.match(p, 29.71, -95.39985, 0) is None and T.match(p, 29.7105, -95.4, 0) is None, "the frontage road beside it, and a mark that ended long ago"
+assert T.square(29.71, -95.4) == "29.5_-95.5" and T.square(-33.91, 151.2) == "-34.0_151.0" and T.square(.1, -.1) == "0.0_-0.5"
+# making it: what osmium writes, one road per line
+line = lambda t, g, kind="LineString": "\x1e" + json.dumps({"type": "Feature", "geometry": {"type": kind, "coordinates": [[b, a] for a, b in g]}, "properties": t}) + "\n"
+cells = {}
+B.sort([line(road, up), line(road, up), line(road, up, "Polygon"), "\n", line(road, [(29.99, -95.2), (29.9998, -95.2)])], cells)
+assert sorted(cells) == ["29.5_-95.5", "30.0_-95.5"] and len(cells["29.5_-95.5"]) == 2 and len(cells["30.0_-95.5"]) == 1, "each once, and at the edge in both squares"
+assert set(B.PARTS) >= {"usa", "germany", "asia"} and len(sum(B.PARTS.values(), [])) == len(set(sum(B.PARTS.values(), [])))
+y = (Path(__file__).resolve().parent / ".github" / "workflows" / "lanes.yml").read_text()
+assert "secrets." not in y and "!= 'pull_request'" in y and re.search(r"cron: \"\d+ \d+ \d+ \* \*\"", y)
+with tempfile.TemporaryDirectory() as d:
+    for name in ("usa", "america"):
+        os.mkdir(d + "/" + name)
+        Path(d, name, "29.5_-95.5.json.gz").write_bytes(gzip.compress(json.dumps(p if name == "usa" else []).encode()))
+    B.index(d)
+    assert json.loads(Path(d, "index.json").read_text())["cells"] == {"29.5_-95.5": ["america", "usa"]} and "OpenStreetMap contributors" in Path(d, "README.md").read_text()
+    # reading it back
+    asked = []
+    def get(name):
+        asked.append(name)
+        b = Path(d, name).read_bytes()
+        return json.loads(gzip.decompress(b) if name.endswith(".gz") else b)
+    T._get = get
+    here = [29.71, -95.4, 0]
+    assert T.ahead([here, [29.75, -95.35, 10], [45, 7, 0]]) == [["", "", "slight_right"], 0, 0]
+    assert asked == ["index.json", "america/29.5_-95.5.json.gz", "usa/29.5_-95.5.json.gz"] and T.ahead([here])[0] and len(asked) == 3, "each square once, and nobody outside hears of a turn"
+    assert T.works()["houston"] == 1 and T.works()["squares"] == 1
+# no answer: unknown, then quiet for a while
+def no(name):
+    asked.append(name)
+    raise OSError("down")
+T._get = no
+T._list.update(cells=None, built="", till=0.0)
+n = len(asked)
+assert T.ahead([[40.01, -100.01, 0], [41.01, -100.01, 0]]) == [None, None] and len(asked) == n + 1 and T._rest[0] > time.time() + 55
 for bad in (None, [[1, 2]], [["a", 1, 2]], [[float("nan"), 1, 2]], [[95, 1, 2]], [here] * 14, [[True, 1, 2]]):
     try:
         T.ahead(bad); raise SystemExit("took nonsense: %r" % (bad,))
     except ValueError:
         pass
-assert T.works()["houston"] == 3
-# outside hears a square of map, and nothing else
-import urllib.request
-class A:
-    headers = {}
-    def __enter__(s): return s
-    def __exit__(s, *a): pass
-    def read(s, n): return json.dumps({"elements": []}).encode()
-got = []
-import importlib
-urllib.request.urlopen = lambda r, timeout: got.append(r) or A()
-importlib.reload(T)
-assert T._ask("29.7,-95.4") == [] and b"29.7%2C-95.4%2C29.8%2C-95.3" in got[0].data and b"29.71" not in got[0].data and "treadrive.com" in got[0].get_header("User-agent")
 print("turnlanes: ok")
