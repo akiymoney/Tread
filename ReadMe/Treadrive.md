@@ -35,7 +35,7 @@ Treadrive is a free map and trip companion for people who drive, at [treadrive.c
 | Drivers help drivers | Slow roads and reports, only after a yes. Police reports in the USA only | `drivers.py`, `reports.py` |
 | Road memory | Your usual times and roads, on your phone only | `memory.js` |
 | Stickers | Parks, monuments, World Heritage, water, camping, rest stops | `stickers.js`, `heritage.py`, `rests.py` |
-| Which lane | The painted lanes before exits and turns, ours lit; he says it in time. From OpenStreetMap | `turnlanes.py`, `turnlanes.js` |
+| Which lane | The painted lanes before exits and turns, ours lit; he says it in time. From OpenStreetMap, collected once a month on GitHub, kept on Cloudflare (Worker and bucket `treadrive-lanes`) | `turnlanes.py`, `turnlanes.js`, `lanebook.py`, `worker/lanes.js` |
 | Road view | Lane lines and vehicles through the camera, recording with one tap | `light.js`, `corridor.js` |
 | Sponsors | Accounts, campaigns, waiting line, card, map logo, results | [Campaigns.md](Campaigns.md) |
 
