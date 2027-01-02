@@ -14,7 +14,7 @@ function pieces(L,b){var out=[];L.filter(function(w){return ORDER.indexOf(w.what
 function lines(L){return{type:'FeatureCollection',features:L.filter(function(w){return w.what==='jam'||w.what==='closed'}).map(function(w){return{type:'Feature',properties:{shut:w.what==='closed'},geometry:{type:'LineString',coordinates:w.line.map(function(p){return[p[1],p[0]]})}}})}}
 var api={screen:screen,pieces:pieces,lines:lines,spots:[]};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
-root.TreadLive=api;if(root.TREAD_CARDS||!root.TreadNav||!root.TreadMaps||!root.TreadJams||!document.getElementById('driver'))return;
+root.TreadOpen=api;if(root.TREAD_CARDS||!root.TreadNav||!root.TreadMaps||!root.TreadJams||!document.getElementById('driver'))return;
 var has={},asked=0,pins=[],shown='',moved=0,view='',ID='live-traffic';   // has: square -> {t, L}, only what is on the screen
 function bounds(m){var b=m.getBounds();return{n:b.getNorth(),s:b.getSouth(),w:b.getWest(),e:b.getEast()}}
 function clear(m){if(!shown)return;shown='';pins.forEach(function(p){p.remove()});pins=[];api.spots=[];if(m.getLayer(ID))m.removeLayer(ID);if(m.getSource(ID))m.removeSource(ID)}
