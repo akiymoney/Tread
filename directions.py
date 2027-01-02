@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 BASE = "https://api.geoapify.com/"
 DAY_CREDITS = 2700            # the free plan gives 3,000 a day
 TYPING = .55                  # suggestions while typing may use this much of the day. The rest is kept for routes
+SIGNS = .55                   # speed limits cost a credit more for each route asked: only while this much of the day is not used up
 PHONE_HOUR = 34               # routes one phone may ask for in an hour
 ADDRESS_HOUR = 377            # and everyone behind one internet address (phone companies put many people behind one)
 AROUND = 5                    # spots one route may be led around
@@ -166,6 +167,27 @@ def tolls(steps, last):
     return [[i, round(m)] for i, m in out if m]
 
 
+MPH = {"us", "gb", "gg", "je", "im", "pr", "vi", "gu", "as", "mp", "lr", "ag", "bs", "bz", "dm", "gd", "kn", "ky", "lc", "ms", "tc", "vc", "vg", "ai", "fk", "sh", "ws"}
+
+
+def limits(steps, last, lands):
+    """The posted speed limit along the way: {"unit", "us", "at": [[point of the line, limit]]}, 0 where we don't know it.
+    Geoapify always names a limit, also one it only assumes. Where the limit is on the map, it drives exactly that fast; where it assumes one, it mostly drives slower. Only the first kind counts."""
+    lands = {str(x).lower() for x in (lands if isinstance(lands, (list, tuple)) else [lands]) if x}
+    if not lands or (lands & MPH and lands - MPH):         # a trip across such a border: two kinds of numbers, so none
+        return None
+    mph, out = bool(lands & MPH), []
+    for s in steps:
+        v, w = s.get("speed_limit"), s.get("speed")
+        if not s.get("distance"):
+            continue
+        sure = all(type(x) in (int, float) for x in (v, w)) and 8 <= v <= 150 and abs(v - w) <= 1 and not str(s.get("road_class")).startswith("service")
+        v = (5 * round(v / 8.04672) if mph else round(v)) if sure else 0
+        if not out or out[-1][1] != v:
+            out.append([max(0, min(int(s["from_index"]), last)), v])
+    return {"unit": "mph" if mph else "km/h", "us": "us" in lands, "at": out} if any(v for _, v in out) else None
+
+
 def rough(steps):
     """Three kilometers or more slower than a bicycle, and no ferry: that is sand, a track, or no road at all."""
     return any((s.get("distance") or 0) >= 3000 and (s.get("time") or 0) * 3.6 > s["distance"] and not str((s.get("instruction") or {}).get("type")).startswith("Ferry") for s in steps)
@@ -205,7 +227,8 @@ def to_app(j):
            "geometry": {"type": "LineString", "coordinates": [c[:2] for c in pts]}, "legs": [{"steps": steps}]}
     roads = motorways(p["legs"][0]["steps"], pts)
     toll = tolls(p["legs"][0]["steps"], len(pts) - 1)
-    return {**out, **({"roads": roads} if roads else {}), **({"tolls": toll} if toll else {}), **({"rough": True} if rough(p["legs"][0]["steps"]) else {})}
+    signs = limits(p["legs"][0]["steps"], len(pts) - 1, p["legs"][0].get("country_code") or p.get("country_code"))
+    return {**out, **({"limits": signs} if signs else {}), **({"roads": roads} if roads else {}), **({"tolls": toll} if toll else {}), **({"rough": True} if rough(p["legs"][0]["steps"]) else {})}
 
 
 def _read(j, a):
@@ -251,7 +274,14 @@ def route(a, b, phone="", address="", way="car", via=None, free=False, around=No
     if rules:
         args["avoid"] = "|".join(rules)
     cost, short = 2 if "intermediate_waypoint_mode" in args else 1, None
-    if way == "car" and not args.get("avoid") and meters(a, b) < SHORT_TRIP:          # two kinds of route at the same time: the usual best one, and the shortest there is
+    two = way == "car" and not args.get("avoid") and meters(a, b) < SHORT_TRIP
+    if way == "car":
+        try:
+            spend(cost * (1 + two), SIGNS)
+            args["details"] += ",route_details"
+        except Refused:
+            pass                                           # the rest of the day is for routes: then the sign shows the driver's own speed
+    if two:          # two kinds of route at the same time: the usual best one, and the shortest there is
         try:
             spend(cost)
             short = _pool.submit(_get, "v1/routing", {**args, "type": "short"})
@@ -280,6 +310,7 @@ def route(a, b, phone="", address="", way="car", via=None, free=False, around=No
         r.pop("roads", None)
         r.pop("tolls", None)
         r.pop("rough", None)
+        r.pop("limits", None)
     return r
 
 

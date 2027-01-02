@@ -220,7 +220,7 @@ def home(request: Request):
     if css:
         html = html.replace("</head>", "<style>\n" + css + "\n</style>\n</head>", 1)
     html = html.replace("</body>", "<script>window.TreadLines=" + json.dumps(lines.book()).replace("<", "\\u003c") + "</script>\n</body>", 1)
-    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("ear.js"), _read("reports.js"), _read("trae.js"), _read("traffic.js"), _read("hours.js"), _read("tolls.js"), _read("jams.js"), _read("live.js"), _read("turnlanes.js"), _read("parked.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
+    for js in (_read("corridor.js"), _read("follow.js"), _read("x/eyes.js"), _read("light.js"), _read("maps.js"), _read("tongue.js"), _read("voice.js"), _read("mapui.js"), _read("chat.js"), _read("stills.js"), _read("sponsor.js"), _read("pins.js"), _read("badges.js"), _read("stickers.js"), _read("know.js"), _read("ear.js"), _read("reports.js"), _read("trae.js"), _read("traffic.js"), _read("hours.js"), _read("tolls.js"), _read("jams.js"), _read("live.js"), _read("turnlanes.js"), _read("parked.js"), _read("speed.js"), _read("drivers.js"), _read("memory.js"), _read("feeds.js"), _read("getapp.js"), _read("install.js")):
         if js:
             html = html.replace("</body>", "<script>\n" + js + "\n</script>\n</body>", 1)
     return HTMLResponse(html)
@@ -230,6 +230,12 @@ def home(request: Request):
 @app.get("/admin/toy")
 def toy():
     return HTMLResponse(bayou_x.page())
+
+
+@app.get("/admin/speed")
+def speed_test():
+    """How long this phone needs for one look: today's picture, and the taller one BaYou-Light-V2 wants for the traffic lights. Goes away when V2 is in."""
+    return HTMLResponse(_read("x/speedtest.html").replace("<!--EYES-->", "<script>\n" + _read("x/eyes.js") + "\n</script>", 1), headers={"X-Frame-Options": "DENY"})
 
 
 # ---- the owner's home page: the way to every admin page, and how things stand

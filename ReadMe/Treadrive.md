@@ -36,6 +36,7 @@ Treadrive is a free map and trip companion for people who drive, at [treadrive.c
 | Road memory | Your usual times and roads, on your phone only | `memory.js` |
 | Stickers | Parks, monuments, World Heritage, water, camping, rest stops | `stickers.js`, `heritage.py`, `rests.py` |
 | Which lane | The painted lanes before exits and turns, ours lit; he says it in time. From OpenStreetMap, collected once a month on GitHub, kept on Cloudflare (Worker and bucket `treadrive-lanes`) | `turnlanes.py`, `turnlanes.js`, `lanebook.py`, `worker/lanes.js` |
+| Speed sign | The posted limit above the places button; faster than that, the driver's own speed in red. From Geoapify with the route, only where it is not assumed. Without a limit, just the speed | `directions.py`, `speed.js` |
 | Road view | Lane lines and vehicles through the camera, recording with one tap | `light.js`, `corridor.js` |
 | Sponsors | Accounts, campaigns, waiting line, card, map logo, results | [Campaigns.md](Campaigns.md) |
 
