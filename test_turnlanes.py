@@ -32,7 +32,21 @@ line = lambda t, g, kind="LineString": "\x1e" + json.dumps({"type": "Feature", "
 cells = {}
 B.sort([line(road, up), line(road, up), line(road, up, "Polygon"), "\n", line(road, [(29.99, -95.2), (29.9998, -95.2)])], cells)
 assert sorted(cells) == ["29.5_-95.5", "30.0_-95.5"] and len(cells["29.5_-95.5"]) == 2 and len(cells["30.0_-95.5"]) == 1, "each once, and at the edge in both squares"
-assert set(B.PARTS) >= {"usa", "germany", "asia"} and len(sum(B.PARTS.values(), [])) == len(set(sum(B.PARTS.values(), [])))
+assert set(B.PARTS) >= {"usa", "germany", "japan", "china", "india", "southeast", "orient"} and len(sum(B.PARTS.values(), [])) == len(set(sum(B.PARTS.values(), [])))
+import io
+assert all(re.fullmatch(r"[a-z]{3,13}", p) for p in B.PARTS), "the shelf takes no other names (worker/lanes.js)"
+real = B.urllib.request.urlopen
+def shelf(have):
+    return lambda *a, **k: io.BytesIO(json.dumps({"built": "x", "cells": {"1.0_1.0": have}}).encode())
+B.urllib.request.urlopen = shelf([p for p in B.PARTS if p not in ("japan", "orient")])
+assert B.plan("new") == ["japan", "orient"] and B.plan() == list(B.PARTS) and B.plan("small") == ["small"]
+B.urllib.request.urlopen = shelf(list(B.PARTS))
+assert B.plan("new") == list(B.PARTS), "nothing is missing: all of it"
+def down(*a, **k):
+    raise OSError("away")
+B.urllib.request.urlopen = down
+assert B.plan("new") == list(B.PARTS)
+B.urllib.request.urlopen = real
 y = (Path(__file__).resolve().parent / ".github" / "workflows" / "lanes.yml").read_text()
 assert "secrets." not in y and "github.event_name != 'pull_request'" in y and "contents: write" not in y and re.search(r"cron: \"\d+ \d+ \d+ \* \*\"", y)
 with tempfile.TemporaryDirectory() as d:

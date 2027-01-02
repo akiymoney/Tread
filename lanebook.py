@@ -1,5 +1,5 @@
 """Makes the lane book that turnlanes.py reads. Runs on GitHub's computers once a month (.github/workflows/lanes.yml), never on our server.
-  python lanebook.py plan [small]     the parts of the world, as a matrix for the workflow
+  python lanebook.py plan [small|new] the parts of the world, as a matrix for the workflow. new: only those the shelf does not have yet
   python lanebook.py part NAME DIR    downloads the countries of one part from Geofabrik, keeps the roads with arrows, writes DIR/NAME/<square>.json.gz
   python lanebook.py publish NAME DIR  puts them on the shelf on Cloudflare (worker/lanes.js)"""
 import datetime
@@ -30,7 +30,11 @@ PARTS = {
     "southamerica": ["south-america"],
     "oceania": ["australia-oceania"],
     "africa": ["africa"],
-    "asia": ["asia"],
+    "japan": ["japan"],
+    "china": ["china", "taiwan", "south-korea", "north-korea", "mongolia"],
+    "india": ["india", "pakistan", "bangladesh", "nepal", "bhutan", "sri-lanka", "maldives"],
+    "southeast": ["indonesia", "philippines", "vietnam", "thailand", "malaysia-singapore-brunei", "myanmar", "laos", "cambodia"],
+    "orient": ["gcc-states", "israel-and-palestine", "iran", "iraq", "jordan", "lebanon", "syria", "yemen", "armenia", "azerbaijan", "afghanistan", "kazakhstan", "kyrgyzstan", "tajikistan", "turkmenistan", "uzbekistan"],
     "russia": ["russia"],
 }
 SMALL = {"small": ["monaco", "liechtenstein"]}            # for the check of a pull request
@@ -81,6 +85,20 @@ def part(name, out):
     print("%s: %d squares" % (name, len(cells)))
 
 
+def plan(which=""):
+    """After a merge only what is missing is made. Nothing missing, or the shelf does not answer: all of it, as every month."""
+    if which == "small":
+        return list(SMALL)
+    if which == "new":
+        try:
+            with urllib.request.urlopen(urllib.request.Request(T.BOOK + "index.json", headers={"User-Agent": "Treadrive lane book"}), timeout=34) as r:
+                have = {p for L in json.load(r)["cells"].values() for p in L}
+            return [p for p in PARTS if p not in have] or list(PARTS)
+        except (OSError, ValueError, KeyError) as e:
+            print("the shelf does not answer:", e, file=sys.stderr)
+    return list(PARTS)
+
+
 def _pass():
     """A pass GitHub signs for this very run, good for a few minutes. There is no key to keep or to lose."""
     r = urllib.request.Request(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=treadrive-lanes", headers={"Authorization": "bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
@@ -119,7 +137,7 @@ def publish(name, out):
 if __name__ == "__main__":
     what, more = sys.argv[1], sys.argv[2:]
     if what == "plan":
-        print("parts=" + json.dumps(list(SMALL if more == ["small"] else PARTS)))
+        print("parts=" + json.dumps(plan(*more)))
     elif what == "part":
         part(*more)
     elif what == "publish":
