@@ -26,7 +26,7 @@ function seen(q){var e=$(q);return !!(e&&!e.hidden&&e.getClientRects().length)}
 setInterval(function(){var now=Date.now(),nav=root.TreadNav,g=nav&&nav.gps(),t=nav&&nav.trip(),k=K();
  if(g&&g.pos){var r=Math.PI/180,far=at?6371000*Math.hypot((g.pos[0]-at[0])*r,(g.pos[1]-at[1])*r*Math.cos(at[0]*r)):0;if(!at||far>Math.max(55,2*(g.acc||0))){if(at)moved=now;at=g.pos.slice()}if(g.speed>FAST)moved=now}
  if(t&&t.arrived&&!k.arrived){k.arrived=1;set(k)}
- var route=!!document.body.dataset.route,busy=document.hidden||$('#nvstage').classList.contains('road')||!!$('#dock.open')||!$('#nvpanel.collapsed')||['#nvsheet','#nvpl','#shop','#tell','#teach','#login-sheet','#rec-pick','#turn-note'].some(seen);
+ var route=!!document.body.dataset.route,busy=document.hidden||$('#nvstage').classList.contains('road')||!!$('#dock.open')||!$('#nvpanel.collapsed')||['#nvsheet','#nvpl','#shop','#tell','#teach','#login-sheet','#rec-pick','#turn-note','#seeing'].some(seen);
  if(busy||route)free=now;
  if(up){if(busy||route||now-moved<1000)show(false);return}
  if(may(k,{inside:A.inside(),busy:busy,route:route,now:now,free:free,moved:moved})){set(later(k,now,SOON));$('#ins-hint').hidden=true;show(true)}},1000);
