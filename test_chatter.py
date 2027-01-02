@@ -2,9 +2,9 @@
 import re
 import json, os, urllib.error
 import chatter as C
+import lines
 
 os.environ.update(OPENAI_API_KEY="", ELEVENLABS_API_KEY="")
-C._look = lambda: None        # nobody is asked for a balance here
 HELLO = {"kind": "hello", "hour": 8, "day": 5}
 TRIP = {"kind": "start", "hour": 18, "day": 6, "minutes": 22, "to": "home"}
 
@@ -18,7 +18,7 @@ def quiet(f):
 
 
 def fresh():
-    C._day[:] = [None, 0.0, {}]; C._rest.clear(); C._said.clear(); C._kept.clear()
+    C._day[:] = [None, 0.0, {}]; C._rest.clear(); C._said.clear(); C._told.clear(); lines._kept.clear()
 
 
 assert quiet(lambda: C.line(HELLO)).off, "no keys: off"
@@ -78,9 +78,9 @@ assert o[2]["store"] is False and "ELEVEN-SECRET" not in repr(o) and "OPENAI-SEC
 assert e[0].startswith("https://api.elevenlabs.io/v1/text-to-speech/" + C.VOICE) and e[2]["model_id"] == "eleven_v4_turbo"
 assert "_about" not in repr(SENT[0][2])
 assert o[2]["model"] == "gpt-6-luna" and o[2]["reasoning"] == {"effort": "none"}, "the model that stays, and no pause to think while somebody drives"
-assert C._day[1] == len(r["text"]) * .5 and not C._kept, "half a credit a letter; a line with a time in it is not kept"
+assert C._day[1] == len(r["text"]) * .5, "half a credit a letter"
 
-fresh(); SENT.clear(); fake(["Drive safe out there."] * 9); quiet(lambda: C.line(HELLO, "p", "a")); assert C._day[1] == 0 and len(SENT) == 2, "nothing good: no voice is paid for"
+fresh(); SENT.clear(); fake(["Drive safe out there."] * 9); assert C.line(HELLO, "p", "a")["text"] in C.STOCK["hello"] and len([x for x in SENT if "openai" in x[0]]) == 2, "nothing good: one of his own sentences instead"
 
 fresh(); fake("Line number %s, my friend." % chr(97 + i % 26) * 1 for i in range(200))
 said = 0
@@ -91,39 +91,43 @@ for i in range(200):
         pass
 assert said == C.PHONE_DAY, said
 
-fresh(); os.environ["TRAE_DAY_CREDITS"] = "60"; SENT.clear()
+# his small talk goes down three steps: new lines, the recorded ones, silence. And back up with the new day
+assert C._limit() == C.CREDITS == 987
+fresh(); os.environ["TRAE_DAY_CREDITS"] = "200"; SENT.clear(); C.PHONE_DAY, d = 99, C.PHONE_DAY
 fake("Morning. Coffee first, then greatness, friend %s." % (chr(97 + i % 26) + chr(97 + i // 26)) for i in range(500))
-for i in range(60):
-    try:
-        C.line(HELLO, "phone%d" % i, "10.0.0.%d" % i)
-    except C.Quiet:
-        pass
-    # still talking: past the credits the line comes without sound
-paid = [x for x in SENT if "eleven" in x[0]]
-assert C._day[1] <= 60 * C.TALK and len(paid) == 1, (C._day, len(paid))
-n = len(SENT); r = C.line(HELLO, "late", "9.9.9.9")
-assert r["text"].startswith("Morning.") and r["sound"] == "" and len(SENT) == n + 1 and "openai" in SENT[-1][0], "credits gone: a new line, for the phone's own voice, and ElevenLabs is not asked"
-C._rest["OpenAI"] = __import__("time").time() + 99; r = C.line(HELLO, "later", "9.9.9.8")
-assert r["sound"] and len(SENT) == n + 1, "nothing new to say: an earlier hello in his own voice, and that costs nothing"
+spoken = lambda: [x[2]["text"] for x in SENT if "eleven" in x[0]]
+steps = []
+for i in range(20):
+    try: steps.append(C.line(HELLO, "phone", "1.1.1.1"))
+    except C.Quiet: steps.append(None)
+new = [r for r in steps if r and r["text"].startswith("Morning.")]; own = [r["text"] for r in steps if r and not r["text"].startswith("Morning.")]
+assert len(new) >= 3 and sorted(own) == sorted(C.STOCK["hello"]) and steps == new + steps[len(new):len(new) + 4] + [None] * (16 - len(new)) and all(r["sound"] for r in steps if r), steps
+assert len([x for x in SENT if "openai" in x[0]]) == len(new), "no credits: OpenAI is not asked for a line nobody can hear"
+n = len(spoken()); assert sorted(C.line(HELLO, "another", "1.1.1.2")["text"] for _ in range(4)) == sorted(C.STOCK["hello"]) and len(spoken()) == n, "another phone hears them too, and nobody pays twice"
+quiet(lambda: C.line(HELLO, "another", "1.1.1.2")); assert C.line({**TRIP, "kind": "arrived"}, "another", "1.1.1.2")["text"] in C.STOCK["arrived"], "another moment has its own four"
+C._day[0] = "yesterday"; assert C.line(HELLO, "phone", "1.1.1.1")["text"].startswith("Morning."), "a new day: new lines"
+C.PHONE_DAY = d
 del os.environ["TRAE_DAY_CREDITS"]
 
-# ElevenLabs says no (credits used up): the phone's voice takes over, and his own comes back by itself
+# ElevenLabs says no: no small talk in a strange voice. What he has recorded he can still say, and his own voice comes back by itself
 import time
-fresh(); SENT.clear(); fake(["Good morning, %s." % w for w in ("friend", "captain", "boss", "chief", "legend")], fail=("elevenlabs", 401))
-assert C.line(HELLO, "p", "a") == {"text": "Good morning, friend.", "sound": ""} and C._rest["ElevenLabs"] - time.time() > 3000 and "OpenAI" not in C._rest
-n = len([x for x in SENT if "eleven" in x[0]]); assert C.line(HELLO, "p", "a")["sound"] == "" and len([x for x in SENT if "eleven" in x[0]]) == n, "left alone for an hour"
-assert not C._kept, "a line without sound is not kept"
-fake(["Good morning, sunshine.", "Good morning, rockstar."]); assert C.line(HELLO, "p", "a")["sound"] == ""
-C._rest["ElevenLabs"] = time.time() - 1; assert C.line(HELLO, "p", "a")["sound"], "the hour is over and it works again: his own voice, nobody had to do anything"
-k = os.environ.pop("ELEVENLABS_API_KEY"); fresh(); fake(["Good morning, friend."]); assert C.on() and C.line(HELLO, "p", "a")["sound"] == "", "no ElevenLabs key at all"
+fresh(); SENT.clear(); fake(["Good morning, %s." % w for w in ("friend", "captain", "boss", "chief", "legend", "sunshine", "rockstar")], fail=("elevenlabs", 401))
+quiet(lambda: C.line(HELLO, "p", "a")); assert C._rest["ElevenLabs"] - time.time() > 3000 and "OpenAI" not in C._rest
+n = len([x for x in SENT if "eleven" in x[0]]); quiet(lambda: C.line(HELLO, "p", "a")); assert len([x for x in SENT if "eleven" in x[0]]) == n, "left alone for an hour"
+t = C.STOCK["hello"][0]; lines._kept[lines.key(t)] = b"MP3"; got = C.line(HELLO, "p", "a"); assert got["text"] == t and got["sound"], got
+C._rest["ElevenLabs"] = time.time() - 1; fake(["Good morning, sunshine."]); assert C.line(HELLO, "p", "a")["text"] == "Good morning, sunshine.", "the hour is over: new ones again, nobody had to do anything"
+k = os.environ.pop("ELEVENLABS_API_KEY"); fresh(); fake(["Good morning, friend."]); assert C.on(); quiet(lambda: C.line(HELLO, "p", "a"))
+for kind, L in C.STOCK.items():
+    for t in L: assert C.fine(t, {"moment": kind}) and t in lines.TEXTS, t
+assert set(C.STOCK) == set(C.KINDS)
 os.environ["ELEVENLABS_API_KEY"] = k
 fresh(); C.DAY, d = 3, C.DAY; fake(["Good morning, %s." % w for w in ("friend", "captain", "boss", "chief")])
 for i in range(3): C.line(HELLO, "p%d" % i, "a%d" % i)
 quiet(lambda: C.line(HELLO, "p9", "a9")); C.DAY = d
 
 for who, code, rest in (("openai", 429, 30),):
-    fresh(); SENT.clear(); fake(["Good morning, friend."] * 5, fail=(who, code)); quiet(lambda: C.line(HELLO, "p", "a"))
-    n = len(SENT); quiet(lambda: C.line(HELLO, "q", "b")); assert len(SENT) == n and C._rest["OpenAI"] - time.time() > rest, "after a no he leaves them alone"
+    fresh(); SENT.clear(); fake(["Good morning, friend."] * 5, fail=(who, code)); assert C.line(HELLO, "p", "a")["text"] in C.STOCK["hello"]
+    asked = lambda: len([x for x in SENT if "openai" in x[0]]); n = asked(); assert C.line(HELLO, "q", "b")["sound"] and asked() == n and C._rest["OpenAI"] - time.time() > rest, "after a no he leaves them alone"
 # the trip itself: only ElevenLabs is asked, only facts go in, and no house number is ever said
 fresh(); SENT.clear(); fake([])
 T = {"kind": "trip", "to": "Goodwill Missionary Baptist Church, Nance Street, Houston, Texas", "when": "at 2:20\u202fPM", "m": 15932, "imp": True}
@@ -149,7 +153,7 @@ fresh(); fake([], fail=("elevenlabs", 401)); assert C.line(T, "p", "a")["sound"]
 # his answers: his voice, no house number, nothing kept, and always something left for the trips
 fresh(); SENT.clear(); fake([])
 A = lambda t, who="p": C.line({"kind": "answer", "text": t}, who, who)
-r = A("Shell is the closest, 0.3 miles away."); assert r["sound"] and len(SENT) == 1 and SENT[0][2]["text"] == r["text"] and not C._kept
+r = A("Shell is the closest, 0.3 miles away."); assert r["sound"] and len(SENT) == 1 and SENT[0][2]["text"] == r["text"]
 for ok in ("72 degrees and clear in Houston right now.", "Rain around 5 PM, 12 miles in.", "Interstate 10 is slow.", "We arrive at 9:05 AM."):
     A(ok)
 for bad in ("12 Oak Lane is the closest.", "Go to 1200B N. Main Street now", "", "x", "y" * 234, "see https://x.y", "<b>hi</b>", None):
@@ -164,8 +168,4 @@ for i in range(20):
     except C.Quiet:
         break
 assert n >= 3 and C._day[1] <= 100 * C.ANSWERS and C.line({**T, "to": ""}, "p", "a")["text"], (n, C._day[1]); del os.environ["TRAE_DAY_CREDITS"]
-D = 86400; S = {"character_limit": 40000, "character_count": 12000, "next_character_count_reset_unix": 28 * D}
-assert C.share(S, 0) == 2000 and C.share(S, 0, 280) == 2020, "twice an even share of what is left"
-assert C.share({**S, "character_count": 39990}, 0) == 0 and C.share({**S, "character_count": 40000}, 0) == 0 and C.share(S, 27.9 * D) == 28000, "never more than there is"
-fresh(); C._purse[:] = [900, 9e18]; assert C._limit() == 900; C._purse[:] = [2000, 9e18]; assert C._limit() == 2000
 print("chatter: ok")

@@ -21,4 +21,10 @@ assert.strictEqual(T.brief({road:'A3',what:'jam',min:7},6437,'4.0 mi'),'+7 min t
 const h=r('index.html'),m=r('main.py');assert(/function setWay\(w\)\{if\(!WAYS\[w\]\|\|navOn\(\)\)return/.test(h)&&h.includes("if(WAY!=='car'&&mode==='map'){msg('The camera is for driving"),'bike and foot lock the camera');assert(r('chat.js').includes("t.way!=='car'"));assert(r('sponsor.js').includes('cur=l[draw(l.length)]'),'sponsors share the first place');
 assert(m.includes('_read("traffic.js")')&&m.includes('@app.post("/api/traffic")'));assert(r('mapui.js').includes('Die Autobahn GmbH des Bundes'),'their name is on it');
 assert(/TreadTraffic\.late\(ROUTE\.jams,along\)\*60/.test(h),'the arrival time counts it');assert(!/clear/i.test(T.say.toString()+r('traffic.js').split("'use strict'")[1]),'he never says that the road is clear');
+// the route wears its traffic
+{const rt={pts:[[29.70,-95.4],[29.72,-95.4],[29.80,-95.4]],cum:[0,2223.9,11119.5],total:11119.5},j=(a,b,min,o)=>({t:1,what:'jam',min,line:Array.from({length:9},(_,i)=>[a+(b-a)*i/8,-95.4]),...o});
+const S=T.sort(rt,[j(29.71,29.75,6),j(29.752,29.77,.9,{small:1}),j(29.78,29.785,0,{what:'closed'}),j(29.79,29.795,0,{what:'works',works:1}),j(29.76,29.74,9)]);
+assert.deepStrictEqual(S.map(w=>w.what),['jam','closed','works'],'the small one is painted, not told');assert.deepStrictEqual(S.paint.map(w=>[w.what,w.red]),[['jam',true],['jam',false],['closed',true]]);assert(Math.abs(T.late(S,0)-6)<.01);
+const c=T.cut(rt,1112,5560);assert.strictEqual(c.length,3);assert(Math.abs(c[0][1]-29.71)<1e-4&&c[1][1]===29.72&&Math.abs(c[2][1]-29.75)<1e-4&&c[0][0]===-95.4,'exact ends, also on a straight road with few points');
+assert.strictEqual(T.cut(rt,3000,3100).length,2);assert(!T.red({what:'one',min:9,line:[[29,-95]]})&&T.red({what:'crash',min:0,line:[]}));assert(h.includes("!/-jam$/.test(l._id)"),'day and night leave the colors alone')}
 console.log('traffic: ok');

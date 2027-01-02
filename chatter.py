@@ -1,13 +1,10 @@
 """Trae's small talk: OpenAI writes one short line, ElevenLabs says it in Trae's own voice.
-When ElevenLabs is out of credits, down, or not set up, the line goes out without sound and the phone's own free
-voice says it. ElevenLabs is asked again by itself after the rest below, so his own voice comes back on its own.
+Small talk goes down three steps: new lines while the day's credits last, then sentences he has recorded (STOCK), each once a day for a phone, then silence until the credits are back.
+Where a trip goes and what is ahead is always said: without credits by the phone's own free voice.
 
 A hello, trip talk, and the trip itself: where to, when we get there and how far. Turns and warnings are recordings on the phone (voice.js) and never come from here.
 Render settings: OPENAI_API_KEY (without it this is simply off) and ELEVENLABS_API_KEY.
-Optional: ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL, TRAE_DAY_CREDITS (a fixed limit a day instead of the one below).
-
-What a day may cost follows what is really left on the ElevenLabs account: twice an even share of it until the next refill, asked once an hour.
-A quiet day leaves more for a busy one, a bigger plan counts by itself, and it can never run dry. A key that may not see the balance: 900.
+Optional: ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL, TRAE_DAY_CREDITS (instead of CREDITS below).
 
 The phone sends the kind of moment, its hour and weekday, the minutes left, whether the trip goes to home or work,
 and a few small counts from the trip so far, which it keeps itself.
@@ -30,6 +27,7 @@ MODEL = "eleven_v4_turbo"          # the quick one, half a credit a letter
 BRAIN = "gpt-6-luna"               # OpenAI: writes the small talk, and understands what people ask (ask.py)
 PHONE_DAY = 13                     # lines one phone may ask for in a day
 TRIP_DAY = 34                      # and how often it may hear where the trip goes and when it gets there
+CREDITS = 987                      # what he may spend on ElevenLabs in a day. New at midnight UTC
 TALK = .5                          # small talk may use this much of the day's credits
 ANSWERS = .89                      # and with his answers to what people ask him, this much. The rest is kept for the trips
 ANSWER_DAY, ANSWER = 89, 233       # answers one phone may hear in a day, letters in one of them
@@ -64,6 +62,15 @@ NO = re.compile(r"\?|https?:|\b(brak\w*|steer\w*|swerv\w*|accelerat\w*|speed\w*|
 NUMBER = re.compile(r"\d+|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fifteen|sixteen|eighteen|twenty|thirty|forty|fifty|sixty|half|quarter|hours?|minutes?|miles?|kilometers?)\b", re.I)
 
 
+# Small talk that is true any day. Each is recorded once and then free (lines.py, so they stand in voice/lines.txt too). For when the small talk's share of the day is used up
+STOCK = {
+    "hello": ("Hey, you. Ready when you are.", "There you are. I was getting bored.", "Hello. I kept your seat warm.", "Hi. I'm up if you're up."),
+    "start": ("Here we go. I call shotgun.", "Off we go. I'll keep you company.", "All right, let's roll.", "You and me. Good team."),
+    "middle": ("Still here. Still enjoying the ride.", "About halfway. You're good company.", "I could do this all day. I literally do.", "Halfway there, my friend."),
+    "arrived": ("And here we are. Nice riding with you.", "That's us. Thanks for having me.", "Made it. I'll wait right here.", "We made it. Go be great."),
+}
+
+
 class Quiet(Exception):
     """Nothing to say. off = no keys, so the phone stops asking."""
     def __init__(self, why, off=False):
@@ -73,10 +80,9 @@ class Quiet(Exception):
 
 _lock = threading.Lock()
 _day = [None, 0.0, {}]             # which day, credits used, who -> lines asked for. In memory only
-_purse = [900, 0.0]               # credits for today, and when to ask for the balance again
+_told = set()                      # (phone, sentence of STOCK) he has used today. In memory only
 _rest = {}                         # service -> no asking before this time, after it said no
 _said = deque(maxlen=13)           # Trae's own last lines, so he does not repeat himself
-_kept = {}                         # (moment, part of day) -> lines without a time in them, said again when there is nothing new to say
 
 
 def on():
@@ -87,32 +93,14 @@ def _limit():
     try:
         return max(0, int(os.environ["TRAE_DAY_CREDITS"]))
     except (KeyError, ValueError):
-        pass
-    if time.time() > _purse[1] and os.environ.get("ELEVENLABS_API_KEY", "").strip():
-        _purse[1] = time.time() + 3600
-        threading.Thread(target=_look, daemon=True).start()              # nobody waits for it
-    return _purse[0]
-
-
-def _look():
-    try:
-        r = urllib.request.Request("https://api.elevenlabs.io/v1/user/subscription", headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"].strip()})
-        with urllib.request.urlopen(r, timeout=8) as a:
-            _purse[0] = share(json.loads(a.read()), time.time(), _day[1])
-    except Exception as e:
-        print("[trae] balance: %s" % (getattr(e, "code", 0) or type(e).__name__))
-
-
-def share(d, now, used=0):
-    """Today's limit from what is left on the account. used: already spent today, so it is not counted twice."""
-    left, days = d["character_limit"] - d["character_count"], max(1, (d["next_character_count_reset_unix"] - now) / 86400)
-    return max(0, int(min(left, (left + used) / days * 2)))
+        return CREDITS
 
 
 def _today():
     d = time.strftime("%Y-%m-%d", time.gmtime())
     if _day[0] != d:
         _day[:] = [d, 0.0, {}]
+        _told.clear()
 
 
 def allow(phone, address, kind="", most=PHONE_DAY):
@@ -392,6 +380,21 @@ def answer(p, phone="", address=""):
     return {"text": text, "sound": base64.b64encode(speak(text, ANSWERS)).decode()}
 
 
+def again(moment, who):
+    """Small talk goes down three steps: something new while the credits last, then the recorded sentences, each once a day for a phone, then silence until the credits are back."""
+    import lines
+    for text in random.sample(STOCK[moment], len(STOCK[moment])):
+        if (who, text) in _told:
+            continue
+        try:
+            sound = lines.sound(lines.key(text))
+        except Quiet:
+            continue
+        _told.add((who, text))
+        return {"text": text, "sound": base64.b64encode(sound).decode()}
+    raise Quiet("enough said for today")
+
+
 def line(payload, phone="", address=""):
     if isinstance(payload, dict) and payload.get("kind") == "answer":
         return answer(payload, phone, address)
@@ -407,20 +410,12 @@ def line(payload, phone="", address=""):
         raise Quiet("off", off=True)
     f = facts(payload)
     allow(phone, address)
-    keep = (f["moment"], f["part_of_day"])
+    if _day[1] + LONGEST / 5 > _limit() * TALK:            # no credits for a new one: then OpenAI need not think one up
+        return again(f["moment"], phone or address)
     try:
         text = write(f)
-    except Quiet:
-        old = [x for x in _kept.get(keep, ()) if x[0]]
-        if not old:
-            raise
-        text, sound = random.choice(old)
-        return {"text": text, "sound": sound}
-    _said.append(text)
-    try:
         sound = base64.b64encode(speak(text, TALK)).decode()
     except Quiet:
-        return {"text": text, "sound": ""}     # the phone's own voice says it
-    if not NUMBER.search(text) and "to" not in f and "so_far" not in f and not any(d in text for d in DAYS):
-        _kept.setdefault(keep, deque(maxlen=5)).append((text, sound))
+        return again(f["moment"], phone or address)
+    _said.append(text)
     return {"text": text, "sound": sound}

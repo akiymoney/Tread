@@ -63,7 +63,7 @@ with tom(two):
 
 kinds = [({"id": str(i), "icon_category_0": c, **({"delay": d} if d else {})}, [(100, i * 99), (900, i * 99)]) for i, (c, d) in enumerate([(8, 0), (1, 60), (9, 0), (9, 420), (11, 0), (14, 0), (6, 60), (2, 0), (7, 0)])]
 with tom(tile(*kinds)):
-    g = T.ahead([cell]); assert [(x["what"], round(x["min"]), x.get("works", 0)) for x in g] == [("closed", 0, 0), ("crash", 1, 0), ("works", 0, 1), ("jam", 7, 1), ("water", 0, 0), ("breakdown", 0, 0), ("lane", 0, 1)], g
+    g = T.ahead([cell]); assert [(x["what"], round(x["min"]), x.get("works", 0)) for x in g] == [("closed", 0, 0), ("crash", 1, 0), ("works", 0, 1), ("jam", 7, 1), ("water", 0, 0), ("breakdown", 0, 0), ("jam", 1, 0), ("lane", 0, 1)] and [x.get("small") for x in g if x["what"] == "jam"] == [None, 1], g
 with tom(tile(({"icon_category_0": 6, "icon_category_1": 8, "icon_category": 13}, [(1, 1), (900, 900)]))): assert T.ahead([cell])[0]["what"] == "closed", "several at one spot: the one that matters"
 with tom(tile(({"icon_category": 8}, [(1, 1), (900, 900)]), name="Traffic incident POI")): assert T.ahead([cell]) == [], "the dots are not the road"
 with tom(b""): assert T.ahead([cell]) == [], "an empty tile: nothing reported"

@@ -1,4 +1,4 @@
-/* Live traffic on the open map (tomtom.py): slow roads in amber, closed ones in red, and a small piece for a crash, a closed road, water, a broken-down car or roadworks. Only while no trip is running and the map is close enough to read it.
+/* Live traffic on the open map (tomtom.py): slow roads in amber, very slow and closed ones in red, and a small piece for a crash, a closed road, water, a broken-down car or roadworks. Only while no trip is running and the map is close enough to read it.
    The phone names the squares of map on its screen. What leaves the screen is forgotten. */
 (function(root){
 'use strict';
@@ -11,7 +11,7 @@ function screen(b){var a=square(b.n,b.w),z=square(b.s,b.e),out=[],x,y;if((z[0]-a
 function pieces(L,b){var out=[];L.filter(function(w){return ORDER.indexOf(w.what)>=0||w.works}).map(function(w){return{k:ORDER.indexOf(w.what)>=0?w.what:'works',p:w.line[Math.floor(w.line.length/2)]}})
   .filter(function(q){return q.p[0]<b.n&&q.p[0]>b.s&&q.p[1]>b.w&&q.p[1]<b.e}).sort(function(x,y){return ORDER.indexOf(x.k)-ORDER.indexOf(y.k)})
   .forEach(function(q){var near=(b.n-b.s)/8;if(out.length<PIECES&&!out.some(function(o){return Math.abs(o.p[0]-q.p[0])<near&&Math.abs(o.p[1]-q.p[1])<near}))out.push(q)});return out}
-function lines(L){return{type:'FeatureCollection',features:L.filter(function(w){return w.what==='jam'||w.what==='closed'}).map(function(w){return{type:'Feature',properties:{shut:w.what==='closed'},geometry:{type:'LineString',coordinates:w.line.map(function(p){return[p[1],p[0]]})}}})}}
+function lines(L){return{type:'FeatureCollection',features:L.filter(function(w){return w.what==='jam'||w.what==='closed'}).map(function(w){return{type:'Feature',properties:{red:root.TreadTraffic.red(w)},geometry:{type:'LineString',coordinates:w.line.map(function(p){return[p[1],p[0]]})}}})}}
 var api={screen:screen,pieces:pieces,lines:lines,spots:[]};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 root.TreadOpen=api;if(root.TREAD_CARDS||!root.TreadNav||!root.TreadMaps||!root.TreadJams||!document.getElementById('driver'))return;
@@ -22,7 +22,7 @@ function draw(m,b,C){
   var L=[],l=root.TreadTongue&&TreadTongue.other()||'en',X=TreadJams.W[l]||TreadJams.W.en;C.forEach(function(c){if(has[c])L=L.concat(has[c].L)});
   var P=pieces(L,b),key=JSON.stringify([C.map(function(c){return has[c]?has[c].t:0}),P,l]);if(key===shown)return;
   var src=m.getSource(ID);if(src)src.setData(lines(L));else{m.addSource(ID,{type:'geojson',data:lines(L)});var under=m.getStyle().layers.filter(function(y){return y.type==='symbol'})[0];
-    m.addLayer({id:ID,type:'line',source:ID,paint:{'line-color':['case',['get','shut'],'#e5484d','#ffb25a'],'line-width':['interpolate',['linear'],['zoom'],11,3,17,8],'line-opacity':.89},layout:{'line-cap':'round','line-join':'round'}},under&&under.id)}
+    m.addLayer({id:ID,type:'line',source:ID,paint:{'line-color':['case',['get','red'],'#e5484d','#ffb25a'],'line-width':['interpolate',['linear'],['zoom'],11,3,17,8],'line-opacity':.89},layout:{'line-cap':'round','line-join':'round'}},under&&under.id)}
   pins.forEach(function(p){p.remove()});pins=P.map(function(q){return TreadFamous.mark(m,TreadJams.LOOK[q.k],q.p,X[q.k])});api.spots=P.map(function(q){return q.p});shown=key}
 function look(){
   var G=root.__treadGL,m=G&&G.map,now=Date.now();if(!m||!root.TreadFamous||!m.isStyleLoaded()&&!shown)return;

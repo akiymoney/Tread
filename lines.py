@@ -51,6 +51,6 @@ def sound(k):
             if had:
                 _kept[k] = bytes(had[0])
             else:
-                _kept[k] = C.speak(text)
+                _kept[k] = C.speak(text, 2)                 # paid for once and kept: also on a day when the credits are gone
                 _db("INSERT INTO trae_lines (id, sound) VALUES (%s, %s) ON CONFLICT (id) DO NOTHING", k, _kept[k])
         return _kept[k]

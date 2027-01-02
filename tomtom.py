@@ -21,7 +21,7 @@ MOST = 21                     # squares one phone may ask about at once
 DAY = 5500                    # tiles a day: 200,000 a month with some air
 AGAIN, REST = 55, 3600       # seconds: after no answer; after TomTom said no to the key
 WAIT, BIGGEST, POINTS = 5, 1_500_000, 34
-JAM = 3                       # minutes: less is not worth a word
+JAM, SLOW = 3, .5             # minutes: less is not worth a word; and not worth a color
 WHAT = {1: "crash", 6: "jam", 7: "lane", 8: "closed", 9: "works", 11: "water", 14: "breakdown"}      # fog, rain, ice and wind come from the weather feeds
 RANK = (8, 1, 11, 14, 9, 7, 6)         # several at one spot: the one that matters most
 FRESH = 610                   # seconds the switch is remembered. Longer than a moment, so the database may sleep
@@ -293,7 +293,7 @@ def ahead(cells):
     for p in pieces:
         late = p["late"] / 60
         what = "jam" if p["what"] in ("works", "lane") and late >= JAM else p["what"]
-        if what == "jam" and late < JAM:
+        if what == "jam" and late < SLOW:
             continue
-        out.append({"what": what, "min": 0 if what == "closed" else round(min(late, 240) * (p["m"] / whole[p["id"]] if p["id"] else 1), 2), "line": _thin(p["line"]), "t": 1, **({"works": 1} if p["what"] in ("works", "lane") else {})})
+        out.append({"what": what, "min": 0 if what == "closed" else round(min(late, 240) * (p["m"] / whole[p["id"]] if p["id"] else 1), 2), "line": _thin(p["line"]), "t": 1, **({"small": 1} if what == "jam" and late < JAM else {}), **({"works": 1} if p["what"] in ("works", "lane") else {})})
     return out
