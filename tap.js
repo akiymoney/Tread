@@ -50,7 +50,7 @@ keep.onclick=function(){var s=mine(cur);if(s){TreadNav.unpin(s);close();list();r
 function press(px,py){var m=gl(),r=box.getBoundingClientRect(),q=m.unproject([px-r.left,py-r.top]),p={lat:+q.lat.toFixed(6),lon:+q.wrap().lng.toFixed(6)};p.street=named(p);p.label=p.street||'Pinned spot';if(navigator.vibrate)navigator.vibrate(13);show(p)}
 
 /* ---- the finger ---- */
-var f=null,wait=0,last=0,OPEN='#nvsheet:not([hidden]),#shop.up,#spot.up,.piece.ask,.rep.ask,#nvpanel:focus-within,#dock.open,#nvpl:not([hidden]),#trae.open,#teach:not([hidden]),#rec-pick:not([hidden])';
+var f=null,wait=0,last=0,OPEN='#nvsheet:not([hidden]),#shop.up,#spot.up,.piece.ask,.rep.ask,#nvpanel:focus-within,#dock.open,#nvpl:not([hidden]),#trae.open,#teach:not([hidden]),#seeing:not([hidden]),#rec-pick:not([hidden])';
 function drop(){if(f)clearTimeout(f.t);f=null}
 root.addEventListener('pointerdown',function(e){var t=e.target,m=gl(),open=!!$(OPEN);clearTimeout(wait);
  if(!c.hidden){if(!(t.closest&&t.closest('#spot,.tack')))close();else till=Date.now()+STAY}                                 // it closes what is open, and that is all this touch does

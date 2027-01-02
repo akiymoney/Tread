@@ -17,7 +17,7 @@ assert(s.includes('noopener noreferrer sponsored'));assert(!/sendBeacon|speak|in
 assert.strictEqual(n(H),'ha');assert.strictEqual(n(far(20.9)),'ha');assert.strictEqual(n(far(21.1)),'a','21 miles and not further');assert.strictEqual(n([50.06,8.36]),'a','not in Germany');assert.strictEqual(n(null),'a','no position: only what is for everywhere')}
 assert(/body\[data-route\]\.sponsored #m-nav \.nvsum\{translate:0 -60px\}/.test(r('mapui.css')),'the trip card makes room: 55 and 5');assert(r('main.py').includes('_read("sponsor.js")'));
 const h=r('index.html'),c=r('mapui.css');
-assert(h.includes('Turn your phone sideways for lane and vehicle detection.')&&h.includes('Please keep your eyes on the road.')&&!h.includes('Turn the phone sideways for lanes'),'one note, not on the recording');
+assert(h.includes('Turn your phone sideways for road detection.')&&h.includes('Keep your eyes on the road.')&&!h.includes('Turn the phone sideways for lanes'),'one note, not on the recording');
 assert(h.includes("$('#nvtg').innerHTML=road?PINB:CAMERA"),'back to the map: the marker itself');assert(/#nvtg \.pinb\{width:13px;height:21px;[^}]*stroke-width:1\.8;color:var\(--ink\)/.test(c));
 const mu=r('mapui.js');assert(mu.includes("navigator.wakeLock.request('screen')")&&/want=!document\.hidden&&\(!!document\.body\.dataset\.route/.test(mu),'the screen stays on while there is a route');
 const ad=r('campaigns.html');assert(r('main.py').includes('@app.get("/campaigns")')&&r('main.py').includes('RedirectResponse("/campaigns", status_code=301)')&&s.includes("link:'/campaigns'")&&ad.includes('mailto:info@treadrive.com')&&!/(src|href)="https?:/.test(ad),'the empty place leads to the page for businesses, and that page loads nothing from anyone else');

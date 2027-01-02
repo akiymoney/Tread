@@ -1965,7 +1965,7 @@ function applyMode(){
   else if(road){rc.clearRect(0,0,$('#nvroad').width,$('#nvroad').height);if(window.TreadLab)TreadLab.pause();if(window.TreadLive){TreadLive.attachNav();TreadLive.start()}}
   else{if(window.TreadLab)TreadLab.pause();if(window.TreadLive)TreadLive.detachNav();if(map)setTimeout(function(){map.invalidateSize()},0)}
 }
-$('#nvtg').onclick=function(){msg('');if(WAY!=='car'&&mode==='map'){msg('The camera is for driving. Choose Car under the search to use it.');hintT=setTimeout(function(){msg('')},5000);return}mode=mode==='map'?'road':'map';applyMode()};   // a message belongs to the view it was said in
+$('#nvtg').onclick=function(){msg('');if(WAY!=='car'&&mode==='map'){msg('The camera is for driving. Choose Car under the search to use it.');hintT=setTimeout(function(){msg('')},5000);return}var turn=function(){mode=mode==='map'?'road':'map';applyMode()};if(mode==='map'&&window.TreadSeeing&&TreadSeeing.first(turn))return;turn()};   // a message belongs to the view it was said in
 /* for Trae's box (trae.js): the same search, start and stop as a finger, but with an answer */
 function findAll(q){if(wantNum(q)||TreadMaps.coords(q))return geocodeOne(q).then(function(r){return r?[r]:[]});
   return Promise.all([findHere(q),fresh()?wide(q):[]]).then(function(A){return TreadMaps.first(TreadMaps.town(q,A[0],A[1],fresh()?farOf:null),A[0])})}
@@ -2083,7 +2083,7 @@ startNote();
  var turnE=null,turnOff=false;
  function upright(){var U=window.TreadUp?TreadUp.cam():0;return(window.innerHeight>window.innerWidth)===(U%180===0)}
  function turnNote(){var L=laneShow,on=!!(stream&&!turnOff&&L&&L.error==='landscape_only'&&Date.now()-L.t<=3000&&upright());if(!on){if(turnE)turnE.hidden=true;return}
-  if(!turnE){turnE=document.createElement('div');turnE.id='turn-note';turnE.setAttribute('role','status');turnE.innerHTML='<b>Turn your phone sideways for lane and vehicle detection.</b><span>Please keep your eyes on the road.</span>';turnE.onclick=function(){turnOff=true;turnNote()};(document.getElementById('driver')||document.body).appendChild(turnE)}
+  if(!turnE){turnE=document.createElement('div');turnE.id='turn-note';turnE.setAttribute('role','status');turnE.innerHTML='<b>Turn your phone sideways for road detection.</b><span>Keep your eyes on the road.</span>';turnE.onclick=function(){turnOff=true;turnNote()};(document.getElementById('driver')||document.body).appendChild(turnE)}
   turnE.hidden=false}
  setInterval(turnNote,125);document.addEventListener('tread:up',turnNote);
  window.addEventListener('resize',function(){turnNote();applyDispRot(dispRot);draw()});
