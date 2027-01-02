@@ -69,10 +69,10 @@ function tack(p){var e=el('div','piece tack'),b=el('button','st');b.type='button
 function look(){var m=gl();if(!m||!root.maplibregl||document.hidden)return;
  if(gone&&(road()||TreadNav.goal()!==goal))back(road());else if(gone&&document.body.dataset.route&&Date.now()-since>BACK&&(TreadNav.gps().speed||0)>2.5)back();
  if(!c.hidden&&(road()||!line&&document.body.dataset.route&&Date.now()>till)){close();return}
- var S=spots(),L=m.getZoom()>=FAR?S.slice():[],g=document.body.dataset.route&&TreadNav.goal(),seen={},up=root.TreadUp?TreadUp.get():0;if(cur&&!mine(cur))L.push(cur);
+ var S=spots(),g=document.body.dataset.route&&TreadNav.goal(),to=g&&S.filter(function(p){return meters(p,g)<2})[0],L=m.getZoom()>=FAR?S.slice():to?[to]:[],seen={},up=root.TreadUp?TreadUp.get():0;if(cur&&!mine(cur))L.push(cur);
  root.TreadTap.spots=L;
- L.forEach(function(p){if(g&&meters(p,g)<21)return;var k=p.lat+','+p.lon,o=on[k],saved=S.indexOf(p)>=0;seen[k]=1;if(!o){o=on[k]={e:tack(p)};o.m=new maplibregl.Marker({element:o.e,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(m)}
-  o.e.p=p;o.e.classList.toggle('new',!saved);o.e.classList.toggle('on',!!cur&&meters(cur,p)<1);o.e.firstChild.setAttribute('aria-label',(saved?'Saved place: ':'')+p.label);o.m.setRotation(up)});
+ L.forEach(function(p){if(g&&p!==to&&meters(p,g)<21)return;var k=p.lat+','+p.lon,o=on[k],saved=S.indexOf(p)>=0;seen[k]=1;if(!o){o=on[k]={e:tack(p)};o.m=new maplibregl.Marker({element:o.e,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(m)}
+  o.e.p=p;o.e.classList.toggle('new',!saved);o.e.classList.toggle('on',p===to||!!cur&&meters(cur,p)<1);o.e.firstChild.setAttribute('aria-label',(saved?'Saved place: ':'')+p.label);o.m.setRotation(up)});document.body.classList.toggle('to-tack',!!to);   // on the way to it, the thumbtack itself is the goal
  for(var k in on)if(!seen[k]){on[k].m.remove();delete on[k]}}
 
 /* ---- and their list in the menu ---- */

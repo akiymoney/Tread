@@ -92,7 +92,16 @@ function recRule(ask,far,now){
   };
 }
 
-var api={near:near,town:town,first:first,house:house,box:box,numbered:numbered,places:places,recRule:recRule,MAX:MAX};
+/* ---- coordinates, pasted or typed: "29.69042, -95.39268", "29.69042° N, 95.39268° W" or 29°41'25.5"N 95°23'33.7"W. Read right here, no search is asked. Anything else is an address ---- */
+function coords(q){
+  var P='([NSEW])?\\s*([-+−]?\\d{1,3}(?:\\.\\d+)?)\\s*(°)?\\s*(?:(\\d{1,2}(?:\\.\\d+)?)\\s*[\'’′]\\s*(?:(\\d{1,2}(?:\\.\\d+)?)\\s*(?:"|”|″|\'\'))?)?\\s*([NSEW])?',
+      m=new RegExp('^\\s*\\(?\\s*'+P+'\\s*[,;\\s]\\s*'+P+'\\s*\\)?\\s*$','i').exec(String(q||''));if(!m)return null;
+  function one(i){var w=(m[i]||m[i+5]||'').toUpperCase(),t=m[i+1].replace('−','-'),v=Math.abs(+t)+(+m[i+3]||0)/60+(+m[i+4]||0)/3600;return{w:w,v:t[0]==='-'||w==='S'||w==='W'?-v:v,ok:t.indexOf('.')>=0||!!m[i+2]}}
+  var a=one(1),b=one(7);if(!a.ok||!b.ok||!!a.w!==!!b.w)return null;
+  if(/[EW]/.test(a.w)){var c=a;a=b;b=c}if(a.w&&(!/[NS]/.test(a.w)||!/[EW]/.test(b.w)))return null;
+  return Math.abs(a.v)<=90&&Math.abs(b.v)<=180?{lat:+a.v.toFixed(6),lon:+b.v.toFixed(6)}:null}
+
+var api={coords:coords,near:near,town:town,first:first,house:house,box:box,numbered:numbered,places:places,recRule:recRule,MAX:MAX};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 
 /* ---- our own server ---- */

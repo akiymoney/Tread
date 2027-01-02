@@ -151,7 +151,7 @@ function done(t,ms){if(voice)return out(t);say(t);inp.blur();clearTimeout(shutT)
 function fit(){var v=root.visualViewport,h=v?v.height+v.offsetTop:innerHeight,r=host.getBoundingClientRect();wrap.style.setProperty('--room',Math.round(Math.max(0,r.bottom-h))+'px')}      // stay above the keyboard
 if(root.visualViewport)visualViewport.addEventListener('resize',fit);
 function far(p){var m=N.meters(p);return m===null?0:m}
-function name(p){return p.label.split(',')[0]}
+function name(p){return p.real==='your spot'?'Your spot':p.label.split(',')[0]}
 function start(p,stop,then0){
   var me=turn,on=N.dest(),then=then0||stop&&on||null;say(name(p)+(then?' first, then '+name(then)+'.':'. On it.'));
   return N.begin(p,nofee).then(function(ok){if(ok)after=then?{stop:p,p:then,at:null}:null;if(me!==turn)return;if(ok){say(name(p)+(then?' first, then '+name(then)+'.':'. Have a good trip.'));inp.blur();clearTimeout(shutT);shutT=setTimeout(shut,1300)}else{var e=document.getElementById('nvmsg');out(e&&!e.hidden&&e.textContent||'I couldn’t start that route.')}})}

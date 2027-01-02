@@ -1576,7 +1576,7 @@ function under(px,R){return px.some(function(b,i){var a=px[i-1]||b,n=Math.max(1,
 /* where a thing stands for the driver, however the phone is held */
 function stands(e){var D=$('#driver').getBoundingClientRect(),r=e.getBoundingClientRect(),U=window.TreadUp?TreadUp.get():0,x=r.left-D.left,y=r.top-D.top,X=D.right-r.right,Y=D.bottom-r.bottom,w=r.width,h=r.height;
  return U===90?[y,X,y+h,X+w]:U===180?[X,Y,X+w,Y+h]:U===270?[Y,x,Y+h,x+w]:[x,y,x+w,y+h]}
-function whole(){if(!map||!ROUTE)return;var d=$('#driver'),w=d.offsetWidth,h=d.offsetHeight,c=document.querySelector('.nvsum'),me=27.5,up=document.body.classList.contains('to-sticker')?50:document.body.classList.contains('to-piece')?me:41,
+function whole(){if(!map||!ROUTE)return;var d=$('#driver'),w=d.offsetWidth,h=d.offsetHeight,c=document.querySelector('.nvsum'),me=27.5,up=document.body.classList.contains('to-tack')?55:document.body.classList.contains('to-sticker')?50:document.body.classList.contains('to-piece')?me:41,
   R=ROUTE.rt.pts,P=R.map(function(p,i){return i===R.length-1?[p[0],p[1],me,up,me,me]:p}),end=w<=h&&c.offsetWidth?c.offsetTop-60:h-64,box=[21,Math.max(8,stands($('#nvpanel'))[3])+21,w-55,end-21];if(fresh())P=[[G.pos[0],G.pos[1],me,me,me,me]].concat(P);
  if(box[3]-box[1]<89)box[3]=box[1]+89;var v=fitIn(P,w,h,box);
  if(map._gl){var on=[c,$('#dock-fab'),$('#nvtg'),$('#nvrc')].filter(function(e){return e.getClientRects().length}).map(stands);if(w<=h&&c.offsetWidth)on[0]=[c.offsetLeft,end,c.offsetLeft+c.offsetWidth,h];
@@ -1643,7 +1643,7 @@ function ac(inp,box,onChange,onEnter){
     if(st.set){close();if(it.want)st.saveTyped();else keep(it);return}
     st.pick=it;close();onChange()}
   function search(q){
-    if(st.ctl)st.ctl.abort();st.ctl=new AbortController();
+    if(st.ctl)st.ctl.abort();var spot=spotOf(q);if(spot){if(document.activeElement===inp&&!busy&&!navOn())render([spot]);return}st.ctl=new AbortController();
     var sig=st.ctl.signal,h=fresh()?TreadMaps.house(q):null;
     function ask(u){return fetch(PHOTON+u+'&limit=21&lang=en'+bias(),{signal:sig}).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(parsePhoton)}
     // the public search first. No answer in 3.4 seconds, or an error: our own server asks Geoapify, and is asked first for the next 5 minutes
@@ -1699,7 +1699,9 @@ function nomOne(q){
     var r=j&&j[0],a=r&&r.address;if(!a||!sameNum(wantNum(q),a.house_number))return null;   // only accept a result that carries the number that was asked for, not just any number
     return{lat:+r.lat,lon:+r.lon,label:label({housenumber:a.house_number,street:a.road||a.pedestrian,city:a.city||a.town||a.village||a.hamlet,county:a.county,state:a.state,country:a.country})}});
 }
-function geocodeOne(q){
+/* coordinates, pasted into the search: that very spot, under the name he gave it if it is a saved one */
+function spotOf(q){var c=TreadMaps.coords(q);if(!c)return null;var s=saved().all().spots.filter(function(p){return hav([p.lat,p.lon],[c.lat,c.lon])<2})[0];return s?{label:s.label,lat:s.lat,lon:s.lon,real:s.real||s.label}:{label:c.lat.toFixed(5)+', '+c.lon.toFixed(5),lat:c.lat,lon:c.lon,real:'your spot'}}
+function geocodeOne(q){var spot=spotOf(q);if(spot)return Promise.resolve(spot);
   var n=wantNum(q);
   return (n?Promise.resolve([]):findAll(q).catch(function(){return[]})).then(function(L){return L[0]&&L[0].sure?L[0]:oneOf(q,n)})}
 function oneOf(q,n){
@@ -1965,7 +1967,7 @@ function applyMode(){
 }
 $('#nvtg').onclick=function(){msg('');if(WAY!=='car'&&mode==='map'){msg('The camera is for driving. Choose Car under the search to use it.');hintT=setTimeout(function(){msg('')},5000);return}mode=mode==='map'?'road':'map';applyMode()};   // a message belongs to the view it was said in
 /* for Trae's box (trae.js): the same search, start and stop as a finger, but with an answer */
-function findAll(q){if(wantNum(q))return geocodeOne(q).then(function(r){return r?[r]:[]});
+function findAll(q){if(wantNum(q)||TreadMaps.coords(q))return geocodeOne(q).then(function(r){return r?[r]:[]});
   return Promise.all([findHere(q),fresh()?wide(q):[]]).then(function(A){return TreadMaps.first(TreadMaps.town(q,A[0],A[1],fresh()?farOf:null),A[0])})}
 function findHere(q){
   return Promise.race([fetch(PHOTON+'?q='+encodeURIComponent(q)+'&limit=21&lang=en'+bias()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(parsePhoton),new Promise(function(_,no){setTimeout(no,3400)})]).catch(function(){return TreadMaps.suggest(q,fresh()?G.pos:null).then(function(P){return P.map(spareOne)})}).then(function(L){return L.filter(function(p){return p.label})})}

@@ -22,6 +22,9 @@ assert.deepStrictEqual(M.near([P('x',1,1),P('y',2,2)],null).map(x=>x.label),['x'
  assert.strictEqual(M.town('Chase',[Q('Chase, 1 Main Street, Houston, Texas',29.75,-95.36),Q('Chase, 9 Elm Street, Houston, Texas',29.77,-95.4)],[Q('Chase, Kansas',38.35,-98.35,T)],d),null,'a chain with two doors here is the shop');
  assert.strictEqual(M.town('Paris, France',[],[Q('Paris, Ile-de-France',48.86,2.35,Object.assign({country:'France'},T))],d).label,'Paris, Ile-de-France');assert.strictEqual(M.town('St Louis',[],[Q('Saint Louis, Missouri',38.63,-90.2,T)],d).label,'Saint Louis, Missouri');
  assert.strictEqual(M.town('Austin',here,[],d),null,'no answer: as before')}
+// coordinates, as people copy them
+for(const q of ['29.69042, -95.39268','29.69042,-95.39268','29.69042 -95.39268','(29.69042, -95.39268)','29.69042° N, 95.39268° W','N29.69042 W95.39268','95.39268W 29.69042N','29°41\'25.5"N 95°23\'33.6"W']){const c=M.coords(q);assert(c&&Math.abs(c.lat-29.69042)<5e-5&&Math.abs(c.lon+95.39268)<5e-5,q+' '+JSON.stringify(c))}
+for(const q of ['1065 South Channel','3210 Bingle Road, Houston','77054','12 34','Austin','91.5, 20.1','29.5','I-10, 45.5','29.5N 30.1','29.5N 30.1S','',null])assert.strictEqual(M.coords(q),null,String(q));
 // saved places
 const box={};const store=()=>({getItem:k=>k in box?box[k]:null,setItem:(k,v)=>{box[k]=v},removeItem:k=>{delete box[k]}});
 const S=M.places(store,far);for(let i=1;i<=15;i++)S.add(P('p'+i,i,i));
