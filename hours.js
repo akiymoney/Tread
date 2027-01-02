@@ -61,8 +61,8 @@ root.TreadHours=api;api.first=function(){return false};if(root.TREAD_CARDS||!roo
 var N=TreadNav,M=TreadMaps,now=null,HOLI=' It’s a holiday, so call ahead.';
 function lang(){return root.TreadTongue&&TreadTongue.other()||'en'}
 function title(p){return String(p.label||'').split(',')[0].trim()}
-/* a place with a name, not a house number, not Home, Work or the parked car */
-function named(p){var t=title(p),P=N.places();return t.length>1&&!/^\d+\w?\s/.test(t)&&t!=='My car'&&![P.home,P.work].some(function(h){return h&&Math.abs(h.lat-p.lat)<1e-3&&Math.abs(h.lon-p.lon)<1e-3})}
+/* a place with a name, not a house number, not Home, Work, the parked car or a spot he pressed on the map (real, tap.js) */
+function named(p){var t=title(p),P=N.places();return t.length>1&&!p.real&&!/^\d+\w?\s/.test(t)&&t!=='My car'&&![P.home,P.work].some(function(h){return h&&Math.abs(h.lat-p.lat)<1e-3&&Math.abs(h.lon-p.lon)<1e-3})}
 function look(p){return M.hours(title(p),p).then(function(o){var J=o&&read(o.hours);return J?{J:J,zone:o.zone||undefined}:null})}
 /* until this is settled the toll question waits */
 api.first=function(g){return !!now&&now.g===g&&now.st<2&&Date.now()-now.at<13000};
