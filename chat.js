@@ -1,4 +1,4 @@
-/* When Trae may make small talk. The server writes and voices the line (chatter.py), and without a voice from there the phone's own says it; this only picks quiet moments.
+/* When Trae may make small talk. The server writes and voices the line (chatter.py), always in his own voice; this only picks quiet moments.
    Turns and warnings always win: they cut him off mid-word. At most a hello and three lines a trip. */
 (function(root){
 var HELLO=5*3600e3,OFF=false,busy=false,lastTry=0,trip=null,said={};

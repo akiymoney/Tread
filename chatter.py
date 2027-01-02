@@ -64,6 +64,15 @@ NO = re.compile(r"\?|https?:|\b(brak\w*|steer\w*|swerv\w*|accelerat\w*|speed\w*|
 NUMBER = re.compile(r"\d+|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fifteen|sixteen|eighteen|twenty|thirty|forty|fifty|sixty|half|quarter|hours?|minutes?|miles?|kilometers?)\b", re.I)
 
 
+# Small talk that is true any day. Each is recorded once and then free (lines.py, so they stand in voice/lines.txt too). For when the small talk's share of the day is used up, or nothing new comes to mind
+STOCK = {
+    "hello": ("Hey, you. Ready when you are.", "There you are. I was getting bored.", "Hello. I kept your seat warm.", "Hi. I'm up if you're up."),
+    "start": ("Here we go. I call shotgun.", "Off we go. I'll keep you company.", "All right, let's roll.", "You and me. Good team."),
+    "middle": ("Still here. Still enjoying the ride.", "About halfway. You're good company.", "I could do this all day. I literally do.", "Halfway there, my friend."),
+    "arrived": ("And here we are. Nice riding with you.", "That's us. Thanks for having me.", "Made it. I'll wait right here.", "We made it. Go be great."),
+}
+
+
 class Quiet(Exception):
     """Nothing to say. off = no keys, so the phone stops asking."""
     def __init__(self, why, off=False):
@@ -392,6 +401,26 @@ def answer(p, phone="", address=""):
     return {"text": text, "sound": base64.b64encode(speak(text, ANSWERS)).decode()}
 
 
+def again(moment, keep):
+    """Something he has said before, in his own voice. It costs nothing. Never the phone's voice for small talk: then he rather says nothing."""
+    import lines
+    old = [x for x in _kept.get(keep, ()) if x[0] not in _said] or list(_kept.get(keep, ()))
+    stock = random.sample(STOCK[moment], len(STOCK[moment]))
+    for text in sorted(stock, key=lambda t: t in _said):
+        if old and random.random() < len(old) / (len(old) + len(stock)):
+            break
+        try:
+            sound = base64.b64encode(lines.sound(lines.key(text))).decode()
+        except Quiet:
+            continue
+        _said.append(text)
+        return {"text": text, "sound": sound}
+    if not old:
+        raise Quiet("no voice")
+    text, sound = random.choice(old)
+    return {"text": text, "sound": sound}
+
+
 def line(payload, phone="", address=""):
     if isinstance(payload, dict) and payload.get("kind") == "answer":
         return answer(payload, phone, address)
@@ -410,17 +439,10 @@ def line(payload, phone="", address=""):
     keep = (f["moment"], f["part_of_day"])
     try:
         text = write(f)
-    except Quiet:
-        old = [x for x in _kept.get(keep, ()) if x[0]]
-        if not old:
-            raise
-        text, sound = random.choice(old)
-        return {"text": text, "sound": sound}
-    _said.append(text)
-    try:
         sound = base64.b64encode(speak(text, TALK)).decode()
     except Quiet:
-        return {"text": text, "sound": ""}     # the phone's own voice says it
+        return again(f["moment"], keep)
+    _said.append(text)
     if not NUMBER.search(text) and "to" not in f and "so_far" not in f and not any(d in text for d in DAYS):
         _kept.setdefault(keep, deque(maxlen=5)).append((text, sound))
     return {"text": text, "sound": sound}
