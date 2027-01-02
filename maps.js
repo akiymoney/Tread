@@ -51,16 +51,18 @@ function places(store,far){
   function ok(p){return p&&typeof p.label==='string'&&isFinite(p.lat)&&isFinite(p.lon)}
   function read(){
     var j={};try{j=JSON.parse(store().getItem(KEY)||'{}')||{}}catch(e){}
-    return{home:ok(j.home)?j.home:null,work:ok(j.work)?j.work:null,recent:(Array.isArray(j.recent)?j.recent:[]).filter(ok).slice(0,MAX)};
+    return{home:ok(j.home)?j.home:null,work:ok(j.work)?j.work:null,recent:(Array.isArray(j.recent)?j.recent:[]).filter(ok).slice(0,MAX),spots:(Array.isArray(j.spots)?j.spots:[]).filter(ok).slice(0,89)};
   }
   function write(j){try{store().setItem(KEY,JSON.stringify(j));return true}catch(e){return false}}
-  function slim(p){return{label:p.label,lat:+p.lat,lon:+p.lon}}
+  function slim(p){var o={label:p.label,lat:+p.lat,lon:+p.lon};if(p.real)o.real=p.real;return o}   // real: the street, where he gave the spot a name of his own. That name stays on the phone
   function same(a,b){return a&&b&&(a.label===b.label||far([a.lat,a.lon],[b.lat,b.lon])<21)}
   return{
     all:read,
     add:function(p){var j=read();if(!ok(p)||same(p,j.home)||same(p,j.work))return;
       j.recent=[slim(p)].concat(j.recent.filter(function(q){return!same(p,q)})).slice(0,MAX);write(j)},
     set:function(what,p){var j=read();j[what]=ok(p)?slim(p):null;if(j[what])j.recent=j.recent.filter(function(q){return!same(p,q)});return write(j)},
+    pin:function(p){var j=read();if(!ok(p))return false;var i=j.spots.findIndex(function(q){return q.lat===+p.lat&&q.lon===+p.lon});if(i<0)j.spots.unshift(slim(p));else j.spots[i]=slim(p);return write(j)},
+    unpin:function(p){var j=read();j.spots=j.spots.filter(function(q){return q.lat!==p.lat||q.lon!==p.lon});return write(j)},
     drop:function(k){var j=read();if(k==='home'||k==='work')j[k]=null;else j.recent.splice(+k,1);write(j)}
   };
 }

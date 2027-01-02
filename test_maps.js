@@ -30,7 +30,7 @@ S.add(P('p5',5,5));assert.deepStrictEqual(S.all().recent.map(x=>x.label),['p5','
 S.set('home',P('p5',5,5));assert.strictEqual(S.all().home.label,'p5');assert(!S.all().recent.some(x=>x.label==='p5'));S.add(P('p5',5,5));assert.strictEqual(S.all().recent.length,12,'home is not listed twice');
 S.drop(0);assert(!box['tread.places'].includes('p15'),'delete really deletes');S.drop('home');assert.strictEqual(S.all().home,null);
 assert(!S.clear&&!/Clear all/.test(fs.readFileSync(__dirname+'/index.html','utf8')),'no one-tap way to lose every place');
-box['tread.places']='{"recent":[{"label":5},null],"home":{"label":"x"}}';assert.deepStrictEqual(S.all(),{home:null,work:null,recent:[]},'damaged storage is not a crash');
+box['tread.places']='{"recent":[{"label":5},null],"home":{"label":"x"}}';assert.deepStrictEqual(S.all(),{home:null,work:null,recent:[],spots:[]},'damaged storage is not a crash');
 assert.deepStrictEqual(M.places(()=>{throw new Error('blocked')},far).all().recent,[]);
 // recording rule
 let t=0,asked=0,ans={recording:'full',why:'',room_m:400000},fail=false,stops=[];
