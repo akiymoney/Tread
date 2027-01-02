@@ -1,7 +1,7 @@
 name: lane book
 
 # Once a month: which lanes are painted where, out of OpenStreetMap, for turnlanes.py. The result goes to our own shelf on Cloudflare (worker/lanes.js).
-# It starts by itself after the merge. A pull request only tries it with two tiny countries and publishes nothing. No key is needed.
+# It starts by itself after a merge that changes it, and then makes only the parts that are missing. A pull request only tries it with two tiny countries and publishes nothing. No key is needed.
 on:
   push:
     branches: [main]
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: p
-        run: python3 lanebook.py plan ${{ github.event_name == 'pull_request' && 'small' || '' }} >> "$GITHUB_OUTPUT"
+        run: python3 lanebook.py plan ${{ github.event_name == 'pull_request' && 'small' || github.event_name == 'push' && 'new' || '' }} >> "$GITHUB_OUTPUT"
   part:
     needs: plan
     runs-on: ubuntu-latest
