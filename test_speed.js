@@ -8,5 +8,5 @@ f=S.face({speed:20,limit:0,unit:'mph'});assert(f.n===45&&!f.over&&f.low==='mph'&
 f=S.face({speed:30,limit:100,unit:'km/h',us:false});assert(f.n===108&&f.over&&f.ring==='eu'&&f.low==='km/h'&&!f.top);
 const j=r('speed.js');assert(!/fetch\(|localStorage|TreadAI/.test(j),'nothing sent, kept or said');assert(r('main.py').includes('_read("speed.js")')&&r('index.html').includes('limits:r.limits&&{'));
 const F=[0,1,2,3,5,8,13,21,34,55,89];for(const l of r('mapui.css').split('\n').filter(l=>l.startsWith('#nvlimit')))for(const m of l.replace('bottom:68px','').matchAll(/(\d+)px/g))assert(F.includes(+m[1]),l+': '+m[0]);
-const t=r('x/speedtest.html');assert(t.includes('<!--EYES-->')&&!/<script[^>]+src=/.test(t)&&/ih=rows\|\|inp\.dims\[2\]/.test(r('x/eyes.js')));
+const t=r('x/speedtest.html');assert(t.includes('<!--EYES-->')&&!/<script[^>]+src=/.test(t)&&t.includes('type="file"')&&(t.match(/fetch\(/g)||[]).length===1,'a chosen model file is timed here and sent nowhere');
 console.log('speed: ok');

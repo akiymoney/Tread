@@ -28,11 +28,11 @@ async function device(){
  if(!navigator.gpu)throw Error('This browser has no WebGPU');var a=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});if(!a)throw Error('No graphics chip offered to the browser');
  var f16=a.features.has('shader-f16'),L=a.limits,dev=await a.requestDevice({requiredFeatures:f16?['shader-f16']:[],requiredLimits:{maxStorageBufferBindingSize:Math.min(L.maxStorageBufferBindingSize,268435456),maxBufferSize:Math.min(L.maxBufferSize,268435456)}});
  return {dev:dev,f16:f16,name:(a.info&&(a.info.description||a.info.architecture||a.info.vendor))||'graphics chip'}}
-async function load(gpu,file,rows){                                       // half size numbers are faster. If this chip gets them wrong, use whole ones
- if(gpu.f16)try{var m=await build(gpu,file,true,rows),t=[].concat(await m.run(new Uint8Array(640*360*4).fill(120)));if(t.every(function(q){return q.every(isFinite)&&q.some(function(v){return v!==0})}))return m;m.free()}catch(_){}
- return build(gpu,file,false,rows)}
+async function load(gpu,file){                                       // half size numbers are faster. If this chip gets them wrong, use whole ones
+ if(gpu.f16)try{var m=await build(gpu,file,true),t=[].concat(await m.run(new Uint8Array(640*360*4).fill(120)));if(t.every(function(q){return q.every(isFinite)&&q.some(function(v){return v!==0})}))return m;m.free()}catch(_){}
+ return build(gpu,file,false)}
 function inLine(f){var last=Promise.resolve();return function(x){var p=last.then(function(){return f(x)});last=p.catch(function(){});return p}}        // one look at a time: a new road can ask while the old look is still on the chip
-async function build(gpu,file,f16,rows){                          // rows: how much of the picture it reads, when that is not what the file says (speedtest.html)
+async function build(gpu,file,f16){
  var g=root.readOnnx(file),dev=gpu.dev,by=f16?8:16,h16=half(),val={},steps=[],keep=[],U=GPUBufferUsage,want=[];
  dev.pushErrorScope('validation');dev.pushErrorScope('out-of-memory');
  var F=(f16?'enable f16;alias F=f16;alias M=mat4x4<f16>;':'alias F=f32;alias M=mat4x4<f32>;')+CHUNK;
@@ -42,7 +42,7 @@ async function build(gpu,file,f16,rows){                          // rows: how m
    steps[at]={p:p,g:dev.createBindGroup({layout:p.getBindGroupLayout(0),entries:bufs.map(function(b,i){return {binding:i,resource:{buffer:b}}})}),x:Math.ceil(x/8),y:Math.ceil(y/8),z:z||1}})(steps.length));steps.push(null)}
  var IN=function(i){return '@group(0) @binding('+i+') var<storage,read> a'+i+':T;'},OUT=function(i){return '@group(0) @binding('+i+') var<storage,read_write> o:T;'},HEAD='@compute @workgroup_size(8,8,1) fn main(@builtin(global_invocation_id) q:vec3<u32>){let x=i32(q.x);let y=i32(q.y);let c=i32(q.z);';
  function make(c,h,w){return {c:c,h:h,w:w,b:buf(four(c)*h*w*by)}}
- var inp=g.inputs.filter(function(i){return !g.w[i.name]})[0],ih=rows||inp.dims[2],iw=inp.dims[3],px=buf(iw*ih*4,U.STORAGE|U.COPY_DST),t0=make(3,ih,iw);val[inp.name]=t0;
+ var inp=g.inputs.filter(function(i){return !g.w[i.name]})[0],ih=inp.dims[2],iw=inp.dims[3],px=buf(iw*ih*4,U.STORAGE|U.COPY_DST),t0=make(3,ih,iw);val[inp.name]=t0;
  add('@group(0) @binding(0) var<storage,read> p:array<u32>;'+OUT(1)+HEAD+'if(x>='+iw+'||y>='+ih+'){return;}let v=unpack4x8unorm(p[y*'+iw+'+x]);o.d[y*'+iw+'+x]=vec4<F>(vec4<f32>((v.rgb-vec3<f32>(.485,.456,.406))/vec3<f32>(.229,.224,.225),0.));}',[px,t0.b],iw,ih);
  var W=function(n){return g.w[n]||wv[n]},wv={},uses={},alias={};g.nodes.forEach(function(n){n.i.forEach(function(i){(uses[i]=uses[i]||[]).push(n)})});
  function weights(t){if(t.type!==10)return t.data;var u=new Uint16Array(t.data.buffer),o=new Float32Array(u.length);for(var i=0;i<u.length;i++)o[i]=full(u[i]);return o}

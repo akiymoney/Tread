@@ -1,18 +1,21 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Speed test</title>
-<style>body{margin:0;min-height:100vh;box-sizing:border-box;padding:34px 21px;background:#0a1726;color:#eef4f8;font:16px/24px system-ui,sans-serif}main{max-width:377px;margin:auto}h1{font-size:21px;margin:0 0 21px}p{margin:0 0 13px}.r{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #2b3c4f;padding:13px 0}.r b{font-size:34px;line-height:34px}.r small{display:block;color:#a9bac8;font-size:13px}#end{color:#94d7c3;font-weight:700}</style></head>
-<body><main><h1>How fast is this phone?</h1><p id="say">Getting BaYou-Light…</p><div id="out"></div><p id="end"></p></main>
+<style>body{margin:0;min-height:100vh;box-sizing:border-box;padding:34px 21px;background:#0a1726;color:#eef4f8;font:16px/24px system-ui,sans-serif}main{max-width:377px;margin:auto}h1{font-size:21px;margin:0 0 21px}p{margin:0 0 13px}.r{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #2b3c4f;padding:13px 0}.r b{font-size:34px;line-height:34px}.r small{display:block;color:#a9bac8;font-size:13px}#pick{display:block;margin:21px 0 0;padding:13px;border-radius:55px;background:#94d7c3;color:#06101b;font-weight:700;text-align:center;cursor:pointer}#pick input{position:absolute;opacity:0;width:1px;height:1px}#pick:focus-within{outline:2px solid #fff;outline-offset:3px}#pick[hidden]{display:none}#end{margin-top:13px;color:#94d7c3;font-weight:700}</style></head>
+<body><main><h1>How fast is this phone?</h1><p id="say">Getting BaYou-Light…</p><div id="out"></div><p id="end"></p><label id="pick" hidden>Choose model files<input type="file" multiple></label></main>
 <!--EYES-->
 <script>
+/* Times BaYou-Light, and next to it any model files chosen on this phone. They are read here and go nowhere. */
 (async function(){'use strict';
-var say=document.getElementById('say'),out=document.getElementById('out'),end=document.getElementById('end'),KINDS=[['Today','rows 72 to 360',288],['With traffic lights','rows 8 to 360',352]];
+var say=document.getElementById('say'),out=document.getElementById('out'),end=document.getElementById('end'),pick=document.getElementById('pick'),gpu,today;
 function mid(a,at){a=a.slice().sort(function(x,y){return x-y});return a[Math.floor((a.length-1)*at)]}
-try{
-  var r=await fetch('/api/light',{cache:'no-cache'});if(!r.ok)throw Error('No BaYou-Light on this server');var file=await r.arrayBuffer(),gpu=await BXEyes.device(),pic=new Uint8Array(640*360*4),i;for(i=0;i<pic.length;i++)pic[i]=(i*2654435761>>>13)&255;
-  for(var k of KINDS){k.m=await BXEyes.load(gpu,file,k[2]);k.t=[];for(i=0;i<8;i++)await k.m.run(pic)}
-  for(var turn=1;turn<=5;turn++){say.textContent='Looking… '+turn+' of 5';for(k of KINDS)for(i=0;i<21;i++){var t=performance.now();await k.m.run(pic);k.t.push(performance.now()-t)}}      // taking turns, so a warm phone is fair to both
+var pic=new Uint8Array(640*360*4),i;for(i=0;i<pic.length;i++)pic[i]=(i*2654435761>>>13)&255;
+async function go(L){
+  pick.hidden=true;out.textContent=end.textContent='';var K=[],bad=[],k;
+  for(k of L){say.textContent='Loading '+k.name+'…';try{k.m=await BXEyes.load(gpu,k.file);k.t=[];for(i=0;i<8;i++)await k.m.run(pic);K.push(k)}catch(e){if(k.m)k.m.free();bad.push(k.name+' did not work here: '+(e&&e.message||e))}}
+  for(var turn=1;turn<=5;turn++){say.textContent='Looking… '+turn+' of 5';for(k of K)for(i=0;i<21;i++){var t=performance.now();await k.m.run(pic);k.t.push(performance.now()-t)}}      // taking turns, so a warm phone is fair to all
   say.textContent=gpu.name+(gpu.f16?', half size numbers':', whole numbers');
-  KINDS.forEach(function(k){var d=document.createElement('div');d.className='r';d.innerHTML='<span>'+k[0]+'<small>'+k[1]+'. Slowest tenth: '+Math.round(mid(k.t,.9))+' ms</small></span><b>'+Math.round(mid(k.t,.5))+' ms</b>';out.appendChild(d)});
-  var slow=mid(KINDS[1].t,.9);end.textContent=slow<=89?'The taller picture fits. The app looks every 125 ms.':slow<=125?'The taller picture just fits. The app looks every 125 ms and also draws the map.':'The taller picture is too slow for 8 looks a second.'
-}catch(e){say.textContent='This did not work here: '+(e&&e.message||e)}
+  K.forEach(function(k){k.m.free();var slow=Math.round(mid(k.t,.9)),d=document.createElement('div'),a=document.createElement('span'),b=document.createElement('b'),c=document.createElement('small');d.className='r';a.textContent=k.name;c.textContent='Slowest tenth: '+slow+' ms. '+(slow<=125?'Fits':'Too slow')+' for 8 looks a second';a.appendChild(c);b.textContent=Math.round(mid(k.t,.5))+' ms';d.append(a,b);out.appendChild(d)});
+  end.textContent=bad.join(' ');pick.hidden=false}
+pick.firstElementChild.onchange=async function(){var L=[today];for(var f of [].slice.call(this.files,0,5))L.push({name:f.name.replace(/\.onnx$/i,''),file:await f.arrayBuffer()});this.value='';go(L)};
+try{var r=await fetch('/api/light',{cache:'no-cache'});if(!r.ok)throw Error('No BaYou-Light on this server');today={name:'Today',file:await r.arrayBuffer()};gpu=await BXEyes.device();await go([today])}catch(e){say.textContent='This did not work here: '+(e&&e.message||e)}
 })();
 </script></body></html>
