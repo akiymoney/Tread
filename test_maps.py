@@ -67,14 +67,34 @@ def test_toll_roads():
         if "avoid=tolls" not in url: s[1]["toll"] = s[2]["toll"] = True
         return j
     with geo(paid) as asked:
-        r = D.route(HERE, THERE, "t"); assert r["tolls"] == [[1, 200]] and D._day[1] == 2 and not any("avoid" in u for u in asked), r
-        f = D.route(HERE, THERE, "t", free=True); assert "tolls" not in f and len(asked) == 3 and "avoid=tolls" in asked[2] and "type=short" not in asked[2] and D._day[1] == 4
+        r = D.route(HERE, THERE, "t"); assert r["tolls"] == [[1, 200]] and D._day[1] == 4 and not any("avoid" in u for u in asked), r
+        f = D.route(HERE, THERE, "t", free=True); assert "tolls" not in f and len(asked) == 3 and "avoid=tolls" in asked[2] and "type=short" not in asked[2] and D._day[1] == 7
         assert "tolls" not in D.route(HERE, THERE, "t", way="bike", free=True) and "avoid" not in asked[3]
     with geo(paid) as asked:
-        D.route(HERE, THERE, "t", free=True, around=[[29.7, -95.4], [29.71, -95.41]]); assert "avoid=tolls|location:29.700000,-95.400000|location:29.710000,-95.410000" in asked[0] and len(asked) == 1 and D._day[1] == 3, asked
+        D.route(HERE, THERE, "t", free=True, around=[[29.7, -95.4], [29.71, -95.41]]); assert "avoid=tolls|location:29.700000,-95.400000|location:29.710000,-95.410000" in asked[0] and len(asked) == 1 and D._day[1] == 4, asked
         refused(lambda: D.route(HERE, THERE, "t", around=["x"]), 400, "bad")
     s = lambda i, t, m=100: {"from_index": i, "distance": m, **({"toll": t} if t is not None else {})}
     assert D.tolls([s(0, None), s(1, True), s(2, False), s(3, True), s(4, True)], 9) == [[1, 100], [3, 200]] and D.tolls([s(0, True, 0), s(1, "yes")], 9) == []
+
+
+def test_speed_limits():
+    """The numbers Geoapify gave for Houston on January 1: km/h, each road on its own. One it only assumes is none."""
+    s = lambda i, v, w=None, m=100, c="primary": {"from_index": i, "distance": m, "speed_limit": v, "speed": v if w is None else w, "road_class": c}
+    L = lambda steps, lands=("us",): D.limits(steps, 99, list(lands))
+    assert L([s(0, 48), s(4, 48), s(9, 48, 41), s(20, 97), s(30, 72), s(99, 72, m=0)]) == {"unit": "mph", "us": True, "at": [[0, 30], [9, 0], [20, 60], [30, 45]]}
+    for km, mph in ((32, 20), (40, 25), (56, 35), (64, 40), (80, 50), (89, 55), (105, 65), (113, 70), (121, 75), (129, 80), (137, 85)): assert L([s(0, km)])["at"] == [[0, mph]], km
+    assert L([s(0, 50), s(3, 130)], ["de"]) == {"unit": "km/h", "us": False, "at": [[0, 50], [3, 130]]} and L([s(0, 48)], ["GB"]) == {"unit": "mph", "us": False, "at": [[0, 30]]}
+    assert L([s(0, 48)], ["us", "ca"]) is None and L([s(0, 48)], []) is None and D.limits([s(0, 48)], 99, None) is None and D.limits([s(0, 48)], 99, "us")
+    assert L([s(0, 48, c="service_other")]) is None and L([s(0, None, 48), s(1, "48"), s(2, 255), s(3, True)]) is None and L([{"from_index": 0, "distance": 5}]) is None
+    def signed(url):
+        j = trip(); g = j["features"][0]["properties"]["legs"][0]; g["country_code"] = ["us"]
+        if "route_details" in url:
+            for x in g["steps"]: x.update(speed=72, speed_limit=72, road_class="primary")
+        return j
+    with geo(signed) as asked:
+        assert D.route(HERE, THERE, "l")["limits"] == {"unit": "mph", "us": True, "at": [[0, 45]]} and all("details=instruction_details,route_details" in u for u in asked) and D._day[1] == 4
+        assert "limits" not in D.route(HERE, THERE, "l", way="bike") and "route_details" not in asked[-1]
+        D._day[1] = int(D.DAY_CREDITS * D.SIGNS); assert "limits" not in D.route(HERE, THERE, "l") and "route_details" not in asked[-1], "the rest of the day is for routes"
 
 
 def test_hardly_a_road():
@@ -155,14 +175,14 @@ def test_limits():
     with geo(trip()) as asked:
         for _ in range(D.PHONE_HOUR): D.route(HERE, THERE, "a", "ip")
         refused(lambda: D.route(HERE, THERE, "a", "ip"), 429, "slow")
-        D.route(HERE, THERE, "b", "ip"); assert len(asked) == 70 and D._day[1] == 70, "two questions a route"
+        D.route(HERE, THERE, "b", "ip"); assert len(asked) == 70 and D._day[1] == 140, "two questions a route, each with its speed limits"
         D._day[1] = D.DAY_CREDITS
         assert refused(lambda: D.route(HERE, THERE, "c", "ip"), 429, "full").text.startswith("Directions are full for today")
         assert len(asked) == 70
-        D._day[0] = "yesterday"; D.route(HERE, THERE, "c", "ip"); assert D._day[1] == 2
+        D._day[0] = "yesterday"; D.route(HERE, THERE, "c", "ip"); assert D._day[1] == 4
         D._day[1] = D.DAY_CREDITS - 1; D.route(HERE, THERE, "c", "ip"); assert D._day[1] == D.DAY_CREDITS, "the last credit of the day still gives a route"
     with geo(trip(2_600_000)):
-        D.route(HERE, [48.1, 11.5], "a"); assert D._day[1] == 6, "1, and 1 for each full 500 km"
+        D.route(HERE, [48.1, 11.5], "a"); assert D._day[1] == 7, "1 and its speed limits, and 1 for each full 500 km"
 
 
 def test_find():

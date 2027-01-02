@@ -1308,7 +1308,7 @@ function buildRoute(r){
     if(best)seg=best.j;
     steps.push({at:best?cum[best.j]+best.t*(cum[best.j+1]-cum[best.j]):0,s:s});
   });
-  return{pts:pts,cum:cum,total:cum[cum.length-1],dur:r.duration,steps:steps,roads:r.roads||null,rough:!!r.rough,tolls:(r.tolls||[]).map(function(t){return{at:cum[t[0]],m:t[1],p:pts[t[0]]}})};
+  return{pts:pts,cum:cum,total:cum[cum.length-1],dur:r.duration,steps:steps,roads:r.roads||null,rough:!!r.rough,tolls:(r.tolls||[]).map(function(t){return{at:cum[t[0]],m:t[1],p:pts[t[0]]}}),limits:r.limits&&{unit:r.limits.unit,us:r.limits.us,at:r.limits.at.map(function(t){return[cum[t[0]],t[1]]})}||null};
 }
 function locate(rt,p,hint){
   var n=rt.pts.length-2;

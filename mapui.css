@@ -581,3 +581,16 @@ body[data-route] #m-nav#m-nav #sponsor{left:calc(var(--x) + 241px);right:auto;ma
 #m-nav#m-nav#m-nav#m-nav#m-nav#m-nav :is(#nvst,#nvpanel,#nvmenu,#traepill,#traebox,#dock-fab,.dk:not([aria-expanded="true"]),.nvsum,#nvtg:not(.locked),#nvrc){background:var(--glass);-webkit-backdrop-filter:blur(var(--mist));backdrop-filter:blur(var(--mist))}
 #traebox,.nvsum,#nvpanel:not(.collapsed){--glass:var(--glass-open)}   /* what there is to read is darker than the buttons, all three the same 55 percent: his open box, the trip card, the open search */
 #m-nav :is(#nvst,#nvpanel,#traepill,#traebox,.nvsum){text-shadow:0 0 2px var(--bg1),0 0 3px var(--bg1),0 0 5px var(--bg1)}
+
+/* the speed sign (speed.js), as big as the places button and above it. In the camera view it stands above the camera button */
+#nvlimit{position:absolute;left:0;bottom:68px;width:55px;height:55px;box-sizing:border-box;border-radius:50%;background:#fff;color:#111;border:2px solid #fff;box-shadow:inset 0 0 0 1px #9aa4ae,0 8px 21px -8px var(--sh);display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;font-family:var(--f-head,inherit)}
+#nvlimit[hidden]{display:none}
+#nvlimit.us{box-shadow:inset 0 0 0 2px #111,0 8px 21px -8px var(--sh)}
+#nvlimit.eu{box-shadow:inset 0 0 0 5px #d0121b,0 8px 21px -8px var(--sh)}
+#nvlimit b{font-size:21px;line-height:21px;font-weight:800;letter-spacing:0;font-variant-numeric:tabular-nums}
+#nvlimit small,#nvlimit i{font-size:8px;line-height:8px;font-weight:800;font-style:normal;letter-spacing:0;text-align:center;width:34px}
+#nvlimit small:empty,#nvlimit i:empty{display:none}
+#nvlimit.over b{color:#d0121b}
+#m-nav:has(#nvstage.road) #dock #nvlimit{bottom:136px}#m-nav#m-nav #dock #nvlimit,#m-nav#m-nav #dock #nvlimit *{visibility:visible}
+@container driver (orientation:landscape){body[data-route] #m-nav#m-nav:has(#nvstage.road) #dock #nvlimit{bottom:-5px}}
+#m-nav#m-nav#m-nav:has(:is(#dock.open,#nvpl:not([hidden]),#shop.up,.fp:not([hidden]))) #dock :is(#nvlimit,#nvlimit *){visibility:hidden}
